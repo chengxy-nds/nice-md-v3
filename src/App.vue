@@ -727,10 +727,11 @@ function handleSelectTabMenuItem(item) {
 
 function handleCreateDoc(groupId = null) {
   soundEngine.playClick();
+  const normalizedGroupId = groupId || null;
   const id = generateId();
   const now = Date.now();
   const newDoc = {
-    id, title: '未命名文档', content: '', groupId, createdAt: now, updatedAt: now,
+    id, title: '未命名文档', content: '', groupId: normalizedGroupId, createdAt: now, updatedAt: now,
     customStyles: {
       body: { backgroundTexture: 'clean', materialTemplateId: 'none' }
     }
@@ -740,6 +741,9 @@ function handleCreateDoc(groupId = null) {
   saveDocuments(documents.value);
   saveActiveDocId(id);
   realtimeSyncDoc(newDoc);
+  nextTick(() => {
+    sidebarRef.value?.expandActiveGroup?.();
+  });
 }
 
 async function handleFillSample() {
@@ -1006,9 +1010,15 @@ function handleEmptyRecycleBin() {
   }
 }
 
-function handleCreateGroup(name) {
+function handleCreateGroup(payload) {
   soundEngine.playClick();
-  const group = { id: generateId(), name, createdAt: Date.now(), updatedAt: Date.now() };
+  const isObj = payload && typeof payload === 'object';
+  const rawName = isObj ? payload.name : payload;
+  const name = String(rawName || '').trim();
+  if (!name) return;
+  const parentId = isObj && payload.parentId ? String(payload.parentId) : null;
+  const now = Date.now();
+  const group = { id: generateId(), name, parentId, createdAt: now, updatedAt: now };
   groups.value.push(group);
   saveGroups(groups.value);
   realtimeSyncGroup(group);
@@ -1027,9 +1037,20 @@ function handleRenameGroup({ id, name }) {
 
 function handleDeleteGroup(id) {
   soundEngine.playClick('backspace');
-  groups.value = groups.value.filter(g => g.id !== id);
+  const idsToRemove = new Set([id]);
+  let added = true;
+  while (added) {
+    added = false;
+    for (const g of groups.value) {
+      if (g.parentId && idsToRemove.has(g.parentId) && !idsToRemove.has(g.id)) {
+        idsToRemove.add(g.id);
+        added = true;
+      }
+    }
+  }
+  groups.value = groups.value.filter(g => !idsToRemove.has(g.id));
   documents.value.forEach(d => {
-    if (d.groupId === id) {
+    if (d.groupId && idsToRemove.has(d.groupId)) {
       d.groupId = null;
       d.updatedAt = Date.now();
       realtimeSyncDoc(d);
@@ -1037,7 +1058,9 @@ function handleDeleteGroup(id) {
   });
   saveDocuments(documents.value);
   saveGroups(groups.value);
-  realtimeDeleteGroup(id);
+  for (const gid of idsToRemove) {
+    realtimeDeleteGroup(gid);
+  }
 }
 
 function handleMoveDoc({ docId, groupId }) {
@@ -3214,7 +3237,7 @@ watch(customStyles, () => {
                 <span
                   v-if="renamingTabId !== tab.id"
                   class="workspace-tab-title"
-                  :title="tab.title"
+                  :data-tooltip="tab.title"
                   data-tooltip-truncated="true"
                 >{{ tab.title }}</span>
                 <input
@@ -3248,8 +3271,7 @@ watch(customStyles, () => {
             <button
               type="button"
               class="workspace-tab-add"
-              title="新建文档标签"
-              aria-label="新建文档标签"
+              aria-label="新建文档"
               @click="handleCreateDoc(null)"
             >
               <Plus size="14" />
@@ -3264,7 +3286,7 @@ watch(customStyles, () => {
               <div class="toolbar-btn-group">
                 <button @click="handleFillSample()" class="btn-icon btn-toolbar-sample hide-on-narrow" aria-label="填充 Markdown 示例内容"><BookOpen size="13.5" /><span>示例</span></button>
                 <div class="export-trigger-container hide-on-narrow" ref="importMenuRef">
-                  <button @click="toggleImportMenu" class="btn-icon" :class="{ 'is-active': showImportMenu }" title="导入本地文档"><Upload size="14.5" /></button>
+                  <button @click="toggleImportMenu" class="btn-icon" :class="{ 'is-active': showImportMenu }" title="导入"><Upload size="14.5" /></button>
                   <div class="header-popout-panel align-left" v-if="showImportMenu" @mouseleave="showImportMenu = false" :class="{ 'is-floating': isNarrowToolbar }" :style="isNarrowToolbar ? toolbarPopoutStyle : null">
                     <button class="popout-item" @click="editorPanelRef?.triggerFileInput('.md,.markdown'); showImportMenu = false"><FileCode size="14" /><span>Markdown (.md)</span></button>
                     <button class="popout-item" @click="editorPanelRef?.triggerFileInput('.docx,.doc'); showImportMenu = false"><FileText size="14" /><span>Word (.docx)</span></button>
@@ -3273,7 +3295,7 @@ watch(customStyles, () => {
                   </div>
                 </div>
                 <div class="export-trigger-container hide-on-narrow" ref="exportMenuRef">
-                  <button class="btn-icon" @click="toggleExportMenu" :class="{ 'is-active': showExportMenu }" title="导出文件"><Download size="14.5" /></button>
+                  <button class="btn-icon" @click="toggleExportMenu" :class="{ 'is-active': showExportMenu }" title="导出"><Download size="14.5" /></button>
                   <div class="header-popout-panel align-left" v-if="showExportMenu" @mouseleave="showExportMenu = false" :class="{ 'is-floating': isNarrowToolbar }" :style="isNarrowToolbar ? toolbarPopoutStyle : null">
                     <button class="popout-item" @click="exportMD(); showExportMenu = false"><FileCode size="14" /><span>Markdown</span></button>
                     <button class="popout-item" @click="exportHTML(); showExportMenu = false"><Globe size="14" /><span>HTML</span></button>
@@ -3289,13 +3311,13 @@ watch(customStyles, () => {
 
               <!-- Content & Media Insertion Group -->
               <div class="toolbar-btn-group">
-                <button @click="editorPanelRef?.toggleUrlImport()" class="btn-icon hide-on-narrow" title="URL 文章抓取导入"><Link size="14.5" /></button>
+                <button @click="editorPanelRef?.toggleUrlImport()" class="btn-icon hide-on-narrow" title="链接导入"><Link size="14.5" /></button>
                 <div class="export-trigger-container" ref="imageMenuRef">
                   <button
                     @click="toggleImageMenu"
                     class="btn-icon"
                     :class="{ 'is-active': showImageMenu }"
-                    title="上传图片与配置图床"
+                    title="图片与图床"
                   >
                     <ImagePlus size="14.5" />
                   </button>
@@ -3320,7 +3342,7 @@ watch(customStyles, () => {
                 <button
                   @click="openCollageModal"
                   class="btn-icon hide-on-narrow show-on-mobile"
-                  title="封面拼图制作 (多格拼图与尺寸定制)"
+                  title="封面拼图"
                   aria-label="封面拼图制作"
                 >
                   <LayoutGrid size="14.5" />
@@ -3331,9 +3353,9 @@ watch(customStyles, () => {
 
               <!-- History & Undo/Redo Group -->
               <div class="toolbar-btn-group">
-                <button @click="editorPanelRef?.handleUndo()" class="btn-icon" title="撤销 (Ctrl+Z)"><Undo2 size="14.5" /></button>
-                <button @click="editorPanelRef?.handleRedo()" class="btn-icon" title="重做 (Ctrl+Y)"><Redo2 size="14.5" /></button>
-                <button @click="openDocHistory(activeDocument)" class="btn-icon hide-on-narrow" title="历史版本与内容比对"><History size="14.5" /></button>
+                <button @click="editorPanelRef?.handleUndo()" class="btn-icon" title="撤销"><Undo2 size="14.5" /></button>
+                <button @click="editorPanelRef?.handleRedo()" class="btn-icon" title="重做"><Redo2 size="14.5" /></button>
+                <button @click="openDocHistory(activeDocument)" class="btn-icon hide-on-narrow" title="历史版本"><History size="14.5" /></button>
               </div>
 
               <span class="toolbar-sep hide-on-narrow"></span>
@@ -3344,13 +3366,13 @@ watch(customStyles, () => {
                   @click="handleCopyDocContent()"
                   class="btn-icon"
                   :class="{ 'is-copied': toolbarDocCopied }"
-                  title="复制当前文档内容"
+                  title="复制全文"
                 >
                   <Check v-if="toolbarDocCopied" size="14.5" />
                   <Copy v-else size="14.5" />
                 </button>
-                <button @click="editorPanelRef?.clearContent()" class="btn-icon btn-danger toolbar-clear-btn" title="清空内容"><Trash2 size="14.5" /></button>
-                <button @click="editorPanelRef?.openFindReplace()" class="btn-icon hide-on-narrow" title="查找与替换"><Search size="14.5" /></button>
+                <button @click="editorPanelRef?.clearContent()" class="btn-icon btn-danger toolbar-clear-btn" title="清空"><Trash2 size="14.5" /></button>
+                <button @click="editorPanelRef?.openFindReplace()" class="btn-icon hide-on-narrow" title="查找替换"><Search size="14.5" /></button>
               </div>
 
               <!-- Spacer pushing Theme & Code style dropdowns to the far right -->

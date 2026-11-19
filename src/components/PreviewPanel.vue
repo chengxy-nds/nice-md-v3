@@ -688,7 +688,7 @@ onUnmounted(() => {
           </span>
           <span class="bar-btn-label">发布</span>
           <div class="right-tooltip" role="tooltip">
-            <span class="right-tooltip-label">发布与多渠道分发</span>
+            <span class="right-tooltip-label">多渠道发布</span>
           </div>
         </button>
 
@@ -715,8 +715,7 @@ onUnmounted(() => {
             </span>
             <span class="bar-btn-label">复制</span>
             <div v-show="!showCopyMenu" class="right-tooltip" role="tooltip">
-              <span class="right-tooltip-label">复制排版内容</span>
-              <span class="right-tooltip-shortcut">一键格式化</span>
+              <span class="right-tooltip-label">复制排版</span>
             </div>
           </button>
         </div>
@@ -728,7 +727,7 @@ onUnmounted(() => {
           class="bar-action-btn preview-mode-toggle-btn right-nav-target"
           :class="{ 'is-active': isWeChatMode, 'is-current-mode': !isWeChatMode }"
           :aria-pressed="isWeChatMode"
-          :aria-label="isWeChatMode ? '切换为电脑预览' : '切换为手机模拟预览'"
+          :aria-label="isWeChatMode ? '电脑预览' : '手机预览'"
           data-no-tooltip="true"
           @mouseenter="handleRightBarHover"
           @focus="handleRightBarHover"
@@ -742,7 +741,7 @@ onUnmounted(() => {
           </span>
           <span class="bar-btn-label">{{ isWeChatMode ? '电脑预览' : '手机预览' }}</span>
           <div class="right-tooltip" role="tooltip">
-            <span class="right-tooltip-label">{{ isWeChatMode ? '切换为电脑预览' : '切换为手机模拟预览' }}</span>
+            <span class="right-tooltip-label">{{ isWeChatMode ? '电脑预览' : '手机预览' }}</span>
           </div>
         </button>
 
@@ -754,7 +753,7 @@ onUnmounted(() => {
           @mouseenter="handleRightBarHover"
           @focus="handleRightBarHover"
           @click="$emit('togglePreview')"
-          :aria-label="previewVisible ? '隐藏预览区' : '显示预览区'"
+          :aria-label="previewVisible ? '隐藏预览' : '显示预览'"
         >
           <span class="right-btn-icon ic-eye">
             <Eye v-if="previewVisible" size="18" stroke-width="1.7" />
@@ -762,7 +761,7 @@ onUnmounted(() => {
           </span>
           <span class="bar-btn-label">{{ previewVisible ? '隐藏预览' : '显示预览' }}</span>
           <div class="right-tooltip" role="tooltip">
-            <span class="right-tooltip-label">{{ previewVisible ? '隐藏预览区' : '显示预览区' }}</span>
+            <span class="right-tooltip-label">{{ previewVisible ? '隐藏预览' : '显示预览' }}</span>
           </div>
         </button>
 
@@ -775,7 +774,7 @@ onUnmounted(() => {
           @mouseenter="handleRightBarHover"
           @focus="handleRightBarHover"
           @click="$emit('toggleEditor')"
-          :aria-label="editorVisible ? '仅展示预览（隐藏编辑区）' : '显示编辑区'"
+          :aria-label="editorVisible ? '仅看预览' : '恢复编辑'"
         >
           <span class="right-btn-icon ic-panel">
             <PanelLeftClose v-if="editorVisible" size="18" stroke-width="1.7" />
@@ -783,7 +782,7 @@ onUnmounted(() => {
           </span>
           <span class="bar-btn-label">{{ editorVisible ? '仅看预览' : '显示编辑' }}</span>
           <div class="right-tooltip" role="tooltip">
-            <span class="right-tooltip-label">{{ editorVisible ? '仅展示预览（隐藏编辑区）' : '显示编辑区' }}</span>
+            <span class="right-tooltip-label">{{ editorVisible ? '仅看预览' : '恢复编辑' }}</span>
           </div>
         </button>
       </div>
@@ -806,7 +805,7 @@ onUnmounted(() => {
           </span>
           <span class="bar-btn-label">自定义</span>
           <div class="right-tooltip" role="tooltip">
-            <span class="right-tooltip-label">自定义主题与排版</span>
+            <span class="right-tooltip-label">自定义主题</span>
           </div>
         </button>
       </div>

@@ -103,6 +103,7 @@ export async function initNeonTables(connectionString) {
     CREATE TABLE IF NOT EXISTS nicemd_groups (
       id VARCHAR(64) PRIMARY KEY,
       name VARCHAR(128) NOT NULL,
+      parent_id VARCHAR(64) DEFAULT NULL,
       collapsed BOOLEAN DEFAULT FALSE,
       sort_order INT DEFAULT 0,
       created_at BIGINT NOT NULL,
@@ -180,6 +181,10 @@ export async function initNeonTables(connectionString) {
 
   try {
     await sql`ALTER TABLE nicemd_custom_themes ADD COLUMN IF NOT EXISTS custom_css TEXT DEFAULT '';`;
+  } catch (e) {}
+
+  try {
+    await sql`ALTER TABLE nicemd_groups ADD COLUMN IF NOT EXISTS parent_id VARCHAR(64) DEFAULT NULL;`;
   } catch (e) {}
 
   // Indexes
@@ -262,7 +267,7 @@ export async function pullFromNeon(connectionString) {
 
   // 2. Groups
   const groupsRows = await sql`
-    SELECT id, name, collapsed, sort_order, created_at, updated_at
+    SELECT id, name, parent_id, collapsed, sort_order, created_at, updated_at
     FROM nicemd_groups
     WHERE is_deleted = FALSE
     ORDER BY sort_order ASC, created_at ASC;
@@ -313,6 +318,7 @@ export async function pullFromNeon(connectionString) {
   const groups = groupsRows.map(r => ({
     id: r.id,
     name: r.name || '新建分组',
+    parentId: r.parent_id || null,
     collapsed: Boolean(r.collapsed),
     sortOrder: r.sort_order || 0,
     createdAt: Number(r.created_at) || Date.now(),
@@ -384,10 +390,11 @@ export async function pushAllToNeon(connectionString, localDocs = [], localGroup
   // 1. Push Groups
   for (const g of localGroups) {
     await sql`
-      INSERT INTO nicemd_groups (id, name, collapsed, sort_order, created_at, updated_at, is_deleted)
+      INSERT INTO nicemd_groups (id, name, parent_id, collapsed, sort_order, created_at, updated_at, is_deleted)
       VALUES (
         ${g.id},
         ${g.name || '分组'},
+        ${g.parentId || null},
         ${Boolean(g.collapsed)},
         ${g.sortOrder || 0},
         ${g.createdAt || Date.now()},
@@ -396,6 +403,7 @@ export async function pushAllToNeon(connectionString, localDocs = [], localGroup
       )
       ON CONFLICT (id) DO UPDATE SET
         name = EXCLUDED.name,
+        parent_id = EXCLUDED.parent_id,
         collapsed = EXCLUDED.collapsed,
         sort_order = EXCLUDED.sort_order,
         updated_at = EXCLUDED.updated_at,
@@ -698,10 +706,11 @@ export async function syncNeonBidirectional(
   // 2. Upload newer local items to cloud
   for (const g of groupsToUpload) {
     await sql`
-      INSERT INTO nicemd_groups (id, name, collapsed, sort_order, created_at, updated_at, is_deleted)
+      INSERT INTO nicemd_groups (id, name, parent_id, collapsed, sort_order, created_at, updated_at, is_deleted)
       VALUES (
         ${g.id},
         ${g.name || '分组'},
+        ${g.parentId || null},
         ${Boolean(g.collapsed)},
         ${g.sortOrder || 0},
         ${g.createdAt || Date.now()},
@@ -710,6 +719,7 @@ export async function syncNeonBidirectional(
       )
       ON CONFLICT (id) DO UPDATE SET
         name = EXCLUDED.name,
+        parent_id = EXCLUDED.parent_id,
         collapsed = EXCLUDED.collapsed,
         sort_order = EXCLUDED.sort_order,
         updated_at = EXCLUDED.updated_at,
@@ -912,10 +922,11 @@ export async function syncSingleGroupToNeon(connectionString, group) {
   const executeInsert = async () => {
     const sql = neon(conn);
     await sql`
-      INSERT INTO nicemd_groups (id, name, collapsed, sort_order, created_at, updated_at, is_deleted)
+      INSERT INTO nicemd_groups (id, name, parent_id, collapsed, sort_order, created_at, updated_at, is_deleted)
       VALUES (
         ${group.id},
         ${group.name || '分组'},
+        ${group.parentId || null},
         ${Boolean(group.collapsed)},
         ${group.sortOrder || 0},
         ${group.createdAt || Date.now()},
@@ -924,6 +935,7 @@ export async function syncSingleGroupToNeon(connectionString, group) {
       )
       ON CONFLICT (id) DO UPDATE SET
         name = EXCLUDED.name,
+        parent_id = EXCLUDED.parent_id,
         collapsed = EXCLUDED.collapsed,
         sort_order = EXCLUDED.sort_order,
         updated_at = EXCLUDED.updated_at,

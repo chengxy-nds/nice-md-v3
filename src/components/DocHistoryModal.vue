@@ -246,7 +246,6 @@ async function copyHistoricalContent() {
               class="mode-tab-btn"
               :class="{ active: viewMode === 'split' }"
               @click="viewMode = 'split'"
-              title="左右双栏并排比对"
             >
               <Split size="14" />
               <span>双栏对比</span>
@@ -255,7 +254,6 @@ async function copyHistoricalContent() {
               class="mode-tab-btn"
               :class="{ active: viewMode === 'unified' }"
               @click="viewMode = 'unified'"
-              title="单栏上下行合并比对"
             >
               <SlidersHorizontal size="14" />
               <span>单栏合并</span>
@@ -264,7 +262,6 @@ async function copyHistoricalContent() {
               class="mode-tab-btn"
               :class="{ active: viewMode === 'preview' }"
               @click="viewMode = 'preview'"
-              title="仅预览历史版本纯文本"
             >
               <Eye size="14" />
               <span>历史原文</span>
@@ -273,7 +270,7 @@ async function copyHistoricalContent() {
 
           <!-- Right: Save manual snapshot & Close -->
           <div class="header-right">
-            <button class="btn-create-snap" @click="startCreateManual" title="将当前编辑内容保存为一个永久快照">
+            <button class="btn-create-snap" @click="startCreateManual">
               <Plus size="14" />
               <span>保存当前快照</span>
             </button>
@@ -312,7 +309,7 @@ async function copyHistoricalContent() {
                   @keyup.enter="confirmCreateManual"
                   @keyup.escape="isCreatingManual = false"
                 />
-                <button class="btn-manual-confirm" @click="confirmCreateManual" title="保存">
+                <button class="btn-manual-confirm" @click="confirmCreateManual" aria-label="保存">
                   <Check size="13" />
                 </button>
                 <button class="btn-manual-cancel" @click="isCreatingManual = false" aria-label="取消">
@@ -352,7 +349,7 @@ async function copyHistoricalContent() {
                 <div class="card-main">
                   <!-- Name & Tag Row -->
                   <div class="card-header-row">
-                    <span v-if="renamingId !== snap.id" class="snap-name" :title="snap.name" data-tooltip-truncated="true">
+                    <span v-if="renamingId !== snap.id" class="snap-name" :data-tooltip="snap.name" data-tooltip-truncated="true">
                       {{ snap.name || (snap.type === 'manual' ? '手动快照' : '自动保存') }}
                     </span>
                     <input
@@ -383,10 +380,10 @@ async function copyHistoricalContent() {
 
                   <!-- Hover Action Buttons -->
                   <div class="card-hover-actions" @click.stop>
-                    <button class="mini-action-btn" @click="startRename(snap)" title="重命名备注">
+                    <button class="mini-action-btn" @click="startRename(snap)" title="重命名">
                       <Pencil size="11" />
                     </button>
-                    <button class="mini-action-btn btn-del" @click="handleDeleteSnapshot(snap)" title="删除此记录">
+                    <button class="mini-action-btn btn-del" @click="handleDeleteSnapshot(snap)" title="删除">
                       <Trash2 size="11" />
                     </button>
                   </div>
@@ -401,7 +398,6 @@ async function copyHistoricalContent() {
                 v-if="snapshots.length > 0"
                 class="btn-clear-history"
                 @click="handleClearAll"
-                title="清空此文档的历史记录"
               >
                 <Trash2 size="12" />
                 <span>清空历史</span>
@@ -428,13 +424,13 @@ async function copyHistoricalContent() {
 
                   <!-- Diff Stat Badges -->
                   <div v-if="diffResult" class="diff-stat-badges">
-                    <span class="stat-badge stat-added" title="相比历史版本，当前内容新增的行数">
+                    <span class="stat-badge stat-added">
                       +{{ diffResult.stats.additions }} 行
                     </span>
-                    <span class="stat-badge stat-deleted" title="相比历史版本，当前内容删除的行数">
+                    <span class="stat-badge stat-deleted">
                       -{{ diffResult.stats.deletions }} 行
                     </span>
-                    <span class="stat-badge stat-unchanged" title="未变动行数">
+                    <span class="stat-badge stat-unchanged">
                       {{ diffResult.stats.unchanged }} 行无变化
                     </span>
                   </div>

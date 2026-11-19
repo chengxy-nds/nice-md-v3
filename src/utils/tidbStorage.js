@@ -247,6 +247,7 @@ export async function initTidbTables(connectionString) {
     CREATE TABLE IF NOT EXISTS nicemd_groups (
       id VARCHAR(64) PRIMARY KEY,
       name VARCHAR(128) NOT NULL,
+      parent_id VARCHAR(64) DEFAULT NULL,
       collapsed TINYINT(1) DEFAULT 0,
       sort_order INT DEFAULT 0,
       created_at BIGINT NOT NULL,
@@ -254,6 +255,10 @@ export async function initTidbTables(connectionString) {
       is_deleted TINYINT(1) DEFAULT 0
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
   `);
+
+  try {
+    await client.execute(`ALTER TABLE nicemd_groups ADD COLUMN IF NOT EXISTS parent_id VARCHAR(64) DEFAULT NULL;`);
+  } catch (e) {}
 
   // 2. Documents Table (文档)
   await client.execute(`
@@ -386,10 +391,11 @@ export async function pushAllToTidb(connectionString, docs = [], groups = [], hi
   if (groups && groups.length > 0) {
     for (const g of groups) {
       await client.execute(
-        `INSERT INTO nicemd_groups (id, name, collapsed, sort_order, created_at, updated_at, is_deleted)
-         VALUES (?, ?, ?, ?, ?, ?, 0)
+        `INSERT INTO nicemd_groups (id, name, parent_id, collapsed, sort_order, created_at, updated_at, is_deleted)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 0)
          ON DUPLICATE KEY UPDATE
            name = VALUES(name),
+           parent_id = VALUES(parent_id),
            collapsed = VALUES(collapsed),
            sort_order = VALUES(sort_order),
            updated_at = VALUES(updated_at),
@@ -397,6 +403,7 @@ export async function pushAllToTidb(connectionString, docs = [], groups = [], hi
         [
           g.id,
           g.name || '未命名分组',
+          g.parentId || null,
           g.collapsed ? 1 : 0,
           g.sortOrder || 0,
           g.createdAt || now,
@@ -557,6 +564,7 @@ export async function pullFromTidb(connectionString) {
   const groups = (groupRows || []).map(r => ({
     id: r.id,
     name: r.name,
+    parentId: r.parent_id || null,
     collapsed: Boolean(Number(r.collapsed)),
     sortOrder: Number(r.sort_order || 0),
     createdAt: Number(r.created_at || Date.now()),
@@ -843,10 +851,11 @@ export async function syncTidbBidirectional(connectionString, localDocs = [], lo
   // 2. Upload newer local items to TiDB
   for (const g of groupsToUpload) {
     await client.execute(
-      `INSERT INTO nicemd_groups (id, name, collapsed, sort_order, created_at, updated_at, is_deleted)
-       VALUES (?, ?, ?, ?, ?, ?, 0)
+      `INSERT INTO nicemd_groups (id, name, parent_id, collapsed, sort_order, created_at, updated_at, is_deleted)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 0)
        ON DUPLICATE KEY UPDATE
          name = VALUES(name),
+         parent_id = VALUES(parent_id),
          collapsed = VALUES(collapsed),
          sort_order = VALUES(sort_order),
          updated_at = VALUES(updated_at),
@@ -854,6 +863,7 @@ export async function syncTidbBidirectional(connectionString, localDocs = [], lo
       [
         g.id,
         g.name || '未命名分组',
+        g.parentId || null,
         g.collapsed ? 1 : 0,
         g.sortOrder || 0,
         g.createdAt || Date.now(),
@@ -1085,10 +1095,11 @@ export async function syncSingleGroupToTidb(connectionString, group) {
   const executeInsert = async () => {
     const client = getClient(conn);
     await client.execute(
-      `INSERT INTO nicemd_groups (id, name, collapsed, sort_order, created_at, updated_at, is_deleted)
-       VALUES (?, ?, ?, ?, ?, ?, 0)
+      `INSERT INTO nicemd_groups (id, name, parent_id, collapsed, sort_order, created_at, updated_at, is_deleted)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 0)
        ON DUPLICATE KEY UPDATE
          name = VALUES(name),
+         parent_id = VALUES(parent_id),
          collapsed = VALUES(collapsed),
          sort_order = VALUES(sort_order),
          updated_at = VALUES(updated_at),
@@ -1096,6 +1107,7 @@ export async function syncSingleGroupToTidb(connectionString, group) {
       [
         group.id,
         group.name || '未命名分组',
+        group.parentId || null,
         group.collapsed ? 1 : 0,
         group.sortOrder || 0,
         group.createdAt || Date.now(),

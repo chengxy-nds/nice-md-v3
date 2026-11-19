@@ -1495,7 +1495,7 @@ onMounted(() => {
             <FileText size="13" class="doc-icon" />
             <span class="doc-badge-label">当前待发布文章</span>
           </div>
-          <h3 class="current-doc-title" :title="getPublishTitle()" data-tooltip-truncated="true">
+          <h3 class="current-doc-title" :data-tooltip="getPublishTitle()" data-tooltip-truncated="true">
             {{ getPublishTitle() }}
           </h3>
           <div class="current-doc-meta">
@@ -1565,7 +1565,6 @@ onMounted(() => {
                 class="row-select-checkbox"
                 :class="{ 'is-checked': plat.selected }"
                 @click.stop="toggleSelect(plat)"
-                title="勾选/取消勾选分发渠道"
               >
                 <Check v-if="plat.selected" size="12" class="check-svg" />
               </div>
@@ -1573,7 +1572,7 @@ onMounted(() => {
                 v-else
                 class="row-select-checkbox is-disabled"
                 @click.stop="openLoginTab(plat)"
-                title="未登录平台不可勾选，点击前往登录"
+                title="点击前往登录"
               ></div>
 
               <!-- Brand Icon with Online Green Dot Indicator -->
@@ -1598,7 +1597,7 @@ onMounted(() => {
                   class="platform-sub"
                   :class="{ 'is-clickable-user': plat.id !== 'zip-download' }"
                   @click.stop="openUserHome(plat, $event)"
-                  :title="plat.id === 'zip-download' ? '' : '点击前往该平台个人主页'"
+                  :title="plat.id === 'zip-download' ? '' : '打开主页'"
                 >
                   {{ plat.username || '已登录' }}
                 </span>
@@ -1610,7 +1609,7 @@ onMounted(() => {
                   <div v-if="plat.status === 'ignition' || plat.status === 'launched'" class="sync-spinner-ring"></div>
                   <CheckCircle2 v-else-if="plat.status === 'success'" size="13" class="sync-check-icon" />
                   <span v-else-if="plat.status === 'failed'" class="sync-fail-icon">✕</span>
-                  <span class="sync-stage-label" :title="plat.syncMessage" data-tooltip-truncated="true">{{ plat.syncMessage || (plat.status === 'success' ? '同步成功 100%' : '正在同步...') }}</span>
+                  <span class="sync-stage-label" :data-tooltip="plat.syncMessage" data-tooltip-truncated="true">{{ plat.syncMessage || (plat.status === 'success' ? '同步成功 100%' : '正在同步...') }}</span>
                 </div>
               </div>
 
@@ -1721,8 +1720,7 @@ onMounted(() => {
                   <button 
                     v-if="coverImage" 
                     class="btn-link-remove-cover" 
-                    @click="handleRemoveCover" 
-                    title="去掉封面（不设置封面）"
+                    @click="handleRemoveCover"
                   >
                     <span>不设置封面</span>
                   </button>
@@ -1743,15 +1741,15 @@ onMounted(() => {
               />
 
               <!-- Cover Image Preview Frame (点击查看大图预览) -->
-              <div v-if="coverImage" class="cover-preview-box" @click="openCoverPreview" title="点击查看大图预览">
+              <div v-if="coverImage" class="cover-preview-box" @click="openCoverPreview">
                 <img :src="coverImage" alt="Article Cover" class="cover-img" @error="handleCoverError" />
-                <div class="cover-expand-btn" @click.stop="openCoverPreview" title="预览封面大图">
+                <div class="cover-expand-btn" @click.stop="openCoverPreview" title="预览大图">
                   <Maximize2 size="13" />
                 </div>
               </div>
 
               <!-- Empty Cover State -->
-              <div v-else class="cover-empty-placeholder" @click="triggerCoverUpload" title="点击添加封面">
+              <div v-else class="cover-empty-placeholder" @click="triggerCoverUpload">
                 <ImageIcon size="18" class="empty-cover-icon" />
                 <span class="empty-cover-text">未设置封面，点击添加</span>
               </div>
@@ -1779,7 +1777,6 @@ onMounted(() => {
         <div 
           class="open-drafts-option" 
           @click="isOpenDraftsAfterSync = !isOpenDraftsAfterSync"
-          title="勾选后，发布成功的平台将自动在浏览器中打开草稿页面"
         >
           <div class="orange-ring-radio" :class="{ 'is-checked': isOpenDraftsAfterSync }">
             <div class="ring-inner" v-if="isOpenDraftsAfterSync"></div>

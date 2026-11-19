@@ -1901,7 +1901,6 @@ const supportsSilent = (id) => {
                     type="button"
                     class="btn-quick-fill"
                     @click="handleReuseImageGithubConfig"
-                    title="填入图床设置中的 GitHub Token 与仓库信息"
                   >
                     <span>复用图床配置</span>
                   </button>
@@ -2028,7 +2027,7 @@ const supportsSilent = (id) => {
                     class="btn-quick-fill"
                     :class="{ 'is-muted': !hasReusableImageOss }"
                     @click="handleReuseImageOssConfig"
-                    :title="hasReusableImageOss ? '一键填入图床设置中的阿里云 OSS 配置' : '图床设置中暂未配置自定义阿里云 OSS'"
+                    :title="hasReusableImageOss ? '' : '未配置图床 OSS'"
                   >
                     <span>复用图床配置</span>
                   </button>

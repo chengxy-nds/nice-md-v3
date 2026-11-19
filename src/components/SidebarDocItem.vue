@@ -353,7 +353,7 @@ onUnmounted(() => {
         v-if="!isRenaming"
         class="file-name"
         @dblclick.stop="startRename"
-        :title="doc.title || '未命名文档'"
+        :data-tooltip="doc.title || '未命名文档'"
         data-tooltip-truncated="true"
         data-placement="top"
       >

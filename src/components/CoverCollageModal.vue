@@ -730,7 +730,7 @@ onUnmounted(() => {
                     @click="handleAssignImageToCell(img.url, img.alt)"
                   >
                     <img :src="img.url" :alt="img.alt" loading="lazy" />
-                    <button class="card-crop-btn" @click.stop="handleCropSourceImage(img.url, img.alt)" title="裁剪此图">
+                    <button class="card-crop-btn" @click.stop="handleCropSourceImage(img.url, img.alt)" title="裁剪">
                       <Crop size="12" />
                     </button>
                     <div class="card-overlay">
@@ -773,7 +773,7 @@ onUnmounted(() => {
                     @click="handleAssignImageToCell(img.url, img.alt)"
                   >
                     <img :src="img.url" :alt="img.alt" />
-                    <button class="card-crop-btn" @click.stop="handleCropSourceImage(img.url, img.alt)" title="裁剪此图">
+                    <button class="card-crop-btn" @click.stop="handleCropSourceImage(img.url, img.alt)" title="裁剪">
                       <Crop size="12" />
                     </button>
                     <div class="card-overlay">
@@ -799,20 +799,20 @@ onUnmounted(() => {
                 <template v-if="activeCellState.url">
                   <span class="cell-bar-sep"></span>
                   <div class="zoom-controls">
-                    <button class="btn-tool" @click="adjustZoom(-0.1)" title="缩小图片"><ZoomOut size="13" /></button>
+                    <button class="btn-tool" @click="adjustZoom(-0.1)" aria-label="缩小"><ZoomOut size="13" /></button>
                     <span class="zoom-val">{{ Math.round((activeCellState.zoom || 1) * 100) }}%</span>
-                    <button class="btn-tool" @click="adjustZoom(0.1)" title="放大图片"><ZoomIn size="13" /></button>
+                    <button class="btn-tool" @click="adjustZoom(0.1)" aria-label="放大"><ZoomIn size="13" /></button>
                   </div>
                   <span class="cell-bar-sep"></span>
-                  <button class="btn-tool is-text" @click="handleCropActiveCell" title="精确裁剪此格图片">
+                  <button class="btn-tool is-text" @click="handleCropActiveCell">
                     <Crop size="12" />
                     <span>裁剪</span>
                   </button>
-                  <button class="btn-tool is-text" @click="handleResetCellTransform" title="重置居中与缩放">
+                  <button class="btn-tool is-text" @click="handleResetCellTransform">
                     <RotateCcw size="12" />
                     <span>居中</span>
                   </button>
-                  <button class="btn-tool is-danger is-text" @click="handleRemoveCellImage(selectedCellIndex)" title="清空此格图片">
+                  <button class="btn-tool is-danger is-text" @click="handleRemoveCellImage(selectedCellIndex)">
                     <Trash2 size="12" />
                     <span>清除</span>
                   </button>

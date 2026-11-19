@@ -627,8 +627,9 @@ html.dark .wandor-wordmark {
   display: flex;
   align-items: flex-end;
   gap: 0;
-  padding: 6px 10px 0 4px;
-  background: #E8EDF5;
+  padding: 6px 10px 0 6px;
+  background: #F2F4F8;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.04);
   flex-shrink: 0;
   width: 100%;
   box-sizing: border-box;
@@ -637,7 +638,8 @@ html.dark .wandor-wordmark {
 }
 
 html.dark .workspace-tabs {
-  background: #13161B;
+  background: #14161C;
+  border-bottom-color: rgba(255, 255, 255, 0.04);
 }
 
 .workspace-tabs-scroll {
@@ -680,6 +682,7 @@ html.dark .workspace-tabs {
   background: var(--bg-editor, #ffffff);
   border: none;
   border-radius: 10px 10px 0 0;
+  filter: drop-shadow(0 -1px 2.5px rgba(15, 23, 42, 0.038));
   box-sizing: border-box;
   opacity: 0;
   pointer-events: none;
@@ -719,6 +722,7 @@ html.dark .workspace-tabs {
 
 html.dark .workspace-tab-glider {
   background: var(--bg-editor, #1b1b1f);
+  filter: drop-shadow(0 -1px 3px rgba(0, 0, 0, 0.25));
 }
 
 html.dark .workspace-tab-glider::before {
@@ -782,7 +786,7 @@ html.dark .workspace-tab-glider::after {
   border: none;
   background: transparent;
   box-shadow: none;
-  color: #475569;
+  color: #64748B;
   font-size: 12.5px;
   font-weight: 500;
   font-family: var(--font-sans);
@@ -809,11 +813,11 @@ html.dark .workspace-tab-glider::after {
 }
 
 .workspace-tab-item:hover:not(.is-active)::before {
-  background: rgba(15, 23, 42, 0.065);
+  background: rgba(15, 23, 42, 0.05);
 }
 
 .workspace-tab-item.is-renaming:not(.is-active)::before {
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.8);
 }
 
 html.dark .workspace-tab-item {
@@ -834,24 +838,24 @@ html.dark .workspace-tab-item.is-renaming:not(.is-active)::before {
   background: rgba(255, 255, 255, 0.1);
 }
 
-/* 标签间竖线分割（::after 1px × 16px，激活/悬停及其左侧相邻标签自动隐藏） */
+/* 标签间竖线分割（::after 1px × 15px，激活/悬停及其左侧相邻标签自动隐藏） */
 .workspace-tab-item::after {
   content: '';
   position: absolute;
   right: 0;
   top: 50%;
   width: 1px;
-  height: 16px;
+  height: 15px;
   transform: translateY(-50%);
   border-radius: 1px;
-  background: rgba(15, 23, 42, 0.16);
+  background: rgba(15, 23, 42, 0.09);
   pointer-events: none;
   z-index: 2;
   transition: opacity var(--motion-fast) var(--ease-out);
 }
 
 html.dark .workspace-tab-item::after {
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.12);
 }
 
 .workspace-tab-item.is-active::after,
@@ -864,7 +868,7 @@ html.dark .workspace-tab-item::after {
 }
 
 .workspace-tab-item:hover:not(.is-active) {
-  color: #0F172A;
+  color: #1E293B;
 }
 
 /* 激活态底色与弧形耳角由下层 .workspace-tab-glider 承担，这里保持透明只改字重与字色 */
@@ -884,12 +888,12 @@ html.dark .workspace-tab-item.is-active {
 
 .workspace-tab-icon {
   flex-shrink: 0;
-  color: #64748b;
+  color: #94a3b8;
   transition: color var(--motion-fast) var(--ease-out);
 }
 
 .workspace-tab-item:hover:not(.is-active) .workspace-tab-icon {
-  color: #334155;
+  color: #475569;
 }
 
 .workspace-tab-item.is-active .workspace-tab-icon {
@@ -949,17 +953,18 @@ html.dark .workspace-tab-input {
   border: none;
   border-radius: 50%;
   background: transparent;
+  box-shadow: none;
   color: #64748b;
   cursor: pointer;
   padding: 0;
   flex-shrink: 0;
   /* 浏览器标签规范：每个标签常显 × 关闭按钮，圆形淡灰悬停反馈 */
-  opacity: 0.72;
+  opacity: 0.65;
   transition: opacity var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out), background var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
 }
 
 .workspace-tab-item.is-active .workspace-tab-close {
-  opacity: 0.88;
+  opacity: 0.85;
   color: #475569;
 }
 
@@ -970,7 +975,7 @@ html.dark .workspace-tab-input {
 }
 
 .workspace-tab-close:hover {
-  background: rgba(15, 23, 42, 0.1);
+  background: rgba(15, 23, 42, 0.08);
   color: #0F172A;
   opacity: 1;
 }
@@ -1000,18 +1005,19 @@ html.dark .workspace-tab-close:hover {
   width: 28px;
   height: 28px;
   margin-left: 0;
-  margin-bottom: 4px;
+  margin-bottom: 3px;
   border: none;
   border-radius: 50%;
   background: transparent;
-  color: #475569;
+  box-shadow: none;
+  color: #64748B;
   cursor: pointer;
   flex-shrink: 0;
   transition: background var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out);
 }
 
 .workspace-tab-add:hover {
-  background: rgba(15, 23, 42, 0.08);
+  background: rgba(15, 23, 42, 0.065);
   color: #0F172A;
 }
 

@@ -158,33 +158,109 @@ function toggleSearch() {
   }
 }
 
-// ── New Group Inline State ──
+// ── New Group / Subfolder Inline State ──
 const isCreatingGroup = ref(false);
+const creatingParentGroupId = ref(null);
 const newGroupName = ref('');
 const newGroupInputRef = ref(null);
 const sidebarBodyRef = ref(null);
 
+function focusNewGroupInput() {
+  nextTick(() => {
+    let el = newGroupInputRef.value;
+    if (Array.isArray(el)) el = el[0];
+    el?.focus();
+  });
+}
+
 function handleCreateGroupClick() {
+  creatingParentGroupId.value = null;
   isCreatingGroup.value = true;
   newGroupName.value = '';
-  nextTick(() => {
-    newGroupInputRef.value?.focus();
-  });
+  focusNewGroupInput();
+}
+
+function handleCreateSubGroupClick(parentGroupId) {
+  if (!parentGroupId) return;
+  expandGroupAndAncestors(parentGroupId);
+  creatingParentGroupId.value = parentGroupId;
+  isCreatingGroup.value = true;
+  newGroupName.value = '';
+  focusNewGroupInput();
 }
 
 function handleSaveNewGroup() {
   if (!isCreatingGroup.value) return;
   const name = newGroupName.value.trim();
+  const parentId = creatingParentGroupId.value || null;
   if (name) {
-    emit('create-group', name);
+    if (parentId) expandGroupAndAncestors(parentId);
+    emit('create-group', { name, parentId });
   }
   isCreatingGroup.value = false;
+  creatingParentGroupId.value = null;
   newGroupName.value = '';
 }
 
 function handleCancelNewGroup() {
   isCreatingGroup.value = false;
+  creatingParentGroupId.value = null;
   newGroupName.value = '';
+}
+
+// ── Folder Hierarchy (Parent / Subfolder Tree) ──
+const groupById = computed(() => {
+  const map = new Map();
+  for (const g of props.groups) {
+    if (g && g.id) map.set(g.id, g);
+  }
+  return map;
+});
+
+function getValidParentId(group) {
+  if (!group || !group.parentId) return null;
+  const pid = group.parentId;
+  if (pid === group.id || !groupById.value.has(pid)) return null;
+  // Prevent cycles
+  const visited = new Set([group.id]);
+  let curr = groupById.value.get(pid);
+  while (curr) {
+    if (visited.has(curr.id)) return null;
+    visited.add(curr.id);
+    curr = curr.parentId ? groupById.value.get(curr.parentId) : null;
+  }
+  return pid;
+}
+
+const childrenByParentId = computed(() => {
+  const map = new Map();
+  for (const g of props.groups) {
+    const pid = getValidParentId(g);
+    if (!map.has(pid)) map.set(pid, []);
+    map.get(pid).push(g);
+  }
+  return map;
+});
+
+const rootGroups = computed(() => childrenByParentId.value.get(null) || []);
+
+function childGroupsOf(groupId) {
+  return childrenByParentId.value.get(groupId) || [];
+}
+
+function visibleDescendantsOfRoot(rootGroupId) {
+  const result = [];
+  const walk = (parentId, depth) => {
+    const children = childGroupsOf(parentId);
+    for (const child of children) {
+      result.push({ group: child, depth });
+      if (isGroupExpanded(child.id)) {
+        walk(child.id, depth + 1);
+      }
+    }
+  };
+  walk(rootGroupId, 1);
+  return result;
 }
 
 // ── Group Expansion Persistence ──
@@ -215,9 +291,42 @@ function ensureGroupExpanded(groupKey) {
   }
 }
 
+function expandGroupAndAncestors(groupId) {
+  if (!groupId || groupId === '__ungrouped__') {
+    ensureGroupExpanded('__ungrouped__');
+    return;
+  }
+  const s = new Set(expandedGroups.value);
+  let changed = false;
+  let currId = groupId;
+  const visited = new Set();
+  while (currId && !visited.has(currId)) {
+    visited.add(currId);
+    if (!s.has(currId)) {
+      s.add(currId);
+      changed = true;
+    }
+    const g = groupById.value.get(currId);
+    currId = g ? getValidParentId(g) : null;
+  }
+  if (changed) {
+    expandedGroups.value = s;
+    saveExpandedGroups();
+  }
+}
+
+watch(() => props.groups.length, (newLen, oldLen) => {
+  if (newLen > (oldLen || 0)) {
+    const newest = props.groups[props.groups.length - 1];
+    if (newest?.id) {
+      expandGroupAndAncestors(newest.id);
+    }
+  }
+});
+
 function handleCreateDoc(explicitGroupId = null) {
   const targetGroupId = explicitGroupId || null;
-  ensureGroupExpanded(targetGroupId || '__ungrouped__');
+  expandGroupAndAncestors(targetGroupId || '__ungrouped__');
   emit('create-doc', targetGroupId);
 }
 
@@ -235,7 +344,7 @@ function handleCreateRootDoc() {
 function expandActiveGroup() {
   if (!props.activeDocId) return;
   const doc = props.documents.find(d => d.id === props.activeDocId);
-  ensureGroupExpanded(doc?.groupId || '__ungrouped__');
+  expandGroupAndAncestors(doc?.groupId || '__ungrouped__');
   nextTick(() => {
     const container = sidebarBodyRef.value;
     const activeEl = container?.querySelector('.file-row.selected');
@@ -275,7 +384,7 @@ function isGroupExpanded(groupId) {
   if (q) {
     if (groupId === '__ungrouped__') return filteredUngroupedDocs.value.length > 0;
     if (groupId === '__trash__') return filteredDeletedDocs.value.length > 0;
-    return docsInGroup(groupId).length > 0;
+    return totalDocsInGroupTree(groupId) > 0;
   }
   return expandedGroups.value.has(groupId);
 }
@@ -306,9 +415,12 @@ function confirmRenameGroup() {
 }
 
 async function handleDeleteGroup(group) {
+  const hasChildren = childGroupsOf(group.id).length > 0;
   const ok = await showConfirm({
-    title: '删除分组',
-    message: `确定要删除「${group.name}」吗？分组内的文档将移至「未分组」。`,
+    title: '删除文件夹',
+    message: hasChildren
+      ? `确定要删除「${group.name}」及其所有子文件夹吗？其中的文档将移至「未分组」。`
+      : `确定要删除「${group.name}」吗？文件夹内的文档将移至「未分组」。`,
     confirmText: '删除',
     danger: true
   });
@@ -365,6 +477,16 @@ const docsByGroup = computed(() => {
 
 function docsInGroup(groupId) {
   return docsByGroup.value.get(groupId) || [];
+}
+
+function totalDocsInGroupTree(groupId, visited = new Set()) {
+  if (!groupId || visited.has(groupId)) return 0;
+  visited.add(groupId);
+  let total = docsInGroup(groupId).length;
+  for (const child of childGroupsOf(groupId)) {
+    total += totalDocsInGroupTree(child.id, visited);
+  }
+  return total;
 }
 
 // ── 全局连续错峰序号 ── .nx-stagger-item 的 --nx-i 必须全列表连续，
@@ -712,7 +834,6 @@ function resetSidebarWidth() {
       class="sidebar-resizer"
       @mousedown.prevent="startResizing"
       @dblclick="resetSidebarWidth"
-      title="拖拽调整侧边栏宽度，双击恢复默认"
     ></div>
     <!-- CapCut 式主操作按钮：「+ 新建文档」青蓝渐变通栏按钮 -->
     <button
@@ -736,8 +857,8 @@ function resetSidebarWidth() {
           class="sidebar-toolbar-btn"
           :class="{ 'is-active': areAllGroupsExpanded }"
           @click="toggleAllGroups"
-          :title="areAllGroupsExpanded ? '折叠全部文件夹' : '展开全部文件夹'"
-          :aria-label="areAllGroupsExpanded ? '折叠全部文件夹' : '展开全部文件夹'"
+          :title="areAllGroupsExpanded ? '折叠全部' : '展开全部'"
+          :aria-label="areAllGroupsExpanded ? '折叠全部' : '展开全部'"
           :aria-pressed="areAllGroupsExpanded"
           :disabled="Boolean(searchQuery.trim())"
         >
@@ -752,8 +873,8 @@ function resetSidebarWidth() {
           class="sidebar-toolbar-btn"
           :class="{ 'is-active': sortBy !== 'manual' }"
           @click="toggleSorting"
-          :title="sortBy === 'manual' ? '手动顺序（可拖拽），点击按修改时间排序' : '已按时间排序，点击恢复手动顺序'"
-          :aria-label="sortBy === 'manual' ? '启用排序' : '取消排序'"
+          :title="sortBy === 'manual' ? '按时间排序' : '手动排序'"
+          :aria-label="sortBy === 'manual' ? '按时间排序' : '手动排序'"
           :aria-pressed="sortBy !== 'manual'"
         >
           <!-- P1-2: 图标按当前模式切换。手动模式用 GripVertical 表示
@@ -767,7 +888,6 @@ function resetSidebarWidth() {
         <button
           class="sidebar-toolbar-btn drawer-close-btn is-close"
           @click="emit('close-drawer')"
-          title="关闭文档列表"
           aria-label="关闭文档列表"
         >
           <X size="16" stroke-width="2.2" />
@@ -801,8 +921,8 @@ function resetSidebarWidth() {
       @dragleave="onGroupDragLeave"
       @drop="onListDrop($event, null)"
     >
-      <!-- Group Creation Inline Row (at top of list) -->
-      <div v-if="isCreatingGroup" class="create-group-row">
+      <!-- Group Creation Inline Row (at top of list when creating root folder) -->
+      <div v-if="isCreatingGroup && !creatingParentGroupId" class="create-group-row">
         <Folder size="16" stroke-width="2" class="folder-lucide create-icon" />
         <input
           v-model="newGroupName"
@@ -815,7 +935,7 @@ function resetSidebarWidth() {
           @keyup.escape="handleCancelNewGroup"
         />
         <div class="create-group-actions">
-          <button class="action-btn confirm-btn" @mousedown.prevent="handleSaveNewGroup" title="确认新建">
+          <button class="action-btn confirm-btn" @mousedown.prevent="handleSaveNewGroup" aria-label="确认">
             <Check size="13" stroke-width="2" />
           </button>
           <button class="action-btn cancel-btn" @mousedown.prevent="handleCancelNewGroup" aria-label="取消">
@@ -831,9 +951,6 @@ function resetSidebarWidth() {
         @dragover="onListDragOver($event, null)"
         @drop="onListDrop($event, null)"
       >
-        <!-- 搜索过滤是原位显隐（TransitionGroup + :key 复用节点），
-             不重建 DOM、不丢滚动/悬停状态；不匹配的行淡出+缩放离开，
-             匹配的行淡入+缩放进入，剩余行 FLIP 平移。 -->
         <TransitionGroup name="nx-search-filter" tag="div">
           <SidebarDocItem
             v-for="doc in filteredUngroupedDocs"
@@ -858,11 +975,11 @@ function resetSidebarWidth() {
         </div>
       </div>
 
-      <!-- Mode B: 存在自定义分组时显示分组与「未分组」 -->
+      <!-- Mode B: 存在自定义分组时显示文件夹层级树与「未分组」 -->
       <template v-else>
-        <!-- 自定义分组列表 -->
+        <!-- 顶层文件夹及子文件夹树 -->
         <section
-          v-for="group in groups"
+          v-for="group in rootGroups"
           :key="group.id"
           class="folder"
         >
@@ -880,14 +997,9 @@ function resetSidebarWidth() {
             @dragleave="onGroupDragLeave"
             @drop="onGroupHeaderDrop($event, group.id)"
           >
-            <!-- P1-5: chevron 改单个 ChevronRight + 旋转 90° 过渡。
-                 原来 v-if 在两个图标间切换，.chevron 的 0.28s 过渡是死代码。 -->
             <span class="chevron" :class="{ 'is-open': isGroupExpanded(group.id) }">
               <ChevronRight size="13" stroke-width="2.2" />
             </span>
-            <!-- P1-2: 文件夹改回 Lucide Folder/FolderOpen，展开态切换。
-                 原来是手绘 CSS 文件夹，与 Lucide 描边风格不一致，深色
-                 模式还漏了琥珀色版。 -->
             <FolderOpen v-if="isGroupExpanded(group.id)" size="16" stroke-width="2" class="folder-lucide" />
             <Folder v-else size="16" stroke-width="2" class="folder-lucide" />
 
@@ -896,7 +1008,7 @@ function resetSidebarWidth() {
               v-if="renamingGroupId !== group.id"
               class="folder-name"
               @dblclick.stop="startRenameGroup(group)"
-              :title="group.name"
+              :data-tooltip="group.name"
               data-tooltip-truncated="true"
               data-placement="top"
             >{{ group.name }}</span>
@@ -916,23 +1028,24 @@ function resetSidebarWidth() {
             />
 
             <div v-show="renamingGroupId !== group.id" class="folder-right">
-              <span class="count">{{ docsInGroup(group.id).length }}</span>
+              <span class="count">{{ totalDocsInGroupTree(group.id) }}</span>
               <div class="folder-actions" @click.stop>
-                <button class="mini-btn" @click="handleCreateDoc(group.id)" title="在此分组新建文档">
-                  <Plus size="14" stroke-width="2" />
+                <button class="mini-btn" @click="handleCreateDoc(group.id)" title="新建文档" aria-label="新建文档">
+                  <Plus size="13.5" stroke-width="2" />
                 </button>
-                <button class="mini-btn" @click="startRenameGroup(group)" title="重命名分组">
-                  <Pencil size="14" stroke-width="2" />
+                <button class="mini-btn" @click="handleCreateSubGroupClick(group.id)" title="新建子文件夹" aria-label="新建子文件夹">
+                  <FolderPlus size="13.5" stroke-width="2" />
                 </button>
-                <button class="mini-btn" @click="handleDeleteGroup(group)" title="删除分组">
-                  <Trash2 size="14" stroke-width="2" />
+                <button class="mini-btn" @click="startRenameGroup(group)" title="重命名" aria-label="重命名">
+                  <Pencil size="13.5" stroke-width="2" />
+                </button>
+                <button class="mini-btn" @click="handleDeleteGroup(group)" title="删除" aria-label="删除">
+                  <Trash2 size="13.5" stroke-width="2" />
                 </button>
               </div>
             </div>
           </div>
 
-          <!-- P1-5: v-show 改 class 控制的 grid-template-rows 0fr→1fr
-               过渡，展开/折叠有动画；内容包在 .children-inner 里裁剪。 -->
           <div
             class="children"
             :class="{ 'is-expanded': isGroupExpanded(group.id) }"
@@ -941,28 +1054,183 @@ function resetSidebarWidth() {
             @drop="onListDrop($event, group.id)"
           >
             <div class="children-inner">
-            <TransitionGroup name="nx-search-filter" tag="div">
-            <SidebarDocItem
-              v-for="doc in docsInGroup(group.id)"
-              :key="doc.id"
-          :style="{ '--nx-i': staggerIndex(doc.id) }" class="nx-stagger-item"
-              :doc="doc"
-              :isActive="doc.id === activeDocId"
-              :searchQuery="searchQuery"
-              @select="id => $emit('select-doc', id)"
-              @rename="payload => $emit('rename-doc', payload)"
-              @delete="id => $emit('delete-doc', id)"
-              @move-doc="handleDocMove"
-              @history="doc => $emit('open-doc-history', doc)"
-              @duplicate="doc => $emit('duplicate-doc', doc)"
-              @toggle-pin="doc => $emit('toggle-pin', doc)"
-              @drag-start="handleDocDragStart"
-              @drag-end="handleDocDragEnd"
-            />
-            </TransitionGroup>
-            <div v-if="docsInGroup(group.id).length === 0" class="empty-group-drop-hint">
-              <span>{{ searchQuery ? '无匹配文档' : '暂无文档，可拖拽至此' }}</span>
-            </div>
+              <!-- 在当前顶层文件夹下内联新建子文件夹 -->
+              <div v-if="isCreatingGroup && creatingParentGroupId === group.id" class="create-group-row is-subfolder-create">
+                <Folder size="15" stroke-width="2" class="folder-lucide create-icon" />
+                <input
+                  v-model="newGroupName"
+                  ref="newGroupInputRef"
+                  type="text"
+                  placeholder="输入子文件夹名称回车新建..."
+                  class="create-group-input"
+                  @blur="handleSaveNewGroup"
+                  @keyup.enter="handleSaveNewGroup"
+                  @keyup.escape="handleCancelNewGroup"
+                />
+                <div class="create-group-actions">
+                  <button class="action-btn confirm-btn" @mousedown.prevent="handleSaveNewGroup" aria-label="确认">
+                    <Check size="13" stroke-width="2" />
+                  </button>
+                  <button class="action-btn cancel-btn" @mousedown.prevent="handleCancelNewGroup" aria-label="取消">
+                    <X size="13" stroke-width="2" />
+                  </button>
+                </div>
+              </div>
+
+              <!-- 子文件夹层级（支持任意级嵌套） -->
+              <div
+                v-for="subNode in visibleDescendantsOfRoot(group.id)"
+                :key="subNode.group.id"
+                class="subfolder-block"
+                :style="subNode.depth > 1 ? { marginLeft: `${(subNode.depth - 1) * 14}px` } : undefined"
+              >
+                <div
+                  class="folder-row is-subfolder-row"
+                  :class="{
+                    'is-drop-target': dragOverGroupId === subNode.group.id,
+                    'is-renaming': renamingGroupId === subNode.group.id
+                  }"
+                  :draggable="renamingGroupId !== subNode.group.id"
+                  @click="renamingGroupId === subNode.group.id ? null : toggleGroup(subNode.group.id)"
+                  @dragstart="onGroupDragStart($event, subNode.group.id)"
+                  @dragover="onGroupHeaderDragOver($event, subNode.group.id)"
+                  @dragenter="onGroupHeaderDragOver($event, subNode.group.id)"
+                  @dragleave="onGroupDragLeave"
+                  @drop="onGroupHeaderDrop($event, subNode.group.id)"
+                >
+                  <span class="chevron" :class="{ 'is-open': isGroupExpanded(subNode.group.id) }">
+                    <ChevronRight size="12.5" stroke-width="2.2" />
+                  </span>
+                  <FolderOpen v-if="isGroupExpanded(subNode.group.id)" size="15" stroke-width="2" class="folder-lucide" />
+                  <Folder v-else size="15" stroke-width="2" class="folder-lucide" />
+
+                  <span
+                    v-if="renamingGroupId !== subNode.group.id"
+                    class="folder-name"
+                    @dblclick.stop="startRenameGroup(subNode.group)"
+                    :data-tooltip="subNode.group.name"
+                    data-tooltip-truncated="true"
+                    data-placement="top"
+                  >{{ subNode.group.name }}</span>
+
+                  <input
+                    v-else
+                    v-model="renameGroupValue"
+                    class="group-rename-input"
+                    ref="renameGroupInputRef"
+                    @blur="confirmRenameGroup"
+                    @keyup.enter="confirmRenameGroup"
+                    @keyup.escape="renamingGroupId = null"
+                    @click.stop
+                    @mousedown.stop
+                    @dblclick.stop
+                  />
+
+                  <div v-show="renamingGroupId !== subNode.group.id" class="folder-right">
+                    <span class="count">{{ totalDocsInGroupTree(subNode.group.id) }}</span>
+                    <div class="folder-actions" @click.stop>
+                      <button class="mini-btn" @click="handleCreateDoc(subNode.group.id)" title="新建文档" aria-label="新建文档">
+                        <Plus size="13.5" stroke-width="2" />
+                      </button>
+                      <button class="mini-btn" @click="handleCreateSubGroupClick(subNode.group.id)" title="新建子文件夹" aria-label="新建子文件夹">
+                        <FolderPlus size="13.5" stroke-width="2" />
+                      </button>
+                      <button class="mini-btn" @click="startRenameGroup(subNode.group)" title="重命名" aria-label="重命名">
+                        <Pencil size="13.5" stroke-width="2" />
+                      </button>
+                      <button class="mini-btn" @click="handleDeleteGroup(subNode.group)" title="删除" aria-label="删除">
+                        <Trash2 size="13.5" stroke-width="2" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div
+                  class="children is-subfolder-children"
+                  :class="{ 'is-expanded': isGroupExpanded(subNode.group.id) }"
+                  @dragover="onListDragOver($event, subNode.group.id)"
+                  @dragleave="onGroupDragLeave"
+                  @drop="onListDrop($event, subNode.group.id)"
+                >
+                  <div class="children-inner">
+                    <div v-if="isCreatingGroup && creatingParentGroupId === subNode.group.id" class="create-group-row is-subfolder-create">
+                      <Folder size="15" stroke-width="2" class="folder-lucide create-icon" />
+                      <input
+                        v-model="newGroupName"
+                        ref="newGroupInputRef"
+                        type="text"
+                        placeholder="输入子文件夹名称回车新建..."
+                        class="create-group-input"
+                        @blur="handleSaveNewGroup"
+                        @keyup.enter="handleSaveNewGroup"
+                        @keyup.escape="handleCancelNewGroup"
+                      />
+                      <div class="create-group-actions">
+                        <button class="action-btn confirm-btn" @mousedown.prevent="handleSaveNewGroup" aria-label="确认">
+                          <Check size="13" stroke-width="2" />
+                        </button>
+                        <button class="action-btn cancel-btn" @mousedown.prevent="handleCancelNewGroup" aria-label="取消">
+                          <X size="13" stroke-width="2" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <TransitionGroup name="nx-search-filter" tag="div">
+                      <SidebarDocItem
+                        v-for="doc in docsInGroup(subNode.group.id)"
+                        :key="doc.id"
+                        :style="{ '--nx-i': staggerIndex(doc.id) }"
+                        class="nx-stagger-item"
+                        :doc="doc"
+                        :isActive="doc.id === activeDocId"
+                        :searchQuery="searchQuery"
+                        @select="id => $emit('select-doc', id)"
+                        @rename="payload => $emit('rename-doc', payload)"
+                        @delete="id => $emit('delete-doc', id)"
+                        @move-doc="handleDocMove"
+                        @history="doc => $emit('open-doc-history', doc)"
+                        @duplicate="doc => $emit('duplicate-doc', doc)"
+                        @toggle-pin="doc => $emit('toggle-pin', doc)"
+                        @drag-start="handleDocDragStart"
+                        @drag-end="handleDocDragEnd"
+                      />
+                    </TransitionGroup>
+                    <div
+                      v-if="docsInGroup(subNode.group.id).length === 0 && childGroupsOf(subNode.group.id).length === 0 && !(isCreatingGroup && creatingParentGroupId === subNode.group.id)"
+                      class="empty-group-drop-hint"
+                    >
+                      <span>{{ searchQuery ? '无匹配文档' : '暂无文档，可拖拽至此' }}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 当前顶层文件夹的直属文档 -->
+              <TransitionGroup name="nx-search-filter" tag="div">
+                <SidebarDocItem
+                  v-for="doc in docsInGroup(group.id)"
+                  :key="doc.id"
+                  :style="{ '--nx-i': staggerIndex(doc.id) }" class="nx-stagger-item"
+                  :doc="doc"
+                  :isActive="doc.id === activeDocId"
+                  :searchQuery="searchQuery"
+                  @select="id => $emit('select-doc', id)"
+                  @rename="payload => $emit('rename-doc', payload)"
+                  @delete="id => $emit('delete-doc', id)"
+                  @move-doc="handleDocMove"
+                  @history="doc => $emit('open-doc-history', doc)"
+                  @duplicate="doc => $emit('duplicate-doc', doc)"
+                  @toggle-pin="doc => $emit('toggle-pin', doc)"
+                  @drag-start="handleDocDragStart"
+                  @drag-end="handleDocDragEnd"
+                />
+              </TransitionGroup>
+              <div
+                v-if="docsInGroup(group.id).length === 0 && childGroupsOf(group.id).length === 0 && !(isCreatingGroup && creatingParentGroupId === group.id)"
+                class="empty-group-drop-hint"
+              >
+                <span>{{ searchQuery ? '无匹配文档' : '暂无文档，可拖拽至此' }}</span>
+              </div>
             </div>
           </div>
         </section>
@@ -990,7 +1258,7 @@ function resetSidebarWidth() {
             <div class="folder-right">
               <span class="count">{{ filteredUngroupedDocs.length }}</span>
               <div class="folder-actions" @click.stop>
-                <button class="mini-btn" @click="handleCreateRootDoc" title="在未分组新建文档">
+                <button class="mini-btn" @click="handleCreateDoc(null)" title="新建文档" aria-label="新建文档">
                   <Plus size="14" stroke-width="2" />
                 </button>
               </div>
@@ -1062,7 +1330,6 @@ function resetSidebarWidth() {
           type="button"
           class="trash-clear-btn"
           @click.stop="handleEmptyTrashClick"
-          title="永久删除回收站中的全部文档"
         >
           <!-- P1-2: 清空是永久删除，用 Trash（张开的垃圾桶）与
                “移至回收站”的 Trash2 区分开，且本身已是红色。 -->
@@ -1084,7 +1351,7 @@ function resetSidebarWidth() {
           @click="handleSelectTrashDoc(doc)"
         >
           <div class="file-copy">
-            <span class="file-name" :title="doc.title || '未命名文档'" data-tooltip-truncated="true">{{ doc.title || '未命名文档' }}</span>
+            <span class="file-name" :data-tooltip="doc.title || '未命名文档'" data-tooltip-truncated="true">{{ doc.title || '未命名文档' }}</span>
             <div class="meta">{{ formatTrashDocTime(doc) }} · {{ trashDocCharCount(doc) }}字</div>
           </div>
           <div class="trash-item-actions" @click.stop>
@@ -1996,10 +2263,10 @@ html.dark .folder-name {
   color: #f1f5f9;
 }
 
-/* 仅在 hover / 按钮聚焦时为右侧 3 个操作按钮留出空间，常态下名字可直达数字角标旁，不再提前截断 */
+/* 仅在 hover / 按钮聚焦时为右侧 4 个操作按钮留出空间，常态下名字可直达数字角标旁，不再提前截断 */
 .folder-row:hover:not(.is-renaming) .folder-name,
 .folder-row:focus-within:not(.is-renaming) .folder-name {
-  padding-right: 64px;
+  padding-right: 68px;
 }
 
 .ungrouped-folder .folder-row:hover .folder-name,
@@ -2080,7 +2347,7 @@ html.dark .count {
 .folder-actions {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 1px;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -2102,7 +2369,7 @@ html.dark .count {
 @media (hover: none) {
   /* 触屏没有 hover，操作按钮常显，并预留按钮宽度。 */
   .folder-right {
-    min-width: 82px;
+    min-width: 102px;
   }
   .ungrouped-folder .folder-right {
     min-width: 26px;
@@ -2127,10 +2394,11 @@ html.dark .count {
 .mini-btn {
   background: transparent;
   border: none;
+  box-shadow: none;
   color: #78879b;
-  width: 26px;
-  height: 26px;
-  border-radius: var(--sidebar-radius-sm, 8px);
+  width: 24px;
+  height: 24px;
+  border-radius: var(--sidebar-radius-sm, 7px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2165,10 +2433,15 @@ html.dark .mini-btn:hover {
   display: grid;
   grid-template-rows: 0fr;
   visibility: hidden;
-  margin-left: 16px;
-  padding-left: 9px;
+  margin-left: 14px;
+  padding-left: 8px;
+  border-left: 1px solid rgba(15, 23, 42, 0.06);
   min-height: 0;
   transition: grid-template-rows 0.36s var(--ease-glide), visibility 0s linear 0.36s;
+}
+
+html.dark .children {
+  border-left-color: rgba(255, 255, 255, 0.07);
 }
 
 .children.is-expanded {
@@ -2181,6 +2454,32 @@ html.dark .mini-btn:hover {
 .children-inner {
   overflow: hidden;
   min-height: 0;
+}
+
+/* 子文件夹层级样式 */
+.subfolder-block {
+  margin-top: 2px;
+}
+
+.folder-row.is-subfolder-row {
+  min-height: 33px;
+  padding: 0 6px;
+  gap: 6px;
+}
+
+.folder-row.is-subfolder-row .folder-name {
+  font-size: 13px;
+}
+
+.children.is-subfolder-children {
+  margin-left: 12px;
+  padding-left: 7px;
+}
+
+.create-group-row.is-subfolder-create {
+  height: 32px;
+  margin: 3px 0 5px;
+  padding: 0 7px;
 }
 
 .flat-doc-list {

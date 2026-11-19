@@ -1184,7 +1184,6 @@ function handlePopupClose() {
       <button
         type="button"
         class="mermaid-hover-btn"
-        title="全屏放大查看流程图"
         aria-label="放大查看流程图"
         @click="openMermaidLightboxFromEl(hoveredMermaidEl)"
       >
@@ -1194,7 +1193,6 @@ function handlePopupClose() {
       <button
         type="button"
         class="mermaid-hover-btn"
-        title="下载高清 PNG 图片"
         aria-label="下载 PNG"
         @click="handleHoverMermaidDownloadPng"
       >
@@ -1204,7 +1202,6 @@ function handlePopupClose() {
       <button
         type="button"
         class="mermaid-hover-btn"
-        title="下载矢量 SVG 文件"
         aria-label="下载 SVG"
         @click="handleHoverMermaidDownloadSvg"
       >
@@ -1320,7 +1317,6 @@ function handlePopupClose() {
             type="button"
             class="preview-width-preset-btn"
             :class="{ 'is-active': previewOnlyWidth === preset.value }"
-            :title="preset.value === 'full' ? '铺满整个预览区域 (100%)' : `预览宽度 ${preset.value}px`"
             @click="savePreviewOnlyWidth(preset.value)"
           >
             {{ preset.label }}
@@ -1390,7 +1386,7 @@ function handlePopupClose() {
             <button
               type="button"
               class="editor-lightbox-btn is-icon"
-              title="缩小 (-)"
+              title="缩小"
               aria-label="缩小"
               @click="stepMermaidZoom(-0.25)"
             >
@@ -1399,7 +1395,7 @@ function handlePopupClose() {
             <button
               type="button"
               class="editor-lightbox-zoom-badge"
-              title="点击重置 100% (0)"
+              title="重置缩放"
               @click="resetMermaidView"
             >
               {{ Math.round(mermaidZoom * 100) }}%
@@ -1407,7 +1403,7 @@ function handlePopupClose() {
             <button
               type="button"
               class="editor-lightbox-btn is-icon"
-              title="放大 (+)"
+              title="放大"
               aria-label="放大"
               @click="stepMermaidZoom(0.25)"
             >
@@ -1416,7 +1412,7 @@ function handlePopupClose() {
             <button
               type="button"
               class="editor-lightbox-btn is-icon"
-              title="重置适应窗口 (0)"
+              title="适应窗口"
               aria-label="重置适应窗口"
               @click="resetMermaidView"
             >
@@ -1426,7 +1422,6 @@ function handlePopupClose() {
             <button
               type="button"
               class="editor-lightbox-btn"
-              title="导出 3x 高清白底 PNG"
               @click="downloadMermaidPng()"
             >
               <Download size="15" />
@@ -1435,7 +1430,6 @@ function handlePopupClose() {
             <button
               type="button"
               class="editor-lightbox-btn"
-              title="导出矢量 SVG 源文件"
               @click="downloadMermaidSvg()"
             >
               <FileCode size="15" />
@@ -1479,7 +1473,7 @@ function handlePopupClose() {
           v-if="canSwitchMermaid"
           type="button"
           class="editor-lightbox-nav-btn editor-lightbox-nav-prev"
-          title="上一张流程图"
+          title="上一张"
           aria-label="上一张流程图"
           @click.stop="showPrevMermaid"
         >
@@ -1489,7 +1483,7 @@ function handlePopupClose() {
           v-if="canSwitchMermaid"
           type="button"
           class="editor-lightbox-nav-btn editor-lightbox-nav-next"
-          title="下一张流程图"
+          title="下一张"
           aria-label="下一张流程图"
           @click.stop="showNextMermaid"
         >

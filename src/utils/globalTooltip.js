@@ -31,9 +31,18 @@ function ensureTooltipElements() {
 
 function isElementTruncated(el) {
   if (!el) return false;
-  if (el.scrollWidth > el.clientWidth + 1) return true;
+  const checkNode = (node) => {
+    if (!node || node.clientWidth <= 0) return false;
+    if (node.scrollWidth <= node.clientWidth + 1) return false;
+    const style = window.getComputedStyle(node);
+    const padLeft = parseFloat(style.paddingLeft) || 0;
+    const padRight = parseFloat(style.paddingRight) || 0;
+    const contentWidth = node.scrollWidth - padLeft - padRight;
+    return contentWidth > node.clientWidth + 1;
+  };
+  if (checkNode(el)) return true;
   for (const child of el.children) {
-    if (child.scrollWidth > child.clientWidth + 1) return true;
+    if (checkNode(child)) return true;
   }
   return false;
 }
@@ -49,8 +58,18 @@ function getTooltipTarget(node) {
     if (el.hasAttribute('data-no-tooltip') || el.closest('[data-no-tooltip]')) {
       return null;
     }
-    // Check title or data-nice-title or data-tooltip
-    if (el.hasAttribute('title') || el.hasAttribute('data-nice-title') || el.hasAttribute('data-tooltip')) {
+    // Always intercept native title immediately so browser tooltip never fires on non-truncated items
+    if (el.hasAttribute('title')) {
+      const text = el.getAttribute('title');
+      el.removeAttribute('title');
+      if (text) {
+        el.setAttribute('data-nice-title', text);
+      } else {
+        el.removeAttribute('data-nice-title');
+      }
+    }
+    // Check data-nice-title or data-tooltip
+    if (el.hasAttribute('data-nice-title') || el.hasAttribute('data-tooltip')) {
       if (el.hasAttribute('data-tooltip-truncated') && !isElementTruncated(el)) {
         el = el.parentElement;
         continue;

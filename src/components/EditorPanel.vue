@@ -2273,7 +2273,6 @@ defineExpose({ handleUndo, handleRedo, openFindReplace, closeFindReplace, handle
           <div class="url-card-actions is-link-actions">
             <button
               class="url-action-btn is-primary"
-              title="在新标签页打开 URL"
               @click="openHoveredUrl(hoveredUrlInfo.url)"
             >
               <ExternalLink size="13" />
@@ -2281,7 +2280,6 @@ defineExpose({ handleUndo, handleRedo, openFindReplace, closeFindReplace, handle
             </button>
             <button
               class="url-action-btn"
-              title="下载该资源"
               @click="handleDownloadHoveredUrl(hoveredUrlInfo.url, hoveredUrlInfo.filename)"
             >
               <Download size="13" />
@@ -2289,7 +2287,7 @@ defineExpose({ handleUndo, handleRedo, openFindReplace, closeFindReplace, handle
             </button>
             <button
               class="url-action-btn is-icon-only"
-              title="复制 URL"
+              title="复制链接"
               @click="handleCopyHoveredUrl(hoveredUrlInfo.url)"
             >
               <Copy size="13" />
@@ -2309,7 +2307,7 @@ defineExpose({ handleUndo, handleRedo, openFindReplace, closeFindReplace, handle
             <div class="editor-lightbox-btns">
               <button
                 class="editor-lightbox-btn is-icon"
-                title="缩小 (-)"
+                title="缩小"
                 data-action="zoom-out"
                 @click="stepLightboxZoom(-0.25)"
               >
@@ -2317,14 +2315,14 @@ defineExpose({ handleUndo, handleRedo, openFindReplace, closeFindReplace, handle
               </button>
               <button
                 class="editor-lightbox-zoom-badge"
-                title="点击重置 100% (0)"
+                title="重置缩放"
                 @click="resetLightboxView"
               >
                 {{ Math.round(lightboxZoom * 100) }}%
               </button>
               <button
                 class="editor-lightbox-btn is-icon"
-                title="放大 (+)"
+                title="放大"
                 data-action="zoom-in"
                 @click="stepLightboxZoom(0.25)"
               >
@@ -2332,7 +2330,7 @@ defineExpose({ handleUndo, handleRedo, openFindReplace, closeFindReplace, handle
               </button>
               <button
                 class="editor-lightbox-btn is-icon"
-                title="重置适应窗口 (0)"
+                title="适应窗口"
                 @click="resetLightboxView"
               >
                 <RotateCcw size="14" />
@@ -2341,7 +2339,7 @@ defineExpose({ handleUndo, handleRedo, openFindReplace, closeFindReplace, handle
                 v-if="lightboxHasTransform"
                 class="editor-lightbox-btn"
                 :class="{ 'is-active': lightboxUseRaw }"
-                :title="lightboxUseRaw ? '当前显示原始高清图，点击切回加速版' : '当前显示加速图，点击加载原始高清图'"
+                :title="lightboxUseRaw ? '切回加速图' : '查看原图'"
                 @click="toggleLightboxOriginal"
               >
                 <span>原图</span>
@@ -2578,20 +2576,20 @@ defineExpose({ handleUndo, handleRedo, openFindReplace, closeFindReplace, handle
             />
           </div>
           <button @click="doReplace" class="find-action-btn">替换</button>
-          <button @click="doReplaceAll" class="find-action-btn" title="全部替换">全部</button>
+          <button @click="doReplaceAll" class="find-action-btn">全部</button>
         </div>
       </div>
     </div>
 
         <div class="editor-footer">
-          <span title="中英文分词词数">{{ displayStats.words }} 词</span>
-          <span title="正文可见字数（不含 Markdown 符号与链接地址）">{{ displayStats.zi }} 字</span>
-          <span title="文档总行数">{{ displayStats.lines }} 行</span>
+          <span>{{ displayStats.words }} 词</span>
+          <span>{{ displayStats.zi }} 字</span>
+          <span>{{ displayStats.lines }} 行</span>
           <button
             v-if="displayStats.images > 0"
             type="button"
             class="editor-footer-img-btn"
-            title="点击从第 1 张开始预览文中图片"
+            title="预览文中图片"
             aria-label="预览文中图片"
             @click="openFirstDocImageLightbox"
           >

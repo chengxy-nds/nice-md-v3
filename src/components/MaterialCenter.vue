@@ -297,7 +297,7 @@ function handleApplyBackground(mat) {
           <!-- One quiet metadata line replaces the stack of badges. -->
           <div class="mc-card-footer">
             <div class="mc-card-meta">
-              <h4 class="mc-card-title" :title="mat.title" data-tooltip-truncated="true">{{ mat.title }}</h4>
+              <h4 class="mc-card-title" :data-tooltip="mat.title" data-tooltip-truncated="true">{{ mat.title }}</h4>
               <p class="mc-card-kind">
                 <span>{{ categoryNameMap[mat.category] || mat.category }}</span>
                 <span v-if="styleCategoryMap[mat.styleCategory]">· {{ styleCategoryMap[mat.styleCategory].name }}</span>
@@ -307,7 +307,7 @@ function handleApplyBackground(mat) {
               <button
                 class="mc-card-action"
                 :aria-label="mat.category === 'backgrounds' ? '应用背景素材' : '插入到编辑器'"
-                :title="mat.category === 'backgrounds' ? '应用为文章背景' : '插入到编辑器'"
+                :title="mat.category === 'backgrounds' ? '应用背景' : '插入'"
                 @click="mat.category === 'backgrounds' ? handleApplyBackground(mat) : handleInsert(mat)"
               >
                 <Palette v-if="mat.category === 'backgrounds'" size="14" />
@@ -316,7 +316,7 @@ function handleApplyBackground(mat) {
               <button
                 class="mc-card-action"
                 :aria-label="copiedId === mat.id ? '已复制素材' : '复制素材 HTML'"
-                :title="copiedId === mat.id ? '已复制' : '复制素材 HTML'"
+                :title="copiedId === mat.id ? '已复制' : '复制 HTML'"
                 @click="handleCopy(mat)"
               >
                 <Check v-if="copiedId === mat.id" size="14" class="nx-check-pop" />
@@ -371,7 +371,7 @@ function handleApplyBackground(mat) {
                 <span v-if="styleCategoryMap[selectedPreview.styleCategory]">· {{ styleCategoryMap[selectedPreview.styleCategory].name }}</span>
               </p>
             </div>
-            <button class="mc-preview-modal-close" aria-label="关闭预览" title="关闭预览" @click="closePreview">
+            <button class="mc-preview-modal-close" aria-label="关闭预览" @click="closePreview">
               <X size="17" />
             </button>
           </header>
