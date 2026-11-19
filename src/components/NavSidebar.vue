@@ -7,7 +7,7 @@
 <template>
   <div
     class="nav-sidebar"
-    :class="{ 'has-right-shadow': !(currentView === 'editor' && docsOpen) }"
+    :class="currentView === 'editor' && docsOpen ? 'is-unified-with-docs' : 'has-right-shadow'"
     ref="railRef"
     @mouseleave="handleRailMouseLeave"
   >
@@ -177,25 +177,30 @@ onUnmounted(() => {
   min-width: 54px;
   height: 100%;
   padding: 12px 0 14px;
-  background: var(--bg-rail, #FAFAFC);
-  border-right: 1px solid var(--border-subtle, #ECEEF3);
+  background: var(--bg-rail, #FFFFFF);
+  border-right: none;
   box-shadow: none;
   flex-shrink: 0;
   z-index: 70;
-  transition: box-shadow 260ms var(--ease-out), border-color 260ms var(--ease-out);
+  transition: background-color 260ms var(--ease-out), box-shadow 260ms var(--ease-out);
 }
 .nav-sidebar.has-right-shadow {
-  border-right-color: transparent;
   box-shadow: 4px 0 14px -4px rgba(15, 23, 42, 0.08), 1px 0 3px rgba(15, 23, 42, 0.04);
+}
+.nav-sidebar.is-unified-with-docs {
+  background: #F6F8FB;
+  box-shadow: none;
 }
 html.dark .nav-sidebar {
   background: var(--bg-rail, #18181B);
-  border-right-color: var(--border-subtle, #27272A);
   box-shadow: none;
 }
 html.dark .nav-sidebar.has-right-shadow {
-  border-right-color: transparent;
   box-shadow: 6px 0 18px -4px rgba(0, 0, 0, 0.45), 1px 0 4px rgba(0, 0, 0, 0.25);
+}
+html.dark .nav-sidebar.is-unified-with-docs {
+  background: #18191f;
+  box-shadow: none;
 }
 .nav-rail {
   display: flex;

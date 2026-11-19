@@ -500,14 +500,12 @@ html.dark .wandor-wordmark {
   }
 
   .sidebar-slot.is-motion-opening:not(.is-motion-active) {
-    transform: translate3d(-100%, 0, 0) scale(0.97);
-    opacity: 0.4;
+    transform: translate3d(-100%, 0, 0);
   }
 
   .sidebar-slot.is-motion-opening.is-motion-active {
-    transform: translate3d(0, 0, 0) scale(1);
-    opacity: 1;
-    transition: transform 280ms cubic-bezier(0.22, 1.12, 0.36, 1), opacity 200ms var(--ease-out);
+    transform: translate3d(0, 0, 0);
+    transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   /* 有趣的微错峰落位：展开时顶部按钮 -> 工具栏 -> 搜索框 -> 文档区 -> 回收站依次滑入 */
@@ -547,15 +545,13 @@ html.dark .wandor-wordmark {
   }
 
   .sidebar-slot.is-motion-closing:not(.is-motion-active) {
-    transform: translate3d(0, 0, 0) scale(1);
-    opacity: 1;
+    transform: translate3d(0, 0, 0);
   }
 
   .sidebar-slot.is-motion-closing.is-motion-active {
-    transform: translate3d(-100%, 0, 0) scale(0.975);
-    opacity: 0;
+    transform: translate3d(-100%, 0, 0);
     pointer-events: none;
-    transition: transform 210ms cubic-bezier(0.32, 0.72, 0, 1), opacity 170ms var(--ease-exit);
+    transition: transform 210ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .workspace-grid.is-sidebar-opening,
