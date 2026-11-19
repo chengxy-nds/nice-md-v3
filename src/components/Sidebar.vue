@@ -1310,12 +1310,13 @@ function resetSidebarWidth() {
   flex-direction: column;
   height: 100%;
   background: #F6F8FB;
-  border-right: 1px solid #EAECEF;
+  border-right: none;
+  box-shadow: 4px 0 14px -4px rgba(15, 23, 42, 0.08), 1px 0 3px rgba(15, 23, 42, 0.04);
   padding: 12px 12px 10px;
   overflow: hidden;
   z-index: 4;
   box-sizing: border-box;
-  transition: background 0.2s var(--ease-out), border-color 0.2s var(--ease-out);
+  transition: background 0.2s var(--ease-out), box-shadow 0.2s var(--ease-out);
 }
 
 .sidebar-container.is-resizing {
@@ -1367,7 +1368,7 @@ function resetSidebarWidth() {
 
 html.dark .sidebar-container {
   background: #18191f;
-  border-right-color: rgba(255, 255, 255, 0.08);
+  box-shadow: 6px 0 18px -4px rgba(0, 0, 0, 0.45), 1px 0 4px rgba(0, 0, 0, 0.25);
 }
 
 /* Compact document creation action in the toolbar */

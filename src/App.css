@@ -463,15 +463,26 @@ html.dark .wandor-wordmark {
    工作区同帧同步推动——彻底消除原来 translateX 滑出时的空白占位与收尾瞬间跳变。 */
 .sidebar-slot {
   --sidebar-width: clamp(14.25rem, 16.5vw, 18.5rem);
+  position: relative;
+  z-index: 12;
   width: var(--sidebar-width);
   flex: 0 0 auto;
   height: 100%;
-  overflow: hidden;
-  transition: width 300ms cubic-bezier(0.32, 0.72, 0, 1);
+  overflow: visible;
+  clip-path: inset(0 -24px 0 0);
+  transition: width 300ms cubic-bezier(0.32, 0.72, 0, 1), clip-path 300ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 .sidebar-slot.is-collapsed {
   width: 0;
+  clip-path: inset(0 0 0 0);
+}
+
+@media (min-width: 961px) {
+  .sidebar-slot.is-collapsed .sidebar-container,
+  html.dark .sidebar-slot.is-collapsed .sidebar-container {
+    box-shadow: none;
+  }
 }
 
 .sidebar-slot.is-resizing {
@@ -1734,6 +1745,7 @@ html.dark .workspace-column.editor-column {
     display: contents !important;
     width: auto !important;
     overflow: visible !important;
+    clip-path: none !important;
     transition: none !important;
   }
 

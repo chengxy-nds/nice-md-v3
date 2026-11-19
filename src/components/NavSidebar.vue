@@ -5,7 +5,12 @@
      本身还有自己的微动效（跟右侧栏的图标微动效一个做法），
      每个图标滑过还出文字提示。 -->
 <template>
-  <div class="nav-sidebar" ref="railRef" @mouseleave="handleRailMouseLeave">
+  <div
+    class="nav-sidebar"
+    :class="{ 'has-right-shadow': !(currentView === 'editor' && docsOpen) }"
+    ref="railRef"
+    @mouseleave="handleRailMouseLeave"
+  >
     <div ref="gliderRef" class="nav-glider"></div>
 
     <!-- Brand Logo：放大到 32px，点一下回首页 -->
@@ -174,12 +179,23 @@ onUnmounted(() => {
   padding: 12px 0 14px;
   background: var(--bg-rail, #FAFAFC);
   border-right: 1px solid var(--border-subtle, #ECEEF3);
+  box-shadow: none;
   flex-shrink: 0;
   z-index: 70;
+  transition: box-shadow 260ms var(--ease-out), border-color 260ms var(--ease-out);
+}
+.nav-sidebar.has-right-shadow {
+  border-right-color: transparent;
+  box-shadow: 4px 0 14px -4px rgba(15, 23, 42, 0.08), 1px 0 3px rgba(15, 23, 42, 0.04);
 }
 html.dark .nav-sidebar {
   background: var(--bg-rail, #18181B);
   border-right-color: var(--border-subtle, #27272A);
+  box-shadow: none;
+}
+html.dark .nav-sidebar.has-right-shadow {
+  border-right-color: transparent;
+  box-shadow: 6px 0 18px -4px rgba(0, 0, 0, 0.45), 1px 0 4px rgba(0, 0, 0, 0.25);
 }
 .nav-rail {
   display: flex;
