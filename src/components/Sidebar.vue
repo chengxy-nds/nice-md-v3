@@ -1312,7 +1312,7 @@ function resetSidebarWidth() {
   background: #F6F8FB;
   border-right: none;
   box-shadow: 4px 0 14px -4px rgba(15, 23, 42, 0.08), 1px 0 3px rgba(15, 23, 42, 0.04);
-  padding: 12px 12px 10px;
+  padding: 12px 12px 10px 8px;
   overflow: hidden;
   z-index: 4;
   box-sizing: border-box;

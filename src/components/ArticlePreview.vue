@@ -10,6 +10,8 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
+  ChevronDown,
   Maximize2,
   MoveHorizontal
 } from '@lucide/vue';
@@ -803,6 +805,26 @@ const getScrollableElement = () => {
   return previewContainerRef.value;
 };
 
+function scrollToTop() {
+  soundEngine.playClick();
+  const el = getScrollableElement();
+  if (el) {
+    el.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  emit('focusActive', 'preview');
+  emit('scroll', 0);
+}
+
+function scrollToBottom() {
+  soundEngine.playClick();
+  const el = getScrollableElement();
+  if (el) {
+    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+  }
+  emit('focusActive', 'preview');
+  emit('scroll', 1);
+}
+
 const handleScroll = () => {
   if (hoveredMermaidEl.value) {
     updateHoveredMermaidPosition(hoveredMermaidEl.value);
@@ -1274,6 +1296,28 @@ function handlePopupClose() {
         </div>
       </div>
     </Transition>
+
+    <!-- Scroll quick-jump buttons (in Preview-Only mode, matching EditorPanel) -->
+    <div v-if="!props.editorVisible" class="preview-scroll-quick-btns" @click.stop>
+      <button
+        type="button"
+        class="preview-scroll-quick-btn"
+        title="回到顶部"
+        aria-label="回到顶部"
+        @click="scrollToTop"
+      >
+        <ChevronUp size="16" />
+      </button>
+      <button
+        type="button"
+        class="preview-scroll-quick-btn"
+        title="去到底部"
+        aria-label="去到底部"
+        @click="scrollToBottom"
+      >
+        <ChevronDown size="16" />
+      </button>
+    </div>
 
     <!-- Click-to-Replace Material Popup -->
     <MaterialPopup
@@ -2505,5 +2549,64 @@ function handlePopupClose() {
 
 :global(html.dark) .preview-width-val {
   color: #e2e8f0;
+}
+
+/* Floating quick-scroll buttons in Preview-Only mode (matching EditorPanel) */
+.preview-scroll-quick-btns {
+  position: absolute;
+  bottom: 16px;
+  right: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 46;
+}
+
+.preview-scroll-quick-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid #EAECEF;
+  background: var(--bg-preview, #ffffff);
+  color: #94A3B8;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.55;
+  transition: all 0.15s ease;
+}
+
+.preview-scroll-quick-btn:hover {
+  opacity: 1;
+  color: var(--accent-color);
+  border-color: var(--accent-color);
+}
+
+:global(html.dark) .preview-scroll-quick-btn {
+  background: var(--bg-card, #242429);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #94A3B8;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+:global(html.dark) .preview-scroll-quick-btn:hover {
+  color: var(--accent-color);
+  border-color: var(--accent-color);
+}
+
+@media (max-width: 640px) {
+  .preview-scroll-quick-btn {
+    position: relative;
+  }
+  .preview-scroll-quick-btn::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+  }
+  .preview-scroll-quick-btn:active {
+    opacity: 1;
+  }
 }
 </style>

@@ -93,8 +93,8 @@ const shadowId = `easymd-paper-${uid}`;
   border-radius: 25%;
   box-shadow:
     0 2px 5px -1px rgba(15, 23, 42, 0.14),
-    0 6px 14px -3px rgba(0, 147, 163, 0.36),
-    0 0 18px 2px rgba(0, 200, 215, 0.22);
+    0 5px 12px -3px rgba(0, 147, 163, 0.34),
+    0 0 13px 1px rgba(0, 200, 215, 0.20);
   transition: transform 0.18s ease, box-shadow 0.22s ease;
 }
 
@@ -102,8 +102,8 @@ const shadowId = `easymd-paper-${uid}`;
   transform: scale(1.04);
   box-shadow:
     0 3px 7px -1px rgba(15, 23, 42, 0.18),
-    0 8px 18px -3px rgba(0, 147, 163, 0.44),
-    0 0 22px 4px rgba(0, 200, 215, 0.30);
+    0 7px 16px -3px rgba(0, 147, 163, 0.42),
+    0 0 18px 2px rgba(0, 200, 215, 0.28);
 }
 
 :global(html.dark) .logo-svg {

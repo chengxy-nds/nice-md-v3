@@ -1651,6 +1651,8 @@ const activeThemeObj = computed(() =>
 const activeCodeThemeObj = computed(() =>
   codeThemes.find(ct => ct.id === currentCodeTheme.value) || codeThemes[0]
 );
+const darkCodeThemes = codeThemes.filter(ct => ct.dark);
+const lightCodeThemes = codeThemes.filter(ct => !ct.dark);
 
 function toggleExportMenu() {
   showExportMenu.value = !showExportMenu.value;
@@ -3143,9 +3145,35 @@ watch(customStyles, () => {
           <!-- Top Toolbar: editor-header spanning 100% width across the top of both columns -->
           <div class="editor-header workspace-toolbar">
             <div class="header-actions">
-              <!-- Content Editing & Import Group -->
+              <!-- Document Starter & File I/O Group -->
               <div class="toolbar-btn-group">
-                <button @click="editorPanelRef?.openFindReplace()" class="btn-icon hide-on-narrow" title="查找与替换"><Search size="14.5" /></button>
+                <button @click="handleFillSample()" class="btn-icon btn-toolbar-sample hide-on-narrow" aria-label="填充 Markdown 示例内容"><BookOpen size="13.5" /><span>示例</span></button>
+                <div class="export-trigger-container hide-on-narrow" ref="importMenuRef">
+                  <button @click="toggleImportMenu" class="btn-icon" :class="{ 'is-active': showImportMenu }" title="导入本地文档"><Upload size="14.5" /></button>
+                  <div class="header-popout-panel align-left" v-if="showImportMenu" @mouseleave="showImportMenu = false" :class="{ 'is-floating': isNarrowToolbar }" :style="isNarrowToolbar ? toolbarPopoutStyle : null">
+                    <button class="popout-item" @click="editorPanelRef?.triggerFileInput('.md,.markdown'); showImportMenu = false"><FileCode size="14" /><span>Markdown (.md)</span></button>
+                    <button class="popout-item" @click="editorPanelRef?.triggerFileInput('.docx,.doc'); showImportMenu = false"><FileText size="14" /><span>Word (.docx)</span></button>
+                    <button class="popout-item" @click="editorPanelRef?.triggerFileInput('.html,.htm'); showImportMenu = false"><Globe size="14" /><span>HTML (.html)</span></button>
+                    <button class="popout-item" @click="editorPanelRef?.triggerFileInput('.txt'); showImportMenu = false"><FileCode size="14" /><span>纯文本 (.txt)</span></button>
+                  </div>
+                </div>
+                <div class="export-trigger-container hide-on-narrow" ref="exportMenuRef">
+                  <button class="btn-icon" @click="toggleExportMenu" :class="{ 'is-active': showExportMenu }" title="导出文件"><Download size="14.5" /></button>
+                  <div class="header-popout-panel align-left" v-if="showExportMenu" @mouseleave="showExportMenu = false" :class="{ 'is-floating': isNarrowToolbar }" :style="isNarrowToolbar ? toolbarPopoutStyle : null">
+                    <button class="popout-item" @click="exportMD(); showExportMenu = false"><FileCode size="14" /><span>Markdown</span></button>
+                    <button class="popout-item" @click="exportHTML(); showExportMenu = false"><Globe size="14" /><span>HTML</span></button>
+                    <button class="popout-item" @click="exportWord(); showExportMenu = false"><FileText size="14" /><span>Word (.docx)</span></button>
+                    <button class="popout-item" @click="exportPDF(); showExportMenu = false"><Download size="14" /><span>PDF</span></button>
+                    <button class="popout-item" @click="exportPDF({ raw: true }); showExportMenu = false"><Download size="14" /><span>PDF (无主题)</span></button>
+                    <button class="popout-item" @click="exportPNG(); showExportMenu = false"><Image size="14" /><span>PNG 长图</span></button>
+                  </div>
+                </div>
+              </div>
+
+              <span class="toolbar-sep hide-on-narrow"></span>
+
+              <!-- Content & Media Insertion Group -->
+              <div class="toolbar-btn-group">
                 <button @click="editorPanelRef?.toggleUrlImport()" class="btn-icon hide-on-narrow" title="URL 文章抓取导入"><Link size="14.5" /></button>
                 <div class="export-trigger-container" ref="imageMenuRef">
                   <button
@@ -3182,16 +3210,6 @@ watch(customStyles, () => {
                 >
                   <LayoutGrid size="14.5" />
                 </button>
-                <div class="export-trigger-container hide-on-narrow" ref="importMenuRef">
-                  <button @click="toggleImportMenu" class="btn-icon" :class="{ 'is-active': showImportMenu }" title="导入本地文档"><Upload size="14.5" /></button>
-                  <div class="header-popout-panel" v-if="showImportMenu" @mouseleave="showImportMenu = false" :class="{ 'is-floating': isNarrowToolbar }" :style="isNarrowToolbar ? toolbarPopoutStyle : null">
-                    <button class="popout-item" @click="editorPanelRef?.triggerFileInput('.md,.markdown'); showImportMenu = false"><FileCode size="14" /><span>Markdown (.md)</span></button>
-                    <button class="popout-item" @click="editorPanelRef?.triggerFileInput('.docx,.doc'); showImportMenu = false"><FileText size="14" /><span>Word (.docx)</span></button>
-                    <button class="popout-item" @click="editorPanelRef?.triggerFileInput('.html,.htm'); showImportMenu = false"><Globe size="14" /><span>HTML (.html)</span></button>
-                    <button class="popout-item" @click="editorPanelRef?.triggerFileInput('.txt'); showImportMenu = false"><FileCode size="14" /><span>纯文本 (.txt)</span></button>
-                  </div>
-                </div>
-                <button @click="handleFillSample()" class="btn-icon btn-toolbar-sample hide-on-narrow" aria-label="填充 Markdown 示例内容"><BookOpen size="13.5" /><span>示例</span></button>
               </div>
 
               <span class="toolbar-sep hide-on-narrow"></span>
@@ -3205,8 +3223,7 @@ watch(customStyles, () => {
 
               <span class="toolbar-sep hide-on-narrow"></span>
 
-              <!-- Export & Clean Group：复制和清空在窄屏下放回行内（见 .toolbar-clear-btn
-                   的 order），导出按钮本身仍只在“···”菜单里，容器单独藏起来。 -->
+              <!-- Copy, Clean & Search Group：复制和清空在窄屏下放回行内（见 .toolbar-clear-btn 的 order）。 -->
               <div class="toolbar-btn-group">
                 <button
                   @click="handleCopyDocContent()"
@@ -3217,18 +3234,8 @@ watch(customStyles, () => {
                   <Check v-if="toolbarDocCopied" size="14.5" />
                   <Copy v-else size="14.5" />
                 </button>
-                <div class="export-trigger-container hide-on-narrow" ref="exportMenuRef">
-                  <button class="btn-icon" @click="toggleExportMenu" title="导出文件"><Download size="14.5" /></button>
-                  <div class="header-popout-panel" v-if="showExportMenu" @mouseleave="showExportMenu = false" :class="{ 'is-floating': isNarrowToolbar }" :style="isNarrowToolbar ? toolbarPopoutStyle : null">
-                    <button class="popout-item" @click="exportMD(); showExportMenu = false"><FileCode size="14" /><span>Markdown</span></button>
-                    <button class="popout-item" @click="exportHTML(); showExportMenu = false"><Globe size="14" /><span>HTML</span></button>
-                    <button class="popout-item" @click="exportWord(); showExportMenu = false"><FileText size="14" /><span>Word (.docx)</span></button>
-                    <button class="popout-item" @click="exportPDF(); showExportMenu = false"><Download size="14" /><span>PDF</span></button>
-                    <button class="popout-item" @click="exportPDF({ raw: true }); showExportMenu = false"><Download size="14" /><span>PDF (无主题)</span></button>
-                    <button class="popout-item" @click="exportPNG(); showExportMenu = false"><Image size="14" /><span>PNG 长图</span></button>
-                  </div>
-                </div>
                 <button @click="editorPanelRef?.clearContent()" class="btn-icon btn-danger toolbar-clear-btn" title="清空内容"><Trash2 size="14.5" /></button>
+                <button @click="editorPanelRef?.openFindReplace()" class="btn-icon hide-on-narrow" title="查找与替换"><Search size="14.5" /></button>
               </div>
 
               <!-- Spacer pushing Theme & Code style dropdowns to the far right -->
@@ -3453,27 +3460,91 @@ watch(customStyles, () => {
               <!-- Code Theme Dropdown -->
               <div class="export-trigger-container hide-on-narrow" ref="codeThemeMenuRef">
                 <button
-                  class="btn-toolbar-dropdown"
+                  type="button"
+                  class="btn-toolbar-dropdown code-theme-dropdown-btn"
                   :class="{ 'is-active': showCodeThemeMenu }"
                   @click="toggleCodeThemeMenu"
                   aria-label="切换代码块高亮主题"
+                  :aria-expanded="showCodeThemeMenu"
+                  aria-haspopup="listbox"
                 >
-                  <Code2 size="13" class="dropdown-code-icon" />
-                  <span class="dropdown-label-prefix">代码</span>
-                  <span class="dropdown-label-val">{{ activeCodeThemeObj?.name || 'Atom One Dark' }}</span>
-                  <ChevronDown size="12" class="dropdown-chevron" />
-                </button>
-                <div class="header-popout-panel" v-if="showCodeThemeMenu" @mouseleave="showCodeThemeMenu = false" :class="{ 'is-floating': isNarrowToolbar }" :style="isNarrowToolbar ? toolbarPopoutStyle : null">
-                  <button
-                    v-for="ct in codeThemes"
-                    :key="ct.id"
-                    class="popout-item"
-                    :class="{ 'is-active': ct.id === currentCodeTheme }"
-                    @click="handleCodeThemeSelect(ct.id)"
+                  <span
+                    class="code-theme-mini-swatch"
+                    :class="{ 'is-light': !activeCodeThemeObj?.dark }"
+                    :style="{ backgroundColor: activeCodeThemeObj?.styles?.bg || '#282c34' }"
+                    aria-hidden="true"
                   >
-                    <span>{{ ct.name }}</span>
-                  </button>
-                </div>
+                    <span
+                      class="swatch-line is-short"
+                      :style="{ backgroundColor: activeCodeThemeObj?.styles?.keyword || '#c678dd' }"
+                    ></span>
+                    <span
+                      class="swatch-line is-long"
+                      :style="{ backgroundColor: activeCodeThemeObj?.styles?.string || activeCodeThemeObj?.styles?.title || '#98c379' }"
+                    ></span>
+                  </span>
+                  <span class="dropdown-label-prefix">代码</span>
+                  <span class="dropdown-label-sep" aria-hidden="true"></span>
+                  <span class="dropdown-label-val">{{ activeCodeThemeObj?.name || 'MDNice 经典' }}</span>
+                  <ChevronDown size="12" class="dropdown-chevron" :class="{ 'is-open': showCodeThemeMenu }" />
+                </button>
+                <Transition name="code-popout">
+                  <div
+                    class="header-popout-panel code-theme-popout"
+                    v-if="showCodeThemeMenu"
+                    role="listbox"
+                    aria-label="代码块高亮主题"
+                    @mouseleave="showCodeThemeMenu = false"
+                    :class="{ 'is-floating': isNarrowToolbar }"
+                    :style="isNarrowToolbar ? toolbarPopoutStyle : null"
+                  >
+                    <div class="popout-section-label">深色主题</div>
+                    <button
+                      v-for="ct in darkCodeThemes"
+                      :key="ct.id"
+                      type="button"
+                      role="option"
+                      :aria-selected="ct.id === currentCodeTheme"
+                      class="popout-item code-theme-option"
+                      :class="{ 'is-active': ct.id === currentCodeTheme }"
+                      @click="handleCodeThemeSelect(ct.id)"
+                    >
+                      <span
+                        class="code-theme-mini-swatch"
+                        :style="{ backgroundColor: ct.styles.bg }"
+                        aria-hidden="true"
+                      >
+                        <span class="swatch-line is-short" :style="{ backgroundColor: ct.styles.keyword }"></span>
+                        <span class="swatch-line is-long" :style="{ backgroundColor: ct.styles.string || ct.styles.title }"></span>
+                      </span>
+                      <span class="code-theme-option-name">{{ ct.name }}</span>
+                      <Check v-if="ct.id === currentCodeTheme" size="13.5" class="code-theme-check" />
+                    </button>
+                    <div class="popout-divider"></div>
+                    <div class="popout-section-label">浅色主题</div>
+                    <button
+                      v-for="ct in lightCodeThemes"
+                      :key="ct.id"
+                      type="button"
+                      role="option"
+                      :aria-selected="ct.id === currentCodeTheme"
+                      class="popout-item code-theme-option"
+                      :class="{ 'is-active': ct.id === currentCodeTheme }"
+                      @click="handleCodeThemeSelect(ct.id)"
+                    >
+                      <span
+                        class="code-theme-mini-swatch is-light"
+                        :style="{ backgroundColor: ct.styles.bg }"
+                        aria-hidden="true"
+                      >
+                        <span class="swatch-line is-short" :style="{ backgroundColor: ct.styles.keyword }"></span>
+                        <span class="swatch-line is-long" :style="{ backgroundColor: ct.styles.string || ct.styles.title }"></span>
+                      </span>
+                      <span class="code-theme-option-name">{{ ct.name }}</span>
+                      <Check v-if="ct.id === currentCodeTheme" size="13.5" class="code-theme-check" />
+                    </button>
+                  </div>
+                </Transition>
               </div>
             </div>
           </div>

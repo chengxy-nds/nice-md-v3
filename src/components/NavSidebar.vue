@@ -178,28 +178,33 @@ onUnmounted(() => {
   height: 100%;
   padding: 12px 0 14px;
   background: var(--bg-rail, #FFFFFF);
-  border-right: none;
+  border-right: 1px solid transparent;
   box-shadow: none;
   flex-shrink: 0;
   z-index: 70;
-  transition: background-color 260ms var(--ease-out), box-shadow 260ms var(--ease-out);
+  transition: background-color 260ms var(--ease-out), box-shadow 260ms var(--ease-out), border-color 260ms var(--ease-out);
 }
 .nav-sidebar.has-right-shadow {
+  border-right-color: transparent;
   box-shadow: 4px 0 14px -4px rgba(15, 23, 42, 0.08), 1px 0 3px rgba(15, 23, 42, 0.04);
 }
 .nav-sidebar.is-unified-with-docs {
   background: #F6F8FB;
+  border-right-color: rgba(15, 23, 42, 0.032);
   box-shadow: none;
 }
 html.dark .nav-sidebar {
   background: var(--bg-rail, #18181B);
+  border-right-color: transparent;
   box-shadow: none;
 }
 html.dark .nav-sidebar.has-right-shadow {
+  border-right-color: transparent;
   box-shadow: 6px 0 18px -4px rgba(0, 0, 0, 0.45), 1px 0 4px rgba(0, 0, 0, 0.25);
 }
 html.dark .nav-sidebar.is-unified-with-docs {
   background: #18191f;
+  border-right-color: rgba(255, 255, 255, 0.035);
   box-shadow: none;
 }
 .nav-rail {
@@ -220,9 +225,16 @@ html.dark .nav-sidebar.is-unified-with-docs {
   border-top: 1px solid var(--border-subtle, #EDEDF0);
   position: relative;
   z-index: 2;
+  transition: border-color 220ms var(--ease-out);
+}
+.nav-sidebar.is-unified-with-docs .nav-rail-bottom {
+  border-top-color: transparent;
 }
 html.dark .nav-rail-bottom {
   border-top-color: rgba(255, 255, 255, 0.1);
+}
+html.dark .nav-sidebar.is-unified-with-docs .nav-rail-bottom {
+  border-top-color: transparent;
 }
 
 /* ★ 左侧栏液体滑块 (与右侧栏 .right-glider 完全一致的实色圆片 + 弹性过渡) ★ */
@@ -422,7 +434,7 @@ html.dark .nav-rail-btn.is-active {
   white-space: nowrap;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.12s var(--ease-glide) 60ms, transform 0.3s var(--ease-spring) 60ms;
+  transition: opacity 0.1s var(--ease-glide) 0ms, transform 0.18s var(--ease-out) 0ms;
   z-index: 10;
   display: flex;
   flex-direction: column;
@@ -432,6 +444,7 @@ html.dark .nav-rail-btn.is-active {
 .nav-target:focus-visible .nav-tooltip {
   opacity: 1;
   transform: translateY(-50%) translateX(0) scale(1);
+  transition: opacity 0.14s var(--ease-glide) 280ms, transform 0.28s var(--ease-spring) 280ms;
 }
 .nav-tooltip-shortcut {
   font-size: 11.5px;

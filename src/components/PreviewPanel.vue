@@ -813,7 +813,6 @@ onUnmounted(() => {
             class="bar-action-btn copy-main-btn right-nav-target"
             :class="{ 'is-active': showCopyMenu }"
             data-no-tooltip="true"
-            title="复制排版内容"
             aria-label="复制排版内容"
             aria-haspopup="menu"
             :aria-expanded="showCopyMenu"
@@ -825,7 +824,7 @@ onUnmounted(() => {
               <Copy size="18" stroke-width="1.7" />
             </span>
             <span class="bar-btn-label">复制</span>
-            <div class="right-tooltip" role="tooltip">
+            <div v-show="!showCopyMenu" class="right-tooltip" role="tooltip">
               <span class="right-tooltip-label">复制排版内容</span>
               <span class="right-tooltip-shortcut">一键格式化</span>
             </div>
