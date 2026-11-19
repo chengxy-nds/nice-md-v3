@@ -44,8 +44,13 @@ export function normalizeDoc(doc) {
     doc.is_deleted === '1' ||
     doc.is_deleted === 'true'
   );
+  const rawThemeId = doc.themeId || doc.theme_id || '';
+  const normalizedThemeId = (rawThemeId && rawThemeId !== 'default') ? rawThemeId : 'raw-markdown';
+  const normalizedCodeThemeId = doc.codeThemeId || doc.code_theme_id || doc.customStyles?.code?.codeThemeId || 'mdnice-classic';
   return {
     ...doc,
+    themeId: normalizedThemeId,
+    codeThemeId: normalizedCodeThemeId,
     isDeleted: isDel,
     is_deleted: isDel ? 1 : 0
   };

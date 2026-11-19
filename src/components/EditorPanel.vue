@@ -1466,6 +1466,31 @@ async function handleEditorPaste(e) {
   if (imageFile) {
     e.preventDefault();
     await processImageInsertion(imageFile);
+    return;
+  }
+
+  const pastedText = clipboardData.getData('text/plain');
+  if (pastedText) {
+    e.preventDefault();
+    if (cmView) {
+      const range = cmView.state.selection.main;
+      const insertPos = range.from;
+      cmView.dispatch({
+        changes: { from: range.from, to: range.to, insert: pastedText },
+        selection: { anchor: insertPos, head: insertPos },
+        userEvent: 'input.paste',
+        effects: EditorView.scrollIntoView(insertPos, { y: 'start', yMargin: 24 })
+      });
+    } else if (textareaRef.value) {
+      const ta = textareaRef.value;
+      const start = ta.selectionStart ?? 0;
+      const end = ta.selectionEnd ?? start;
+      const prevScrollTop = ta.scrollTop;
+      ta.setRangeText(pastedText, start, end, 'start');
+      editorText.value = ta.value;
+      emit('update:modelValue', ta.value);
+      ta.scrollTop = prevScrollTop;
+    }
   }
 }
 
@@ -1832,6 +1857,22 @@ function buildCmExtensions() {
     }
   });
 
+  const pasteCursorFrontFilter = EditorState.transactionFilter.of((tr) => {
+    if (!tr.docChanged || !tr.isUserEvent('input.paste')) return tr;
+    let pasteStart = null;
+    tr.changes.iterChangedRanges((fromA) => {
+      if (pasteStart === null) pasteStart = fromA;
+    });
+    if (pasteStart === null || tr.newSelection.main.head === pasteStart) return tr;
+    return [
+      tr,
+      {
+        selection: { anchor: pasteStart, head: pasteStart },
+        effects: EditorView.scrollIntoView(pasteStart, { y: 'start', yMargin: 24 })
+      }
+    ];
+  });
+
   return [
     ...(showLineNumbers.value ? [cmLineNumbers(), highlightActiveLineGutter()] : []),
     highlightSpecialChars(),
@@ -1839,6 +1880,7 @@ function buildCmExtensions() {
     drawSelection(),
     dropCursor(),
     EditorState.allowMultipleSelections.of(true),
+    pasteCursorFrontFilter,
     indentOnInput(),
     syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
     syntaxHighlighting(markdownHighlightStyle),

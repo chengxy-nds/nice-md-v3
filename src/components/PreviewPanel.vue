@@ -25,6 +25,7 @@ import { soundEngine } from '../utils/synthAudio';
 import ThemeCustomizer from './ThemeCustomizer.vue';
 import ArticlePreview from './ArticlePreview.vue';
 import { fireConfetti } from '../utils/celebrate';
+import { themes } from '../utils/themePresets';
 import { logger } from '../utils/logger.js';
 
 const props = defineProps({
@@ -169,7 +170,9 @@ const customStyleVars = computed(() => {
 });
 
 const injectedCustomCss = computed(() => {
-  const css = activeCustomStyles.value?.customCss || '';
+  if (props.themeId === 'raw-markdown') return '';
+  const themeObj = themes.find(t => t.id === props.themeId);
+  const css = activeCustomStyles.value?.customCss || themeObj?.customCss || themeObj?.customStyles?.customCss || '';
   if (!css || typeof css !== 'string') return '';
 
   // 1. Strip all CSS comments first so comments never pollute or corrupt selectors
@@ -242,6 +245,7 @@ const injectedCustomCss = computed(() => {
 const themeCustomizerRef = ref(null);
 
 async function handleElementClick(sectionName) {
+  if (!String(props.markdown || '').trim()) return;
   const targetKey = (sectionName === 'pre' || sectionName === 'code') ? 'code' : ((sectionName === 'th' || sectionName === 'td' || sectionName === 'thead' || sectionName === 'tbody' || sectionName === 'tr' || sectionName === 'tables') ? 'table' : sectionName);
   if (!props.themePanelVisible) {
     emit('update:themePanelVisible', true);

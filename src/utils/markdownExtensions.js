@@ -103,9 +103,10 @@ export function ensureMarkdownExtensions() {
           code = arg1 || '';
           lang = arg2 || '';
         }
-        if (lang === 'mermaid') {
+        const normalizedLang = String(lang || '').trim().toLowerCase().split(/\s+/)[0];
+        if (normalizedLang === 'mermaid') {
           const escapedCode = encodeURIComponent(code);
-          return `<div class="mermaid" data-original-code="${escapedCode}">${code}</div>`;
+          return `<div class="mermaid" data-original-code="${escapedCode}">${escapeHtml(code)}</div>`;
         }
 
         let highlighted = '';

@@ -482,9 +482,24 @@ function handlePopupOpenCustomizer(key) {
   emit('open-customizer', key);
 }
 
-const activeCustomStyles = computed(() =>
-  props.themeId === 'raw-markdown' ? {} : (props.customStyles || {})
-);
+const activeCustomStyles = computed(() => {
+  if (props.themeId === 'raw-markdown') return {};
+  const docStyles = props.customStyles || {};
+  const themeObj = themes.find(t => t.id === props.themeId);
+  const themeBaseStyles = themeObj?.customStyles || {};
+  const merged = { ...themeBaseStyles };
+  for (const key of Object.keys(docStyles)) {
+    if (docStyles[key] && typeof docStyles[key] === 'object' && !Array.isArray(docStyles[key]) && themeBaseStyles[key] && typeof themeBaseStyles[key] === 'object') {
+      merged[key] = { ...themeBaseStyles[key], ...docStyles[key] };
+    } else {
+      merged[key] = docStyles[key];
+    }
+  }
+  if (!merged.customCss && (themeObj?.customCss || themeBaseStyles?.customCss)) {
+    merged.customCss = themeObj.customCss || themeBaseStyles.customCss;
+  }
+  return merged;
+});
 
 const customStyleVars = computed(() => {
   const s = activeCustomStyles.value || {};
@@ -794,6 +809,8 @@ const renderMathAndCharts = async () => {
           { left: '\\(', right: '\\)', display: false },
           { left: '\\[', right: '\\]', display: true }
         ],
+        ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code', 'option'],
+        ignoredClasses: ['mermaid'],
         throwOnError: false
       });
     }
@@ -986,8 +1003,10 @@ function scrollToPreviewHeading(targetId) {
 }
 
 function handlePreviewElementClick(e) {
+  if (!wechatStyledHtml.value || !String(props.markdown || '').trim()) return;
   const target = e.target;
   if (!target || !target.closest) return;
+  if (target.closest('.desktop-empty-sheet, .desktop-empty-placeholder, .phone-empty-placeholder')) return;
   if (target.closest('.mermaid-hover-toolbar') || target.closest('.preview-width-floating-bar')) return;
   // Only trigger for clicks inside rendered content
   if (!target.closest('.preview-body') && !target.closest('.wechat-phone-frame') && !target.closest('.tc-rendered-paper')) return;

@@ -1,7 +1,7 @@
 <script setup>
 import { ref, reactive, computed, defineAsyncComponent, onMounted, onUnmounted, watch, nextTick } from 'vue';
 import {
-  Menu, Sparkles, Search, Image, ImagePlus, BookOpen, Link, Upload, Trash2,
+  Menu, Search, Image, ImagePlus, BookOpen, Link, Upload, Trash2,
   Eye, EyeOff, Download, Undo2, Redo2, Code2, MoreHorizontal,
   ChevronDown, ChevronRight, FileCode, FileText, Globe, Settings, Check, X,
   History, Copy, Plus, Pencil, ArrowLeftToLine, ArrowRightToLine, CircleX, ListX, Send, Palette,
@@ -731,12 +731,20 @@ function handleCreateDoc(groupId = null) {
   const id = generateId();
   const now = Date.now();
   const newDoc = {
-    id, title: '未命名文档', content: '', groupId: normalizedGroupId, createdAt: now, updatedAt: now,
-    customStyles: {
-      body: { backgroundTexture: 'clean', materialTemplateId: 'none' }
-    }
+    id,
+    title: '未命名文档',
+    content: '',
+    groupId: normalizedGroupId,
+    themeId: 'raw-markdown',
+    codeThemeId: 'mdnice-classic',
+    createdAt: now,
+    updatedAt: now,
+    customStyles: {}
   };
   documents.value.unshift(newDoc);
+  currentTheme.value = 'raw-markdown';
+  currentCodeTheme.value = 'mdnice-classic';
+  applyTheme('raw-markdown');
   activeDocId.value = id;
   saveDocuments(documents.value);
   saveActiveDocId(id);
@@ -798,6 +806,8 @@ function handleDuplicateDoc(doc) {
     title: `${doc.title || '未命名文档'} (副本)`,
     content: doc.content || '',
     groupId: doc.groupId || null,
+    themeId: (doc.themeId && doc.themeId !== 'default') ? doc.themeId : 'raw-markdown',
+    codeThemeId: doc.codeThemeId || doc.customStyles?.code?.codeThemeId || 'mdnice-classic',
     isPinned: false,
     createdAt: now,
     updatedAt: now,
@@ -813,7 +823,7 @@ function handleDuplicateDoc(doc) {
   saveDocuments(documents.value);
   saveActiveDocId(id);
   realtimeSyncDoc(newDoc);
-  triggerAppToast('✨ 已创建文档副本');
+  triggerAppToast('已创建文档副本');
 }
 
 function handleTogglePinDoc(doc) {
@@ -846,7 +856,14 @@ function handleApplyTemplate(template) {
     const id = generateId();
     const now = Date.now();
     const newDoc = {
-      id, title, content, groupId: null, createdAt: now, updatedAt: now,
+      id,
+      title,
+      content,
+      groupId: null,
+      themeId: 'raw-markdown',
+      codeThemeId: 'mdnice-classic',
+      createdAt: now,
+      updatedAt: now,
       customStyles: JSON.parse(JSON.stringify(tmplCustomStyles))
     };
     documents.value.unshift(newDoc);
@@ -862,20 +879,24 @@ function handleApplyTemplate(template) {
 function handleApplyTheme(theme) {
   soundEngine.playChime();
   const themeId = typeof theme === 'string' ? theme : theme.id;
-  const customStylesObj = (typeof theme === 'object' && theme.customStyles)
+  const savedThemeStyles = getThemeSavedStyles(themeId) || {};
+  const customStylesObj = (typeof theme === 'object' && theme.customStyles && Object.keys(theme.customStyles).length > 0)
     ? JSON.parse(JSON.stringify(theme.customStyles))
-    : ((typeof theme === 'object' && theme.customCss) ? { customCss: theme.customCss } : {});
+    : ((typeof theme === 'object' && theme.customCss)
+        ? { ...savedThemeStyles, customCss: theme.customCss }
+        : savedThemeStyles);
 
-  // 1) Switch active theme
+  // 1) Switch active theme for current document
   currentTheme.value = themeId;
   applyTheme(themeId);
-  localStorage.setItem('nicemd_theme', themeId);
 
   // 2) Apply theme & customStyles onto current active document
   if (!activeDocument.value) {
     handleCreateDoc();
   }
   if (activeDocument.value) {
+    activeDocument.value.themeId = themeId;
+    activeDocument.value.codeThemeId = customStylesObj?.code?.codeThemeId || activeDocument.value.codeThemeId || currentCodeTheme.value || 'mdnice-classic';
     activeDocument.value.customStyles = customStylesObj;
     activeDocument.value.updatedAt = Date.now();
     realtimeSyncDoc(activeDocument.value);
@@ -1199,19 +1220,9 @@ window.addEventListener('nicemd-request-auto-sync', () => {
   triggerFullAutoSync();
 });
 
-const DEFAULT_RAW_THEME_MIGRATION_KEY = 'nicemd_default_theme_raw_v1';
-let initialSavedTheme = localStorage.getItem('nicemd_theme');
-if (!localStorage.getItem(DEFAULT_RAW_THEME_MIGRATION_KEY)) {
-  try {
-    localStorage.setItem(DEFAULT_RAW_THEME_MIGRATION_KEY, '1');
-    if (!initialSavedTheme || initialSavedTheme === 'classic-indigo') {
-      initialSavedTheme = 'raw-markdown';
-      localStorage.setItem('nicemd_theme', 'raw-markdown');
-    }
-  } catch {}
-}
-const currentTheme = ref(initialSavedTheme || 'raw-markdown');
-const currentCodeTheme = ref(localStorage.getItem('nicemd_code_theme') || 'mdnice-classic');
+// Document-level theme & codeTheme state (no global default override; new docs always default to raw-markdown)
+const currentTheme = ref('raw-markdown');
+const currentCodeTheme = ref('mdnice-classic');
 
 const themeCatalogVersion = ref(0);
 const allThemes = computed(() => {
@@ -1832,14 +1843,17 @@ function handleSaveTheme(styles) {
   realtimeSyncCustomTheme(newTheme);
   currentTheme.value = id;
   applyTheme(id);
-  localStorage.setItem('nicemd_theme', id);
   customStyles.value = cleanStyles;
   if (activeDocument.value) {
+    activeDocument.value.themeId = id;
+    activeDocument.value.codeThemeId = cleanStyles?.code?.codeThemeId || activeDocument.value.codeThemeId || currentCodeTheme.value || 'mdnice-classic';
     activeDocument.value.customStyles = cleanStyles;
     activeDocument.value.updatedAt = Date.now();
     saveDocuments(documents.value);
+    realtimeSyncDoc(activeDocument.value);
   }
   soundEngine.playChime();
+  triggerAppToast(`新主题「${name.trim()}」已保存`);
 }
 
 function handleSaveCustomTheme({ themeId, styles, css }) {
@@ -1865,13 +1879,19 @@ function handleSaveCustomTheme({ themeId, styles, css }) {
   saveCustomThemes(customOnly);
   themeCatalogVersion.value++;
   realtimeSyncCustomTheme(theme);
+  currentTheme.value = themeId;
+  applyTheme(themeId);
   customStyles.value = cleanStyles;
   if (activeDocument.value) {
+    activeDocument.value.themeId = themeId;
+    activeDocument.value.codeThemeId = cleanStyles?.code?.codeThemeId || activeDocument.value.codeThemeId || currentCodeTheme.value || 'mdnice-classic';
     activeDocument.value.customStyles = cleanStyles;
     activeDocument.value.updatedAt = Date.now();
     saveDocuments(documents.value);
+    realtimeSyncDoc(activeDocument.value);
   }
   soundEngine.playChime();
+  triggerAppToast(`主题「${theme.name}」已更新`);
 }
 
 const isExtensionConnected = ref(false);
@@ -1880,32 +1900,84 @@ function handleCodeThemeSelect(id) {
   soundEngine.playClick();
   currentCodeTheme.value = id;
   showCodeThemeMenu.value = false;
-  localStorage.setItem('nicemd_code_theme', id);
   const newStyles = JSON.parse(JSON.stringify(customStyles.value || {}));
   if (!newStyles.code) newStyles.code = {};
   newStyles.code.codeThemeId = id;
+  if (activeDocument.value) {
+    activeDocument.value.codeThemeId = id;
+    activeDocument.value.customStyles = newStyles;
+    activeDocument.value.updatedAt = Date.now();
+    saveDocuments(documents.value);
+    realtimeSyncDoc(activeDocument.value);
+  }
   customStyles.value = newStyles;
 }
 
 function handleCodeThemeChangeFromPreview(id) {
   currentCodeTheme.value = id;
-  localStorage.setItem('nicemd_code_theme', id);
   const newStyles = JSON.parse(JSON.stringify(customStyles.value || {}));
   if (!newStyles.code) newStyles.code = {};
   newStyles.code.codeThemeId = id;
+  if (activeDocument.value) {
+    activeDocument.value.codeThemeId = id;
+    activeDocument.value.customStyles = newStyles;
+    activeDocument.value.updatedAt = Date.now();
+    saveDocuments(documents.value);
+    realtimeSyncDoc(activeDocument.value);
+  }
   customStyles.value = newStyles;
 }
 
-// Watch activeDocument to sync codeThemeId if stored in document
-watch(activeDocument, (doc) => {
-  if (doc?.customStyles?.code?.codeThemeId) {
-    currentCodeTheme.value = doc.customStyles.code.codeThemeId;
+function hasMeaningfulCustomStyles(styles) {
+  if (!styles || typeof styles !== 'object') return false;
+  const keys = Object.keys(styles);
+  if (keys.length === 0) return false;
+  if (keys.length === 1 && keys[0] === 'body') {
+    const b = styles.body || {};
+    const bKeys = Object.keys(b);
+    if (bKeys.every(k => (k === 'backgroundTexture' && b[k] === 'clean') || (k === 'materialTemplateId' && b[k] === 'none'))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// Watch activeDocument & themeCatalogVersion to sync document-level themeId, codeThemeId, and hydrated customStyles
+watch([activeDocument, themeCatalogVersion], ([doc]) => {
+  if (!doc) {
+    currentTheme.value = 'raw-markdown';
+    currentCodeTheme.value = 'mdnice-classic';
+    applyTheme('raw-markdown');
+    return;
+  }
+  const docThemeId = (doc.themeId && doc.themeId !== 'default') ? doc.themeId : 'raw-markdown';
+  if (doc.themeId !== docThemeId) {
+    doc.themeId = docThemeId;
+  }
+  if (currentTheme.value !== docThemeId) {
+    currentTheme.value = docThemeId;
+  }
+  applyTheme(docThemeId);
+
+  const docCodeThemeId = doc.customStyles?.code?.codeThemeId || doc.codeThemeId || 'mdnice-classic';
+  if (doc.codeThemeId !== docCodeThemeId) {
+    doc.codeThemeId = docCodeThemeId;
+  }
+  if (currentCodeTheme.value !== docCodeThemeId) {
+    currentCodeTheme.value = docCodeThemeId;
+  }
+
+  // Hydrate theme styles if the document uses a non-raw theme and its customStyles has not been populated yet
+  if (docThemeId !== 'raw-markdown' && !hasMeaningfulCustomStyles(doc.customStyles)) {
+    const themeObj = themePresets.find(t => t.id === docThemeId);
+    if (themeObj) {
+      const hydrated = getThemeSavedStyles(docThemeId) || {};
+      if (Object.keys(hydrated).length > 0) {
+        doc.customStyles = hydrated;
+      }
+    }
   }
 }, { immediate: true });
-
-watch(currentCodeTheme, (newVal) => {
-  localStorage.setItem('nicemd_code_theme', newVal);
-});
 
 watch(
   [() => openTabIds.value.join(','), activeDocId, currentTheme, currentCodeTheme],
@@ -1916,15 +1988,18 @@ watch(
 
 const changeTheme = (themeId) => {
   soundEngine.playClick();
-  currentTheme.value = themeId;
-  applyTheme(themeId);
-  localStorage.setItem('nicemd_theme', themeId);
+  const normalizedThemeId = (themeId && themeId !== 'default') ? themeId : 'raw-markdown';
+  currentTheme.value = normalizedThemeId;
+  applyTheme(normalizedThemeId);
 
-  // Update active document's customStyles to match the new theme's default/saved styles so preview updates immediately with all material templates
-  const newStyles = getThemeSavedStyles(themeId) || {};
+  // Update active document's themeId & customStyles to match the selected theme
+  const newStyles = normalizedThemeId === 'raw-markdown' ? {} : (getThemeSavedStyles(normalizedThemeId) || {});
   if (activeDocument.value) {
+    activeDocument.value.themeId = normalizedThemeId;
+    activeDocument.value.codeThemeId = newStyles?.code?.codeThemeId || activeDocument.value.codeThemeId || currentCodeTheme.value || 'mdnice-classic';
     activeDocument.value.customStyles = newStyles;
     activeDocument.value.updatedAt = Date.now();
+    realtimeSyncDoc(activeDocument.value);
   }
   customStyles.value = newStyles;
   saveDocuments(documents.value);
@@ -2602,16 +2677,30 @@ async function handleSidebarCloudSync(action) {
   }
 }
 
-// ── Global App Toast ──
+// ── Global App Toast (Dynamic Glass HUD) ──
 const appToastText = ref('');
+const appToastType = ref('success');
+const appToastKey = ref(0);
 let appToastTimer = null;
 
-const triggerAppToast = (msg) => {
-  appToastText.value = msg;
+function inferToastType(text = '') {
+  const s = String(text);
+  if (/失败|错误|无效|异常|拒绝|无法|超时/.test(s)) return 'error';
+  if (/为空|请先|未配置|注意|警告|清理|删除|断开|关闭|已禁用/.test(s)) return 'warning';
+  if (/推送|拉取|同步|云端|备份|恢复|OSS|GitHub|TiDB|Neon/.test(s)) return 'sync';
+  return 'success';
+}
+
+const triggerAppToast = (msg, explicitType = '') => {
+  const cleanMsg = String(msg || '').replace(/^(?:✨|🎉|⚠️|❌|✅|💡|🔔)+\s*/u, '').trim();
+  if (!cleanMsg) return;
+  appToastText.value = cleanMsg;
+  appToastType.value = explicitType || inferToastType(cleanMsg);
+  appToastKey.value++;
   clearTimeout(appToastTimer);
   appToastTimer = setTimeout(() => {
     appToastText.value = '';
-  }, 2500);
+  }, 2600);
 };
 
 // Renders html content helper for Launchpad
@@ -2805,6 +2894,21 @@ onMounted(async () => {
   // plaintext configs are unaffected if unlock finds nothing to decrypt.
   try { await unlockSecureCredentials(); } catch { /* legacy path still works */ }
 
+  // 0. Load custom themes from localStorage BEFORE restoring active document
+  try {
+    const saved = JSON.parse(localStorage.getItem('nicemd_custom_themes'));
+    if (saved && Array.isArray(saved)) {
+      const knownIds = new Set(themePresets.map(t => t.id));
+      saved.forEach(t => {
+        if (t && t.id && !knownIds.has(t.id)) {
+          themePresets.push(t);
+          knownIds.add(t.id);
+        }
+      });
+      themeCatalogVersion.value++;
+    }
+  } catch {}
+
   // 1. Load persisted state
   documents.value = loadDocuments();
   groups.value = loadGroups();
@@ -2840,10 +2944,16 @@ onMounted(async () => {
     const id = generateId();
     const now = Date.now();
     documents.value = [{
-      id, title: '欢迎文档', content: defaultMarkdown,
-	      groupId: null, createdAt: now, updatedAt: now,
-	      customStyles: {}
-	    }];
+      id,
+      title: '欢迎文档',
+      content: defaultMarkdown,
+      groupId: null,
+      themeId: 'raw-markdown',
+      codeThemeId: 'mdnice-classic',
+      createdAt: now,
+      updatedAt: now,
+      customStyles: {}
+    }];
     saveDocuments(documents.value);
   }
 
@@ -2905,21 +3015,6 @@ onMounted(async () => {
       }
     );
   }
-
-  // 6. Load custom themes from localStorage (append, never replace built-ins)
-  try {
-    const saved = JSON.parse(localStorage.getItem('nicemd_custom_themes'));
-    if (saved && Array.isArray(saved)) {
-      const knownIds = new Set(themePresets.map(t => t.id));
-      saved.forEach(t => {
-        if (t && t.id && !knownIds.has(t.id)) {
-          themePresets.push(t);
-          knownIds.add(t.id);
-        }
-      });
-      themeCatalogVersion.value++;
-    }
-  } catch {}
 
   // 6. Listen to messages from Chrome Assistant Extension
   window.addEventListener('message', (event) => {
@@ -3840,6 +3935,7 @@ watch(customStyles, () => {
       :initialTab="settingsInitialTab"
       @close="isSettingsOpen = false; settingsInitialTab = ''; refreshImageStorageSummary()"
       @sync-complete="handleSyncComplete"
+      @toast="triggerAppToast"
     />
 
     <!-- Document Version History & Diff Modal -->
@@ -3892,11 +3988,39 @@ watch(customStyles, () => {
     <!-- Global Confirm Dialog -->
     <ConfirmDialog />
 
-    <!-- Global App Floating Toast -->
-    <Transition name="toast-fade">
-      <div v-if="appToastText" class="app-floating-toast">
-        <Sparkles size="14" class="toast-sparkle" />
-        <span>{{ appToastText }}</span>
+    <!-- Global App Floating Toast (Dynamic Glass HUD) -->
+    <Transition name="toast-hud">
+      <div
+        v-if="appToastText"
+        :key="appToastKey"
+        class="app-floating-toast"
+        :class="`is-${appToastType}`"
+        role="status"
+        aria-live="polite"
+      >
+        <span class="toast-hud-sheen" aria-hidden="true"></span>
+        <span class="toast-hud-badge" aria-hidden="true">
+          <span class="toast-hud-pulse"></span>
+          <!-- Success Checkmark -->
+          <svg v-if="appToastType === 'success'" class="toast-hud-svg" viewBox="0 0 20 20" fill="none">
+            <path class="toast-svg-path" d="M5 10.5L8.5 14L15.2 6.8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <!-- Cloud / Sync Orbit -->
+          <svg v-else-if="appToastType === 'sync'" class="toast-hud-svg" viewBox="0 0 20 20" fill="none">
+            <path class="toast-svg-path" d="M4.5 12.8A4.2 4.2 0 0 1 8.5 5.5a4.8 4.8 0 0 1 9 2.2 3.3 3.3 0 0 1-.8 6.5H6a3.2 3.2 0 0 1-1.5-1.4Z" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+            <path class="toast-svg-path-sub" d="M10 9v4.5M8.2 10.8L10 9l1.8 1.8" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <!-- Warning -->
+          <svg v-else-if="appToastType === 'warning'" class="toast-hud-svg" viewBox="0 0 20 20" fill="none">
+            <path class="toast-svg-path" d="M10 6.2v4.6M10 13.8h.01" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+          </svg>
+          <!-- Error -->
+          <svg v-else class="toast-hud-svg" viewBox="0 0 20 20" fill="none">
+            <path class="toast-svg-path" d="M6.8 6.8l6.4 6.4M13.2 6.8l-6.4 6.4" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" />
+          </svg>
+        </span>
+        <span class="toast-hud-text">{{ appToastText }}</span>
+        <span class="toast-hud-progress" aria-hidden="true"></span>
       </div>
     </Transition>
   </div>

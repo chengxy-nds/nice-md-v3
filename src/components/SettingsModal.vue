@@ -124,7 +124,12 @@ const props = defineProps({
   }
 });
 
-const emit = defineEmits(['close', 'sync-complete']);
+const emit = defineEmits(['close', 'sync-complete', 'toast']);
+
+function notifyToast(msg, type = '') {
+  if (!msg) return;
+  emit('toast', msg, type);
+}
 
 // Default fallback config in case extension is disconnected
 const defaultFallbackConfig = [
@@ -503,17 +508,21 @@ async function handleTestConnection() {
       ? '仓库可访问；实际上传还需要 Contents 写入权限。'
       : `${activeProviderMeta.value.name}连接成功。`;
     soundEngine.playChime();
+    notifyToast(`${activeProviderMeta.value.name} 连接正常`, 'success');
   } catch (err) {
     storageTestResult.value = 'error';
     storageTestMsg.value = '连接失败: ' + err.message;
+    notifyToast(`${activeProviderMeta.value.name} 连接失败`, 'error');
   }
 }
 
 function handleToggleAutoUpload(event) {
   if (!canAutoUpload.value) return;
   soundEngine.playClick();
-  storageConfig.value.enableStorage = event.target.checked;
+  const checked = event.target.checked;
+  storageConfig.value.enableStorage = checked;
   saveStorageConfig({ ...storageConfig.value });
+  notifyToast(checked ? '已开启图片自动上传' : '已关闭图片自动上传', checked ? 'success' : 'warning');
 }
 
 // ── Unified Cloud Sync Provider ('tidb' | 'neon' | 'github') ──
@@ -671,7 +680,12 @@ async function handleMigrateCredentials() {
       : migrated.length > 0
         ? `已加密迁移：${migrated.map(m => m.label).join('、')}。旧明文已清除，同步不受影响。`
         : '没有需要迁移的明文密钥。';
-    if (migrated.length > 0) soundEngine.playChime();
+    if (migrated.length > 0) {
+      soundEngine.playChime();
+      notifyToast(`已加密迁移 ${migrated.length} 项密钥`, 'success');
+    } else if (failed.length > 0) {
+      notifyToast('密钥加密迁移失败', 'error');
+    }
   } finally {
     isMigratingCredentials.value = false;
   }
@@ -794,6 +808,7 @@ function handleReuseImageGithubConfig() {
   githubTestResult.value = '';
   githubTestMsg.value = '';
   githubRepoInfo.value = null;
+  notifyToast('已复用图床 GitHub 配置', 'sync');
 }
 
 function handleReuseImageOssConfig() {
@@ -823,6 +838,7 @@ function handleReuseImageOssConfig() {
     ossSyncTestResult.value = 'info';
     ossSyncTestMsg.value = '已自动填入图床中的阿里云 OSS 配置，请点击「测试连接」验证。';
     soundEngine.playChime();
+    notifyToast('已复用图床阿里云 OSS 配置', 'sync');
   } else {
     ossSyncTestResult.value = 'error';
     ossSyncTestMsg.value = '已填入图床中的部分阿里云 OSS 字段，请补全其余必填项。';
@@ -844,6 +860,7 @@ function handleActivateProvider(p) {
     activeCloudProvider.value = p;
     isCloudSyncActive.value = isCloudSyncEnabled();
     soundEngine.playChime();
+    notifyToast(`已启用 ${meta.label} 自动同步`, 'sync');
   } finally {
     isLoadingCloudConfigs = false;
   }
@@ -859,6 +876,7 @@ function handleDeactivateProvider(p) {
     meta.saveConfig({ ...meta.configRef.value, enabled: false });
     disableAllCloudSync();
     isCloudSyncActive.value = false;
+    notifyToast(`已关闭 ${meta.label} 自动同步`, 'warning');
   } finally {
     isLoadingCloudConfigs = false;
   }
@@ -939,9 +957,11 @@ async function handleTestCloudProvider(p) {
       meta.testMsg.value = meta.testSuccessMsg;
     }
     soundEngine.playChime();
+    notifyToast(`${meta.label} 连接正常`, 'sync');
   } catch (err) {
     meta.testResult.value = 'error';
     meta.testMsg.value = '连接失败: ' + (err.message || '请检查配置与网络');
+    notifyToast(`${meta.label} 连接失败`, 'error');
   }
 }
 
@@ -986,6 +1006,7 @@ function handleClearCloudProvider(p) {
   meta.testMsg.value = '';
   meta.infoRef.value = null;
   isCloudSyncActive.value = isCloudSyncEnabled();
+  notifyToast(`已清空 ${meta.label} 配置`, 'warning');
 }
 
 function applySyncedPayload(res) {
@@ -1039,6 +1060,7 @@ async function handlePushCloudProvider(p) {
     meta.syncResult.value = 'success';
     meta.syncMsg.value = `备份完成！成功上传 ${res.pushedDocs} 篇文档，${res.pushedGroups} 个分组，${res.pushedHistories} 个历史版本，${res.pushedThemes} 个自定义主题。`;
     soundEngine.playChime();
+    notifyToast(`已备份 ${res.pushedDocs} 篇文档至 ${meta.label}`, 'sync');
     emit('sync-complete', {
       docs: localDocs,
       groups: localGroups,
@@ -1048,6 +1070,7 @@ async function handlePushCloudProvider(p) {
   } catch (err) {
     meta.syncResult.value = 'error';
     meta.syncMsg.value = '备份失败: ' + (err.message || '网络连接超时');
+    notifyToast(`${meta.label} 备份失败`, 'error');
   }
 }
 
@@ -1077,9 +1100,11 @@ async function handlePullCloudProvider(p) {
     meta.syncResult.value = 'success';
     meta.syncMsg.value = `还原成功！共恢复 ${res.docs.length} 篇文档，${res.groups.length} 个分组，${res.histories.length} 个历史版本，${res.customThemes.length} 个自定义主题。`;
     soundEngine.playChime();
+    notifyToast(`已从 ${meta.label} 还原 ${res.docs.length} 篇文档`, 'sync');
   } catch (err) {
     meta.syncResult.value = 'error';
     meta.syncMsg.value = '拉取失败: ' + (err.message || '网络连接超时');
+    notifyToast(`${meta.label} 拉取失败`, 'error');
   }
 }
 
@@ -1111,9 +1136,11 @@ async function handleTwoWaySyncProvider(p) {
     meta.syncResult.value = 'success';
     meta.syncMsg.value = `同步成功！合并后文档: ${res.docs.length} 篇，分组: ${res.groups.length} 个，历史版本: ${res.histories.length} 个，自定义主题: ${res.customThemes.length} 个。`;
     soundEngine.playChime();
+    notifyToast(`${meta.label} 同步完成 · 共 ${res.docs.length} 篇文档`, 'sync');
   } catch (err) {
     meta.syncResult.value = 'error';
     meta.syncMsg.value = '同步失败: ' + (err.message || '网络错误');
+    notifyToast(`${meta.label} 同步失败`, 'error');
   }
 }
 
@@ -1155,11 +1182,13 @@ onMounted(() => {
       if (event.data.success) {
         saveStatus.value = 'success';
         soundEngine.playChime();
+        notifyToast(getCurrentSaveToastLabel(), 'success');
         setTimeout(() => {
           saveStatus.value = '';
         }, 2000);
       } else {
         saveStatus.value = 'error';
+        notifyToast('配置保存失败', 'error');
       }
     }
     
@@ -1210,23 +1239,35 @@ const commitFontSizeInput = (event) => {
   }
 };
 
+let isHydratingGeneralSettings = false;
+
 watch(soundMuted, (val) => {
   if (val !== soundEngine.getMuteState()) {
     soundEngine.toggleMute();
   }
   localStorage.setItem('nicemd_sound_muted', val.toString());
   emitSettingsUpdated();
+  if (!isHydratingGeneralSettings && props.isOpen) {
+    notifyToast(val ? '已关闭打字音效' : '已开启打字音效', val ? 'warning' : 'success');
+  }
 });
 
 watch(syncScroll, (val) => {
   localStorage.setItem(EDITOR_SYNC_SCROLL_STORAGE_KEY, val.toString());
   emitSettingsUpdated();
+  if (!isHydratingGeneralSettings && props.isOpen) {
+    notifyToast(val ? '已开启同步滚动' : '已关闭同步滚动', val ? 'success' : 'warning');
+  }
 });
 
 watch(editorFontFamily, (val) => {
   ensureEditorFontLoaded(val);
   localStorage.setItem(EDITOR_FONT_FAMILY_STORAGE_KEY, val);
   emitSettingsUpdated();
+  if (!isHydratingGeneralSettings && props.isOpen) {
+    const label = EDITOR_FONT_OPTIONS.find(o => o.value === val)?.label || val;
+    notifyToast(`编辑区字体已切换为 ${label}`, 'success');
+  }
 });
 
 watch(editorFontSize, (val) => {
@@ -1237,6 +1278,9 @@ watch(editorFontSize, (val) => {
 watch(lineNumbers, (val) => {
   localStorage.setItem('nicemd_line_numbers', val.toString());
   emitSettingsUpdated();
+  if (!isHydratingGeneralSettings && props.isOpen) {
+    notifyToast(val ? '已开启编辑器行号' : '已隐藏编辑器行号', val ? 'success' : 'warning');
+  }
 });
 
 const activeTab = ref('general');
@@ -1278,13 +1322,20 @@ watch(() => props.isOpen, (newVal) => {
     showOssSyncSecret.value = false;
     storageTestResult.value = '';
     storageTestMsg.value = '';
-    soundMuted.value = soundEngine.getMuteState();
-    syncScroll.value = loadSyncScrollPreference();
-    const editorPrefs = loadEditorPreferences();
-    editorFontFamily.value = editorPrefs.fontFamilyKey;
-    editorFontSize.value = editorPrefs.fontSize;
-    editorFontSizeInput.value = String(editorPrefs.fontSizeNumber);
-    lineNumbers.value = localStorage.getItem('nicemd_line_numbers') !== 'false';
+    isHydratingGeneralSettings = true;
+    try {
+      soundMuted.value = soundEngine.getMuteState();
+      syncScroll.value = loadSyncScrollPreference();
+      const editorPrefs = loadEditorPreferences();
+      editorFontFamily.value = editorPrefs.fontFamilyKey;
+      editorFontSize.value = editorPrefs.fontSize;
+      editorFontSizeInput.value = String(editorPrefs.fontSizeNumber);
+      lineNumbers.value = localStorage.getItem('nicemd_line_numbers') !== 'false';
+    } finally {
+      setTimeout(() => {
+        isHydratingGeneralSettings = false;
+      }, 0);
+    }
   } else {
     commitFontSizeInput();
   }
@@ -1299,6 +1350,17 @@ const openPlatformManagement = () => {
   const currentIsPlatform = platforms.value.some(platform => platform.id === activeTab.value);
   selectPlatform(currentIsPlatform ? activeTab.value : (platforms.value[0]?.id || 'wechat'));
 };
+
+function getCurrentSaveToastLabel() {
+  if (activeTab.value === 'general') return '已保存通用设置';
+  if (activeTab.value === 'storage') return `已保存 ${activeProviderMeta.value?.name || '图床'} 配置`;
+  if (activeTab.value === 'cloud' || activeTab.value === 'neon') {
+    const providerLabel = CLOUD_PROVIDER_UI[cloudProvider.value]?.label || '云端同步';
+    return `已保存 ${providerLabel} 同步配置`;
+  }
+  const plat = getActivePlatform();
+  return plat?.name ? `已保存「${plat.name}」平台配置` : '配置已保存';
+}
 
 const handleSave = async () => {
   soundEngine.playClick();
@@ -1325,11 +1387,15 @@ const handleSave = async () => {
       config: JSON.parse(JSON.stringify(platforms.value))
     }, '*');
   } else {
-    // Mock save locally if extension is not present
+    // Save locally if extension is not present
+    const toastMsg = getCurrentSaveToastLabel();
+    const toastType = (activeTab.value === 'cloud' || activeTab.value === 'neon') ? 'sync' : 'success';
     setTimeout(() => {
       saveStatus.value = 'success';
+      soundEngine.playChime();
+      notifyToast(toastMsg, toastType);
       setTimeout(() => { saveStatus.value = ''; }, 2000);
-    }, 800);
+    }, 300);
   }
 };
 
@@ -1343,12 +1409,20 @@ const handleReset = async () => {
       danger: true
     });
     if (ok) {
-      soundMuted.value = false;
-      syncScroll.value = true;
-      editorFontFamily.value = DEFAULT_EDITOR_FONT_FAMILY_KEY;
-      editorFontSize.value = DEFAULT_EDITOR_FONT_SIZE;
-      editorFontSizeInput.value = String(DEFAULT_EDITOR_FONT_SIZE_NUM);
-      lineNumbers.value = true;
+      isHydratingGeneralSettings = true;
+      try {
+        soundMuted.value = false;
+        syncScroll.value = true;
+        editorFontFamily.value = DEFAULT_EDITOR_FONT_FAMILY_KEY;
+        editorFontSize.value = DEFAULT_EDITOR_FONT_SIZE;
+        editorFontSizeInput.value = String(DEFAULT_EDITOR_FONT_SIZE_NUM);
+        lineNumbers.value = true;
+      } finally {
+        setTimeout(() => {
+          isHydratingGeneralSettings = false;
+        }, 0);
+      }
+      notifyToast('已恢复默认通用设置', 'warning');
     }
     return;
   }
@@ -1373,6 +1447,7 @@ const handleReset = async () => {
       saveStorageConfig({ ...storageConfig.value });
       storageTestResult.value = '';
       storageTestMsg.value = '';
+      notifyToast('已恢复默认图床设置', 'warning');
     }
     return;
   }
@@ -1387,6 +1462,7 @@ const handleReset = async () => {
     if (!platforms.value.some(p => p.id === activeTab.value)) {
       activeTab.value = platforms.value[0]?.id || 'wechat';
     }
+    notifyToast('已恢复默认平台配置', 'warning');
   }
 };
 
@@ -1408,6 +1484,7 @@ const addCustomPlatform = () => {
   
   platforms.value.push(newPlat);
   activeTab.value = id;
+  notifyToast('已添加自建平台', 'success');
 };
 
 const deletePlatform = async (id) => {
@@ -1421,10 +1498,12 @@ const deletePlatform = async (id) => {
   if (ok) {
     const idx = platforms.value.findIndex(p => p.id === id);
     if (idx !== -1) {
+      const removedName = platforms.value[idx]?.name || '平台';
       platforms.value.splice(idx, 1);
       if (activeTab.value === id) {
         activeTab.value = platforms.value[0]?.id || '';
       }
+      notifyToast(`已删除「${removedName}」`, 'warning');
     }
   }
 };
