@@ -2,6 +2,7 @@ export interface LruCache<V> {
   get: (key: string) => V | undefined;
   set: (key: string, value: V) => void;
   has: (key: string) => boolean;
+  delete: (key: string) => boolean;
   clear: () => void;
   size: () => number;
 }
@@ -31,6 +32,9 @@ export function createLruCache<V>(maxEntries = 24): LruCache<V> {
     },
     has(key: string): boolean {
       return map.has(key);
+    },
+    delete(key: string): boolean {
+      return map.delete(key);
     },
     clear(): void {
       map.clear();
@@ -68,4 +72,12 @@ export function rewriteCachedMermaidSvgIds(svgHtml: string, uniqueSuffix: string
   if (originalId === nextId) return svgHtml;
   const escaped = originalId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return svgHtml.replace(new RegExp(escaped, 'g'), nextId);
+}
+
+export function hasLikelyLatexMath(text: string): boolean {
+  if (!text) return false;
+  if (text.includes('\\(') || text.includes('\\[')) return true;
+  if (/\$\$[\s\S]+?\$\$/.test(text)) return true;
+  // Match balanced inline $...$ without crossing newlines and without matching lone currency like "$100"
+  return /(^|[^\\$])\$(?!\s)([^\n$]+?)(?<!\s)\$(?!\d)/m.test(text);
 }

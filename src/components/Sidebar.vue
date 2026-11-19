@@ -382,8 +382,14 @@ function expandActiveGroup() {
   const doc = props.documents.find(d => d.id === props.activeDocId);
   ensureGroupExpanded(doc?.groupId || '__ungrouped__');
   nextTick(() => {
-    const activeEl = sidebarBodyRef.value?.querySelector('.file-row.selected');
-    activeEl?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    const container = sidebarBodyRef.value;
+    const activeEl = container?.querySelector('.file-row.selected');
+    if (!container || !activeEl) return;
+    const cRect = container.getBoundingClientRect();
+    const eRect = activeEl.getBoundingClientRect();
+    if (eRect.top < cRect.top || eRect.bottom > cRect.bottom) {
+      activeEl.scrollIntoView({ behavior: 'auto', block: 'nearest' });
+    }
   });
 }
 

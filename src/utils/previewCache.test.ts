@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {
   createLruCache,
   buildPreviewRenderKey,
-  rewriteCachedMermaidSvgIds
+  rewriteCachedMermaidSvgIds,
+  hasLikelyLatexMath
 } from './previewCache.ts';
 
 test('createLruCache evicts least-recently-used entry when over capacity', () => {
@@ -16,6 +17,8 @@ test('createLruCache evicts least-recently-used entry when over capacity', () =>
   assert.equal(cache.get('a'), '1');
   assert.equal(cache.get('c'), '3');
   assert.equal(cache.size(), 2);
+  assert.equal(cache.delete('a'), true);
+  assert.equal(cache.size(), 1);
 });
 
 test('buildPreviewRenderKey differentiates themes, code themes, styles, and markdown', () => {
@@ -51,4 +54,12 @@ test('rewriteCachedMermaidSvgIds rewrites root svg id and internal style/url ref
   assert.ok(rewritten.includes('#mermaid-cached-42{'));
   assert.ok(rewritten.includes('url(#mermaid-cached-42_arrow)'));
   assert.equal(rewritten.includes('mermaid-123'), false);
+});
+
+test('hasLikelyLatexMath matches paired math delimiters and ignores currency', () => {
+  assert.equal(hasLikelyLatexMath('Cost is $100 today'), false);
+  assert.equal(hasLikelyLatexMath('Shell $HOME and $PATH'), false);
+  assert.equal(hasLikelyLatexMath('Inline $E = mc^2$ formula'), true);
+  assert.equal(hasLikelyLatexMath('Block $$\\sum_{i=1}^n i$$ formula'), true);
+  assert.equal(hasLikelyLatexMath('Parens \\(a+b\\)'), true);
 });

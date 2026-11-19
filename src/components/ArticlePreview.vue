@@ -16,17 +16,20 @@ import {
   MoveHorizontal
 } from '@lucide/vue';
 import 'katex/dist/katex.min.css';
-import { compileToWeChatHtml, cleanEmptyListItems } from '../utils/wechatStyles';
-import { ensureMarkdownExtensions } from '../utils/markdownExtensions';
-import { parseMarkdownWithDocToc } from '../utils/markdownToc';
+import {
+  getCompiledMarkdownHtml,
+  getCompiledWeChatPreviewHtml
+} from '../utils/previewCompiler';
 import { themes } from '../utils/themePresets';
 import { getCodeThemeStyles } from '../utils/codeThemes';
 import { soundEngine } from '../utils/synthAudio';
 import MaterialPopup from './MaterialPopup.vue';
 import { logger } from '../utils/logger.js';
-import { createLruCache, buildPreviewRenderKey, rewriteCachedMermaidSvgIds } from '../utils/previewCache';
-
-ensureMarkdownExtensions();
+import {
+  createLruCache,
+  rewriteCachedMermaidSvgIds,
+  hasLikelyLatexMath
+} from '../utils/previewCache';
 
 const props = defineProps({
   docId: {
@@ -657,8 +660,6 @@ const markdownBodyStyles = computed(() => ({
     : {})
 }));
 
-const compiledHtmlCache = createLruCache(24);
-const wechatHtmlCache = createLruCache(24);
 const mermaidSvgCache = createLruCache(40);
 let mermaidCacheHitSeq = 0;
 
@@ -690,44 +691,17 @@ onBeforeUnmount(() => {
   if (mdDebounceTimer) clearTimeout(mdDebounceTimer);
 });
 
-const compiledHtml = computed(() => {
-  const md = debouncedMarkdown.value;
-  if (!md) return '';
-  const cached = compiledHtmlCache.get(md);
-  if (cached !== undefined) return cached;
-  const rawHtml = parseMarkdownWithDocToc(md);
-  const cleaned = cleanEmptyListItems(rawHtml);
-  compiledHtmlCache.set(md, cleaned);
-  return cleaned;
-});
-
-const customStylesCacheKey = computed(() => {
-  if (props.themeId === 'raw-markdown') return '{}';
-  return JSON.stringify(activeCustomStyles.value || {});
-});
+const compiledHtml = computed(() => getCompiledMarkdownHtml(debouncedMarkdown.value));
 
 const wechatStyledHtml = computed(() => {
   const md = debouncedMarkdown.value;
   if (!md) return '';
-  const customCss = activeCustomStyles.value?.customCss || '';
-  const key = buildPreviewRenderKey({
+  return getCompiledWeChatPreviewHtml({
     markdown: md,
     themeId: props.themeId,
     codeThemeId: effectiveCodeThemeId.value,
-    customCss,
-    customStylesJson: customStylesCacheKey.value
+    customStyles: activeCustomStyles.value
   });
-  const cached = wechatHtmlCache.get(key);
-  if (cached !== undefined) return cached;
-  const html = compileToWeChatHtml(
-    compiledHtml.value,
-    props.themeId,
-    effectiveCodeThemeId.value,
-    customCss,
-    activeCustomStyles.value
-  );
-  wechatHtmlCache.set(key, html);
-  return html;
 });
 
 watch(() => props.isWeChatMode, () => {
@@ -776,35 +750,13 @@ const renderMathAndCharts = async () => {
   await nextTick();
   if (seq !== renderRunSeq || !previewContainerRef.value) return;
 
-  // 1. Render KaTeX Math — only when math delimiters are present
+  // 1. Hydrate cached Mermaid SVGs immediately in the first paint frame before any async work
+  const uncachedNodes = [];
   try {
-    const text = previewContainerRef.value.textContent || '';
-    if (text.includes('$') || text.includes('\\(') || text.includes('\\[')) {
-      const renderMathInElement = await loadKatexAutoRender();
-      if (seq !== renderRunSeq || !previewContainerRef.value) return;
-      renderMathInElement(previewContainerRef.value, {
-        delimiters: [
-          { left: '$$', right: '$$', display: true },
-          { left: '$', right: '$', display: false },
-          { left: '\\(', right: '\\)', display: false },
-          { left: '\\[', right: '\\]', display: true }
-        ],
-        throwOnError: false
-      });
-    }
-  } catch (err) {
-    logger.warn('[ArticlePreview] KaTeX render error:', err);
-  }
-
-  // 2. Render Mermaid diagrams (hydrating cached SVGs immediately to eliminate tab-switch stalls)
-  try {
-    if (seq !== renderRunSeq || !previewContainerRef.value) return;
     const mermaidNodes = previewContainerRef.value.querySelectorAll('.mermaid');
     if (mermaidNodes.length > 0) {
-      const uncachedNodes = [];
       mermaidNodes.forEach((node) => {
         if (!node || !node.isConnected) return;
-        // Skip elements that are completely hidden or detached
         if (node.offsetWidth === 0 && node.offsetHeight === 0 && node.offsetParent === null) {
           return;
         }
@@ -824,23 +776,47 @@ const renderMathAndCharts = async () => {
         node.removeAttribute('data-processed');
         uncachedNodes.push({ node, code: trimmedCode });
       });
+    }
+  } catch (err) {
+    logger.warn('[ArticlePreview] Mermaid cache hydration error:', err);
+  }
 
-      if (uncachedNodes.length > 0) {
-        const mermaid = await loadMermaid();
-        if (seq !== renderRunSeq || !previewContainerRef.value) return;
-        const nodesToRun = uncachedNodes.map(item => item.node).filter(node => node.isConnected);
-        if (nodesToRun.length > 0) {
-          await mermaid.run({ nodes: nodesToRun }).catch((err) => {
-            logger.warn('[ArticlePreview] Mermaid run handled:', err);
-          });
-          if (seq !== renderRunSeq) return;
-          uncachedNodes.forEach(({ node, code }) => {
-            if (node.isConnected && node.querySelector('svg')) {
-              mermaidSvgCache.set(code, node.innerHTML);
-            }
-          });
+  // 2. Render KaTeX Math only when likely LaTeX delimiters are present
+  try {
+    const text = previewContainerRef.value.textContent || '';
+    if (hasLikelyLatexMath(text)) {
+      const renderMathInElement = await loadKatexAutoRender();
+      if (seq !== renderRunSeq || !previewContainerRef.value) return;
+      renderMathInElement(previewContainerRef.value, {
+        delimiters: [
+          { left: '$$', right: '$$', display: true },
+          { left: '$', right: '$', display: false },
+          { left: '\\(', right: '\\)', display: false },
+          { left: '\\[', right: '\\]', display: true }
+        ],
+        throwOnError: false
+      });
+    }
+  } catch (err) {
+    logger.warn('[ArticlePreview] KaTeX render error:', err);
+  }
+
+  // 3. Render remaining uncached Mermaid diagrams
+  try {
+    if (seq !== renderRunSeq || !previewContainerRef.value || uncachedNodes.length === 0) return;
+    const mermaid = await loadMermaid();
+    if (seq !== renderRunSeq || !previewContainerRef.value) return;
+    const nodesToRun = uncachedNodes.map(item => item.node).filter(node => node.isConnected);
+    if (nodesToRun.length > 0) {
+      await mermaid.run({ nodes: nodesToRun }).catch((err) => {
+        logger.warn('[ArticlePreview] Mermaid run handled:', err);
+      });
+      if (seq !== renderRunSeq) return;
+      uncachedNodes.forEach(({ node, code }) => {
+        if (node.isConnected && node.querySelector('svg')) {
+          mermaidSvgCache.set(code, node.innerHTML);
         }
-      }
+      });
     }
   } catch (err) {
     logger.warn('[ArticlePreview] Mermaid render error:', err);
@@ -2498,26 +2474,27 @@ function handlePopupClose() {
   gap: 10px;
   padding: 5px 12px;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.9);
+  background: rgba(15, 23, 42, 0.86);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.22), 0 2px 8px rgba(15, 23, 42, 0.12);
   font-family: var(--font-sans);
   user-select: none;
-  opacity: 0.88;
-  transition: opacity 0.18s ease, box-shadow 0.18s ease;
+  opacity: 0.96;
+  transition: opacity 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
 }
 
 .preview-width-floating-bar:hover,
 .preview-width-floating-bar:focus-within {
   opacity: 1;
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12), 0 2px 8px rgba(15, 23, 42, 0.06);
+  background: rgba(15, 23, 42, 0.92);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.28), 0 2px 8px rgba(15, 23, 42, 0.14);
 }
 
 :global(html.dark) .preview-width-floating-bar {
-  background: rgba(28, 28, 32, 0.9);
-  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(15, 23, 42, 0.9);
+  border-color: rgba(255, 255, 255, 0.16);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
 }
 
@@ -2525,18 +2502,18 @@ function handlePopupClose() {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: #64748b;
+  color: #cbd5e1;
   font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
 }
 
 :global(html.dark) .preview-width-label-group {
-  color: #94a3b8;
+  color: #cbd5e1;
 }
 
 .preview-width-icon {
-  color: #64748b;
+  color: #94a3b8;
   flex-shrink: 0;
 }
 
@@ -2546,7 +2523,7 @@ function handlePopupClose() {
   gap: 2px;
   padding: 2px;
   border-radius: 7px;
-  background: #f1f5f9;
+  background: rgba(255, 255, 255, 0.08);
 }
 
 :global(html.dark) .preview-width-presets {
@@ -2556,7 +2533,7 @@ function handlePopupClose() {
 .preview-width-preset-btn {
   border: none;
   background: transparent;
-  color: #475569;
+  color: #cbd5e1;
   font-size: 11.5px;
   font-weight: 500;
   line-height: 1;
@@ -2568,15 +2545,15 @@ function handlePopupClose() {
 }
 
 .preview-width-preset-btn:hover:not(.is-active) {
-  color: #0f172a;
-  background: rgba(255, 255, 255, 0.55);
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.14);
 }
 
 .preview-width-preset-btn.is-active {
-  background: #ffffff;
-  color: #00A9B8;
+  background: var(--brand-primary, #00C8D7);
+  color: #ffffff;
   font-weight: 600;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
 }
 
 :global(html.dark) .preview-width-preset-btn {
@@ -2584,26 +2561,26 @@ function handlePopupClose() {
 }
 
 :global(html.dark) .preview-width-preset-btn.is-active {
-  background: #27272a;
-  color: #38bdf8;
+  background: var(--brand-primary, #00C8D7);
+  color: #ffffff;
 }
 
 .preview-width-slider-wrap {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding-left: 4px;
-  border-left: 1px solid #e2e8f0;
+  padding-left: 6px;
+  border-left: 1px solid rgba(255, 255, 255, 0.18);
 }
 
 :global(html.dark) .preview-width-slider-wrap {
-  border-left-color: rgba(255, 255, 255, 0.1);
+  border-left-color: rgba(255, 255, 255, 0.18);
 }
 
 .preview-width-slider {
   width: 88px;
   height: 4px;
-  accent-color: #00A9B8;
+  accent-color: #22d3ee;
   cursor: pointer;
 }
 
@@ -2612,13 +2589,13 @@ function handlePopupClose() {
   text-align: right;
   font-size: 11.5px;
   font-weight: 600;
-  color: #334155;
+  color: #f8fafc;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 :global(html.dark) .preview-width-val {
-  color: #e2e8f0;
+  color: #f8fafc;
 }
 
 /* Floating quick-scroll buttons in Preview-Only mode (matching EditorPanel) */

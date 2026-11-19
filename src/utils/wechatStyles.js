@@ -1324,7 +1324,7 @@ export function compileToWeChatHtml(htmlContent, themeId = 'raw-markdown', codeT
     if (isMaterialEl(p)) return;
     const existingAlign = p.getAttribute('align') || p.style.textAlign || pCustom.textAlign;
     const baseStyle = cleanCss(wechatTypo.p || `
-      font-size: 16px;
+      font-size: ${bodyFontSize};
       line-height: 1.75em;
       letter-spacing: 0.08em;
       color: ${colors.text};
@@ -3030,7 +3030,7 @@ function convertKatexToImages(root, primaryColor) {
  * @param {Element} previewEl  — live preview container DOM node
  * @param {string}  primaryColor — hex accent color (e.g. "#5f6caf") for math images
  */
-export function previewDomToWechatHtml(previewEl, primaryColor) {
+export function previewDomToWechatHtml(previewEl, primaryColor, options = {}) {
   // 1. Deep clone
   const clone = previewEl.cloneNode(true);
 
@@ -3063,10 +3063,11 @@ export function previewDomToWechatHtml(previewEl, primaryColor) {
   stripExternalLinks(clone);                  // external <a> → <span> (WeChat link policy)
 
   // 5. Wrap in WeChat container (no background — WeChat provides its own)
+  const resolvedFontSize = options?.fontSize || (typeof getComputedStyle === 'function' && previewEl ? getComputedStyle(previewEl).fontSize : '') || '16px';
   const wrapper = document.createElement('section');
   wrapper.setAttribute('style', cleanCssInline(
     'font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", sans-serif; ' +
-    'font-size: 16px; line-height: 1.8; color: #3f3f3f; ' +
+    `font-size: ${resolvedFontSize}; line-height: 1.8; color: #3f3f3f; ` +
     'padding: 10px 0px;'
   ));
   wrapper.setAttribute('id', 'nice');

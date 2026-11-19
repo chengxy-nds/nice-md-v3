@@ -79,6 +79,7 @@ import { highlightSelectionMatches, searchKeymap } from '@codemirror/search';
 import { closeBrackets, autocompletion, closeBracketsKeymap, completionKeymap } from '@codemirror/autocomplete';
 import { markdown } from '@codemirror/lang-markdown';
 import { logger } from '../utils/logger.js';
+import { createLruCache } from '../utils/previewCache';
 
 const props = defineProps({
   modelValue: {
@@ -192,6 +193,7 @@ const loadPreferences = () => {
         anchorPos = 0;
       }
     }
+    editorStateCache.clear();
     cmView.destroy();
     cmView = null;
     nextTick(() => {
@@ -1528,58 +1530,20 @@ const clearContent = async () => {
   }
 };
 
-// Compute line numbers
+// Compute line numbers (only needed in plain-textarea fallback mode)
 const lineNumbers = computed(() => {
+  if (isSyntaxHighlightActive.value) return [];
   const lines = editorText.value.split('\n').length;
   return Array.from({ length: Math.max(lines, 1) }, (_, i) => i + 1);
 });
 
-// ── 底部统计 countUp（笔记页 artifact 的做法）──
-// 切换文档时，单词/字数/行数/图数从 0 用 650ms 立方缓出（1-(1-p)^3）数到目标值；
-// 打字时不重播，直接显示实时值。isCountingStats 为真时显示动画值，否则显示实时值。
-// 字数和图数走 src/utils/docStats.js 的统一口径；字数/图数只在编辑区底部显示，文档列表不再显示。
 const liveStats = computed(() => ({
   words: countDocWords(editorText.value),
   zi: countDocChars(editorText.value),
   lines: countDocLines(editorText.value),
   images: countDocImages(editorText.value)
 }));
-const animatedStats = ref({ words: 0, zi: 0, lines: 0, images: 0 });
-const isCountingStats = ref(false);
-let statCountRaf = 0;
-function startStatCountUp() {
-  cancelAnimationFrame(statCountRaf);
-  const target = liveStats.value;
-  if (!target.words && !target.zi && !target.lines && !target.images) {
-    animatedStats.value = { words: 0, zi: 0, lines: 0, images: 0 };
-    isCountingStats.value = false;
-    return;
-  }
-  isCountingStats.value = true;
-  const start = performance.now();
-  const DURATION = 650;
-  const tick = (now) => {
-    const p = Math.min((now - start) / DURATION, 1);
-    const eased = 1 - Math.pow(1 - p, 3);
-    animatedStats.value = {
-      words: Math.round(target.words * eased),
-      zi: Math.round(target.zi * eased),
-      lines: Math.round(target.lines * eased),
-      images: Math.round(target.images * eased)
-    };
-    if (p < 1) {
-      statCountRaf = requestAnimationFrame(tick);
-    } else {
-      isCountingStats.value = false;
-    }
-  };
-  statCountRaf = requestAnimationFrame(tick);
-}
-const displayStats = computed(() => (isCountingStats.value ? animatedStats.value : liveStats.value));
-watch(() => props.docId, (newId, oldId) => {
-  if (newId !== oldId) nextTick(startStatCountUp);
-});
-onUnmounted(() => cancelAnimationFrame(statCountRaf));
+const displayStats = liveStats;
 
 // Handle Drag & Drop
 const onDragOver = (e) => {
@@ -1760,9 +1724,9 @@ const markdownHighlightStyle = HighlightStyle.define([
   { tag: tags.meta, color: '#8a98aa' }
 ]);
 
-function initCodeMirror() {
-  if (!cmContainerRef.value || cmView) return;
+const editorStateCache = createLruCache(24);
 
+function buildCmExtensions() {
   const lineHeightRatio = parseFloat(editorLineHeightRatio.value || '1.72') || 1.72;
   const editorLineHeight = Math.round(parseEditorFontSizeNumber(effectiveEditorFontSize.value) * lineHeightRatio);
 
@@ -1868,81 +1832,103 @@ function initCodeMirror() {
     }
   });
 
-  cmView = new EditorView({
-    doc: editorText.value || '',
-    extensions: [
-      ...(showLineNumbers.value ? [cmLineNumbers(), highlightActiveLineGutter()] : []),
-      highlightSpecialChars(),
-      history(),
-      drawSelection(),
-      dropCursor(),
-      EditorState.allowMultipleSelections.of(true),
-      indentOnInput(),
-      syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
-      syntaxHighlighting(markdownHighlightStyle),
-      bracketMatching(),
-      closeBrackets(),
-      autocompletion(),
-      rectangularSelection(),
-      crosshairCursor(),
-      highlightActiveLine(),
-      highlightSelectionMatches(),
-      cmPlaceholder("从这里开始写作… 支持 Markdown，也可以直接粘贴或拖入文件。"),
-      markdown(),
-      EditorView.lineWrapping,
-      customMarkdownTheme,
-      EditorView.domEventHandlers({
-        focus: () => {
-          emit('focusActive', 'editor');
-          emit('editor-click');
-        },
-        mousedown: () => {
-          hideUrlPreviewImmediately();
-        },
-        mousemove: (e) => {
-          handleEditorMouseMove(e);
-        },
-        mouseleave: () => {
-          scheduleHideUrlPreview();
-        },
-        click: (e) => {
-          emit('focusActive', 'editor');
-          emit('editor-click');
-          if (cmView && cmView.state.selection.main.empty) {
-            showFloatBar.value = false;
-          }
-        },
-        mouseup: (e) => {
-          setTimeout(() => {
-            onTextSelect(e);
-          }, 10);
-        },
-        keyup: (e) => {
-          onTextSelect(e);
-        },
-        contextmenu: (e) => {
-          onContextMenu(e);
-          return true;
-        },
-        paste: (e) => {
-          handleEditorPaste(e);
-        },
-        drop: (e) => {
-          handleEditorDrop(e);
+  return [
+    ...(showLineNumbers.value ? [cmLineNumbers(), highlightActiveLineGutter()] : []),
+    highlightSpecialChars(),
+    history(),
+    drawSelection(),
+    dropCursor(),
+    EditorState.allowMultipleSelections.of(true),
+    indentOnInput(),
+    syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+    syntaxHighlighting(markdownHighlightStyle),
+    bracketMatching(),
+    closeBrackets(),
+    autocompletion(),
+    rectangularSelection(),
+    crosshairCursor(),
+    highlightActiveLine(),
+    highlightSelectionMatches(),
+    cmPlaceholder("从这里开始写作… 支持 Markdown，也可以直接粘贴或拖入文件。"),
+    markdown(),
+    EditorView.lineWrapping,
+    customMarkdownTheme,
+    EditorView.domEventHandlers({
+      focus: () => {
+        emit('focusActive', 'editor');
+        emit('editor-click');
+      },
+      mousedown: () => {
+        hideUrlPreviewImmediately();
+      },
+      mousemove: (e) => {
+        handleEditorMouseMove(e);
+      },
+      mouseleave: () => {
+        scheduleHideUrlPreview();
+      },
+      click: (e) => {
+        emit('focusActive', 'editor');
+        emit('editor-click');
+        if (cmView && cmView.state.selection.main.empty) {
+          showFloatBar.value = false;
         }
-      }),
-      keymap.of([
-        ...closeBracketsKeymap,
-        ...defaultKeymap,
-        ...searchKeymap,
-        ...historyKeymap,
-        ...completionKeymap,
-        indentWithTab
-      ]),
-      updateListener
-    ],
+      },
+      mouseup: (e) => {
+        setTimeout(() => {
+          onTextSelect(e);
+        }, 10);
+      },
+      keyup: (e) => {
+        onTextSelect(e);
+      },
+      contextmenu: (e) => {
+        onContextMenu(e);
+        return true;
+      },
+      paste: (e) => {
+        handleEditorPaste(e);
+      },
+      drop: (e) => {
+        handleEditorDrop(e);
+      }
+    }),
+    keymap.of([
+      ...closeBracketsKeymap,
+      ...defaultKeymap,
+      ...searchKeymap,
+      ...historyKeymap,
+      ...completionKeymap,
+      indentWithTab
+    ]),
+    updateListener
+  ];
+}
+
+function initCodeMirror() {
+  if (!cmContainerRef.value || cmView) return;
+
+  const initialDoc = editorText.value || '';
+  const cached = props.docId ? editorStateCache.get(props.docId) : null;
+  const initialState = (cached && cached.state.doc.toString() === initialDoc)
+    ? cached.state
+    : EditorState.create({ doc: initialDoc, extensions: buildCmExtensions() });
+
+  cmView = new EditorView({
+    state: initialState,
     parent: cmContainerRef.value
   });
+
+  if (cached && cached.state.doc.toString() === initialDoc && cached.scrollTop > 0 && cmView.scrollDOM) {
+    requestAnimationFrame(() => {
+      if (!cmView?.scrollDOM) return;
+      isProgrammaticEditorScroll = true;
+      cmView.scrollDOM.scrollTop = cached.scrollTop;
+      requestAnimationFrame(() => {
+        isProgrammaticEditorScroll = false;
+      });
+    });
+  }
 
   // Handle CodeMirror scroll for sync preview
   if (cmView && cmView.scrollDOM) {
@@ -1966,6 +1952,12 @@ watch(isSyntaxHighlightActive, (active) => {
       initCodeMirror();
     });
   } else if (cmView) {
+    if (props.docId) {
+      editorStateCache.set(props.docId, {
+        state: cmView.state,
+        scrollTop: cmView.scrollDOM ? cmView.scrollDOM.scrollTop : 0
+      });
+    }
     cmView.destroy();
     cmView = null;
   }
@@ -1974,7 +1966,14 @@ watch(isSyntaxHighlightActive, (active) => {
 let lastSyncedDocId = props.docId;
 
 watch([() => props.docId, () => props.modelValue], ([newDocId, newVal]) => {
-  const docSwitched = newDocId !== lastSyncedDocId;
+  const prevDocId = lastSyncedDocId;
+  const docSwitched = newDocId !== prevDocId;
+  if (docSwitched && cmView && prevDocId) {
+    editorStateCache.set(prevDocId, {
+      state: cmView.state,
+      scrollTop: cmView.scrollDOM ? cmView.scrollDOM.scrollTop : 0
+    });
+  }
   lastSyncedDocId = newDocId;
 
   if (isUpdatingFromCodeMirror && !docSwitched) return;
@@ -1983,15 +1982,36 @@ watch([() => props.docId, () => props.modelValue], ([newDocId, newVal]) => {
     editorText.value = val;
   }
   if (cmView) {
-    const currentDoc = cmView.state.doc.toString();
-    if (currentDoc !== val) {
-      if (docSwitched) {
-        cmView.dispatch({
-          changes: { from: 0, to: currentDoc.length, insert: val },
-          selection: { anchor: 0, head: 0 }
+    if (docSwitched) {
+      const cached = newDocId ? editorStateCache.get(newDocId) : null;
+      if (cached && cached.state.doc.toString() === val) {
+        cmView.setState(cached.state);
+        const targetScroll = cached.scrollTop || 0;
+        requestAnimationFrame(() => {
+          if (!cmView?.scrollDOM) return;
+          isProgrammaticEditorScroll = true;
+          cmView.scrollDOM.scrollTop = targetScroll;
+          requestAnimationFrame(() => {
+            isProgrammaticEditorScroll = false;
+          });
         });
-        if (cmView.scrollDOM) cmView.scrollDOM.scrollTop = 0;
       } else {
+        const nextState = EditorState.create({
+          doc: val,
+          extensions: buildCmExtensions()
+        });
+        cmView.setState(nextState);
+        if (cmView.scrollDOM) {
+          isProgrammaticEditorScroll = true;
+          cmView.scrollDOM.scrollTop = 0;
+          requestAnimationFrame(() => {
+            isProgrammaticEditorScroll = false;
+          });
+        }
+      }
+    } else {
+      const currentDoc = cmView.state.doc.toString();
+      if (currentDoc !== val) {
         const prevScrollTop = cmView.scrollDOM ? cmView.scrollDOM.scrollTop : 0;
         const prevSel = cmView.state.selection.main;
         const nextAnchor = Math.min(prevSel.anchor, val.length);
@@ -2006,8 +2026,6 @@ watch([() => props.docId, () => props.modelValue], ([newDocId, newVal]) => {
           }
         });
       }
-    } else if (docSwitched && cmView.scrollDOM) {
-      cmView.scrollDOM.scrollTop = 0;
     }
   } else if (textareaRef.value && textareaRef.value.value !== val) {
     textareaRef.value.value = val;
@@ -2077,6 +2095,7 @@ onUnmounted(() => {
     cmView.destroy();
     cmView = null;
   }
+  editorStateCache.clear();
 });
 
 defineExpose({ handleUndo, handleRedo, openFindReplace, closeFindReplace, handleImageUpload, toggleUrlImport, triggerFileInput, clearContent, insertTextAtCursor, openCropper: handleStartCrop })

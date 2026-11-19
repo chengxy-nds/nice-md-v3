@@ -5,13 +5,17 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(15, 23, 42, 0.45);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(248, 250, 252, 0.58);
+  backdrop-filter: blur(12px) saturate(120%);
+  -webkit-backdrop-filter: blur(12px) saturate(120%);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 1000;
+}
+
+:global(html.dark) .modal-overlay {
+  background: rgba(15, 23, 42, 0.58);
 }
 
 /* B. 弹窗过渡改走 style.css 的共享 nx-modal（遮罩淡入+blur、卡片弹簧），
@@ -20,11 +24,12 @@
 /* UI Kit Modal Card */
 .modal-card {
   background: var(--bg-card, #FFFFFF);
-  border: 1px solid var(--border-color, #E2E8F0);
+  border: 1px solid var(--border-color, rgba(15, 23, 42, 0.08));
   border-radius: 12px;
-  box-shadow: 
-    0 20px 40px rgba(19, 10, 46, 0.12),
-    0 1px 4px rgba(19, 10, 46, 0.04);
+  box-shadow:
+    0 24px 60px -12px rgba(15, 23, 42, 0.16),
+    0 8px 24px -4px rgba(15, 23, 42, 0.07),
+    0 0 0 1px rgba(15, 23, 42, 0.04);
   display: flex;
   flex-direction: column;
   overflow: hidden;

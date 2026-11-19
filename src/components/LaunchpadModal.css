@@ -1,8 +1,9 @@
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.38);
-  backdrop-filter: blur(8px);
+  background: rgba(248, 250, 252, 0.58);
+  backdrop-filter: blur(12px) saturate(120%);
+  -webkit-backdrop-filter: blur(12px) saturate(120%);
   display: flex;
   justify-content: flex-end;
   z-index: 2000;
@@ -2635,9 +2636,14 @@ html.dark .orange-ring-radio.is-checked .ring-inner {
 
 /* Main distribution drawer: quiet surfaces, compact list, clear action hierarchy. */
 .modal-overlay {
-  background: rgba(16, 24, 38, 0.34);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+  background: rgba(248, 250, 252, 0.58);
+  backdrop-filter: blur(12px) saturate(120%);
+  -webkit-backdrop-filter: blur(12px) saturate(120%);
+}
+
+:global(html.dark) .modal-overlay,
+:global(html[data-color-mode="dark"]) .modal-overlay {
+  background: rgba(15, 23, 42, 0.58);
 }
 
 .right-drawer-panel {

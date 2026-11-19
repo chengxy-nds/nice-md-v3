@@ -681,7 +681,6 @@ onUnmounted(() => {
           @mouseenter="handleRightBarHover"
           @focus="handleRightBarHover"
           data-no-tooltip="true"
-          title="发布与多渠道分发"
           aria-label="发布文章"
         >
           <span class="right-btn-icon ic-plane">
@@ -729,7 +728,6 @@ onUnmounted(() => {
           class="bar-action-btn preview-mode-toggle-btn right-nav-target"
           :class="{ 'is-active': isWeChatMode, 'is-current-mode': !isWeChatMode }"
           :aria-pressed="isWeChatMode"
-          :title="isWeChatMode ? '切换为电脑预览' : '切换为手机模拟预览'"
           :aria-label="isWeChatMode ? '切换为电脑预览' : '切换为手机模拟预览'"
           data-no-tooltip="true"
           @mouseenter="handleRightBarHover"
@@ -756,7 +754,6 @@ onUnmounted(() => {
           @mouseenter="handleRightBarHover"
           @focus="handleRightBarHover"
           @click="$emit('togglePreview')"
-          :title="previewVisible ? '隐藏预览区' : '显示预览区'"
           :aria-label="previewVisible ? '隐藏预览区' : '显示预览区'"
         >
           <span class="right-btn-icon ic-eye">
@@ -778,7 +775,6 @@ onUnmounted(() => {
           @mouseenter="handleRightBarHover"
           @focus="handleRightBarHover"
           @click="$emit('toggleEditor')"
-          :title="editorVisible ? '仅展示预览（隐藏编辑区）' : '显示编辑区'"
           :aria-label="editorVisible ? '仅展示预览（隐藏编辑区）' : '显示编辑区'"
         >
           <span class="right-btn-icon ic-panel">
@@ -1573,7 +1569,7 @@ html.dark .toast-deck-card {
   color: var(--ct-body-color, var(--text-main));
   background: transparent;
   line-height: 1.8;
-  font-size: 16px;
+  font-size: var(--ct-body-size, 16px);
   padding: 0px 24px;
   border-radius: 0;
   border: none;

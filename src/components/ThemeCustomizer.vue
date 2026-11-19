@@ -407,6 +407,8 @@ function getStyle(category) {
   return effectiveStyles.value[category] || {};
 }
 
+const defaultPFontSize = computed(() => getThemeDefaultStyles(props.themeId)?.p?.fontSize || '16px');
+
 function hasEditableControls(category) {
   if (['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'code', 'pre', 'table', 'img'].includes(category)) return true;
   const style = getStyle(category);
@@ -1583,9 +1585,9 @@ const cssLineCount = computed(() => {
               <span class="body-setting-title">正文字号</span>
               <input
                 type="text"
-                :value="getStyle('p').fontSize || '16px'"
+                :value="getStyle('p').fontSize || defaultPFontSize"
                 @input="updateStyle('p', 'fontSize', $event.target.value)"
-                placeholder="16px"
+                :placeholder="defaultPFontSize"
                 class="value-input"
               />
             </div>

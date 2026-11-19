@@ -22,6 +22,7 @@ import Sidebar from './components/Sidebar.vue';
 import NavSidebar from './components/NavSidebar.vue';
 const DocHistoryModal = defineAsyncComponent(() => import('./components/DocHistoryModal.vue'));
 import { compileToWeChatHtml, cleanEmptyListItems, stripOssProcessFromMarkdown } from './utils/wechatStyles';
+import { getCompiledWeChatPreviewHtml } from './utils/previewCompiler';
 import { writeTextToClipboard } from './utils/clipboard';
 import { EDITOR_SETTINGS_UPDATED_EVENT, loadSyncScrollPreference } from './utils/editorPreferences';
 import { ensureMarkdownExtensions, stripYamlFrontMatter } from './utils/markdownExtensions';
@@ -145,10 +146,13 @@ function scrollActiveTabIntoView(tabId = activeDocId.value) {
   nextTick(() => {
     const container = tabsScrollRef.value;
     if (!container) return;
-    // 标签现在是 .workspace-tabs-group（TransitionGroup）的子节点，不再是
-    // 滚动容器的直接子节点，改用后代查询。
     const target = container.querySelector(`[data-tab-id="${tabId}"]`);
-    target?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+    if (!target) return;
+    const barRect = container.getBoundingClientRect();
+    const tabRect = target.getBoundingClientRect();
+    if (tabRect.left < barRect.left || tabRect.right > barRect.right) {
+      target.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'nearest' });
+    }
   });
 }
 
@@ -445,6 +449,48 @@ function scheduleBackgroundSnapshot(docSnapshotTarget) {
     deferredSnapshotHandle = { type: 'idle', id: window.requestIdleCallback(run, { timeout: 1000 }) };
   } else {
     deferredSnapshotHandle = { type: 'timeout', id: setTimeout(run, 150) };
+  }
+}
+
+let idlePrewarmHandle = null;
+function cancelIdlePrewarm() {
+  if (!idlePrewarmHandle) return;
+  if (idlePrewarmHandle.type === 'idle' && typeof window.cancelIdleCallback === 'function') {
+    window.cancelIdleCallback(idlePrewarmHandle.id);
+  } else {
+    clearTimeout(idlePrewarmHandle.id);
+  }
+  idlePrewarmHandle = null;
+}
+
+function scheduleNeighborTabPrewarm() {
+  cancelIdlePrewarm();
+  const run = () => {
+    idlePrewarmHandle = null;
+    const activeId = activeDocId.value;
+    const tabs = openTabIds.value.filter(id => id !== activeId);
+    if (tabs.length === 0) return;
+    const docMap = activeDocMap.value;
+    const themeId = currentTheme.value || 'raw-markdown';
+    const codeThemeId = currentCodeTheme.value || 'mdnice-classic';
+    let warmed = 0;
+    for (const tabId of tabs) {
+      if (warmed >= 4) break;
+      const doc = docMap.get(tabId);
+      if (!doc || !doc.content) continue;
+      getCompiledWeChatPreviewHtml({
+        markdown: doc.content,
+        themeId,
+        codeThemeId: doc.customStyles?.code?.codeThemeId || codeThemeId,
+        customStyles: doc.customStyles || null
+      });
+      warmed++;
+    }
+  };
+  if (typeof window.requestIdleCallback === 'function') {
+    idlePrewarmHandle = { type: 'idle', id: window.requestIdleCallback(run, { timeout: 1200 }) };
+  } else {
+    idlePrewarmHandle = { type: 'timeout', id: setTimeout(run, 180) };
   }
 }
 
@@ -1832,6 +1878,13 @@ watch(currentCodeTheme, (newVal) => {
   localStorage.setItem('nicemd_code_theme', newVal);
 });
 
+watch(
+  [() => openTabIds.value.join(','), activeDocId, currentTheme, currentCodeTheme],
+  () => {
+    scheduleNeighborTabPrewarm();
+  }
+);
+
 const changeTheme = (themeId) => {
   soundEngine.playClick();
   currentTheme.value = themeId;
@@ -2890,6 +2943,7 @@ onUnmounted(() => {
   clearTimeout(toolbarCopyTimer);
   clearTimeout(docSwapEnterTimer);
   cancelDeferredSnapshot();
+  cancelIdlePrewarm();
   document.removeEventListener('mousedown', handleImageMenuPointerDown);
   document.removeEventListener('mousedown', handleMoreMenuPointerDown);
   document.removeEventListener('mousedown', handleToolbarDropdownPointerDown);

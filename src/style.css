@@ -124,15 +124,13 @@
   animation-delay: calc(min(var(--nx-i, 0), 7) * 45ms);
 }
 
-/* ── D2. 文档切换：点击即刻切换，只做轻量 160ms 合成层微入场，避免 120ms 延迟与 500ms 缩放造成掉帧卡顿 ── */
+/* ── D2. 文档切换：点击即刻切换，仅对预览内容区做轻量 110ms 透明度过渡，避免对大体积 CodeMirror DOM 做位移合成导致卡顿 ── */
 @keyframes nx-doc-swap-in {
-  from { opacity: 0.45; transform: translateY(4px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0.84; }
+  to { opacity: 1; }
 }
-.workspace-columns.nx-doc-swap-in .editor-input-area textarea,
-.workspace-columns.nx-doc-swap-in .editor-input-area .cm-content,
-.workspace-columns.nx-doc-swap-in .preview-body {
-  animation: nx-doc-swap-in 160ms var(--ease-out) both;
+.workspace-columns.nx-doc-swap-in .preview-content-frame {
+  animation: nx-doc-swap-in 110ms var(--ease-out) both;
 }
 
 /* ── E. 微交互工具类 ── 按压只给主按钮/工具栏按钮，不给文字链接 */
