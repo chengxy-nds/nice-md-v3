@@ -184,11 +184,12 @@ export function compileToWeChatHtml(htmlContent, themeId = 'raw-markdown', codeT
 
   // 1. Global Container Styling with selected background pattern & body color
   const bodyPadding = customStyles?.body?.padding || '5px';
+  const bodyFontSize = customStyles?.body?.fontSize || theme.typography?.p?.size || '16px';
   const bodyFontFamily = customStyles?.body?.fontFamily || '-apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
   const hasPatternImage = pattern.backgroundImage && pattern.backgroundImage !== 'none';
   root.setAttribute('style', cleanCss(`
     font-family: ${bodyFontFamily};
-    font-size: 16px;
+    font-size: ${bodyFontSize};
     line-height: 1.5;
     color: ${colors.text};
     letter-spacing: 0.05em;
@@ -1492,11 +1493,12 @@ export function compileToWeChatHtml(htmlContent, themeId = 'raw-markdown', codeT
 
     // 2. Wrap non-sublist content inside <li> into a <section> block (matching mdnice)
     const isCompactList = isDocToc || isFootnoteItem;
+    const defaultLiFontSize = customStyles?.li?.fontSize || (theme.id === 'raw-markdown' ? bodyFontSize : '16px');
     const liSectionStyle = cleanCss(`
       margin-top: ${isCompactList ? '2px' : '5px'};
       margin-bottom: ${isCompactList ? '2px' : '5px'};
       color: ${isFootnoteItem ? colors.muted : colors.text};
-      font-size: ${isFootnoteItem ? '13px' : (isDocToc ? '15px' : '16px')};
+      font-size: ${isFootnoteItem ? '13px' : (isDocToc ? '15px' : defaultLiFontSize)};
       line-height: ${isCompactList ? '1.65em' : '1.8em'};
       letter-spacing: 0em;
       text-align: left;
@@ -2097,7 +2099,7 @@ export function compileToWeChatHtml(htmlContent, themeId = 'raw-markdown', codeT
       const tag = child.tagName?.toLowerCase();
       const row = doc.createElement('section');
       if (tag === 'dt') {
-        row.setAttribute('style', cleanCss(`font-weight: 700; color: ${colors.text}; margin: 10px 0 4px 0; font-size: 16px; line-height: 1.6;`));
+        row.setAttribute('style', cleanCss(`font-weight: 700; color: ${colors.text}; margin: 10px 0 4px 0; font-size: ${bodyFontSize}; line-height: 1.6;`));
       } else {
         row.setAttribute('style', cleanCss(`color: ${colors.muted}; margin: 0 0 8px 0; padding-left: 14px; border-left: 2px solid ${colors.border}; font-size: 15px; line-height: 1.7;`));
       }

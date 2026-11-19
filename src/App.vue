@@ -7,7 +7,7 @@ import {
   History, Copy, Plus, Pencil, ArrowLeftToLine, ArrowRightToLine, CircleX, ListX, Send, Palette,
   LayoutGrid, Maximize, Minimize
 } from '@lucide/vue';
-import { applyTheme, getThemeDefaultStyles, getThemeSavedStyles, themes as themePresets } from './utils/themePresets';
+import { applyTheme, getThemeDefaultStyles, getThemeSavedStyles, groupThemesByCategory, themes as themePresets } from './utils/themePresets';
 import { codeThemes } from './utils/codeThemes';
 import { htmlToMarkdown } from './utils/htmlToMarkdown';
 import { soundEngine } from './utils/synthAudio';
@@ -423,6 +423,31 @@ watch([activeDocId, activeDocMap], ([newId, docMap]) => {
 }, { immediate: false });
 
 // Take snapshot before switching doc & clear transient inline rename
+let deferredSnapshotHandle = null;
+function cancelDeferredSnapshot() {
+  if (!deferredSnapshotHandle) return;
+  if (deferredSnapshotHandle.type === 'idle' && typeof window.cancelIdleCallback === 'function') {
+    window.cancelIdleCallback(deferredSnapshotHandle.id);
+  } else {
+    clearTimeout(deferredSnapshotHandle.id);
+  }
+  deferredSnapshotHandle = null;
+}
+
+function scheduleBackgroundSnapshot(docSnapshotTarget) {
+  if (!docSnapshotTarget || !docSnapshotTarget.content) return;
+  const { id, title, content, customStyles: docStyles } = docSnapshotTarget;
+  const run = () => {
+    deferredSnapshotHandle = null;
+    createSnapshot(id, title, content, docStyles, 'auto');
+  };
+  if (typeof window.requestIdleCallback === 'function') {
+    deferredSnapshotHandle = { type: 'idle', id: window.requestIdleCallback(run, { timeout: 1000 }) };
+  } else {
+    deferredSnapshotHandle = { type: 'timeout', id: setTimeout(run, 150) };
+  }
+}
+
 watch(activeDocId, (newId, oldId) => {
   if (renamingTabId.value && renamingTabId.value !== newId) {
     renamingTabId.value = null;
@@ -433,7 +458,8 @@ watch(activeDocId, (newId, oldId) => {
   if (oldId) {
     const prevDoc = documents.value.find(d => d.id === oldId);
     if (prevDoc && prevDoc.content) {
-      createSnapshot(prevDoc.id, prevDoc.title, prevDoc.content, prevDoc.customStyles, 'auto');
+      cancelDeferredSnapshot();
+      scheduleBackgroundSnapshot(prevDoc);
     }
   }
   if (newId) {
@@ -454,17 +480,14 @@ watch(() => openTabs.value.length, () => {
 function handleSelectDoc(id, { silent = false } = {}) {
   if (!silent) soundEngine.playClick();
   if (!id || id === activeDocId.value) return;
-  clearTimeout(docSwapTimer);
   clearTimeout(docSwapEnterTimer);
   docSwapEnter.value = false;
-  docSwapLeaving.value = true;
-  docSwapTimer = setTimeout(() => {
-    activeDocId.value = id;
-    saveActiveDocId(id);
-    docSwapLeaving.value = false;
+  activeDocId.value = id;
+  saveActiveDocId(id);
+  nextTick(() => {
     docSwapEnter.value = true;
-    docSwapEnterTimer = setTimeout(() => { docSwapEnter.value = false; }, 520);
-  }, 120);
+    docSwapEnterTimer = setTimeout(() => { docSwapEnter.value = false; }, 180);
+  });
 }
 
 function closeTabList(nextIds, fallbackFocusId = null) {
@@ -1222,7 +1245,9 @@ function closeToolbarPopoutsOnScroll(e) {
   if (e.target?.closest?.('.workspace-toolbar')) closeAllToolbarMenus();
 }
 function toggleImportMenu() {
-  showImportMenu.value = !showImportMenu.value;
+  const next = !showImportMenu.value;
+  closeAllToolbarMenus();
+  showImportMenu.value = next;
   if (showImportMenu.value) nextTick(() => anchorToolbarPopout(importMenuRef.value?.querySelector('.btn-icon')));
 }
 function toggleDocThemeMenu() {
@@ -1232,13 +1257,15 @@ function toggleDocThemeMenu() {
     else openPickerSheet('theme');
     return;
   }
-  showDocThemeMenu.value = !showDocThemeMenu.value;
-  showCodeThemeMenu.value = false;
+  const next = !showDocThemeMenu.value;
+  closeAllToolbarMenus();
+  showDocThemeMenu.value = next;
   if (showDocThemeMenu.value) nextTick(() => anchorToolbarPopout(docThemeMenuRef.value?.querySelector('.btn-toolbar-dropdown'), true));
 }
 function toggleCodeThemeMenu() {
-  showCodeThemeMenu.value = !showCodeThemeMenu.value;
-  showDocThemeMenu.value = false;
+  const next = !showCodeThemeMenu.value;
+  closeAllToolbarMenus();
+  showCodeThemeMenu.value = next;
   if (showCodeThemeMenu.value) nextTick(() => anchorToolbarPopout(codeThemeMenuRef.value?.querySelector('.btn-toolbar-dropdown')));
 }
 
@@ -1334,7 +1361,7 @@ function buildWheelItems(kind) {
     { id: 'pdf-raw', label: '导出 PDF (无主题)', icon: Download, run: () => exportPDF({ raw: true }) },
     { id: 'png', label: '导出 PNG 长图', icon: Image, run: () => exportPNG() },
   ];
-  if (kind === 'theme') return themePresets.map(t => ({ id: t.id, label: t.name, dot: t.styles?.['--accent-color'] || '#116ACC', run: () => changeTheme(t.id) }));
+  if (kind === 'theme') return allThemes.value.map(t => ({ id: t.id, label: t.name, dot: t.styles?.['--accent-color'] || '#116ACC', run: () => changeTheme(t.id) }));
   if (kind === 'code-theme') return codeThemes.map(ct => ({ id: ct.id, label: ct.name, run: () => handleCodeThemeSelect(ct.id) }));
   return [];
 }
@@ -1585,6 +1612,21 @@ function handleImageMenuPointerDown(e) {
   }
 }
 
+function handleToolbarDropdownPointerDown(e) {
+  if (showImportMenu.value && importMenuRef.value && !importMenuRef.value.contains(e.target)) {
+    showImportMenu.value = false;
+  }
+  if (showExportMenu.value && exportMenuRef.value && !exportMenuRef.value.contains(e.target)) {
+    showExportMenu.value = false;
+  }
+  if (!isNarrowToolbar.value && showDocThemeMenu.value && docThemeMenuRef.value && !docThemeMenuRef.value.contains(e.target)) {
+    showDocThemeMenu.value = false;
+  }
+  if (showCodeThemeMenu.value && codeThemeMenuRef.value && !codeThemeMenuRef.value.contains(e.target)) {
+    showCodeThemeMenu.value = false;
+  }
+}
+
 /* 排版主题面板的 mouseleave 本来是桌面端“鼠标移出就关”；窄屏下它是底部
    弹出层，关闭走遮罩 / × / 下滑 / Esc，mouseleave 在 iOS 触摸滚动时
    可能误触发，所以窄屏下直接放过。 */
@@ -1645,8 +1687,18 @@ function handleToolbarMenuKeyDown(e) {
 }
 
 const activeThemeObj = computed(() =>
-  themePresets.find(t => t.id === currentTheme.value) || themePresets[0]
+  allThemes.value.find(t => t.id === currentTheme.value) || allThemes.value[0]
 );
+const groupedDocThemes = computed(() => groupThemesByCategory(allThemes.value));
+
+function openCustomizerFromDocTheme() {
+  showDocThemeMenu.value = false;
+  if (!previewVisible.value) {
+    previewVisible.value = true;
+    localStorage.setItem('nicemd_preview_visible', 'true');
+  }
+  showThemePanel.value = true;
+}
 
 const activeCodeThemeObj = computed(() =>
   codeThemes.find(ct => ct.id === currentCodeTheme.value) || codeThemes[0]
@@ -1655,7 +1707,9 @@ const darkCodeThemes = codeThemes.filter(ct => ct.dark);
 const lightCodeThemes = codeThemes.filter(ct => !ct.dark);
 
 function toggleExportMenu() {
-  showExportMenu.value = !showExportMenu.value;
+  const next = !showExportMenu.value;
+  closeAllToolbarMenus();
+  showExportMenu.value = next;
   if (showExportMenu.value) nextTick(() => anchorToolbarPopout(exportMenuRef.value?.querySelector('.btn-icon')));
 }
 function closeExportMenu() {
@@ -2614,14 +2668,8 @@ function toggleFocusMode() {
   }
 }
 
-// ── 文档切换：先 120ms 快退再换内容（.nx-doc-leaving），换完重播
-// .5s 弹簧入场（.nx-doc-swap-in），避免“瞬间切掉、再淡入”的跳变。
-// 动画只落在内容后代上（编辑器正文 textarea / .cm-content、预览文章
-// .preview-body），行号、右侧栏、标签栏、工具栏都不动——见 style.css D2。
-// 快速连续点选时清掉待执行的切换，只执行最后一次。
-const docSwapLeaving = ref(false);
+// ── 文档切换：点击即刻切换并触发 160ms 轻量微入场（.nx-doc-swap-in）──
 const docSwapEnter = ref(false);
-let docSwapTimer = 0;
 let docSwapEnterTimer = 0;
 
 const toggleMobileSidebar = () => {
@@ -2746,6 +2794,7 @@ onMounted(async () => {
 
   document.addEventListener('mousedown', handleImageMenuPointerDown);
   document.addEventListener('mousedown', handleMoreMenuPointerDown);
+  document.addEventListener('mousedown', handleToolbarDropdownPointerDown);
   document.addEventListener('keydown', handleToolbarMenuKeyDown);
   document.addEventListener('scroll', closeToolbarPopoutsOnScroll, { capture: true, passive: true });
   narrowToolbarQuery = window.matchMedia('(max-width: 640px)');
@@ -2839,8 +2888,11 @@ onUnmounted(() => {
   closeTabMenu();
   clearTimeout(suppressClickTimer);
   clearTimeout(toolbarCopyTimer);
+  clearTimeout(docSwapEnterTimer);
+  cancelDeferredSnapshot();
   document.removeEventListener('mousedown', handleImageMenuPointerDown);
   document.removeEventListener('mousedown', handleMoreMenuPointerDown);
+  document.removeEventListener('mousedown', handleToolbarDropdownPointerDown);
   document.removeEventListener('keydown', handleToolbarMenuKeyDown);
   document.removeEventListener('scroll', closeToolbarPopoutsOnScroll, { capture: true });
   narrowToolbarQuery?.removeEventListener('change', updateNarrowToolbar);
@@ -3377,30 +3429,54 @@ watch(customStyles, () => {
                 </Transition>
               </div>
 
-              <!-- Document Theme Dropdown：窄屏下也放回行内（show-on-mobile），
-                   触发器压成 36px 色点 + 箭头（见 App.css），面板复用浮动锚定。 -->
+              <!-- Document Theme Dropdown：与右侧代码主题并列，窄屏下压成 36px 色块 + 箭头 -->
               <div class="export-trigger-container hide-on-narrow show-on-mobile toolbar-doc-theme-container" ref="docThemeMenuRef">
                 <button
-                  class="btn-toolbar-dropdown"
+                  type="button"
+                  class="btn-toolbar-dropdown doc-theme-dropdown-btn"
                   :class="{ 'is-active': showDocThemeMenu }"
                   @click="toggleDocThemeMenu"
                   aria-label="切换文章排版主题"
+                  :aria-expanded="showDocThemeMenu"
+                  aria-haspopup="listbox"
                 >
                   <span
-                    class="theme-swatch-dot"
-                    :style="{ backgroundColor: activeThemeObj?.styles?.['--accent-color'] || '#116ACC' }"
-                  ></span>
+                    class="doc-theme-mini-swatch"
+                    :class="{ 'is-dark-swatch': activeThemeObj?.dark }"
+                    :style="{ backgroundColor: activeThemeObj?.styles?.['--bg-preview'] || activeThemeObj?.styles?.['--bg-editor'] || '#FFFFFF' }"
+                    aria-hidden="true"
+                  >
+                    <span
+                      class="doc-swatch-accent"
+                      :style="{ backgroundColor: activeThemeObj?.styles?.['--accent-color'] || '#64748B' }"
+                    ></span>
+                    <span
+                      class="doc-swatch-line"
+                      :style="{ backgroundColor: activeThemeObj?.styles?.['--text-main'] || '#1F2328' }"
+                    ></span>
+                  </span>
                   <span class="dropdown-label-prefix">主题</span>
-                  <span class="dropdown-label-val">{{ activeThemeObj?.name || '山海' }}</span>
-                  <ChevronDown size="12" class="dropdown-chevron" />
+                  <span class="dropdown-label-sep" aria-hidden="true"></span>
+                  <span class="dropdown-label-val">{{ activeThemeObj?.name || '原始 · 无风格' }}</span>
+                  <ChevronDown size="12" class="dropdown-chevron" :class="{ 'is-open': showDocThemeMenu }" />
                 </button>
                 <Transition name="sheet-backdrop">
                   <div v-if="showDocThemeMenu && isNarrowToolbar" class="bottom-sheet-backdrop" @click="closeWheelSheet()" aria-hidden="true"></div>
                 </Transition>
-                <Transition name="sheet-panel">
-                <div class="header-popout-panel" v-if="showDocThemeMenu" role="dialog" aria-label="选择主题" @mouseleave="handleDocThemeMouseLeave" :class="{ 'is-floating': isNarrowToolbar, 'is-bottom-sheet': isNarrowToolbar, 'is-wheel-sheet': isNarrowToolbar }" :style="isNarrowToolbar ? toolbarPopoutStyle : null" @touchstart="onSheetTouchStart" @touchmove="onSheetTouchMove" @touchend="onSheetTouchEnd" @touchcancel="onSheetTouchEnd">
-                  <!-- 窄屏下的标题行只在滚轮面板里出现；桌面端下拉本来没有标题行，
-                       之前这里没加窄屏判断，桌面端会多出一个没样式的标题行 + 原生 × 按钮。 -->
+                <Transition :name="isNarrowToolbar ? 'sheet-panel' : 'code-popout'">
+                <div
+                  class="header-popout-panel"
+                  v-if="showDocThemeMenu"
+                  :role="isNarrowToolbar ? 'dialog' : 'listbox'"
+                  aria-label="选择排版主题"
+                  @mouseleave="handleDocThemeMouseLeave"
+                  :class="{ 'doc-theme-popout': !isNarrowToolbar, 'is-floating': isNarrowToolbar, 'is-bottom-sheet': isNarrowToolbar, 'is-wheel-sheet': isNarrowToolbar }"
+                  :style="isNarrowToolbar ? toolbarPopoutStyle : null"
+                  @touchstart="onSheetTouchStart"
+                  @touchmove="onSheetTouchMove"
+                  @touchend="onSheetTouchEnd"
+                  @touchcancel="onSheetTouchEnd"
+                >
                   <div class="bottom-sheet-head" v-if="isNarrowToolbar">
                     <div class="bottom-sheet-handle" aria-hidden="true"></div>
                     <div class="bottom-sheet-title-row">
@@ -3426,39 +3502,76 @@ watch(customStyles, () => {
                     </div>
                   </div>
                   <template v-else>
-                  <button
-                    v-for="t in themePresets"
-                    :key="t.id"
-                    class="popout-item"
-                    :class="{ 'is-active': t.id === currentTheme }"
-                    @click="changeTheme(t.id); showDocThemeMenu = false"
-                  >
-                    <span
-                      class="theme-swatch-dot"
-                      :style="{ backgroundColor: t.styles?.['--accent-color'] || '#116ACC' }"
-                    ></span>
-                    <span>{{ t.name }}</span>
-                  </button>
+                    <div class="popout-section-row">
+                      <span class="popout-section-label">内置主题</span>
+                      <span class="popout-section-count">{{ groupedDocThemes.builtIn.length }}</span>
+                    </div>
+                    <button
+                      v-for="t in groupedDocThemes.builtIn"
+                      :key="t.id"
+                      type="button"
+                      role="option"
+                      :aria-selected="t.id === currentTheme"
+                      class="popout-item doc-theme-option"
+                      :class="{ 'is-active': t.id === currentTheme }"
+                      @click="changeTheme(t.id); showDocThemeMenu = false"
+                    >
+                      <span
+                        class="doc-theme-mini-swatch"
+                        :class="{ 'is-dark-swatch': t.dark }"
+                        :style="{ backgroundColor: t.styles?.['--bg-preview'] || t.styles?.['--bg-editor'] || '#FFFFFF' }"
+                        aria-hidden="true"
+                      >
+                        <span class="doc-swatch-accent" :style="{ backgroundColor: t.styles?.['--accent-color'] || '#64748B' }"></span>
+                        <span class="doc-swatch-line" :style="{ backgroundColor: t.styles?.['--text-main'] || '#1F2328' }"></span>
+                      </span>
+                      <span class="doc-theme-option-name">{{ t.name }}</span>
+                      <Check v-if="t.id === currentTheme" size="13.5" class="code-theme-check" />
+                    </button>
+
+                    <div class="popout-divider"></div>
+
+                    <div class="popout-section-row">
+                      <span class="popout-section-label">我的主题</span>
+                      <span class="popout-section-count">{{ groupedDocThemes.custom.length }}</span>
+                    </div>
+                    <template v-if="groupedDocThemes.custom.length > 0">
+                      <button
+                        v-for="t in groupedDocThemes.custom"
+                        :key="t.id"
+                        type="button"
+                        role="option"
+                        :aria-selected="t.id === currentTheme"
+                        class="popout-item doc-theme-option"
+                        :class="{ 'is-active': t.id === currentTheme }"
+                        @click="changeTheme(t.id); showDocThemeMenu = false"
+                      >
+                        <span
+                          class="doc-theme-mini-swatch"
+                          :class="{ 'is-dark-swatch': t.dark }"
+                          :style="{ backgroundColor: t.styles?.['--bg-preview'] || t.styles?.['--bg-editor'] || '#FFFFFF' }"
+                          aria-hidden="true"
+                        >
+                          <span class="doc-swatch-accent" :style="{ backgroundColor: t.styles?.['--accent-color'] || '#64748B' }"></span>
+                          <span class="doc-swatch-line" :style="{ backgroundColor: t.styles?.['--text-main'] || '#1F2328' }"></span>
+                        </span>
+                        <span class="doc-theme-option-name">{{ t.name }}</span>
+                        <Check v-if="t.id === currentTheme" size="13.5" class="code-theme-check" />
+                      </button>
+                    </template>
+                    <div v-else class="doc-theme-empty">
+                      <span class="doc-theme-empty-text">暂无自定义主题</span>
+                      <button type="button" class="doc-theme-create-btn" @click="openCustomizerFromDocTheme">
+                        去创建
+                      </button>
+                    </div>
                   </template>
                 </div>
                 </Transition>
               </div>
 
-              <!-- 手机预览模式顶部操作：发布 / 复制 / 自定义主题。只在 ≤960px 预览模式出现
-                   （见 App.css .preview-top-action），平时藏掉；底栏的五个按钮全部上移
-                   或去掉后，手机上不再留底栏。 -->
-              <button type="button" class="btn-icon preview-top-action preview-publish" @click="openLaunchpad" title="发布" aria-label="发布文章">
-                <Send size="18" stroke-width="1.8" />
-              </button>
-              <button type="button" class="btn-icon preview-top-action preview-copy" ref="mobileCopyBtnRef" @click.stop="togglePreviewCopyMenu" title="复制" aria-label="复制排版内容" aria-haspopup="menu">
-                <Copy size="18" stroke-width="1.7" />
-              </button>
-              <button type="button" class="btn-icon preview-top-action preview-theme" :class="{ 'is-active': showThemePanel }" @click="showThemePanel = !showThemePanel" title="自定义主题" aria-label="自定义主题" :aria-pressed="showThemePanel">
-                <Palette size="18" stroke-width="1.7" />
-              </button>
-
               <!-- Code Theme Dropdown -->
-              <div class="export-trigger-container hide-on-narrow" ref="codeThemeMenuRef">
+              <div class="export-trigger-container hide-on-narrow toolbar-code-theme-container" ref="codeThemeMenuRef">
                 <button
                   type="button"
                   class="btn-toolbar-dropdown code-theme-dropdown-btn"
@@ -3546,11 +3659,22 @@ watch(customStyles, () => {
                   </div>
                 </Transition>
               </div>
+
+              <!-- 手机预览模式顶部操作：发布 / 复制 / 自定义主题。只在 ≤960px 预览模式出现 -->
+              <button type="button" class="btn-icon preview-top-action preview-publish" @click="openLaunchpad" title="发布" aria-label="发布文章">
+                <Send size="18" stroke-width="1.8" />
+              </button>
+              <button type="button" class="btn-icon preview-top-action preview-copy" ref="mobileCopyBtnRef" @click.stop="togglePreviewCopyMenu" title="复制" aria-label="复制排版内容" aria-haspopup="menu">
+                <Copy size="18" stroke-width="1.7" />
+              </button>
+              <button type="button" class="btn-icon preview-top-action preview-theme" :class="{ 'is-active': showThemePanel }" @click="showThemePanel = !showThemePanel" title="自定义主题" aria-label="自定义主题" :aria-pressed="showThemePanel">
+                <Palette size="18" stroke-width="1.7" />
+              </button>
             </div>
           </div>
 
           <!-- Split Workspace Columns below Toolbar -->
-          <div class="workspace-columns" :class="{ 'nx-doc-leaving': docSwapLeaving, 'nx-doc-swap-in': docSwapEnter }">
+          <div class="workspace-columns" :class="{ 'nx-doc-swap-in': docSwapEnter }">
             <div class="workspace-column editor-column" @click="handleEditorClick">
               <EditorPanel
                 ref="editorPanelRef"
@@ -3572,17 +3696,16 @@ watch(customStyles, () => {
             <div class="workspace-column preview-column">
               <PreviewPanel
                 ref="previewPanelRef"
+                :docId="activeDocId || ''"
                 :markdown="markdownContent"
                 :docTitle="activeDocument?.title ?? '未命名文档'"
                 :themeId="currentTheme"
-                :themes="allThemes"
                 :scrollPercentage="scrollPercentage"
                 :activePane="activeScrollPane"
                 :previewVisible="previewVisible"
                 :editorVisible="editorVisible"
                 :customStyles="customStyles"
                 :themePanelVisible="showThemePanel"
-                @change-theme="changeTheme"
                 @update:customStyles="customStyles = $event"
                 @save-theme="handleSaveTheme"
                 @save-custom-theme="handleSaveCustomTheme"

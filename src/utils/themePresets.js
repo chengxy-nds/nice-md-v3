@@ -29,7 +29,7 @@ export const themes = [
       h4: { variant: 'simple', size: '1em', weight: 600, color: '#1f2328', marginTop: '1em', marginBottom: '0.5em' },
       h5: { variant: 'simple', size: '0.9em', weight: 600, color: '#1f2328', marginTop: '1em', marginBottom: '0.5em' },
       h6: { variant: 'simple', size: '0.85em', weight: 600, color: '#656d76', marginTop: '1em', marginBottom: '0.5em' },
-      p: { size: '16px', lineHeight: 1.75, letterSpacing: '0em', color: '#1f2328', marginBottom: '14px' },
+      p: { size: '15px', lineHeight: 1.75, letterSpacing: '0em', color: '#1f2328', marginBottom: '14px' },
       strong: { color: '#1f2328', weight: 700 },
       em: { color: '#1f2328' },
       blockquote: { variant: 'bar', borderColor: '#d0d7de', borderWidth: '3px', bg: 'transparent', textColor: '#57606a', radius: '0', padding: '4px 16px' },

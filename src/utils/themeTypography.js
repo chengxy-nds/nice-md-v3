@@ -158,6 +158,9 @@ export function buildThemeTypoCss(theme) {
   heading('h6', 'h6', T.h6);
 
   if (T.p) {
+    if (T.p.size) {
+      parts.push(`[data-theme="${id}"] .markdown-body,\n[data-theme="${id}"] .tc-rendered-paper {\nfont-size: var(--ct-body-size, ${T.p.size});\n}`);
+    }
     const d = [];
     if (T.p.color) d.push(`color: var(--ct-p-color, var(--ct-body-color, ${T.p.color}));`);
     if (T.p.size) d.push(`font-size: var(--ct-p-size, ${T.p.size});`);

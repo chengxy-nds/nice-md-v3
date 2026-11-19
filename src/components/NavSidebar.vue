@@ -39,7 +39,7 @@
         @click="emit('go-home')"
         @mouseenter="onButtonHover" @focus="onButtonHover"
       >
-        <span class="nav-btn-icon ic-home"><House size="20" stroke-width="2" /></span>
+        <span class="nav-btn-icon ic-home"><House size="18" stroke-width="1.7" /></span>
         <div class="nav-tooltip" role="tooltip"><span class="nav-tooltip-label">首页</span></div>
       </button>
       <!-- 文档：点一下，文档列表挨着图标栏弹出 -->
@@ -50,7 +50,7 @@
         @click="emit('toggle-docs')"
         @mouseenter="onButtonHover" @focus="onButtonHover"
       >
-        <span class="nav-btn-icon ic-docs"><FileText size="20" stroke-width="2" /></span>
+        <span class="nav-btn-icon ic-docs"><FileText size="18" stroke-width="1.7" /></span>
         <div class="nav-tooltip" role="tooltip">
           <span class="nav-tooltip-label">我的文档</span>
           <span class="nav-tooltip-shortcut">{{ currentView === 'editor' ? (docsOpen ? '点击收起' : '点击展开') : '回到编辑' }}</span>
@@ -63,7 +63,7 @@
         @click="emit('open-templates')"
         @mouseenter="onButtonHover" @focus="onButtonHover"
       >
-        <span class="nav-btn-icon ic-templates"><LayoutTemplate size="20" stroke-width="2" /></span>
+        <span class="nav-btn-icon ic-templates"><LayoutTemplate size="18" stroke-width="1.7" /></span>
         <div class="nav-tooltip" role="tooltip"><span class="nav-tooltip-label">模板中心</span></div>
       </button>
       <button
@@ -73,7 +73,7 @@
         @click="emit('open-materials')"
         @mouseenter="onButtonHover" @focus="onButtonHover"
       >
-        <span class="nav-btn-icon ic-materials"><Image size="20" stroke-width="2" /></span>
+        <span class="nav-btn-icon ic-materials"><Image size="18" stroke-width="1.7" /></span>
         <div class="nav-tooltip" role="tooltip"><span class="nav-tooltip-label">素材中心</span></div>
       </button>
     </div>
@@ -84,7 +84,7 @@
         @click="emit('open-settings')"
         @mouseenter="onButtonHover" @focus="onButtonHover"
       >
-        <span class="nav-btn-icon ic-settings"><Settings size="20" stroke-width="2" /></span>
+        <span class="nav-btn-icon ic-settings"><Settings size="18" stroke-width="1.7" /></span>
         <div class="nav-tooltip" role="tooltip"><span class="nav-tooltip-label">设置</span></div>
       </button>
     </div>
@@ -320,7 +320,7 @@ html.dark .nav-glider {
   border: none;
   border-radius: 50%;
   background: transparent;
-  color: var(--text-muted, #555770);
+  color: var(--text-muted, #64748B);
   cursor: pointer;
   flex-shrink: 0;
   transition: color 0.2s ease, background 0.2s ease, transform 0.12s;
@@ -339,11 +339,11 @@ html.dark .nav-rail-btn:hover {
   transform: scale(0.93);
 }
 .nav-rail-btn.is-active {
-  color: var(--text-main, #0F172A);
+  color: var(--text-secondary, #334155);
   background: rgba(15, 23, 42, 0.055);
 }
 html.dark .nav-rail-btn.is-active {
-  color: #FFFFFF;
+  color: #F1F5F9;
   background: rgba(255, 255, 255, 0.09);
 }
 
@@ -375,7 +375,7 @@ html.dark .nav-rail-btn.is-active {
   transition: transform 280ms var(--ease-spring);
 }
 .nav-rail-btn.is-active .ic-docs {
-  transform: scale(1.06) rotate(-3deg);
+  transform: rotate(-2deg);
 }
 @keyframes docWiggle {
   0%, 100% { transform: rotate(0deg); }

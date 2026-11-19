@@ -24,10 +24,15 @@ import { getCodeThemeStyles } from '../utils/codeThemes';
 import { soundEngine } from '../utils/synthAudio';
 import MaterialPopup from './MaterialPopup.vue';
 import { logger } from '../utils/logger.js';
+import { createLruCache, buildPreviewRenderKey, rewriteCachedMermaidSvgIds } from '../utils/previewCache';
 
 ensureMarkdownExtensions();
 
 const props = defineProps({
+  docId: {
+    type: String,
+    default: ''
+  },
   markdown: {
     type: String,
     default: ''
@@ -481,6 +486,10 @@ const activeCustomStyles = computed(() =>
 const customStyleVars = computed(() => {
   const s = activeCustomStyles.value || {};
   const vars = {};
+  if (props.themeId === 'raw-markdown') {
+    vars['--ct-body-size'] = '15px';
+    vars['--ct-p-size'] = '15px';
+  }
   if (s.body?.color) {
     vars['--ct-body-color'] = s.body.color;
     if (!s.p?.color) vars['--ct-p-color'] = s.body.color;
@@ -648,13 +657,32 @@ const markdownBodyStyles = computed(() => ({
     : {})
 }));
 
+const compiledHtmlCache = createLruCache(24);
+const wechatHtmlCache = createLruCache(24);
+const mermaidSvgCache = createLruCache(40);
+let mermaidCacheHitSeq = 0;
+
 const debouncedMarkdown = ref(props.markdown || '');
 let mdDebounceTimer = null;
+let lastPreviewDocId = props.docId;
 
-watch(() => props.markdown, (newVal) => {
-  if (mdDebounceTimer) clearTimeout(mdDebounceTimer);
+watch([() => props.docId, () => props.markdown], ([newDocId, newVal]) => {
+  const nextText = newVal || '';
+  const docSwitched = newDocId !== lastPreviewDocId;
+  lastPreviewDocId = newDocId;
+
+  if (mdDebounceTimer) {
+    clearTimeout(mdDebounceTimer);
+    mdDebounceTimer = null;
+  }
+
+  if (docSwitched || debouncedMarkdown.value === nextText) {
+    debouncedMarkdown.value = nextText;
+    return;
+  }
+
   mdDebounceTimer = setTimeout(() => {
-    debouncedMarkdown.value = newVal || '';
+    debouncedMarkdown.value = nextText;
   }, 60);
 }, { immediate: true });
 
@@ -663,20 +691,43 @@ onBeforeUnmount(() => {
 });
 
 const compiledHtml = computed(() => {
-  if (!debouncedMarkdown.value) return '';
-  const rawHtml = parseMarkdownWithDocToc(debouncedMarkdown.value);
-  return cleanEmptyListItems(rawHtml);
+  const md = debouncedMarkdown.value;
+  if (!md) return '';
+  const cached = compiledHtmlCache.get(md);
+  if (cached !== undefined) return cached;
+  const rawHtml = parseMarkdownWithDocToc(md);
+  const cleaned = cleanEmptyListItems(rawHtml);
+  compiledHtmlCache.set(md, cleaned);
+  return cleaned;
+});
+
+const customStylesCacheKey = computed(() => {
+  if (props.themeId === 'raw-markdown') return '{}';
+  return JSON.stringify(activeCustomStyles.value || {});
 });
 
 const wechatStyledHtml = computed(() => {
-  if (!debouncedMarkdown.value) return '';
-  return compileToWeChatHtml(
+  const md = debouncedMarkdown.value;
+  if (!md) return '';
+  const customCss = activeCustomStyles.value?.customCss || '';
+  const key = buildPreviewRenderKey({
+    markdown: md,
+    themeId: props.themeId,
+    codeThemeId: effectiveCodeThemeId.value,
+    customCss,
+    customStylesJson: customStylesCacheKey.value
+  });
+  const cached = wechatHtmlCache.get(key);
+  if (cached !== undefined) return cached;
+  const html = compileToWeChatHtml(
     compiledHtml.value,
     props.themeId,
     effectiveCodeThemeId.value,
-    activeCustomStyles.value?.customCss || '',
+    customCss,
     activeCustomStyles.value
   );
+  wechatHtmlCache.set(key, html);
+  return html;
 });
 
 watch(() => props.isWeChatMode, () => {
@@ -718,15 +769,19 @@ async function loadMermaid() {
 }
 
 // Render KaTeX math formulas and Mermaid charts dynamically
+let renderRunSeq = 0;
+
 const renderMathAndCharts = async () => {
+  const seq = ++renderRunSeq;
   await nextTick();
-  if (!previewContainerRef.value) return;
+  if (seq !== renderRunSeq || !previewContainerRef.value) return;
 
   // 1. Render KaTeX Math — only when math delimiters are present
   try {
     const text = previewContainerRef.value.textContent || '';
     if (text.includes('$') || text.includes('\\(') || text.includes('\\[')) {
       const renderMathInElement = await loadKatexAutoRender();
+      if (seq !== renderRunSeq || !previewContainerRef.value) return;
       renderMathInElement(previewContainerRef.value, {
         delimiters: [
           { left: '$$', right: '$$', display: true },
@@ -741,32 +796,48 @@ const renderMathAndCharts = async () => {
     logger.warn('[ArticlePreview] KaTeX render error:', err);
   }
 
-  // 2. Render Mermaid diagrams
+  // 2. Render Mermaid diagrams (hydrating cached SVGs immediately to eliminate tab-switch stalls)
   try {
-    if (previewContainerRef.value) {
-      const mermaidNodes = previewContainerRef.value.querySelectorAll('.mermaid');
-      if (mermaidNodes.length > 0) {
-        const validNodes = [];
-        mermaidNodes.forEach((node) => {
-          if (!node || !node.isConnected) return;
-          // Skip elements that are completely hidden or detached
-          if (node.offsetWidth === 0 && node.offsetHeight === 0 && node.offsetParent === null) {
-            return;
-          }
-          const originalCode = node.getAttribute('data-original-code');
-          if (originalCode) {
-            node.textContent = decodeURIComponent(originalCode);
-          }
-          node.removeAttribute('data-processed');
-          if (node.textContent && node.textContent.trim()) {
-            validNodes.push(node);
-          }
-        });
+    if (seq !== renderRunSeq || !previewContainerRef.value) return;
+    const mermaidNodes = previewContainerRef.value.querySelectorAll('.mermaid');
+    if (mermaidNodes.length > 0) {
+      const uncachedNodes = [];
+      mermaidNodes.forEach((node) => {
+        if (!node || !node.isConnected) return;
+        // Skip elements that are completely hidden or detached
+        if (node.offsetWidth === 0 && node.offsetHeight === 0 && node.offsetParent === null) {
+          return;
+        }
+        const originalCode = node.getAttribute('data-original-code');
+        const decodedCode = originalCode ? decodeURIComponent(originalCode) : (node.textContent || '');
+        const trimmedCode = decodedCode.trim();
+        if (!trimmedCode) return;
 
-        if (validNodes.length > 0) {
-          const mermaid = await loadMermaid();
-          await mermaid.run({ nodes: validNodes }).catch((err) => {
+        const cachedSvg = mermaidSvgCache.get(trimmedCode);
+        if (cachedSvg) {
+          node.innerHTML = rewriteCachedMermaidSvgIds(cachedSvg, `${++mermaidCacheHitSeq}`);
+          node.setAttribute('data-processed', 'true');
+          return;
+        }
+
+        node.textContent = decodedCode;
+        node.removeAttribute('data-processed');
+        uncachedNodes.push({ node, code: trimmedCode });
+      });
+
+      if (uncachedNodes.length > 0) {
+        const mermaid = await loadMermaid();
+        if (seq !== renderRunSeq || !previewContainerRef.value) return;
+        const nodesToRun = uncachedNodes.map(item => item.node).filter(node => node.isConnected);
+        if (nodesToRun.length > 0) {
+          await mermaid.run({ nodes: nodesToRun }).catch((err) => {
             logger.warn('[ArticlePreview] Mermaid run handled:', err);
+          });
+          if (seq !== renderRunSeq) return;
+          uncachedNodes.forEach(({ node, code }) => {
+            if (node.isConnected && node.querySelector('svg')) {
+              mermaidSvgCache.set(code, node.innerHTML);
+            }
           });
         }
       }
@@ -776,9 +847,9 @@ const renderMathAndCharts = async () => {
   }
 };
 
-watch([debouncedMarkdown, () => props.themeId, () => props.codeThemeId, () => props.customStyles], () => {
+watch([wechatStyledHtml, () => props.themeId], () => {
   renderMathAndCharts();
-}, { immediate: true, deep: true });
+}, { immediate: true });
 
 watch(() => props.isWeChatMode, () => {
   nextTick(() => {
@@ -794,8 +865,7 @@ watch(() => props.isWeChatMode, () => {
 });
 
 onMounted(() => {
-  // Mermaid is initialised lazily inside loadMermaid() on first use.
-  renderMathAndCharts();
+  // Initial render is triggered by the immediate watcher above.
 });
 
 const getScrollableElement = () => {
