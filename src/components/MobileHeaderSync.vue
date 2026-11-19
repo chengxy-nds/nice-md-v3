@@ -1,0 +1,434 @@
+<template>
+  <div class="header-sync-wrapper" ref="syncMenuRef">
+    <button
+      type="button"
+      class="btn-header-sync"
+      :class="{
+        'is-active': showSyncMenu,
+        'is-syncing': isCloudSyncing,
+        'is-configured': cloudSyncInfo.configured
+      }"
+      :aria-label="syncAriaLabel"
+      :aria-expanded="cloudSyncInfo.configured ? showSyncMenu : undefined"
+      :disabled="isCloudSyncing"
+      @click="handleSyncTriggerClick"
+    >
+      <span class="header-sync-icon" :class="{ 'is-spinning': isCloudSyncing }">
+        <RefreshCw size="15" stroke-width="1.85" />
+      </span>
+      <span class="header-sync-text">{{ syncShortText }}</span>
+    </button>
+
+    <Transition name="header-sync-pop">
+      <div v-if="showSyncMenu && cloudSyncInfo.configured" class="header-sync-dropdown" role="menu">
+        <div class="header-sync-header">
+          <span class="header-sync-provider">
+            <span class="header-sync-status-dot" aria-hidden="true"></span>
+            {{ currentProviderLabel }}
+          </span>
+          <span v-if="formattedLastSyncTime" class="header-sync-time">{{ formattedLastSyncTime }}</span>
+        </div>
+        <button
+          v-for="item in syncMenuOptions"
+          :key="item.action"
+          type="button"
+          class="header-sync-item"
+          role="menuitem"
+          @click="handleSelectSyncAction(item.action)"
+        >
+          <component :is="item.icon" size="14" stroke-width="1.75" class="header-sync-item-svg" />
+          <span class="header-sync-item-title">{{ item.title }}</span>
+        </button>
+        <div class="header-sync-divider"></div>
+        <button
+          type="button"
+          class="header-sync-item"
+          role="menuitem"
+          @click="handleOpenCloudSettings"
+        >
+          <Settings size="14" stroke-width="1.75" class="header-sync-item-svg" />
+          <span class="header-sync-item-title">同步设置</span>
+        </button>
+      </div>
+    </Transition>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
+import { RefreshCw, Upload, Download, Settings } from '@lucide/vue';
+import { getConfiguredCloudSyncInfo } from '../utils/cloudSync';
+import {
+  formatCompactSyncTime,
+  getCloudProviderLabel,
+  getSyncAriaLabel,
+  getSyncShortText
+} from '../utils/cloudSyncDisplay';
+
+const props = defineProps({
+  isCloudSyncing: { type: Boolean, default: false }
+});
+
+const emit = defineEmits(['cloud-sync-action', 'open-cloud-settings']);
+
+const cloudSyncInfo = ref(getConfiguredCloudSyncInfo());
+const showSyncMenu = ref(false);
+const syncMenuRef = ref(null);
+
+const currentProviderLabel = computed(() =>
+  getCloudProviderLabel(cloudSyncInfo.value.provider)
+);
+
+const formattedLastSyncTime = computed(() =>
+  cloudSyncInfo.value.configured ? formatCompactSyncTime(cloudSyncInfo.value.lastSyncTime) : ''
+);
+
+const syncShortText = computed(() =>
+  getSyncShortText(cloudSyncInfo.value, props.isCloudSyncing)
+);
+
+const syncAriaLabel = computed(() =>
+  getSyncAriaLabel(cloudSyncInfo.value, props.isCloudSyncing)
+);
+
+const syncMenuOptions = [
+  { action: 'bidirectional', title: '双向同步', icon: RefreshCw },
+  { action: 'push', title: '推送备份', icon: Upload },
+  { action: 'pull', title: '拉取恢复', icon: Download }
+];
+
+function refreshCloudSyncState() {
+  cloudSyncInfo.value = getConfiguredCloudSyncInfo();
+}
+
+function handleSyncTriggerClick() {
+  if (props.isCloudSyncing) return;
+  refreshCloudSyncState();
+  if (!cloudSyncInfo.value.configured) {
+    showSyncMenu.value = false;
+    emit('open-cloud-settings');
+    return;
+  }
+  showSyncMenu.value = !showSyncMenu.value;
+}
+
+function handleSelectSyncAction(action) {
+  showSyncMenu.value = false;
+  emit('cloud-sync-action', action, cloudSyncInfo.value.provider);
+}
+
+function handleOpenCloudSettings() {
+  showSyncMenu.value = false;
+  emit('open-cloud-settings');
+}
+
+function handlePointerDownOutside(e) {
+  if (showSyncMenu.value && syncMenuRef.value && !syncMenuRef.value.contains(e.target)) {
+    showSyncMenu.value = false;
+  }
+}
+
+function handleKeyDown(e) {
+  if (e.key === 'Escape' && showSyncMenu.value) {
+    showSyncMenu.value = false;
+  }
+}
+
+watch(() => props.isCloudSyncing, (syncing) => {
+  if (!syncing) {
+    refreshCloudSyncState();
+  }
+});
+
+onMounted(() => {
+  refreshCloudSyncState();
+  window.addEventListener('nicemd-cloud-provider-changed', refreshCloudSyncState);
+  window.addEventListener('nicemd-cloud-sync-completed', refreshCloudSyncState);
+  window.addEventListener('nicemd-tidb-config-updated', refreshCloudSyncState);
+  window.addEventListener('nicemd-neon-config-updated', refreshCloudSyncState);
+  window.addEventListener('nicemd-github-config-updated', refreshCloudSyncState);
+  window.addEventListener('nicemd-oss-sync-config-updated', refreshCloudSyncState);
+  window.addEventListener('storage', refreshCloudSyncState);
+  document.addEventListener('mousedown', handlePointerDownOutside);
+  document.addEventListener('touchstart', handlePointerDownOutside, { passive: true });
+  document.addEventListener('keydown', handleKeyDown);
+});
+
+onUnmounted(() => {
+  window.removeEventListener('nicemd-cloud-provider-changed', refreshCloudSyncState);
+  window.removeEventListener('nicemd-cloud-sync-completed', refreshCloudSyncState);
+  window.removeEventListener('nicemd-tidb-config-updated', refreshCloudSyncState);
+  window.removeEventListener('nicemd-neon-config-updated', refreshCloudSyncState);
+  window.removeEventListener('nicemd-github-config-updated', refreshCloudSyncState);
+  window.removeEventListener('nicemd-oss-sync-config-updated', refreshCloudSyncState);
+  window.removeEventListener('storage', refreshCloudSyncState);
+  document.removeEventListener('mousedown', handlePointerDownOutside);
+  document.removeEventListener('touchstart', handlePointerDownOutside);
+  document.removeEventListener('keydown', handleKeyDown);
+});
+</script>
+
+<style scoped>
+.header-sync-wrapper {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.btn-header-sync {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 40px;
+  height: 38px;
+  padding: 3px 6px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: #64748b;
+  font-family: inherit;
+  cursor: pointer;
+  flex-shrink: 0;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.18s ease, color 0.18s ease, transform 0.12s ease;
+}
+
+.btn-header-sync:hover,
+.btn-header-sync.is-active {
+  background: rgba(15, 23, 42, 0.06);
+  color: var(--text-main, #0f172a);
+}
+
+.btn-header-sync:active {
+  transform: scale(0.94);
+}
+
+.header-sync-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  transition: color 0.18s ease;
+}
+
+.btn-header-sync.is-configured .header-sync-icon {
+  color: #10b981;
+}
+
+.btn-header-sync.is-configured:hover .header-sync-icon,
+.btn-header-sync.is-configured.is-active .header-sync-icon {
+  color: #059669;
+}
+
+.header-sync-text {
+  font-size: 9.5px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.2px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: #64748b;
+  transition: color 0.18s ease;
+}
+
+.btn-header-sync:hover .header-sync-text,
+.btn-header-sync.is-active .header-sync-text {
+  color: var(--text-main, #0f172a);
+}
+
+.btn-header-sync.is-syncing,
+.btn-header-sync.is-syncing .header-sync-icon,
+.btn-header-sync.is-syncing .header-sync-text {
+  color: var(--brand-primary-hover, #00A9B8);
+  cursor: wait;
+}
+
+@keyframes headerSyncSpin {
+  to { transform: rotate(360deg); }
+}
+
+.header-sync-icon.is-spinning {
+  animation: headerSyncSpin 0.9s linear infinite;
+}
+
+.header-sync-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 162px;
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-color, rgba(0, 0, 0, 0.08));
+  border-radius: 10px;
+  padding: 5px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.05);
+  z-index: 220;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.header-sync-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 7px 6px;
+  border-bottom: 1px solid var(--border-color, rgba(0, 0, 0, 0.06));
+  margin-bottom: 2px;
+}
+
+.header-sync-provider {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-main, #1e293b);
+  line-height: 1.2;
+}
+
+.header-sync-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #10b981;
+  flex-shrink: 0;
+}
+
+.header-sync-time {
+  font-size: 11px;
+  font-weight: 400;
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.header-sync-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-main, #18181b);
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.header-sync-item:hover {
+  background: var(--bg-capsule, #f4f4f5);
+}
+
+.header-sync-item-svg {
+  color: #64748b;
+  flex-shrink: 0;
+}
+
+.header-sync-item:hover .header-sync-item-svg {
+  color: var(--text-main, #0f172a);
+}
+
+.header-sync-item-title {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-main, #18181b);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.header-sync-divider {
+  height: 1px;
+  background: var(--border-color, rgba(0, 0, 0, 0.06));
+  margin: 3px 4px;
+}
+
+.header-sync-pop-enter-active {
+  transition: opacity 0.18s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transform-origin: top right;
+}
+
+.header-sync-pop-leave-active {
+  transition: opacity 0.14s ease, transform 0.14s ease;
+  transform-origin: top right;
+}
+
+.header-sync-pop-enter-from,
+.header-sync-pop-leave-to {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.95);
+}
+
+html.dark .btn-header-sync {
+  color: #94a3b8;
+}
+
+html.dark .btn-header-sync:hover,
+html.dark .btn-header-sync.is-active {
+  background: rgba(255, 255, 255, 0.1);
+  color: #f1f5f9;
+}
+
+html.dark .btn-header-sync.is-configured .header-sync-icon {
+  color: #34d399;
+}
+
+html.dark .btn-header-sync.is-configured:hover .header-sync-icon,
+html.dark .btn-header-sync.is-configured.is-active .header-sync-icon {
+  color: #6ee7b7;
+}
+
+html.dark .header-sync-text {
+  color: #94a3b8;
+}
+
+html.dark .btn-header-sync:hover .header-sync-text,
+html.dark .btn-header-sync.is-active .header-sync-text {
+  color: #f1f5f9;
+}
+
+html.dark .btn-header-sync.is-syncing,
+html.dark .btn-header-sync.is-syncing .header-sync-icon,
+html.dark .btn-header-sync.is-syncing .header-sync-text {
+  color: var(--brand-primary-light, #C9F2F6);
+}
+
+html.dark .header-sync-dropdown {
+  background: #242429;
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.48);
+}
+
+html.dark .header-sync-header {
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+html.dark .header-sync-divider {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+html.dark .header-sync-provider,
+html.dark .header-sync-item-title {
+  color: #f3f4f6;
+}
+
+html.dark .header-sync-item-svg {
+  color: #9ca3af;
+}
+
+html.dark .header-sync-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+html.dark .header-sync-item:hover .header-sync-item-svg {
+  color: #ffffff;
+}
+</style>

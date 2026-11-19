@@ -914,13 +914,14 @@ function resetSidebarWidth() {
     </label>
 
     <!-- Sidebar Body / Document Tree -->
-    <div
-      class="sidebar-body"
-      ref="sidebarBodyRef"
-      @dragover="onListDragOver($event, null)"
-      @dragleave="onGroupDragLeave"
-      @drop="onListDrop($event, null)"
-    >
+    <div class="sidebar-body-wrap">
+      <div
+        class="sidebar-body"
+        ref="sidebarBodyRef"
+        @dragover="onListDragOver($event, null)"
+        @dragleave="onGroupDragLeave"
+        @drop="onListDrop($event, null)"
+      >
       <!-- Group Creation Inline Row (at top of list when creating root folder) -->
       <div v-if="isCreatingGroup && !creatingParentGroupId" class="create-group-row">
         <Folder size="16" stroke-width="2" class="folder-lucide create-icon" />
@@ -971,7 +972,7 @@ function resetSidebarWidth() {
           />
         </TransitionGroup>
         <div v-if="filteredUngroupedDocs.length === 0" class="empty-group-drop-hint">
-          <span>{{ searchQuery ? '无匹配文档' : '暂无文档，点击上方「新建文档」开始写作' }}</span>
+          <span>{{ searchQuery ? '无匹配文档' : '暂无文档，点击「+」开始写作' }}</span>
         </div>
       </div>
 
@@ -1299,6 +1300,17 @@ function resetSidebarWidth() {
           </div>
         </section>
       </template>
+      </div>
+
+      <!-- 手机端悬浮十字圆按钮（位于文档列表右下角，不遮挡底部回收站） -->
+      <button
+        type="button"
+        class="sidebar-fab-create"
+        @click="handleCreateRootDoc"
+        aria-label="新建文档"
+      >
+        <Plus size="22" stroke-width="2.4" />
+      </button>
     </div>
 
     <!-- ── 底部固定回收站 ── -->
@@ -1425,6 +1437,9 @@ function resetSidebarWidth() {
   .sidebar-resizer {
     display: none !important;
   }
+  .sidebar-create-btn {
+    display: none !important;
+  }
   /* 关闭 ×：移动端放大到 36px 好点。桌面端它是 30px 的普通工具栏按钮，
      点一下收起侧边栏（见 App.vue 的 closeSidebarList）。之前这里写着
      “桌面端不显示”，但 .sidebar-toolbar-btn 的 display:flex 在后面把
@@ -1480,6 +1495,49 @@ html.dark .sidebar-container {
 
 .sidebar-create-btn:active {
   transform: scale(0.98);
+}
+
+.sidebar-body-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar-fab-create {
+  display: none;
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 25;
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  border: none;
+  padding: 0;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #00BED0 0%, #00A4B6 100%);
+  color: #FFFFFF;
+  box-shadow: 0 8px 20px -4px rgba(0, 164, 182, 0.45), 0 2px 6px rgba(15, 23, 42, 0.14);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.18s ease, background 0.18s ease;
+}
+
+.sidebar-fab-create:hover {
+  background: linear-gradient(135deg, #00B2C4 0%, #0095A6 100%);
+  box-shadow: 0 10px 24px -4px rgba(0, 164, 182, 0.52), 0 3px 8px rgba(15, 23, 42, 0.16);
+  transform: translateY(-1px);
+}
+
+.sidebar-fab-create:active {
+  transform: scale(0.92);
+}
+
+html.dark .sidebar-fab-create {
+  box-shadow: 0 8px 22px -4px rgba(0, 180, 198, 0.42), 0 2px 8px rgba(0, 0, 0, 0.45);
 }
 
 /* ── 1.5 品牌 + 宽栏导航（CapCut 式）── */
@@ -2143,11 +2201,21 @@ html.dark .create-group-input {
 /* ── 5. Tree & Folders ── */
 .sidebar-body {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
   padding-right: 2px;
   display: flex;
   flex-direction: column;
+}
+
+@media (max-width: 960px) {
+  .sidebar-fab-create {
+    display: inline-flex;
+  }
+  .sidebar-body {
+    padding-bottom: 76px;
+  }
 }
 
 .sidebar-body::-webkit-scrollbar {

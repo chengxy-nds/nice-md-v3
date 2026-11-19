@@ -661,7 +661,7 @@ html.dark .wandor-wordmark {
   .sidebar-slot.is-motion-opening:not(.is-motion-active) .sidebar-container > .sidebar-create-btn,
   .sidebar-slot.is-motion-opening:not(.is-motion-active) .sidebar-container > .toolbar,
   .sidebar-slot.is-motion-opening:not(.is-motion-active) .sidebar-container > .search,
-  .sidebar-slot.is-motion-opening:not(.is-motion-active) .sidebar-container > .sidebar-body,
+  .sidebar-slot.is-motion-opening:not(.is-motion-active) .sidebar-container > .sidebar-body-wrap,
   .sidebar-slot.is-motion-opening:not(.is-motion-active) .sidebar-container > .bottom {
     opacity: 0;
     transform: translate3d(-14px, 0, 0);
@@ -682,7 +682,7 @@ html.dark .wandor-wordmark {
     transform: translate3d(0, 0, 0);
     transition: opacity 200ms var(--ease-out) 65ms, transform 260ms cubic-bezier(0.22, 1.1, 0.36, 1) 65ms;
   }
-  .sidebar-slot.is-motion-opening.is-motion-active .sidebar-container > .sidebar-body {
+  .sidebar-slot.is-motion-opening.is-motion-active .sidebar-container > .sidebar-body-wrap {
     opacity: 1;
     transform: translate3d(0, 0, 0);
     transition: opacity 210ms var(--ease-out) 85ms, transform 270ms cubic-bezier(0.22, 1.08, 0.36, 1) 85ms;
@@ -2063,6 +2063,15 @@ html.dark .workspace-column.editor-column {
   box-shadow: var(--shadow-sm);
 }
 
+.header-right-mobile {
+  display: none;
+  align-items: center;
+  gap: 2px;
+  position: relative;
+  z-index: 2;
+  flex-shrink: 0;
+}
+
 /* 手机端顶栏设置按钮（≤960px 才显示，见下）：样式照 .btn-menu-toggle，
    36px 触摸热区；打开状态用品牌色底，与 IconBar 齿轮的 is-active 呼应。 */
 .btn-header-settings {
@@ -2140,6 +2149,10 @@ html.dark .workspace-column.editor-column {
     padding: 6px;
   }
   
+  .header-right-mobile {
+    display: flex;
+  }
+
   .btn-header-settings {
     display: flex;
   }

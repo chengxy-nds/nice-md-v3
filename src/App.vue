@@ -20,6 +20,7 @@ import ConfirmDialog from './components/ConfirmDialog.vue';
 const CoverCollageModal = defineAsyncComponent(() => import('./components/CoverCollageModal.vue'));
 import Sidebar from './components/Sidebar.vue';
 import NavSidebar from './components/NavSidebar.vue';
+import MobileHeaderSync from './components/MobileHeaderSync.vue';
 const DocHistoryModal = defineAsyncComponent(() => import('./components/DocHistoryModal.vue'));
 import { compileToWeChatHtml, cleanEmptyListItems, stripOssProcessFromMarkdown } from './utils/wechatStyles';
 import { getCompiledWeChatPreviewHtml } from './utils/previewCompiler';
@@ -3173,18 +3174,23 @@ watch(customStyles, () => {
           </div>
         </div>
 
-        <!-- 手机端设置入口：IconBar（含齿轮）在 ≤960px 下 display:none，
-             顶栏右侧是空的，放一个 36px 齿轮直通 openSettings()。
-             切换器是 absolute 真居中，加这个按钮不会顶偏它。 -->
-        <button
-          class="btn-header-settings"
-          :class="{ 'is-active': isSettingsOpen }"
-          @click="openSettings()"
-          title="偏好设置"
-          aria-label="偏好设置"
-        >
-          <Settings size="18" />
-        </button>
+        <!-- 手机端右侧操作区：同步状态在设置按钮左侧 -->
+        <div class="header-right-mobile">
+          <MobileHeaderSync
+            :isCloudSyncing="isSidebarSyncing"
+            @cloud-sync-action="handleSidebarCloudSync"
+            @open-cloud-settings="openSettings('cloud')"
+          />
+          <button
+            class="btn-header-settings"
+            :class="{ 'is-active': isSettingsOpen }"
+            @click="openSettings()"
+            title="偏好设置"
+            aria-label="偏好设置"
+          >
+            <Settings size="18" />
+          </button>
+        </div>
       </header>
 
       <!-- App Body: Left NavSidebar + Doc Panel + Main Content -->
@@ -3238,7 +3244,7 @@ watch(customStyles, () => {
                 @select-doc="(id) => { handleSelectDoc(id); currentView = 'editor'; mobileSidebarOpen = false; }"
                 @swipe-close="mobileSidebarOpen = false"
                 @close-drawer="closeSidebarList"
-                @create-doc="(groupId) => { handleCreateDoc(groupId); currentView = 'editor'; }"
+                @create-doc="(groupId) => { handleCreateDoc(groupId); currentView = 'editor'; mobileSidebarOpen = false; }"
                 @open-doc-history="openDocHistory"
                 @rename-doc="handleRenameDoc"
                 @delete-doc="handleDeleteDoc"
