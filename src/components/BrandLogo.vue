@@ -91,11 +91,33 @@ const shadowId = `easymd-paper-${uid}`;
   width: 100%;
   height: 100%;
   border-radius: 25%;
-  transition: transform 0.16s ease;
+  box-shadow:
+    0 2px 5px -1px rgba(15, 23, 42, 0.14),
+    0 6px 14px -3px rgba(0, 147, 163, 0.36),
+    0 0 18px 2px rgba(0, 200, 215, 0.22);
+  transition: transform 0.18s ease, box-shadow 0.22s ease;
 }
 
 .easymd-brand-logo-container:hover .logo-svg {
   transform: scale(1.04);
+  box-shadow:
+    0 3px 7px -1px rgba(15, 23, 42, 0.18),
+    0 8px 18px -3px rgba(0, 147, 163, 0.44),
+    0 0 22px 4px rgba(0, 200, 215, 0.30);
+}
+
+:global(html.dark) .logo-svg {
+  box-shadow:
+    0 3px 8px rgba(0, 0, 0, 0.55),
+    0 6px 16px -2px rgba(0, 147, 163, 0.34),
+    0 0 20px 3px rgba(0, 200, 215, 0.26);
+}
+
+:global(html.dark) .easymd-brand-logo-container:hover .logo-svg {
+  box-shadow:
+    0 4px 10px rgba(0, 0, 0, 0.65),
+    0 8px 20px -2px rgba(0, 147, 163, 0.42),
+    0 0 26px 5px rgba(0, 200, 215, 0.34);
 }
 
 @media (prefers-reduced-motion: reduce) {

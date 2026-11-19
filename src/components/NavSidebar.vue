@@ -353,7 +353,13 @@ html.dark .nav-rail-btn.is-active {
   animation: homeHop 0.55s var(--ease-out);
 }
 
-/* 我的文档：纸页左右晃一下再稳住 */
+/* 我的文档：纸页左右晃一下再稳住，点击切换时带轻快回弹 */
+.ic-docs {
+  transition: transform 280ms var(--ease-spring);
+}
+.nav-rail-btn.is-active .ic-docs {
+  transform: scale(1.06) rotate(-3deg);
+}
 @keyframes docWiggle {
   0%, 100% { transform: rotate(0deg); }
   30% { transform: rotate(-12deg); }

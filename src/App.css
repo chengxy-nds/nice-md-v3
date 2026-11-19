@@ -451,16 +451,17 @@ html.dark .wandor-wordmark {
 }
 
 .app-main {
+  position: relative;
   flex: 1;
   overflow: hidden;
   display: flex;
   gap: 0;
 }
 
-/* ── 左侧文档侧边栏丝滑收起/展开轨道 ──
-   外层 .sidebar-slot 宽度在 0 ↔ var(--sidebar-width) 间过渡，内层固定宽度
-   且右对齐（justify-content: flex-end），让侧边栏内部永不重排折行、右边框与
-   工作区同帧同步推动——彻底消除原来 translateX 滑出时的空白占位与收尾瞬间跳变。 */
+/* ── 左侧文档侧边栏：GPU 零重排推拉 + 内部错峰入场 ──
+   不再对 width 做逐帧过渡（避免编辑器/预览区 30 帧连续折行重排），
+   而是在开关瞬间用 position:absolute + transform 同步推动侧边栏与工作区，
+   动画落地后只做一次收尾布局，60fps 零卡顿。 */
 .sidebar-slot {
   --sidebar-width: clamp(14.25rem, 16.5vw, 18.5rem);
   position: relative;
@@ -470,18 +471,114 @@ html.dark .wandor-wordmark {
   height: 100%;
   overflow: visible;
   clip-path: inset(0 -24px 0 0);
-  transition: width 300ms cubic-bezier(0.32, 0.72, 0, 1), clip-path 300ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 .sidebar-slot.is-collapsed {
   width: 0;
-  clip-path: inset(0 0 0 0);
+  overflow: hidden;
+  clip-path: none;
 }
 
 @media (min-width: 961px) {
   .sidebar-slot.is-collapsed .sidebar-container,
   html.dark .sidebar-slot.is-collapsed .sidebar-container {
     box-shadow: none;
+  }
+
+  .sidebar-slot.is-motion-opening,
+  .sidebar-slot.is-motion-closing {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: var(--sidebar-anim-w, var(--sidebar-width));
+    overflow: visible;
+    clip-path: none;
+    z-index: 12;
+    transform-origin: left center;
+    will-change: transform, opacity;
+  }
+
+  .sidebar-slot.is-motion-opening:not(.is-motion-active) {
+    transform: translate3d(-100%, 0, 0) scale(0.97);
+    opacity: 0.4;
+  }
+
+  .sidebar-slot.is-motion-opening.is-motion-active {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+    transition: transform 280ms cubic-bezier(0.22, 1.12, 0.36, 1), opacity 200ms var(--ease-out);
+  }
+
+  /* 有趣的微错峰落位：展开时顶部按钮 -> 工具栏 -> 搜索框 -> 文档区 -> 回收站依次滑入 */
+  .sidebar-slot.is-motion-opening:not(.is-motion-active) .sidebar-container > .sidebar-create-btn,
+  .sidebar-slot.is-motion-opening:not(.is-motion-active) .sidebar-container > .toolbar,
+  .sidebar-slot.is-motion-opening:not(.is-motion-active) .sidebar-container > .search,
+  .sidebar-slot.is-motion-opening:not(.is-motion-active) .sidebar-container > .sidebar-body,
+  .sidebar-slot.is-motion-opening:not(.is-motion-active) .sidebar-container > .bottom {
+    opacity: 0;
+    transform: translate3d(-14px, 0, 0);
+  }
+
+  .sidebar-slot.is-motion-opening.is-motion-active .sidebar-container > .sidebar-create-btn {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    transition: opacity 200ms var(--ease-out) 20ms, transform 260ms cubic-bezier(0.22, 1.14, 0.36, 1) 20ms;
+  }
+  .sidebar-slot.is-motion-opening.is-motion-active .sidebar-container > .toolbar {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    transition: opacity 200ms var(--ease-out) 45ms, transform 260ms cubic-bezier(0.22, 1.12, 0.36, 1) 45ms;
+  }
+  .sidebar-slot.is-motion-opening.is-motion-active .sidebar-container > .search {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    transition: opacity 200ms var(--ease-out) 65ms, transform 260ms cubic-bezier(0.22, 1.1, 0.36, 1) 65ms;
+  }
+  .sidebar-slot.is-motion-opening.is-motion-active .sidebar-container > .sidebar-body {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    transition: opacity 210ms var(--ease-out) 85ms, transform 270ms cubic-bezier(0.22, 1.08, 0.36, 1) 85ms;
+  }
+  .sidebar-slot.is-motion-opening.is-motion-active .sidebar-container > .bottom {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    transition: opacity 210ms var(--ease-out) 95ms, transform 270ms cubic-bezier(0.22, 1.08, 0.36, 1) 95ms;
+  }
+
+  .sidebar-slot.is-motion-closing:not(.is-motion-active) {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+
+  .sidebar-slot.is-motion-closing.is-motion-active {
+    transform: translate3d(-100%, 0, 0) scale(0.975);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 210ms cubic-bezier(0.32, 0.72, 0, 1), opacity 170ms var(--ease-exit);
+  }
+
+  .workspace-grid.is-sidebar-opening,
+  .workspace-grid.is-sidebar-closing {
+    will-change: transform;
+  }
+
+  .workspace-grid.is-sidebar-opening:not(.is-sidebar-motion-active) {
+    transform: translate3d(0, 0, 0);
+  }
+
+  .workspace-grid.is-sidebar-opening.is-sidebar-motion-active {
+    transform: translate3d(var(--sidebar-anim-w, 0px), 0, 0);
+    transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .workspace-grid.is-sidebar-closing:not(.is-sidebar-motion-active) {
+    transform: translate3d(var(--sidebar-anim-w, 0px), 0, 0);
+  }
+
+  .workspace-grid.is-sidebar-closing.is-sidebar-motion-active {
+    transform: translate3d(0, 0, 0);
+    transition: transform 210ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
 

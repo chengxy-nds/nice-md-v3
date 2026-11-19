@@ -111,6 +111,13 @@ const activeDocId = ref(null);
 const openTabIds = ref([]);
 const tabsScrollRef = ref(null);
 const sidebarVisible = ref(true);
+const sidebarSlotRef = ref(null);
+const workspaceGridRef = ref(null);
+const sidebarMotion = ref('idle'); // 'idle' | 'opening' | 'closing'
+const sidebarMotionActive = ref(false);
+const sidebarAnimatingWidth = ref(260);
+let sidebarMotionRaf = 0;
+let sidebarMotionTimer = 0;
 
 const activeDocument = computed(() =>
   documents.value.find(d => d.id === activeDocId.value)
@@ -184,6 +191,7 @@ function moveTabGlider({ instant = false } = {}) {
 }
 
 function repositionTabGlider() {
+  if (sidebarMotion.value !== 'idle') return;
   moveTabGlider();
 }
 
@@ -218,6 +226,8 @@ onMounted(() => {
 onUnmounted(() => {
   cancelAnimationFrame(tabGliderRaf);
   clearTimeout(tabGliderSettleTimer);
+  cancelAnimationFrame(sidebarMotionRaf);
+  clearTimeout(sidebarMotionTimer);
   tabGliderObserver?.disconnect();
   tabGliderObserver = null;
   window.removeEventListener('resize', repositionTabGlider);
@@ -2529,6 +2539,63 @@ const toggleEditor = () => {
 // 预览视图下编辑栏与预览栏同时被藏掉而出现空白。
 const focusMode = ref(false);
 let focusPrevSidebarVisible = true;
+function cancelSidebarMotion() {
+  cancelAnimationFrame(sidebarMotionRaf);
+  clearTimeout(sidebarMotionTimer);
+  sidebarMotionRaf = 0;
+  sidebarMotionTimer = 0;
+}
+
+function measureSidebarWidthPx() {
+  const aside = sidebarSlotRef.value?.querySelector('.sidebar-container');
+  const measured = aside ? aside.offsetWidth : 0;
+  if (measured > 0) return measured;
+  if (customSidebarSlotWidth.value) return customSidebarSlotWidth.value;
+  const rootFont = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  return Math.min(18.5 * rootFont, Math.max(14.25 * rootFont, Math.round(window.innerWidth * 0.165)));
+}
+
+function setSidebarVisibleWithMotion(nextVisible) {
+  const prefersReduced = typeof window !== 'undefined'
+    && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+  if (
+    isNarrowDrawer.value
+    || currentView.value !== 'editor'
+    || prefersReduced
+  ) {
+    cancelSidebarMotion();
+    sidebarMotion.value = 'idle';
+    sidebarMotionActive.value = false;
+    sidebarVisible.value = nextVisible;
+    return;
+  }
+
+  if (sidebarMotion.value === 'idle' && sidebarVisible.value === nextVisible) {
+    return;
+  }
+
+  cancelSidebarMotion();
+  sidebarAnimatingWidth.value = measureSidebarWidthPx();
+  sidebarMotion.value = nextVisible ? 'opening' : 'closing';
+  sidebarMotionActive.value = false;
+  sidebarVisible.value = nextVisible;
+
+  nextTick(() => {
+    void workspaceGridRef.value?.offsetWidth;
+    sidebarMotionRaf = requestAnimationFrame(() => {
+      sidebarMotionActive.value = true;
+    });
+    const durationMs = nextVisible ? 300 : 225;
+    sidebarMotionTimer = setTimeout(() => {
+      sidebarMotion.value = 'idle';
+      sidebarMotionActive.value = false;
+      sidebarMotionTimer = 0;
+      nextTick(() => moveTabGlider({ instant: true }));
+    }, durationMs);
+  });
+}
+
 function toggleFocusMode() {
   soundEngine.playClick();
   focusMode.value = !focusMode.value;
@@ -2538,10 +2605,10 @@ function toggleFocusMode() {
       localStorage.setItem('nicemd_editor_visible', 'true');
     }
     focusPrevSidebarVisible = sidebarVisible.value;
-    sidebarVisible.value = false;
+    setSidebarVisibleWithMotion(false);
     if (window.innerWidth <= 960) mobileActiveView.value = 'editor';
   } else {
-    sidebarVisible.value = focusPrevSidebarVisible;
+    setSidebarVisibleWithMotion(focusPrevSidebarVisible);
   }
 }
 
@@ -2568,16 +2635,16 @@ const toggleMobileSidebar = () => {
 // 的开关一直都在那儿，也会持久化）。
 const closeSidebarList = () => {
   mobileSidebarOpen.value = false;
-  if (!isNarrowDrawer.value) sidebarVisible.value = false;
+  if (!isNarrowDrawer.value) setSidebarVisibleWithMotion(false);
 };
 
 const handleToggleDocs = () => {
   if (currentView.value !== 'editor') {
     currentView.value = 'editor';
-    sidebarVisible.value = true;
+    setSidebarVisibleWithMotion(true);
     return;
   }
-  sidebarVisible.value = !sidebarVisible.value;
+  setSidebarVisibleWithMotion(!sidebarVisible.value);
 };
 
 const sidebarRef = ref(null);
@@ -2907,21 +2974,25 @@ watch(customStyles, () => {
           <!-- Sidebar Backdrop on Mobile -->
           <div v-if="mobileSidebarOpen" class="sidebar-backdrop" @click="mobileSidebarOpen = false"></div>
 
-          <!-- 左侧文档栏：桌面端用外层轨道裁剪 + 右对齐固定宽抽屉，收起/展开与工作区同帧同步推进，消除占位跳变 -->
+          <!-- 左侧文档栏：桌面端用 GPU 零重排推拉 + 错峰滑入，动画落地后仅做一次收尾布局 -->
           <div
+            ref="sidebarSlotRef"
             v-show="currentView === 'editor'"
             class="sidebar-slot"
             :class="{
-              'is-collapsed': !sidebarVisible,
+              'is-collapsed': !sidebarVisible && sidebarMotion === 'idle',
+              'is-motion-opening': sidebarMotion === 'opening',
+              'is-motion-closing': sidebarMotion === 'closing',
+              'is-motion-active': sidebarMotionActive,
               'is-resizing': isSidebarResizing
             }"
-            :style="sidebarSlotStyle"
+            :style="sidebarMotion !== 'idle' ? { '--sidebar-anim-w': `${sidebarAnimatingWidth}px` } : sidebarSlotStyle"
           >
             <div class="sidebar-slot-inner">
               <Sidebar
                 ref="sidebarRef"
                 :class="{ 'mobile-drawer-open': mobileSidebarOpen }"
-                :inert="(isNarrowDrawer && !mobileSidebarOpen) || (!isNarrowDrawer && !sidebarVisible)"
+                :inert="(isNarrowDrawer && !mobileSidebarOpen) || (!isNarrowDrawer && !sidebarVisible && sidebarMotion !== 'opening')"
                 :documents="documents"
                 :groups="groups"
                 :activeDocId="activeDocId"
@@ -2973,7 +3044,24 @@ watch(customStyles, () => {
           />
 
           <!-- 3. 编辑与排版双栏工作台 -->
-          <div v-else class="workspace-grid" :class="[`active-view-${mobileActiveView}`, { 'preview-hidden': !previewVisible, 'editor-hidden': !editorVisible, 'theme-panel-open': showThemePanel, 'is-focus': focusMode }]">
+          <div
+            v-else
+            ref="workspaceGridRef"
+            class="workspace-grid"
+            :class="[
+              `active-view-${mobileActiveView}`,
+              {
+                'preview-hidden': !previewVisible,
+                'editor-hidden': !editorVisible,
+                'theme-panel-open': showThemePanel,
+                'is-focus': focusMode,
+                'is-sidebar-opening': sidebarMotion === 'opening',
+                'is-sidebar-closing': sidebarMotion === 'closing',
+                'is-sidebar-motion-active': sidebarMotionActive
+              }
+            ]"
+            :style="sidebarMotion !== 'idle' ? { '--sidebar-anim-w': `${sidebarAnimatingWidth}px` } : undefined"
+          >
           <!-- Document Tabs Bar -->
           <div class="workspace-tabs" role="tablist" aria-label="已打开文档标签">
             <div
