@@ -1,0 +1,3538 @@
+<script setup>
+import { ref, reactive, computed, defineAsyncComponent, onMounted, onUnmounted, watch, nextTick } from 'vue';
+import {
+  Menu, Sparkles, Search, Image, ImagePlus, BookOpen, Link, Upload, Trash2,
+  Eye, EyeOff, Download, Undo2, Redo2, Code2, MoreHorizontal,
+  ChevronDown, ChevronRight, FileCode, FileText, Globe, Settings, Check, X,
+  History, Copy, Plus, Pencil, ArrowLeftToLine, ArrowRightToLine, CircleX, ListX, Send, Palette,
+  LayoutGrid, Maximize, Minimize
+} from '@lucide/vue';
+import { applyTheme, getThemeDefaultStyles, getThemeSavedStyles, themes as themePresets } from './utils/themePresets';
+import { codeThemes } from './utils/codeThemes';
+import { htmlToMarkdown } from './utils/htmlToMarkdown';
+import { soundEngine } from './utils/synthAudio';
+import { showConfirm } from './utils/confirmDialog';
+import EditorPanel from './components/EditorPanel.vue';
+import PreviewPanel from './components/PreviewPanel.vue';
+const LaunchpadModal = defineAsyncComponent(() => import('./components/LaunchpadModal.vue'));
+const SettingsModal = defineAsyncComponent(() => import('./components/SettingsModal.vue'));
+import ConfirmDialog from './components/ConfirmDialog.vue';
+const CoverCollageModal = defineAsyncComponent(() => import('./components/CoverCollageModal.vue'));
+import Sidebar from './components/Sidebar.vue';
+import NavSidebar from './components/NavSidebar.vue';
+const DocHistoryModal = defineAsyncComponent(() => import('./components/DocHistoryModal.vue'));
+import { compileToWeChatHtml, cleanEmptyListItems, stripOssProcessFromMarkdown } from './utils/wechatStyles';
+import { writeTextToClipboard } from './utils/clipboard';
+import { EDITOR_SETTINGS_UPDATED_EVENT, loadSyncScrollPreference } from './utils/editorPreferences';
+import { ensureMarkdownExtensions, stripYamlFrontMatter } from './utils/markdownExtensions';
+import { parseMarkdownWithDocToc, isDocTocToken, extractHeadingsFromTokens } from './utils/markdownToc';
+import { marked } from 'marked';
+import { fireConfetti } from './utils/celebrate';
+import { defaultMarkdown } from './utils/defaultMarkdown';
+const TemplateCenter = defineAsyncComponent(() => import('./components/TemplateCenter.vue'));
+const MaterialCenter = defineAsyncComponent(() => import('./components/MaterialCenter.vue'));
+import HomeLandingView from './components/HomeLandingView.vue';
+import BrandLogo from './components/BrandLogo.vue';
+import { createSnapshot, getAllDocSnapshots, saveAllDocSnapshots } from './utils/docHistory';
+import { loadCustomThemes, saveCustomThemes, mergeCustomThemes } from './utils/themePresets';
+import {
+  loadDocuments, saveDocuments, normalizeDoc,
+  loadGroups, saveGroups,
+  loadActiveDocId, saveActiveDocId,
+  loadOpenTabs, hasPersistedOpenTabs, saveOpenTabs,
+  loadSidebarVisible, saveSidebarVisible,
+  generateId
+} from './utils/docStorage';
+import {
+  triggerAutoSyncDebounced,
+  triggerAutoSyncImmediate,
+  isCloudSyncEnabled,
+  isNeonSyncEnabled,
+  isTidbSyncEnabled,
+  getConfiguredCloudSyncInfo,
+  pushAllToCloud,
+  pullFromCloud,
+  syncCloudBidirectional,
+  realtimeSyncDoc,
+  realtimeSyncGroup,
+  flushPendingRealtimeSync,
+  realtimeDeleteDoc,
+  realtimePermanentDeleteDoc,
+  realtimePermanentDeleteDocsBatch,
+  realtimeDeleteGroup,
+  realtimeSyncHistory,
+  realtimeDeleteHistory,
+  realtimeSyncCustomTheme,
+  realtimeDeleteCustomTheme
+} from './utils/cloudSync';
+import { filterOutTombstonedEntities } from './utils/syncTombstones';
+import { getActiveStorageSummary, initStorageDefaultIfAvailable } from './utils/fileStorage';
+import { unlockSecureCredentials } from './utils/secureCredentials';
+import { logger } from './utils/logger.js';
+
+// ── view & document state ──
+const currentView = ref('editor'); // 'home' | 'editor' | 'templates' | 'materials'
+
+function ensureActiveDoc() {
+  if (!activeDocument.value) {
+    handleCreateDoc(null);
+  }
+}
+
+function handleInsertMaterial(htmlSnippet) {
+  ensureActiveDoc();
+  let snippet = htmlSnippet ? htmlSnippet.trim() : '';
+  if (snippet && !snippet.includes('data-material="true"')) {
+    snippet = snippet.replace(/^<([a-zA-Z0-9]+)/, '<$1 data-material="true"');
+  }
+  if (!markdownContent.value) {
+    markdownContent.value = snippet;
+  } else {
+    markdownContent.value = markdownContent.value.trim() + '\n\n' + snippet;
+  }
+  currentView.value = 'editor';
+  soundEngine.playChime();
+}
+
+function handleApplyBackground(mat) {
+  ensureActiveDoc();
+  const normId = (mat.id || '').replace(/^bg-/, '').replace(/-classic$/, '').replace(/-none$/, '');
+  const updatedStyles = JSON.parse(JSON.stringify(customStyles.value || {}));
+  if (!updatedStyles.body) updatedStyles.body = {};
+  updatedStyles.body.backgroundTexture = normId;
+  updatedStyles.body.materialTemplateId = normId;
+  customStyles.value = updatedStyles;
+  currentView.value = 'editor';
+  soundEngine.playChime();
+}
+const documents = ref([]);
+const groups = ref([]);
+const activeDocId = ref(null);
+const openTabIds = ref([]);
+const tabsScrollRef = ref(null);
+const sidebarVisible = ref(true);
+
+const activeDocument = computed(() =>
+  documents.value.find(d => d.id === activeDocId.value)
+);
+
+const activeDocMap = computed(() => {
+  const map = new Map();
+  for (const doc of documents.value) {
+    if (!doc.isDeleted && !doc.is_deleted) {
+      map.set(doc.id, doc);
+    }
+  }
+  return map;
+});
+
+const openTabs = computed(() =>
+  openTabIds.value
+    .map(id => activeDocMap.value.get(id))
+    .filter(Boolean)
+    .map(doc => ({ id: doc.id, title: doc.title || '未命名文档' }))
+);
+
+function scrollActiveTabIntoView(tabId = activeDocId.value) {
+  if (!tabId) return;
+  nextTick(() => {
+    const container = tabsScrollRef.value;
+    if (!container) return;
+    // 标签现在是 .workspace-tabs-group（TransitionGroup）的子节点，不再是
+    // 滚动容器的直接子节点，改用后代查询。
+    const target = container.querySelector(`[data-tab-id="${tabId}"]`);
+    target?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+  });
+}
+
+// ── 标签激活指示滑块 ──
+// 2px 顶部高亮条在激活标签之间滑动，做法照 IconBar 液体滑块的 P0-5 经验：
+// ① 读（getBoundingClientRect）写（style）合并进同一帧 rAF；② 只写
+// transform / width，不写 left/top；③ ResizeObserver + resize 监听，
+// 侧栏开合、窗口缩放后重定位。滑块放在滚动容器内部、按内容坐标定位，
+// 所以随标签一起滚动，不需要监听 scroll。
+// 注意不要照抄 PreviewPanel 的滑块——它没有 rAF 合并也没有 ResizeObserver，
+// 在布局动画期间会追着旧坐标抖。
+const tabGliderRef = ref(null);
+let tabGliderRaf = 0;
+let tabGliderSettleTimer = null;
+let tabGliderObserver = null;
+
+function moveTabGlider({ instant = false } = {}) {
+  cancelAnimationFrame(tabGliderRaf);
+  tabGliderRaf = requestAnimationFrame(() => {
+    const glider = tabGliderRef.value;
+    const container = tabsScrollRef.value;
+    if (!glider || !container) return;
+    const activeTab = container.querySelector('.workspace-tab-item.is-active');
+    if (!activeTab) {
+      glider.classList.remove('is-visible');
+      return;
+    }
+    // 内容坐标（left 含 scrollLeft），滑块随滚动内容一起走。
+    const barRect = container.getBoundingClientRect();
+    const tabRect = activeTab.getBoundingClientRect();
+    const left = tabRect.left - barRect.left + container.scrollLeft;
+    if (instant) glider.classList.add('is-instant');
+    glider.style.width = `${Math.round(tabRect.width)}px`;
+    glider.style.transform = `translateX(${Math.round(left)}px)`;
+    glider.classList.add('is-visible');
+    if (instant) {
+      requestAnimationFrame(() => glider.classList.remove('is-instant'));
+    }
+  });
+}
+
+function repositionTabGlider() {
+  moveTabGlider();
+}
+
+// 离开动画前把标签宽高写死：.nx-tab-leave-active 是 position: absolute，
+// 脱离 flex 流后宽高会按内容收缩，先定住再淡出才不会闪一下。
+function fixTabLeaveSize(el) {
+  el.style.width = `${el.offsetWidth}px`;
+  el.style.height = `${el.offsetHeight}px`;
+}
+
+onMounted(() => {
+  nextTick(() => moveTabGlider({ instant: true }));
+  if (typeof ResizeObserver !== 'undefined' && tabsScrollRef.value) {
+    tabGliderObserver = new ResizeObserver(() => repositionTabGlider());
+    tabGliderObserver.observe(tabsScrollRef.value);
+  }
+  window.addEventListener('resize', repositionTabGlider);
+
+  // 预加载素材中心 / 模版中心的分包：等主线程空闲时在后台下载，
+  // 第一次点进来不用等下载。Vite 会对同一个模块去重，不会重复加载。
+  const preloadCenters = () => {
+    import('./components/MaterialCenter.vue').catch(() => {});
+    import('./components/TemplateCenter.vue').catch(() => {});
+  };
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(preloadCenters, { timeout: 3000 });
+  } else {
+    setTimeout(preloadCenters, 1500);
+  }
+});
+
+onUnmounted(() => {
+  cancelAnimationFrame(tabGliderRaf);
+  clearTimeout(tabGliderSettleTimer);
+  tabGliderObserver?.disconnect();
+  tabGliderObserver = null;
+  window.removeEventListener('resize', repositionTabGlider);
+});
+
+function handleTabsWheel(e) {
+  const container = tabsScrollRef.value;
+  if (!container) return;
+  const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+  container.scrollLeft += delta;
+}
+
+const TAB_DRAG_THRESHOLD = 4;
+const isDraggingTabs = ref(false);
+let tabDragStartX = 0;
+let tabDragStartScrollLeft = 0;
+let hasMovedDuringTabDrag = false;
+let suppressNextTabClick = false;
+let suppressClickTimer = null;
+
+function handleTabsMouseDown(e) {
+  if (e.button !== 0) return;
+  if (e.target.closest('.workspace-tab-close, .workspace-tab-input')) return;
+  const container = tabsScrollRef.value;
+  if (!container || container.scrollWidth <= container.clientWidth) return;
+
+  tabDragStartX = e.clientX;
+  tabDragStartScrollLeft = container.scrollLeft;
+  hasMovedDuringTabDrag = false;
+  window.addEventListener('mousemove', handleTabsMouseMove);
+  window.addEventListener('mouseup', stopTabDrag);
+  window.addEventListener('blur', stopTabDrag);
+}
+
+function handleTabsMouseMove(e) {
+  const container = tabsScrollRef.value;
+  if (!container) return;
+  const dx = e.clientX - tabDragStartX;
+  if (!hasMovedDuringTabDrag && Math.abs(dx) < TAB_DRAG_THRESHOLD) return;
+  if (!hasMovedDuringTabDrag) {
+    hasMovedDuringTabDrag = true;
+    isDraggingTabs.value = true;
+  }
+  container.scrollLeft = tabDragStartScrollLeft - dx;
+}
+
+function stopTabDrag() {
+  window.removeEventListener('mousemove', handleTabsMouseMove);
+  window.removeEventListener('mouseup', stopTabDrag);
+  window.removeEventListener('blur', stopTabDrag);
+  if (hasMovedDuringTabDrag) {
+    suppressNextTabClick = true;
+    clearTimeout(suppressClickTimer);
+    suppressClickTimer = setTimeout(() => {
+      suppressNextTabClick = false;
+    }, 0);
+  }
+  hasMovedDuringTabDrag = false;
+  isDraggingTabs.value = false;
+}
+
+function handleTabClick(tabId) {
+  if (suppressNextTabClick) {
+    suppressNextTabClick = false;
+    return;
+  }
+  handleSelectDoc(tabId);
+}
+
+const markdownContent = computed({
+  get: () => activeDocument.value?.content ?? '',
+  set: (val) => {
+    const doc = documents.value.find(d => d.id === activeDocId.value);
+    if (doc) {
+      const contentChanged = doc.content !== val;
+      doc.content = val;
+      if ((!doc.title || doc.title === '未命名文档') && val) {
+        const h1Match = val.match(/^#\s+(.+)$/m);
+        if (h1Match && h1Match[1]) {
+          const cleanTitle = h1Match[1]
+            .replace(/<[^>]+>/g, '')
+            .replace(/[*`~_#>]/g, '')
+            .trim()
+            .slice(0, 40);
+          if (cleanTitle) {
+            doc.title = cleanTitle;
+          }
+        }
+      }
+      // NOTE (item 1): no synchronous save / cloud write here. Every
+      // keystroke used to JSON.stringify ALL documents into localStorage
+      // and fire an immediate cloud write. Persistence is now the 800ms
+      // debounced watcher on markdownContent below; cloud sync goes
+      // through dispatchRealtime's own debounce plus the 2s full auto-sync.
+      if (contentChanged) doc.updatedAt = Date.now();
+    }
+  }
+});
+
+const customStyles = computed({
+  get: () => activeDocument.value?.customStyles ?? {},
+  set: (val) => {
+    const doc = documents.value.find(d => d.id === activeDocId.value);
+    if (doc) {
+      const stylesChanged = JSON.stringify(doc.customStyles ?? {}) !== JSON.stringify(val ?? {});
+      doc.customStyles = val;
+      // NOTE (item 1): see markdownContent setter — persistence is the
+      // debounced watcher below, not a synchronous write per change.
+      if (stylesChanged) doc.updatedAt = Date.now();
+    }
+  }
+});
+
+// ── Document History State & Handlers ──
+const historyModalVisible = ref(false);
+const historyTargetDoc = ref(null);
+
+const historyCurrentContent = computed(() => {
+  if (historyTargetDoc.value?.id === activeDocument.value?.id) {
+    return markdownContent.value;
+  }
+  return historyTargetDoc.value?.content || '';
+});
+
+const historyCurrentCustomStyles = computed(() => {
+  if (historyTargetDoc.value?.id === activeDocument.value?.id) {
+    return customStyles.value;
+  }
+  return historyTargetDoc.value?.customStyles || {};
+});
+
+function openDocHistory(doc = null) {
+  const target = doc || activeDocument.value;
+  if (!target) return;
+  // If target is currently active document, save current state to snapshot first
+  if (target.id === activeDocument.value?.id && markdownContent.value) {
+    target.content = markdownContent.value;
+    createSnapshot(target.id, target.title, markdownContent.value, customStyles.value, 'auto');
+  }
+  historyTargetDoc.value = target;
+  historyModalVisible.value = true;
+  soundEngine.playClick();
+}
+
+function handleRestoreVersion({ docId, content, customStyles: restoredStyles }) {
+  soundEngine.playChime();
+  const doc = documents.value.find(d => d.id === docId);
+  if (doc) {
+    doc.content = content;
+    if (restoredStyles) {
+      doc.customStyles = JSON.parse(JSON.stringify(restoredStyles));
+    }
+    doc.updatedAt = Date.now();
+  }
+  if (activeDocument.value?.id === docId) {
+    markdownContent.value = content;
+    if (restoredStyles) {
+      customStyles.value = JSON.parse(JSON.stringify(restoredStyles));
+    }
+  }
+  saveDocuments(documents.value);
+}
+
+// Auto-snapshot on typing pause (10s debounce)
+let autoSnapshotTimer = null;
+watch(markdownContent, (newContent) => {
+  if (!activeDocument.value || !newContent) return;
+  clearTimeout(autoSnapshotTimer);
+  autoSnapshotTimer = setTimeout(() => {
+    if (activeDocument.value && newContent) {
+      createSnapshot(
+        activeDocument.value.id,
+        activeDocument.value.title,
+        newContent,
+        customStyles.value,
+        'auto'
+      );
+    }
+  }, 10000);
+});
+
+// Keep open tabs synced with active document & prune deleted/removed docs
+watch([activeDocId, activeDocMap], ([newId, docMap]) => {
+  const pruned = openTabIds.value.filter(id => docMap.has(id));
+  if (newId && docMap.has(newId) && !pruned.includes(newId)) {
+    pruned.push(newId);
+  }
+  const changed = pruned.length !== openTabIds.value.length || pruned.some((id, idx) => id !== openTabIds.value[idx]);
+  if (changed) {
+    openTabIds.value = pruned;
+    saveOpenTabs(pruned);
+  }
+}, { immediate: false });
+
+// Take snapshot before switching doc & clear transient inline rename
+watch(activeDocId, (newId, oldId) => {
+  if (renamingTabId.value && renamingTabId.value !== newId) {
+    renamingTabId.value = null;
+  }
+  if (newId !== oldId) {
+    scrollPercentage.value = 0;
+  }
+  if (oldId) {
+    const prevDoc = documents.value.find(d => d.id === oldId);
+    if (prevDoc && prevDoc.content) {
+      createSnapshot(prevDoc.id, prevDoc.title, prevDoc.content, prevDoc.customStyles, 'auto');
+    }
+  }
+  if (newId) {
+    scrollActiveTabIntoView(newId);
+    moveTabGlider();
+  }
+});
+
+// 关掉非激活标签时激活标签本身没变，但它在条里的位置会左移（FLIP 平移
+// 约 250ms），滑块要跟过去；等 FLIP 落稳后再量一次，避免量到半路位置。
+watch(() => openTabs.value.length, () => {
+  nextTick(() => moveTabGlider());
+  clearTimeout(tabGliderSettleTimer);
+  tabGliderSettleTimer = setTimeout(() => moveTabGlider(), 340);
+});
+
+// ── CRUD handlers ──
+function handleSelectDoc(id, { silent = false } = {}) {
+  if (!silent) soundEngine.playClick();
+  if (!id || id === activeDocId.value) return;
+  clearTimeout(docSwapTimer);
+  clearTimeout(docSwapEnterTimer);
+  docSwapEnter.value = false;
+  docSwapLeaving.value = true;
+  docSwapTimer = setTimeout(() => {
+    activeDocId.value = id;
+    saveActiveDocId(id);
+    docSwapLeaving.value = false;
+    docSwapEnter.value = true;
+    docSwapEnterTimer = setTimeout(() => { docSwapEnter.value = false; }, 520);
+  }, 120);
+}
+
+function closeTabList(nextIds, fallbackFocusId = null) {
+  renamingTabId.value = null;
+  closeTabMenu();
+  soundEngine.playClick('backspace');
+  const oldActive = activeDocId.value;
+  openTabIds.value = nextIds;
+  saveOpenTabs(nextIds);
+  if (nextIds.length === 0) {
+    activeDocId.value = null;
+    saveActiveDocId('');
+    return;
+  }
+  if (!activeDocId.value || !nextIds.includes(activeDocId.value)) {
+    const nextActive = (fallbackFocusId && nextIds.includes(fallbackFocusId)) ? fallbackFocusId : nextIds[0];
+    if (oldActive && nextActive !== oldActive) {
+      // 关掉的是当前激活标签：走 handleSelectDoc，让编辑区 / 预览播放与点标签
+      // 相同的 120ms 快退 + .5s 弹簧切入。只改动画路径，不改落到哪个标签；
+      // silent 是因为上面已经播过 backspace 音，不重复播点击音。
+      handleSelectDoc(nextActive, { silent: true });
+    } else {
+      activeDocId.value = nextActive;
+      saveActiveDocId(nextActive);
+    }
+  }
+}
+
+function handleCloseTab(tabId) {
+  const idx = openTabIds.value.indexOf(tabId);
+  if (idx === -1) return;
+  const nextIds = openTabIds.value.filter(id => id !== tabId);
+  const fallbackId = nextIds[Math.min(idx, nextIds.length - 1)] || null;
+  closeTabList(nextIds, fallbackId);
+}
+
+function handleCloseLeftTabs(tabId) {
+  const idx = openTabIds.value.indexOf(tabId);
+  if (idx <= 0) return;
+  closeTabList(openTabIds.value.slice(idx), tabId);
+}
+
+function handleCloseRightTabs(tabId) {
+  const idx = openTabIds.value.indexOf(tabId);
+  if (idx === -1 || idx >= openTabIds.value.length - 1) return;
+  closeTabList(openTabIds.value.slice(0, idx + 1), tabId);
+}
+
+function handleCloseOtherTabs(tabId) {
+  const idx = openTabIds.value.indexOf(tabId);
+  if (idx === -1) return;
+  closeTabList([tabId], tabId);
+}
+
+function handleCloseAllTabs() {
+  if (openTabIds.value.length === 0) return;
+  closeTabList([]);
+}
+
+const TAB_MENU_VIEWPORT_PADDING = 8;
+const TAB_MENU_OFFSET_Y = 6;
+const tabMenuRef = ref(null);
+const tabMenuVisible = ref(false);
+const tabMenuTargetId = ref(null);
+const tabMenuStyle = ref({});
+let tabMenuHoverOpenTimer = null;
+let tabMenuHoverCloseTimer = null;
+
+const tabMenuTargetIndex = computed(() =>
+  tabMenuTargetId.value ? openTabs.value.findIndex(t => t.id === tabMenuTargetId.value) : -1
+);
+
+const tabMenuItems = computed(() => {
+  const targetId = tabMenuTargetId.value;
+  const idx = tabMenuTargetIndex.value;
+  const total = openTabs.value.length;
+  const targetTab = openTabs.value.find(t => t.id === targetId);
+  return [
+    { key: 'rename', label: '重命名', icon: Pencil, disabled: !targetTab, action: () => targetTab && startRenameTab(targetTab) },
+    { key: 'close', label: '关闭', icon: X, dividerBefore: true, disabled: idx === -1, action: () => handleCloseTab(targetId) },
+    { key: 'close-left', label: '关闭左侧', icon: ArrowLeftToLine, disabled: idx <= 0, action: () => handleCloseLeftTabs(targetId) },
+    { key: 'close-right', label: '关闭右侧', icon: ArrowRightToLine, disabled: idx === -1 || idx >= total - 1, action: () => handleCloseRightTabs(targetId) },
+    { key: 'close-others', label: '关闭其他', icon: ListX, disabled: idx === -1 || total <= 1, action: () => handleCloseOtherTabs(targetId) },
+    { key: 'close-all', label: '关闭全部', icon: CircleX, danger: true, dividerBefore: true, disabled: total === 0, action: () => handleCloseAllTabs() }
+  ];
+});
+
+function clearTabMenuTimers() {
+  if (tabMenuHoverOpenTimer) {
+    clearTimeout(tabMenuHoverOpenTimer);
+    tabMenuHoverOpenTimer = null;
+  }
+  if (tabMenuHoverCloseTimer) {
+    clearTimeout(tabMenuHoverCloseTimer);
+    tabMenuHoverCloseTimer = null;
+  }
+}
+
+function handleTabMenuOutsidePointerDown(e) {
+  if (!tabMenuVisible.value) return;
+  if (tabMenuRef.value?.contains(e.target)) return;
+  closeTabMenu();
+}
+
+function handleTabMenuKeyDown(e) {
+  if (e.key === 'Escape' && tabMenuVisible.value) {
+    closeTabMenu();
+  }
+}
+
+function attachTabMenuListeners() {
+  window.addEventListener('mousedown', handleTabMenuOutsidePointerDown, true);
+  window.addEventListener('keydown', handleTabMenuKeyDown);
+  window.addEventListener('resize', closeTabMenu);
+}
+
+function detachTabMenuListeners() {
+  window.removeEventListener('mousedown', handleTabMenuOutsidePointerDown, true);
+  window.removeEventListener('keydown', handleTabMenuKeyDown);
+  window.removeEventListener('resize', closeTabMenu);
+}
+
+async function positionTabMenu(anchorX, anchorY) {
+  tabMenuStyle.value = { top: '-9999px', left: '-9999px', visibility: 'hidden' };
+  await nextTick();
+  if (!tabMenuVisible.value || !tabMenuRef.value) return;
+
+  const rect = tabMenuRef.value.getBoundingClientRect();
+  const maxLeft = Math.max(TAB_MENU_VIEWPORT_PADDING, window.innerWidth - rect.width - TAB_MENU_VIEWPORT_PADDING);
+  const maxTop = Math.max(TAB_MENU_VIEWPORT_PADDING, window.innerHeight - rect.height - TAB_MENU_VIEWPORT_PADDING);
+  const left = Math.min(Math.max(anchorX, TAB_MENU_VIEWPORT_PADDING), maxLeft);
+  const top = Math.min(Math.max(anchorY, TAB_MENU_VIEWPORT_PADDING), maxTop);
+
+  tabMenuStyle.value = {
+    top: `${Math.round(top)}px`,
+    left: `${Math.round(left)}px`,
+    visibility: 'visible'
+  };
+}
+
+function openTabMenu(tabId, anchorX, anchorY) {
+  clearTabMenuTimers();
+  tabMenuTargetId.value = tabId;
+  if (!tabMenuVisible.value) {
+    tabMenuVisible.value = true;
+    attachTabMenuListeners();
+  }
+  positionTabMenu(anchorX, anchorY);
+}
+
+function closeTabMenu() {
+  clearTabMenuTimers();
+  if (tabMenuVisible.value) {
+    tabMenuVisible.value = false;
+    tabMenuTargetId.value = null;
+    detachTabMenuListeners();
+  }
+}
+
+function scheduleTabMenuHoverOpen(anchorEl, tabId) {
+  clearTabMenuTimers();
+  if (!anchorEl || isDraggingTabs.value) return;
+  const delayMs = tabMenuVisible.value ? 0 : 280;
+  tabMenuHoverOpenTimer = setTimeout(() => {
+    const rect = anchorEl.getBoundingClientRect();
+    openTabMenu(tabId, rect.left - 8, rect.bottom + TAB_MENU_OFFSET_Y);
+  }, delayMs);
+}
+
+function scheduleTabMenuClose() {
+  clearTabMenuTimers();
+  tabMenuHoverCloseTimer = setTimeout(() => {
+    closeTabMenu();
+  }, 160);
+}
+
+function openTabMenuFromContext(e, tabId) {
+  openTabMenu(tabId, e.clientX, e.clientY);
+}
+
+function handleSelectTabMenuItem(item) {
+  if (item.disabled) return;
+  item.action();
+}
+
+function handleCreateDoc(groupId = null) {
+  soundEngine.playClick();
+  const id = generateId();
+  const now = Date.now();
+  const newDoc = {
+    id, title: '未命名文档', content: '', groupId, createdAt: now, updatedAt: now,
+    customStyles: {
+      body: { backgroundTexture: 'clean', materialTemplateId: 'none' }
+    }
+  };
+  documents.value.unshift(newDoc);
+  activeDocId.value = id;
+  saveDocuments(documents.value);
+  saveActiveDocId(id);
+  realtimeSyncDoc(newDoc);
+}
+
+async function handleFillSample() {
+  if (!activeDocument.value) {
+    handleCreateDoc(null);
+  }
+  const hasContent = Boolean((markdownContent.value || '').trim());
+  if (hasContent) {
+    const ok = await showConfirm({
+      title: '填充示例内容',
+      message: '当前文档已有内容，填充示例将覆盖当前文档的全部内容，确定继续吗？',
+      confirmText: '确认覆盖',
+      danger: true
+    });
+    if (!ok) return;
+  }
+  markdownContent.value = defaultMarkdown;
+  soundEngine.playChime();
+}
+
+const toolbarDocCopied = ref(false);
+let toolbarCopyTimer = null;
+
+async function handleCopyDocContent() {
+  const rawContent = markdownContent.value || '';
+  if (!rawContent.trim()) {
+    triggerAppToast('当前文档内容为空');
+    return;
+  }
+  try {
+    await writeTextToClipboard(stripOssProcessFromMarkdown(rawContent));
+    soundEngine.playChime();
+    toolbarDocCopied.value = true;
+    clearTimeout(toolbarCopyTimer);
+    toolbarCopyTimer = setTimeout(() => {
+      toolbarDocCopied.value = false;
+    }, 1600);
+    triggerAppToast('已复制当前文档内容');
+  } catch (err) {
+    logger.error('[NiceMD] Copy doc content failed:', err);
+    triggerAppToast('复制失败，请检查剪贴板权限');
+  }
+}
+
+function handleDuplicateDoc(doc) {
+  if (!doc) return;
+  soundEngine.playChime();
+  const id = generateId();
+  const now = Date.now();
+  const newDoc = {
+    id,
+    title: `${doc.title || '未命名文档'} (副本)`,
+    content: doc.content || '',
+    groupId: doc.groupId || null,
+    isPinned: false,
+    createdAt: now,
+    updatedAt: now,
+    customStyles: doc.customStyles ? JSON.parse(JSON.stringify(doc.customStyles)) : {}
+  };
+  const idx = documents.value.findIndex(d => d.id === doc.id);
+  if (idx !== -1) {
+    documents.value.splice(idx + 1, 0, newDoc);
+  } else {
+    documents.value.unshift(newDoc);
+  }
+  activeDocId.value = id;
+  saveDocuments(documents.value);
+  saveActiveDocId(id);
+  realtimeSyncDoc(newDoc);
+  triggerAppToast('✨ 已创建文档副本');
+}
+
+function handleTogglePinDoc(doc) {
+  if (!doc) return;
+  soundEngine.playClick();
+  const target = documents.value.find(d => d.id === doc.id);
+  if (target) {
+    target.isPinned = !target.isPinned;
+    target.updatedAt = Date.now();
+    saveDocuments(documents.value);
+    realtimeSyncDoc(target);
+  }
+}
+
+function handleApplyTemplate(template) {
+  const content = typeof template === 'string' ? template : template.content;
+  const title = (typeof template === 'object' && template.title) ? template.title : '已套用模板';
+  const tmplCustomStyles = (typeof template === 'object' && template.customStyles) ? template.customStyles : {};
+
+  if (activeDocument.value && (!markdownContent.value || markdownContent.value.trim() === defaultMarkdown.trim())) {
+    markdownContent.value = content;
+    if (activeDocument.value) {
+      activeDocument.value.title = title;
+      activeDocument.value.customStyles = JSON.parse(JSON.stringify(tmplCustomStyles));
+      activeDocument.value.updatedAt = Date.now();
+      saveDocuments(documents.value);
+      realtimeSyncDoc(activeDocument.value);
+    }
+  } else {
+    const id = generateId();
+    const now = Date.now();
+    const newDoc = {
+      id, title, content, groupId: null, createdAt: now, updatedAt: now,
+      customStyles: JSON.parse(JSON.stringify(tmplCustomStyles))
+    };
+    documents.value.unshift(newDoc);
+    activeDocId.value = id;
+    saveDocuments(documents.value);
+    saveActiveDocId(id);
+    realtimeSyncDoc(newDoc);
+  }
+
+  currentView.value = 'editor';
+}
+
+function handleApplyTheme(theme) {
+  soundEngine.playChime();
+  const themeId = typeof theme === 'string' ? theme : theme.id;
+  const customStylesObj = (typeof theme === 'object' && theme.customStyles)
+    ? JSON.parse(JSON.stringify(theme.customStyles))
+    : ((typeof theme === 'object' && theme.customCss) ? { customCss: theme.customCss } : {});
+
+  // 1) Switch active theme
+  currentTheme.value = themeId;
+  applyTheme(themeId);
+  localStorage.setItem('nicemd_theme', themeId);
+
+  // 2) Apply theme & customStyles onto current active document
+  if (!activeDocument.value) {
+    handleCreateDoc();
+  }
+  if (activeDocument.value) {
+    activeDocument.value.customStyles = customStylesObj;
+    activeDocument.value.updatedAt = Date.now();
+    realtimeSyncDoc(activeDocument.value);
+  }
+  customStyles.value = customStylesObj;
+
+  saveDocuments(documents.value);
+
+  // 3) Switch back to editor
+  currentView.value = 'editor';
+}
+
+function handleRenameDoc({ id, title }) {
+  soundEngine.playClick();
+  const doc = documents.value.find(d => d.id === id);
+  if (doc) {
+    doc.title = title;
+    doc.updatedAt = Date.now();
+    saveDocuments(documents.value);
+    realtimeSyncDoc(doc);
+  }
+}
+
+// ── Tab document title inline rename ──
+const renamingTabId = ref(null);
+const tabRenameValue = ref('');
+const tabRenameInputRef = ref(null);
+
+function startRenameTab(tab) {
+  if (!tab?.id) return;
+  closeTabMenu();
+  tabRenameValue.value = tab.title || '未命名文档';
+  renamingTabId.value = tab.id;
+  nextTick(() => {
+    const inputEl = Array.isArray(tabRenameInputRef.value) ? tabRenameInputRef.value[0] : tabRenameInputRef.value;
+    inputEl?.focus();
+    inputEl?.select();
+  });
+}
+
+function confirmRenameTab() {
+  if (!renamingTabId.value) return;
+  const targetId = renamingTabId.value;
+  const trimmed = tabRenameValue.value.trim();
+  renamingTabId.value = null;
+  if (trimmed) {
+    handleRenameDoc({ id: targetId, title: trimmed });
+  }
+}
+
+function cancelRenameTab() {
+  renamingTabId.value = null;
+}
+
+function handleDeleteDoc(id) {
+  soundEngine.playClick('backspace');
+  const doc = documents.value.find(d => d.id === id);
+  if (!doc) return;
+
+  // 逻辑软删除
+  doc.isDeleted = true;
+  doc.updatedAt = Date.now();
+
+  // 若当前正在查看被删除文档，自动切换到未删除文档
+  if (activeDocId.value === id) {
+    const activeDocs = documents.value.filter(d => !d.isDeleted);
+    if (activeDocs.length === 0) {
+      handleCreateDoc(null);
+    } else {
+      activeDocId.value = activeDocs[0].id;
+      saveActiveDocId(activeDocId.value);
+    }
+  }
+
+  saveDocuments(documents.value);
+  realtimeDeleteDoc(id);
+}
+
+function handleRestoreDoc(id) {
+  soundEngine.playChime();
+  const doc = documents.value.find(d => d.id === id);
+  if (!doc) return;
+
+  // 恢复文档
+  doc.isDeleted = false;
+  doc.updatedAt = Date.now();
+  activeDocId.value = id;
+  saveActiveDocId(id);
+
+  saveDocuments(documents.value);
+  realtimeSyncDoc(doc);
+}
+
+function handlePermanentDeleteDoc(id) {
+  soundEngine.playClick('backspace');
+  const idx = documents.value.findIndex(d => d.id === id);
+  if (idx !== -1) {
+    documents.value.splice(idx, 1);
+  }
+
+  if (activeDocId.value === id) {
+    const activeDocs = documents.value.filter(d => !d.isDeleted);
+    if (activeDocs.length === 0) {
+      handleCreateDoc(null);
+    } else {
+      activeDocId.value = activeDocs[0].id;
+      saveActiveDocId(activeDocId.value);
+    }
+  }
+
+  saveDocuments(documents.value);
+  realtimePermanentDeleteDoc(id);
+}
+
+function handleEmptyRecycleBin() {
+  soundEngine.playClick('backspace');
+  const deletedIds = documents.value.filter(d => d.isDeleted || d.is_deleted).map(d => d.id);
+  documents.value = documents.value.filter(d => !d.isDeleted && !d.is_deleted);
+
+  if (activeDocId.value && deletedIds.includes(activeDocId.value)) {
+    if (documents.value.length === 0) {
+      handleCreateDoc(null);
+    } else {
+      activeDocId.value = documents.value[0].id;
+      saveActiveDocId(activeDocId.value);
+    }
+  }
+
+  saveDocuments(documents.value);
+  if (deletedIds.length > 0) {
+    realtimePermanentDeleteDocsBatch(deletedIds);
+  }
+}
+
+function handleCreateGroup(name) {
+  soundEngine.playClick();
+  const group = { id: generateId(), name, createdAt: Date.now(), updatedAt: Date.now() };
+  groups.value.push(group);
+  saveGroups(groups.value);
+  realtimeSyncGroup(group);
+}
+
+function handleRenameGroup({ id, name }) {
+  soundEngine.playClick();
+  const group = groups.value.find(g => g.id === id);
+  if (group) {
+    group.name = name;
+    group.updatedAt = Date.now();
+    saveGroups(groups.value);
+    realtimeSyncGroup(group);
+  }
+}
+
+function handleDeleteGroup(id) {
+  soundEngine.playClick('backspace');
+  groups.value = groups.value.filter(g => g.id !== id);
+  documents.value.forEach(d => {
+    if (d.groupId === id) {
+      d.groupId = null;
+      d.updatedAt = Date.now();
+      realtimeSyncDoc(d);
+    }
+  });
+  saveDocuments(documents.value);
+  saveGroups(groups.value);
+  realtimeDeleteGroup(id);
+}
+
+function handleMoveDoc({ docId, groupId }) {
+  const doc = documents.value.find(d => d.id === docId);
+  if (doc) {
+    doc.groupId = groupId || null;
+    doc.updatedAt = Date.now();
+    const idx = documents.value.findIndex(d => d.id === docId);
+    if (idx !== -1) {
+      const [moved] = documents.value.splice(idx, 1);
+      documents.value.push(moved);
+    }
+    documents.value = [...documents.value];
+    saveDocuments(documents.value);
+    realtimeSyncDoc(doc);
+  }
+}
+
+function handleReorderDocs({ docId, targetDocId, position }) {
+  const srcIdx = documents.value.findIndex(d => d.id === docId);
+  const targetDoc = documents.value.find(d => d.id === targetDocId);
+  if (srcIdx === -1 || !targetDoc || docId === targetDocId) return;
+
+  const [moved] = documents.value.splice(srcIdx, 1);
+  const prevGroupId = moved.groupId || null;
+  moved.groupId = targetDoc.groupId || null;
+  moved.updatedAt = Date.now();
+
+  const tgtIdx = documents.value.findIndex(d => d.id === targetDocId);
+  const insertIdx = position === 'after' ? tgtIdx + 1 : tgtIdx;
+  documents.value.splice(insertIdx, 0, moved);
+  documents.value = [...documents.value];
+  saveDocuments(documents.value);
+  if (prevGroupId !== moved.groupId) {
+    realtimeSyncDoc(moved);
+  }
+}
+
+function handleReorderGroups({ groupId, targetGroupId }) {
+  const srcIdx = groups.value.findIndex(g => g.id === groupId);
+  const tgtIdx = groups.value.findIndex(g => g.id === targetGroupId);
+  if (srcIdx === -1 || tgtIdx === -1 || srcIdx === tgtIdx) return;
+  const [moved] = groups.value.splice(srcIdx, 1);
+  const insertIdx = srcIdx < tgtIdx ? tgtIdx - 1 : tgtIdx;
+  groups.value.splice(insertIdx, 0, moved);
+  saveGroups(groups.value);
+}
+
+let isApplyingSync = false;
+
+function handleSyncComplete(payload) {
+  if (!payload) return;
+  isApplyingSync = true;
+  if (payload.docs && Array.isArray(payload.docs)) {
+    const localActive = documents.value.find(d => d.id === activeDocId.value);
+    const localActiveTs = Number(localActive?.updatedAt || localActive?.createdAt || 0);
+    const safeDocs = filterOutTombstonedEntities('docs', payload.docs.map(normalizeDoc)).map(doc => {
+      if (localActive && doc.id === localActive.id) {
+        const incomingTs = Number(doc.updatedAt || doc.createdAt || 0);
+        if (localActiveTs > incomingTs) {
+          return normalizeDoc({ ...localActive });
+        }
+      }
+      return doc;
+    });
+    documents.value = [...safeDocs];
+    saveDocuments(documents.value);
+  }
+  if (payload.groups && Array.isArray(payload.groups)) {
+    const safeGroups = filterOutTombstonedEntities('groups', payload.groups);
+    groups.value = [...safeGroups];
+    saveGroups(groups.value);
+  }
+  if (payload.histories && Array.isArray(payload.histories)) {
+    saveAllDocSnapshots(payload.histories);
+  }
+  if (payload.customThemes && Array.isArray(payload.customThemes)) {
+    mergeCustomThemes(payload.customThemes);
+    themeCatalogVersion.value++;
+  }
+  const activeDocs = documents.value.filter(d => !d.isDeleted && !d.is_deleted);
+  if (activeDocs.length > 0) {
+    if (!activeDocs.some(d => d.id === activeDocId.value)) {
+      activeDocId.value = activeDocs[0].id;
+      saveActiveDocId(activeDocId.value);
+    }
+  }
+  setTimeout(() => {
+    isApplyingSync = false;
+  }, 1000);
+}
+
+// Watch documents and groups changes for background debounced auto-sync to Cloud
+function triggerFullAutoSync() {
+  if (isApplyingSync) return;
+  if (isCloudSyncEnabled()) {
+    triggerAutoSyncDebounced(
+      documents.value,
+      groups.value,
+      getAllDocSnapshots(),
+      loadCustomThemes(),
+      () => {
+        isSidebarSyncing.value = true;
+      },
+      (err, res) => {
+        isSidebarSyncing.value = false;
+        if (!err && res) {
+          handleSyncComplete(res);
+        }
+      }
+    );
+  }
+}
+
+watch([documents, groups], () => {
+  triggerFullAutoSync();
+}, { deep: true });
+
+// Listen for cloud config updates from Settings Modal
+window.addEventListener('nicemd-neon-config-updated', () => {
+  triggerFullAutoSync();
+});
+window.addEventListener('nicemd-tidb-config-updated', () => {
+  triggerFullAutoSync();
+});
+window.addEventListener('nicemd-github-config-updated', () => {
+  triggerFullAutoSync();
+});
+window.addEventListener('nicemd-oss-sync-config-updated', () => {
+  triggerFullAutoSync();
+});
+window.addEventListener('nicemd-cloud-provider-changed', () => {
+  triggerFullAutoSync();
+});
+window.addEventListener('nicemd-request-auto-sync', () => {
+  triggerFullAutoSync();
+});
+
+const DEFAULT_RAW_THEME_MIGRATION_KEY = 'nicemd_default_theme_raw_v1';
+let initialSavedTheme = localStorage.getItem('nicemd_theme');
+if (!localStorage.getItem(DEFAULT_RAW_THEME_MIGRATION_KEY)) {
+  try {
+    localStorage.setItem(DEFAULT_RAW_THEME_MIGRATION_KEY, '1');
+    if (!initialSavedTheme || initialSavedTheme === 'classic-indigo') {
+      initialSavedTheme = 'raw-markdown';
+      localStorage.setItem('nicemd_theme', 'raw-markdown');
+    }
+  } catch {}
+}
+const currentTheme = ref(initialSavedTheme || 'raw-markdown');
+const currentCodeTheme = ref(localStorage.getItem('nicemd_code_theme') || 'mdnice-classic');
+
+const themeCatalogVersion = ref(0);
+const allThemes = computed(() => {
+  void themeCatalogVersion.value;
+  return [...themePresets];
+});
+
+const activeThemeName = computed(() =>
+  allThemes.value.find(t => t.id === currentTheme.value)?.name || '原始 · 无风格'
+);
+const editorPanelRef = ref(null);
+const previewPanelRef = ref(null);
+/* 手机预览模式顶部“复制”按钮的锚点：复制菜单的状态和弹出层都在 PreviewPanel 里，
+   顶部按钮通过 previewPanelRef 调 toggleCopyMenuFrom，把自己作为锚点传过去。 */
+const mobileCopyBtnRef = ref(null);
+const togglePreviewCopyMenu = () => {
+  previewPanelRef.value?.toggleCopyMenuFrom?.(mobileCopyBtnRef.value);
+};
+const showImageMenu = ref(false);
+const imageMenuRef = ref(null);
+const imageStorageSummary = ref(getActiveStorageSummary());
+const showImportMenu = ref(false);
+const showExportMenu = ref(false);
+const showDocThemeMenu = ref(false);
+const showCodeThemeMenu = ref(false);
+const showMoreMenu = ref(false);
+const moreMenuRef = ref(null);
+/* 窄屏两层选择器： “···”菜单里每类只留一行，点一行打开对应的底部选择
+   面板。排版主题复用已有的 showDocThemeMenu（窄屏下它本来就是 sheet）；
+   导入 / 导出 / 代码主题各用一个新 ref——不能复用 showImportMenu /
+   showExportMenu / showCodeThemeMenu，那三个面板在桌面端触发器容器
+   （hide-on-narrow）里，窄屏下整个容器 display:none，面板永远出不来。 */
+const showImportSheet = ref(false);
+const showExportSheet = ref(false);
+const showCodeThemeSheet = ref(false);
+const importMenuRef = ref(null);
+const exportMenuRef = ref(null);
+const docThemeMenuRef = ref(null);
+const codeThemeMenuRef = ref(null);
+
+/* ── 窄屏工具栏下拉菜单浮动锚定 ──
+   ≤640px 时工具栏横向滚动（overflow-x:auto），滚动容器会裁掉里面
+   position:absolute 的下拉菜单，手机上点图片按钮后菜单打开了也看不见。
+   窄屏下菜单改成 position:fixed（.is-floating），按触发按钮的视口位置
+   锚定：左右钳制在视口内，纵向留足空间，超高时菜单内部滚动。桌面端
+   不用这套，仍走原来的绝对定位。 */
+const isNarrowToolbar = ref(false);
+const toolbarPopoutStyle = ref({});
+let narrowToolbarQuery = null;
+function updateNarrowToolbar() {
+  isNarrowToolbar.value = narrowToolbarQuery ? narrowToolbarQuery.matches : window.innerWidth <= 640;
+}
+
+/* 窄屏（≤960px）抽屉断点：抽屉收起时 Sidebar 只是被 transform 移出屏外，
+   仍在 DOM 里，里面的搜索框仍可聚焦；iOS Safari 因此在键盘上方显示
+   “上一个 / 下一个输入框”切换按钮（^ v），点它只会把焦点移到屏外的搜索框，
+   屏幕上看起来毫无反应。抽屉收起时给 Sidebar 加 inert，让它整个脱离焦点
+   顺序，Safari 就只剩编辑器一个输入框，不再显示那组切换按钮。 */
+const isNarrowDrawer = ref(false);
+let narrowDrawerQuery = null;
+function updateNarrowDrawer() {
+  isNarrowDrawer.value = narrowDrawerQuery ? narrowDrawerQuery.matches : window.innerWidth <= 960;
+}
+function anchorToolbarPopout(triggerEl, asSheet = false) {
+  if (!triggerEl || !isNarrowToolbar.value) {
+    toolbarPopoutStyle.value = {};
+    return;
+  }
+  /* 底部弹出层（选择主题 / 导入 / 导出 / 代码主题）不走锚定：位置由 CSS 固定在屏幕底部，
+     内联 top/left/maxHeight 会和它打架，这里直接清空，样式全交给
+     .is-bottom-sheet（见 App.css ≤640px 块）。 */
+  if (asSheet) {
+    toolbarPopoutStyle.value = {};
+    return;
+  }
+  const r = triggerEl.getBoundingClientRect();
+  const panelW = 220;
+  const left = Math.max(8, Math.min(r.left, window.innerWidth - Math.min(panelW, window.innerWidth - 16) - 8));
+  const top = Math.min(r.bottom + 6, Math.max(8, window.innerHeight - 140));
+  toolbarPopoutStyle.value = {
+    left: left + 'px',
+    top: top + 'px',
+    maxHeight: Math.max(140, window.innerHeight - top - 12) + 'px',
+  };
+}
+function closeAllToolbarMenus() {
+  /* 滚轮预览中途关掉（Esc / 下滑 / 点其它触发器）要把主题还原，见 revertWheelPreview。 */
+  revertWheelPreview();
+  showImageMenu.value = false;
+  showImportMenu.value = false;
+  showExportMenu.value = false;
+  showDocThemeMenu.value = false;
+  showCodeThemeMenu.value = false;
+  showMoreMenu.value = false;
+  showImportSheet.value = false;
+  showExportSheet.value = false;
+  showCodeThemeSheet.value = false;
+}
+/* 工具栏横向滚动时，fixed 菜单会和触发按钮脱节：滚动即关菜单。
+   但面板自己的内部滚动不要关：浮动面板虽然是 position:fixed，DOM 上
+   仍是 .workspace-toolbar 的子孙（.export-trigger-container 里面），
+   面板里一滑就会触发这条监听 —— 之前 6 个下拉菜单在手机上都是一滑
+   就收，就是这个原因。面板外的工具栏滚动才关。 */
+function closeToolbarPopoutsOnScroll(e) {
+  if (e.target?.closest?.('.header-popout-panel')) return;
+  if (e.target?.closest?.('.workspace-toolbar')) closeAllToolbarMenus();
+}
+function toggleImportMenu() {
+  showImportMenu.value = !showImportMenu.value;
+  if (showImportMenu.value) nextTick(() => anchorToolbarPopout(importMenuRef.value?.querySelector('.btn-icon')));
+}
+function toggleDocThemeMenu() {
+  /* 窄屏下排版主题走滚轮面板（openPickerSheet('theme')），桌面端仍是原来的浮动下拉。 */
+  if (isNarrowToolbar.value) {
+    if (showDocThemeMenu.value) closeWheelSheet();
+    else openPickerSheet('theme');
+    return;
+  }
+  showDocThemeMenu.value = !showDocThemeMenu.value;
+  showCodeThemeMenu.value = false;
+  if (showDocThemeMenu.value) nextTick(() => anchorToolbarPopout(docThemeMenuRef.value?.querySelector('.btn-toolbar-dropdown'), true));
+}
+function toggleCodeThemeMenu() {
+  showCodeThemeMenu.value = !showCodeThemeMenu.value;
+  showDocThemeMenu.value = false;
+  if (showCodeThemeMenu.value) nextTick(() => anchorToolbarPopout(codeThemeMenuRef.value?.querySelector('.btn-toolbar-dropdown')));
+}
+
+function refreshImageStorageSummary() {
+  imageStorageSummary.value = getActiveStorageSummary();
+}
+
+function toggleImageMenu() {
+  refreshImageStorageSummary();
+  const next = !showImageMenu.value;
+  showImportMenu.value = false;
+  showExportMenu.value = false;
+  showDocThemeMenu.value = false;
+  showCodeThemeMenu.value = false;
+  showMoreMenu.value = false;
+  showImportSheet.value = false;
+  showExportSheet.value = false;
+  showCodeThemeSheet.value = false;
+  showImageMenu.value = next;
+  if (next) nextTick(() => anchorToolbarPopout(imageMenuRef.value?.querySelector('.btn-icon')));
+}
+
+/* ── 窄屏“···”更多工具菜单 ──
+   ≤640px 下工具栏不再横向滚动，溢出工具收进这个菜单；复用已有的浮动锚定
+   （anchorToolbarPopout，fixed 定位 + 视口钳制，永远不会被裁）。
+   菜单项不另起逻辑：每项调完就关菜单，再调和原按钮一样的 handler。 */
+function toggleMoreMenu() {
+  const next = !showMoreMenu.value;
+  closeAllToolbarMenus();
+  showMoreMenu.value = next;
+  if (next) nextTick(() => anchorToolbarPopout(moreMenuRef.value?.querySelector('.btn-icon')));
+}
+function closeMoreMenuAnd(fn) {
+  showMoreMenu.value = false;
+  if (typeof fn === 'function') fn();
+}
+/* 打开底部选择面板：“···”菜单里每类只留一行，点一行开对应的面板
+   （导入 / 导出 / 排版主题 / 代码主题）。先把“···”菜单和其它面板全
+   关掉再开指定的那一个，同一时间最多一个面板开着。排版主题复用
+   showDocThemeMenu（行内色点触发器也调同一个）。位置由 CSS 固定在
+   屏幕底部，内联 top/left/maxHeight 必须清空，否则和 .is-bottom-sheet
+   的 fixed 定位打架。 */
+function openPickerSheet(kind) {
+  openWheelSheet(kind);
+}
+
+/* ── 窄屏滚轮选择器（iOS UIPickerView 风格）──
+   四个底部面板（导入 / 导出 / 排版主题 / 代码主题）在 ≤640px 下不再是
+   高列表，改成矮滚轮：面板总高约 300px，上面的文章预览 / 编辑区还露着；
+   一次显示 5 行，中间行落在高亮带里，越往两边越淡；拖动带惯性，松手吸
+   附到最近一行；点中间行确认，点其它行先滚到中间。主题类滚到哪行就即
+   时预览（只改内存里的 currentTheme / currentCodeTheme / customStyles，
+   不写 localStorage、不调 saveDocuments），关掉时没确认就还原；导入 /
+   导出没有预览可看，滚动只移动高亮。 */
+const WHEEL_ROW_H = 44;
+// 滚轮一次显示几行：跟 CSS 里 .wheel-picker 的实际高度走（竖屏 220px → 5 行，
+// 横屏短视口 132px → 3 行），居中 / 淡出 / 点行计算都用这个值，
+// CSS 改高度时 JS 不用再改。
+function wheelVisibleRows() {
+  if (!wheelViewportEl) return 5;
+  return Math.max(3, Math.round(wheelViewportEl.clientHeight / WHEEL_ROW_H));
+}
+function wheelPad() {
+  return ((wheelVisibleRows() - 1) / 2) * WHEEL_ROW_H;
+}
+const wheelState = reactive({
+  kind: null, // 'import' | 'export' | 'theme' | 'code-theme'
+  items: [], // { id, label, icon?, dot?, run }
+  index: 0, // 当前居中项
+});
+let wheelOffset = 0; // 列表 translateY（px），-index * ROW_H 时第 index 项居中；rAF 里直接写 DOM，不走响应式
+let wheelViewportEl = null;
+let wheelListEl = null;
+let wheelRaf = 0;
+let wheelPointer = null; // { id, startY, startOffset, samples, downT, moved }
+let wheelPreview = null; // { kind, origTheme, origCodeTheme, origStyles }
+const wheelReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+function buildWheelItems(kind) {
+  if (kind === 'import') return [
+    { id: 'url', label: 'URL 文章导入', icon: Link, run: () => editorPanelRef.value?.toggleUrlImport() },
+    { id: 'md', label: '导入 Markdown (.md)', icon: FileCode, run: () => editorPanelRef.value?.triggerFileInput('.md,.markdown') },
+    { id: 'docx', label: '导入 Word (.docx)', icon: FileText, run: () => editorPanelRef.value?.triggerFileInput('.docx,.doc') },
+    { id: 'html', label: '导入 HTML (.html)', icon: Globe, run: () => editorPanelRef.value?.triggerFileInput('.html,.htm') },
+    { id: 'txt', label: '导入纯文本 (.txt)', icon: FileCode, run: () => editorPanelRef.value?.triggerFileInput('.txt') },
+    { id: 'sample', label: '填充示例', icon: BookOpen, run: () => handleFillSample() },
+  ];
+  if (kind === 'export') return [
+    { id: 'md', label: '导出 Markdown', icon: FileCode, run: () => exportMD() },
+    { id: 'html', label: '导出 HTML', icon: Globe, run: () => exportHTML() },
+    { id: 'word', label: '导出 Word (.docx)', icon: FileText, run: () => exportWord() },
+    { id: 'pdf', label: '导出 PDF', icon: Download, run: () => exportPDF() },
+    { id: 'pdf-raw', label: '导出 PDF (无主题)', icon: Download, run: () => exportPDF({ raw: true }) },
+    { id: 'png', label: '导出 PNG 长图', icon: Image, run: () => exportPNG() },
+  ];
+  if (kind === 'theme') return themePresets.map(t => ({ id: t.id, label: t.name, dot: t.styles?.['--accent-color'] || '#116ACC', run: () => changeTheme(t.id) }));
+  if (kind === 'code-theme') return codeThemes.map(ct => ({ id: ct.id, label: ct.name, run: () => handleCodeThemeSelect(ct.id) }));
+  return [];
+}
+function wheelMinOffset() {
+  return -(Math.max(0, wheelState.items.length - 1) * WHEEL_ROW_H);
+}
+function wheelCentreIndex(offset = wheelOffset) {
+  return Math.max(0, Math.min(wheelState.items.length - 1, Math.round(-offset / WHEEL_ROW_H)));
+}
+/* 按当前 offset 直接写 DOM：列表位移 + 每一行的淡入淡出（只动 transform /
+   opacity）。不走响应式，避免惯性滚动时每帧都触发 Vue 重渲染。 */
+function renderWheel() {
+  if (!wheelListEl) return;
+  wheelListEl.style.transform = `translate3d(0, ${wheelOffset}px, 0)`;
+  const centreY = (wheelVisibleRows() / 2) * WHEEL_ROW_H;
+  const rows = wheelListEl.children;
+  for (let i = 0; i < rows.length; i++) {
+    const rowCentre = wheelPad() + i * WHEEL_ROW_H + WHEEL_ROW_H / 2 + wheelOffset;
+    const dist = Math.abs(rowCentre - centreY) / WHEEL_ROW_H;
+    const el = rows[i];
+    el.style.opacity = Math.max(0.2, Math.min(1, 1.08 - dist * 0.36)).toFixed(3);
+    el.style.transform = `scale(${Math.max(0.92, Math.min(1, 1 - Math.max(0, dist - 0.5) * 0.035)).toFixed(3)})`;
+  }
+}
+function updateWheelCentre() {
+  const c = wheelCentreIndex();
+  if (c === wheelState.index) return;
+  wheelState.index = c;
+  previewWheelCentre();
+}
+/* 主题类即时预览：只改内存（currentTheme / currentCodeTheme /
+   customStyles + applyTheme），不写 localStorage、不调 saveDocuments；
+   关掉没确认就由 revertWheelPreview 还原。导入 / 导出没有预览可看。 */
+function previewWheelCentre() {
+  if (!wheelPreview) return;
+  const item = wheelState.items[wheelState.index];
+  if (!item) return;
+  if (wheelPreview.kind === 'theme' && item.id !== currentTheme.value) {
+    currentTheme.value = item.id;
+    applyTheme(item.id);
+    customStyles.value = getThemeSavedStyles(item.id) || {};
+  } else if (wheelPreview.kind === 'code-theme' && item.id !== currentCodeTheme.value) {
+    currentCodeTheme.value = item.id;
+    const s = JSON.parse(JSON.stringify(customStyles.value || {}));
+    if (!s.code) s.code = {};
+    s.code.codeThemeId = item.id;
+    customStyles.value = s;
+  }
+}
+function revertWheelPreview() {
+  if (!wheelPreview) return;
+  const snap = wheelPreview;
+  wheelPreview = null;
+  if (snap.kind === 'theme') {
+    if (currentTheme.value !== snap.origTheme) {
+      currentTheme.value = snap.origTheme;
+      applyTheme(snap.origTheme);
+    }
+    customStyles.value = JSON.parse(JSON.stringify(snap.origStyles || {}));
+  } else if (snap.kind === 'code-theme') {
+    if (currentCodeTheme.value !== snap.origCodeTheme) currentCodeTheme.value = snap.origCodeTheme;
+    customStyles.value = JSON.parse(JSON.stringify(snap.origStyles || {}));
+  }
+}
+function setWheelViewportRef(el) {
+  if (el) {
+    wheelViewportEl = el;
+    wheelListEl = el.querySelector('.wheel-list');
+    renderWheel();
+  } else if (wheelViewportEl && !document.contains(wheelViewportEl)) {
+    /* 旧面板离场动画结束才卸载：如果这时新面板已经挂上，wheelViewportEl
+       指向新元素，不要清掉。 */
+    wheelViewportEl = null;
+    wheelListEl = null;
+  }
+}
+function openWheelSheet(kind) {
+  closeAllToolbarMenus();
+  toolbarPopoutStyle.value = {};
+  wheelState.kind = kind;
+  wheelState.items = buildWheelItems(kind);
+  const startIndex = kind === 'theme'
+    ? Math.max(0, wheelState.items.findIndex(it => it.id === currentTheme.value))
+    : kind === 'code-theme'
+      ? Math.max(0, wheelState.items.findIndex(it => it.id === currentCodeTheme.value))
+      : 0;
+  wheelState.index = startIndex;
+  wheelOffset = -startIndex * WHEEL_ROW_H;
+  wheelPreview = (kind === 'theme' || kind === 'code-theme') ? {
+    kind,
+    origTheme: currentTheme.value,
+    origCodeTheme: currentCodeTheme.value,
+    origStyles: JSON.parse(JSON.stringify(customStyles.value || {})),
+  } : null;
+  if (kind === 'import') showImportSheet.value = true;
+  else if (kind === 'export') showExportSheet.value = true;
+  else if (kind === 'theme') showDocThemeMenu.value = true;
+  else if (kind === 'code-theme') showCodeThemeSheet.value = true;
+  nextTick(() => renderWheel());
+}
+/* 关滚轮面板：revert=true（× / 遮罩 / 下滑 / Esc）先把预览的主题还原；
+   确认走 revert=false（已经由 changeTheme / handleCodeThemeSelect 落盘，
+   或导入 / 导出本来就没东西可还原）。 */
+function closeWheelSheet(revert = true) {
+  if (revert) revertWheelPreview();
+  wheelPreview = null;
+  cancelWheelAnim();
+  wheelPointer = null;
+  wheelListEl = null;
+  showImportSheet.value = false;
+  showExportSheet.value = false;
+  showCodeThemeSheet.value = false;
+  showDocThemeMenu.value = false;
+}
+function cancelWheelAnim() {
+  if (wheelRaf) { cancelAnimationFrame(wheelRaf); wheelRaf = 0; }
+}
+function onWheelPointerDown(e) {
+  if (!isNarrowToolbar.value) return;
+  cancelWheelAnim();
+  const vp = e.currentTarget;
+  wheelViewportEl = vp;
+  wheelListEl = vp.querySelector('.wheel-list');
+  const now = performance.now();
+  wheelPointer = {
+    id: e.pointerId, startY: e.clientY, startOffset: wheelOffset,
+    samples: [{ y: e.clientY, t: now }], downT: now, moved: 0,
+  };
+  try { vp.setPointerCapture(e.pointerId); } catch { /* 旧浏览器没有 setPointerCapture */ }
+}
+function onWheelPointerMove(e) {
+  if (!wheelPointer || e.pointerId !== wheelPointer.id) return;
+  const now = performance.now();
+  const dy = e.clientY - wheelPointer.startY;
+  wheelPointer.moved = Math.max(wheelPointer.moved, Math.abs(dy));
+  wheelPointer.samples.push({ y: e.clientY, t: now });
+  while (wheelPointer.samples.length > 2 && now - wheelPointer.samples[0].t > 100) wheelPointer.samples.shift();
+  let next = wheelPointer.startOffset + dy;
+  const min = wheelMinOffset();
+  if (next > 0) next *= 0.35; // 顶到底了再拉：阻尼回弹
+  else if (next < min) next = min + (next - min) * 0.35;
+  wheelOffset = next;
+  renderWheel();
+  updateWheelCentre();
+}
+function onWheelPointerUp(e) {
+  if (!wheelPointer || e.pointerId !== wheelPointer.id) return;
+  const p = wheelPointer;
+  wheelPointer = null;
+  if (e.type === 'pointercancel') { snapWheelToNearest(); return; }
+  if (p.moved < 10 && performance.now() - p.downT < 400) {
+    handleWheelTap(e);
+    return;
+  }
+  const s = p.samples;
+  let v = 0;
+  if (s.length >= 2) {
+    const a = s[0], b = s[s.length - 1];
+    v = (b.y - a.y) / Math.max(1, b.t - a.t); // px/ms
+  }
+  if (Math.abs(v) > 0.25) startWheelInertia(v);
+  else snapWheelToNearest();
+}
+function handleWheelTap(e) {
+  const vp = e.currentTarget;
+  const rect = vp.getBoundingClientRect();
+  const y = e.clientY - rect.top;
+  const idx = Math.max(0, Math.min(wheelState.items.length - 1, Math.floor((y - wheelPad() - wheelOffset) / WHEEL_ROW_H)));
+  if (idx === wheelState.index) confirmWheelSelection();
+  else animateWheelTo(-idx * WHEEL_ROW_H);
+}
+function confirmWheelSelection() {
+  const item = wheelState.items[wheelState.index];
+  if (!item) return;
+  const kind = wheelState.kind;
+  if (kind === 'import' || kind === 'export') {
+    closeWheelSheet(false);
+    item.run();
+  } else {
+    item.run();
+    closeWheelSheet(false);
+  }
+}
+function startWheelInertia(v0) {
+  cancelWheelAnim();
+  if (wheelReducedMotion()) { snapWheelToNearest(); return; }
+  let v = v0;
+  let last = performance.now();
+  const min = wheelMinOffset();
+  const step = (now) => {
+    const dt = Math.min(40, now - last);
+    last = now;
+    wheelOffset += v * dt;
+    v *= Math.pow(0.88, dt / 16.7);
+    if (wheelOffset > 0) { wheelOffset = 0; v = 0; }
+    if (wheelOffset < min) { wheelOffset = min; v = 0; }
+    renderWheel();
+    updateWheelCentre();
+    if (Math.abs(v) < 0.03) { snapWheelToNearest(); return; }
+    wheelRaf = requestAnimationFrame(step);
+  };
+  wheelRaf = requestAnimationFrame(step);
+}
+function snapWheelToNearest() {
+  animateWheelTo(-wheelState.index * WHEEL_ROW_H);
+}
+function animateWheelTo(target) {
+  cancelWheelAnim();
+  const from = wheelOffset;
+  if (Math.abs(target - from) < 0.5 || wheelReducedMotion()) {
+    wheelOffset = target;
+    renderWheel();
+    updateWheelCentre();
+    return;
+  }
+  const start = performance.now();
+  const dur = 200;
+  const step = (now) => {
+    const t = Math.min(1, (now - start) / dur);
+    const ease = 1 - Math.pow(1 - t, 3);
+    wheelOffset = from + (target - from) * ease;
+    renderWheel();
+    updateWheelCentre();
+    if (t < 1) wheelRaf = requestAnimationFrame(step);
+    else { wheelOffset = target; renderWheel(); updateWheelCentre(); }
+  };
+  wheelRaf = requestAnimationFrame(step);
+}
+function handleMoreMenuPointerDown(e) {
+  if (showMoreMenu.value && moreMenuRef.value && !moreMenuRef.value.contains(e.target)) {
+    showMoreMenu.value = false;
+  }
+}
+
+function handleToolbarImageUpload() {
+  showImageMenu.value = false;
+  editorPanelRef.value?.handleImageUpload();
+}
+
+function handleOpenImageStorageSettings() {
+  showImageMenu.value = false;
+  openSettings('storage');
+}
+
+function handleImageMenuPointerDown(e) {
+  if (showImageMenu.value && imageMenuRef.value && !imageMenuRef.value.contains(e.target)) {
+    showImageMenu.value = false;
+  }
+}
+
+/* 排版主题面板的 mouseleave 本来是桌面端“鼠标移出就关”；窄屏下它是底部
+   弹出层，关闭走遮罩 / × / 下滑 / Esc，mouseleave 在 iOS 触摸滚动时
+   可能误触发，所以窄屏下直接放过。 */
+function handleDocThemeMouseLeave() {
+  if (!isNarrowToolbar.value) showDocThemeMenu.value = false;
+}
+
+/* ── 底部弹出层下滑关闭 ──
+   只在窄屏生效。手指在面板顶部（内容已滚到顶，scrollTop 为 0）往下滑时
+   拖动面板，松手时下滑超过 90px 就关闭，否则弹回；列表中间下滑仍是
+   正常滚动，不会误关。拖动时 transition:none，避免面板滞后于手指；
+   手指折返向上则放开拖动，让列表恢复原生滚动。 */
+let sheetDrag = null;
+function onSheetTouchStart(e) {
+  if (!isNarrowToolbar.value) return;
+  /* 滚轮区域的手势归滚轮自己管：面板的下滑关闭只从标题区触发，手指在滚轮
+     上下拖动是滚轮滚动，绝不能把面板拖走。 */
+  if (e.target?.closest?.('.wheel-picker')) return;
+  const t = e.touches[0];
+  sheetDrag = { startY: t.clientY, deltaY: 0, el: e.currentTarget, dragging: false };
+}
+function onSheetTouchMove(e) {
+  if (!sheetDrag || !isNarrowToolbar.value) return;
+  const dy = e.touches[0].clientY - sheetDrag.startY;
+  sheetDrag.deltaY = dy;
+  if (sheetDrag.dragging) {
+    if (dy <= 0) {
+      sheetDrag.dragging = false;
+      sheetDrag.el.classList.remove('is-dragging');
+      sheetDrag.el.style.transform = '';
+      return;
+    }
+    e.preventDefault();
+    sheetDrag.el.style.transform = `translateY(${dy}px)`;
+    return;
+  }
+  if (dy > 0 && sheetDrag.el.scrollTop <= 0) {
+    sheetDrag.dragging = true;
+    sheetDrag.el.classList.add('is-dragging');
+    e.preventDefault();
+    sheetDrag.el.style.transform = `translateY(${dy}px)`;
+  }
+}
+function onSheetTouchEnd() {
+  if (!sheetDrag) return;
+  const { el, deltaY, dragging } = sheetDrag;
+  sheetDrag = null;
+  if (!dragging) return;
+  el.classList.remove('is-dragging');
+  el.style.transform = '';
+  if (deltaY > 90) closeAllToolbarMenus();
+}
+
+function handleToolbarMenuKeyDown(e) {
+  if (e.key === 'Escape') {
+    closeAllToolbarMenus();
+  }
+}
+
+const activeThemeObj = computed(() =>
+  themePresets.find(t => t.id === currentTheme.value) || themePresets[0]
+);
+
+const activeCodeThemeObj = computed(() =>
+  codeThemes.find(ct => ct.id === currentCodeTheme.value) || codeThemes[0]
+);
+
+function toggleExportMenu() {
+  showExportMenu.value = !showExportMenu.value;
+  if (showExportMenu.value) nextTick(() => anchorToolbarPopout(exportMenuRef.value?.querySelector('.btn-icon')));
+}
+function closeExportMenu() {
+  showExportMenu.value = false;
+}
+function handleSaveTheme(styles) {
+  const name = prompt('请输入新主题名称：');
+  if (!name || !name.trim()) return;
+  const id = 'custom-' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 6);
+  const cleanStyles = JSON.parse(JSON.stringify(styles || {}));
+
+  const newTheme = {
+    id,
+    name: name.trim(),
+    icon: 'Palette',
+    dark: false,
+    builtIn: false,
+    isCustom: true,
+    description: '用户自定义主题',
+    tag: '我的主题',
+    customStyles: cleanStyles,
+    styles: {
+      '--bg-app': cleanStyles.body?.backgroundColor || '#fcfcfc',
+      '--bg-editor': cleanStyles.body?.backgroundColor || '#ffffff',
+      '--bg-preview': cleanStyles.body?.backgroundColor || '#fdfdfd',
+      '--text-main': cleanStyles.body?.color || '#2b2b2b',
+      '--text-muted': '#595959',
+      '--border-color': '#e1e4e8',
+      '--accent-color': cleanStyles.h1?.color || '#2775b6',
+      '--accent-hover': '#1e5d93',
+      '--accent-bg': cleanStyles.blockquote?.backgroundColor || 'rgba(39, 117, 182, 0.05)',
+      '--code-bg': cleanStyles.code?.backgroundColor || 'rgba(27,31,35,0.05)',
+      '--code-text': cleanStyles.code?.color || '#bb2243',
+      '--shadow-sm': '0 2px 8px rgba(0,0,0,0.02)',
+      '--shadow-md': '0 8px 24px rgba(0,0,0,0.04)'
+    },
+    customCss: cleanStyles.customCss || '',
+    createdAt: Date.now(),
+    updatedAt: Date.now()
+  };
+  themePresets.push(newTheme);
+  themeCatalogVersion.value++;
+  const customOnly = themePresets.filter(t => t.isCustom || !t.builtIn || t.id.startsWith('custom-'));
+  saveCustomThemes(customOnly);
+  realtimeSyncCustomTheme(newTheme);
+  currentTheme.value = id;
+  applyTheme(id);
+  localStorage.setItem('nicemd_theme', id);
+  customStyles.value = cleanStyles;
+  if (activeDocument.value) {
+    activeDocument.value.customStyles = cleanStyles;
+    activeDocument.value.updatedAt = Date.now();
+    saveDocuments(documents.value);
+  }
+  soundEngine.playChime();
+}
+
+function handleSaveCustomTheme({ themeId, styles, css }) {
+  const theme = themePresets.find(t => t.id === themeId);
+  if (!theme) return;
+  const cleanStyles = JSON.parse(JSON.stringify(styles || {}));
+  cleanStyles.customCss = css;
+  theme.customStyles = cleanStyles;
+  theme.customCss = css || '';
+  theme.updatedAt = Date.now();
+  if (!theme.styles) theme.styles = {};
+  if (cleanStyles.body?.backgroundColor) {
+    theme.styles['--bg-preview'] = cleanStyles.body.backgroundColor;
+    theme.styles['--bg-editor'] = cleanStyles.body.backgroundColor;
+  }
+  if (cleanStyles.body?.color) {
+    theme.styles['--text-main'] = cleanStyles.body.color;
+  }
+  if (cleanStyles.h1?.color) {
+    theme.styles['--accent-color'] = cleanStyles.h1.color;
+  }
+  const customOnly = themePresets.filter(t => t.isCustom || !t.builtIn || t.id.startsWith('custom-'));
+  saveCustomThemes(customOnly);
+  themeCatalogVersion.value++;
+  realtimeSyncCustomTheme(theme);
+  customStyles.value = cleanStyles;
+  if (activeDocument.value) {
+    activeDocument.value.customStyles = cleanStyles;
+    activeDocument.value.updatedAt = Date.now();
+    saveDocuments(documents.value);
+  }
+  soundEngine.playChime();
+}
+
+const isExtensionConnected = ref(false);
+
+function handleCodeThemeSelect(id) {
+  soundEngine.playClick();
+  currentCodeTheme.value = id;
+  showCodeThemeMenu.value = false;
+  localStorage.setItem('nicemd_code_theme', id);
+  const newStyles = JSON.parse(JSON.stringify(customStyles.value || {}));
+  if (!newStyles.code) newStyles.code = {};
+  newStyles.code.codeThemeId = id;
+  customStyles.value = newStyles;
+}
+
+function handleCodeThemeChangeFromPreview(id) {
+  currentCodeTheme.value = id;
+  localStorage.setItem('nicemd_code_theme', id);
+  const newStyles = JSON.parse(JSON.stringify(customStyles.value || {}));
+  if (!newStyles.code) newStyles.code = {};
+  newStyles.code.codeThemeId = id;
+  customStyles.value = newStyles;
+}
+
+// Watch activeDocument to sync codeThemeId if stored in document
+watch(activeDocument, (doc) => {
+  if (doc?.customStyles?.code?.codeThemeId) {
+    currentCodeTheme.value = doc.customStyles.code.codeThemeId;
+  }
+}, { immediate: true });
+
+watch(currentCodeTheme, (newVal) => {
+  localStorage.setItem('nicemd_code_theme', newVal);
+});
+
+const changeTheme = (themeId) => {
+  soundEngine.playClick();
+  currentTheme.value = themeId;
+  applyTheme(themeId);
+  localStorage.setItem('nicemd_theme', themeId);
+
+  // Update active document's customStyles to match the new theme's default/saved styles so preview updates immediately with all material templates
+  const newStyles = getThemeSavedStyles(themeId) || {};
+  if (activeDocument.value) {
+    activeDocument.value.customStyles = newStyles;
+    activeDocument.value.updatedAt = Date.now();
+  }
+  customStyles.value = newStyles;
+  saveDocuments(documents.value);
+};
+
+const handleImport = ({ content, type, filename }) => {
+  if (type === 'html') {
+    markdownContent.value = htmlToMarkdown(content);
+  } else {
+    markdownContent.value = content;
+  }
+};
+
+// ── export ──
+function getExportTitle() {
+  const m = markdownContent.value.match(/^#\s+(.+)$/m);
+  return m ? m[1].trim() : '未命名文档';
+}
+
+function downloadBlob(content, filename, mime) {
+  let blob;
+  if (content instanceof Blob) {
+    blob = content;
+  } else {
+    // Prepend UTF-8 BOM (\uFEFF) for text files so Word, Excel, and text editors recognize UTF-8 encoding
+    const needBOM = mime.includes('text') || mime.includes('msword') || mime.includes('markdown') || mime.includes('html');
+    const textContent = needBOM ? '\uFEFF' + content : content;
+    blob = new Blob([textContent], { type: mime });
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// Reuse compileToWeChatHtml for export — it produces inline-styled HTML with
+// Mac-dot SVG headers, syntax highlighting, code shadows, and all theme styles.
+function getStyledHtml() {
+  if (!markdownContent.value) return '';
+  const rawHtml = parseMarkdownWithDocToc(markdownContent.value);
+  const cleaned = cleanEmptyListItems(rawHtml);
+  const effectiveCodeTheme = customStyles.value?.code?.codeThemeId || currentCodeTheme.value || 'mdnice-classic';
+  return compileToWeChatHtml(cleaned, currentTheme.value, effectiveCodeTheme, customStyles.value?.customCss || '', customStyles.value);
+}
+
+function exportMD() {
+  soundEngine.playClick();
+  downloadBlob(markdownContent.value, getExportTitle() + '.md', 'text/markdown;charset=utf-8');
+}
+
+function exportHTML() {
+  soundEngine.playClick();
+  const title = getExportTitle();
+  const body = getStyledHtml();
+  const full = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>${title}</title></head>
+<body style="max-width:700px;margin:40px auto;padding:20px;">
+${body}
+</body></html>`;
+  downloadBlob(full, title + '.html', 'text/html;charset=utf-8');
+}
+
+// Pre-process images for Canvas / PDF export: convert to Base64 to bypass CORS & ensure auto-adapting width
+async function prepareContainerImages(container) {
+  const imgs = Array.from(container.querySelectorAll('img'));
+  await Promise.all(imgs.map(async (img) => {
+    img.style.maxWidth = '100%';
+    img.style.height = 'auto';
+    img.style.display = 'block';
+
+    const src = img.getAttribute('src') || '';
+    if (!src || src.startsWith('data:')) return;
+
+    // Determine if the image is same-origin. Cross-origin images (e.g. OSS
+    // buckets without CORS headers) can't be fetched directly — the browser
+    // logs an uncatchable CORS error for the direct fetch, so we must skip it
+    // and go straight to a CORS proxy.
+    let isSameOrigin = false;
+    try {
+      isSameOrigin = !src.startsWith('http') ||
+        new URL(src).origin === window.location.origin;
+    } catch { isSameOrigin = false; }
+
+    const attempts = isSameOrigin
+      ? [src]
+      : [
+          `https://proxy.cors.sh/${src}`,
+          `https://api.allorigins.win/raw?url=${encodeURIComponent(src)}`,
+          `https://corsproxy.io/?url=${encodeURIComponent(src)}`
+        ];
+
+    for (const url of attempts) {
+      try {
+        const response = await fetch(url, { mode: 'cors' });
+        if (!response.ok) continue;
+        const blob = await response.blob();
+        await new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            if (reader.result) {
+              img.setAttribute('src', reader.result);
+            }
+            resolve();
+          };
+          reader.onerror = resolve;
+          reader.readAsDataURL(blob);
+        });
+        break; // converted successfully, stop trying
+      } catch (e) {
+        logger.warn('[NiceMD] Image Base64 conversion attempt failed for:', url, e);
+      }
+    }
+  }));
+
+  await new Promise(r => setTimeout(r, 150));
+}
+
+// ── real .docx (native OOXML, fully editable) export using the `docx` library ──
+// html-docx-js-typescript embeds HTML as an altChunk blob, which Word treats as
+// non-editable embedded content. Here we parse the markdown into native Word
+// paragraphs / tables / runs so every line is real, editable text.
+
+// Lazily loaded docx namespace (item 3) — filled by exportWord() just
+// before the helpers below run. docx is only downloaded when the user
+// exports Word, and exportWord() is the only caller of these helpers.
+let docxNs = null;
+
+function mdTextToRuns(text) {
+  const runs = [];
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*|~~[^~]+~~)/g);
+  for (const part of parts) {
+    if (!part) continue;
+    if (part.startsWith('**') && part.endsWith('**')) {
+      runs.push(new docxNs.TextRun({ text: part.slice(2, -2), bold: true }));
+    } else if (part.startsWith('~~') && part.endsWith('~~')) {
+      runs.push(new docxNs.TextRun({ text: part.slice(2, -2), strike: true }));
+    } else if (part.startsWith('`') && part.endsWith('`')) {
+      runs.push(new docxNs.TextRun({ text: part.slice(1, -1), font: 'Consolas' }));
+    } else if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+      runs.push(new docxNs.TextRun({ text: part.slice(1, -1), italics: true }));
+    } else {
+      runs.push(new docxNs.TextRun({ text: part }));
+    }
+  }
+  if (!runs.length) runs.push(new docxNs.TextRun({ text }));
+  return runs;
+}
+
+async function fetchImageBytes(src) {
+  const urls = [
+    src,
+    `https://proxy.cors.sh/${src}`,
+    `https://api.allorigins.win/raw?url=${encodeURIComponent(src)}`,
+    `https://corsproxy.io/?url=${encodeURIComponent(src)}`
+  ];
+  for (const url of urls) {
+    try {
+      const res = await fetch(url, { mode: 'cors' });
+      if (!res.ok) continue;
+      const buf = await res.arrayBuffer();
+      if (buf.byteLength) return buf;
+    } catch { /* try next */ }
+  }
+  return null;
+}
+
+async function mdToDocxWithImages(tokens) {
+  // Collect images in order of appearance, then fetch each and build ImageRuns.
+  const imgList = [];
+  (function collect(items) {
+    for (const t of items) {
+      if (t.type === 'image' && t.href) {
+        imgList.push({ href: t.href, alt: t.text || '' });
+      } else if (t.type === 'paragraph' && t.tokens && Array.isArray(t.tokens)) {
+        collect(t.tokens);
+      }
+    }
+  })(tokens);
+
+  const MAX_W = 520;
+  const prepared = await Promise.all(imgList.map(async (img) => {
+    const bytes = await fetchImageBytes(img.href);
+    if (!bytes) return null;
+    const blob = new Blob([bytes]);
+    const bitmap = await createImageBitmap(blob);
+    const naturalW = bitmap.width;
+    const naturalH = bitmap.height;
+    const w = Math.min(naturalW, MAX_W);
+    const h = naturalH ? Math.round((w / naturalW) * naturalH) : w;
+    return { bytes, w, h, type: blob.type || 'image/png' };
+  }));
+
+  let imgIdx = 0;
+  const getImg = () => prepared[imgIdx++];
+
+  // Build an ImageRun (or fallback text) for an image token.
+  const imgParagraph = (tk) => {
+    const p = getImg();
+    if (p) {
+      return new docxNs.Paragraph({
+        children: [new docxNs.ImageRun({
+          data: p.bytes,
+          transformation: { width: p.w, height: p.h },
+          type: p.type
+        })],
+        alignment: docxNs.AlignmentType.CENTER,
+        spacing: { before: 120, after: 120 }
+      });
+    }
+    return new docxNs.Paragraph({
+      children: [new docxNs.TextRun({ text: `[图片: ${tk.text || tk.href || ''}]`, color: '888888' })],
+      alignment: docxNs.AlignmentType.CENTER,
+      spacing: { before: 120, after: 120 }
+    });
+  };
+
+  // Split a paragraph token into runs, inlining images in place.
+  const paragraphWithImages = (t) => {
+    const hasImg = t.tokens && t.tokens.some(tk => tk.type === 'image');
+    if (!hasImg) {
+      return [new docxNs.Paragraph({
+        children: mdTextToRuns(t.text),
+        spacing: { after: 120, line: 360 }
+      })];
+    }
+    const runs = [];
+    for (const tk of t.tokens) {
+      if (tk.type === 'image') {
+        const p = getImg();
+        if (p) {
+          runs.push(new docxNs.ImageRun({
+            data: p.bytes,
+            transformation: { width: p.w, height: p.h },
+            type: p.type
+          }));
+        } else {
+          runs.push(new docxNs.TextRun({ text: `[图片]`, color: '888888' }));
+        }
+      } else {
+        runs.push(...mdTextToRuns(tk.raw || tk.text || ''));
+      }
+    }
+    return [new docxNs.Paragraph({
+      children: runs,
+      alignment: docxNs.AlignmentType.CENTER,
+      spacing: { before: 120, after: 120 }
+    })];
+  };
+
+  const out = [];
+  (function walk(items) {
+    for (const t of items) {
+      switch (t.type) {
+        case 'image':
+          out.push(imgParagraph(t));
+          break;
+        case 'paragraph':
+          if (isDocTocToken(t)) {
+            extractHeadingsFromTokens(tokens).forEach((item) => {
+              out.push(new docxNs.Paragraph({
+                children: [new docxNs.TextRun({ text: item.text })],
+                bullet: { level: Math.min(item.level, 4) },
+                spacing: { after: 60 }
+              }));
+            });
+            break;
+          }
+          out.push(...paragraphWithImages(t));
+          break;
+        case 'heading': {
+          const depth = Math.min(t.depth || 1, 6);
+          const headingMap = {
+            1: docxNs.HeadingLevel.HEADING_1, 2: docxNs.HeadingLevel.HEADING_2, 3: docxNs.HeadingLevel.HEADING_3,
+            4: docxNs.HeadingLevel.HEADING_4, 5: docxNs.HeadingLevel.HEADING_5, 6: docxNs.HeadingLevel.HEADING_6
+          };
+          out.push(new docxNs.Paragraph({
+            children: mdTextToRuns(t.text),
+            heading: headingMap[depth],
+            spacing: { before: 240, after: 120 }
+          }));
+          break;
+        }
+        case 'blockquote':
+          out.push(new docxNs.Paragraph({
+            children: mdTextToRuns(t.text),
+            indent: { left: 400 },
+            border: { left: { style: 'single', size: 12, color: '999999' } },
+            spacing: { after: 120 }
+          }));
+          break;
+        case 'list': {
+          (t.items || []).forEach((item, i) => {
+            const itemText = item.text || '';
+            out.push(new docxNs.Paragraph({
+              children: mdTextToRuns(itemText),
+              numbering: t.ordered ? { reference: 'ordered-list', level: 0 } : undefined,
+              bullet: t.ordered ? undefined : { level: 0 },
+              spacing: { after: 60 }
+            }));
+          });
+          break;
+        }
+        case 'code': {
+          const lines = (t.text || '').split('\n');
+          out.push(new docxNs.Paragraph({
+            children: lines.map((l, i) => new docxNs.TextRun({
+              text: l + (i < lines.length - 1 ? '\n' : ''),
+              font: 'Consolas',
+              size: 18,
+              shading: { type: 'clear', color: 'auto', fill: 'F5F5F5' }
+            })),
+            indent: { left: 300 },
+            spacing: { after: 120 }
+          }));
+          break;
+        }
+        case 'table': {
+          const headerRow = t.header || [];
+          const rows = t.rows || [];
+          const makeRow = (cells, isHeader) => new docxNs.TableRow({
+            children: cells.map((cell) => new docxNs.TableCell({
+              children: [new docxNs.Paragraph({
+                children: mdTextToRuns(cell.text || ''),
+                spacing: { after: 0 }
+              })],
+              shading: isHeader ? { type: 'clear', fill: 'EDEDED' } : undefined
+            }))
+          });
+          const tableRows = [];
+          if (headerRow.length) tableRows.push(makeRow(headerRow, true));
+          rows.forEach(r => tableRows.push(makeRow(r, false)));
+          if (tableRows.length) {
+            out.push(new docxNs.Table({
+              width: { size: 100, type: docxNs.WidthType.PERCENTAGE },
+              rows: tableRows
+            }));
+          }
+          break;
+        }
+        case 'space':
+          out.push(new docxNs.Paragraph({ children: [] }));
+          break;
+        default:
+          break;
+      }
+    }
+  })(tokens);
+
+  return out;
+}
+
+async function exportWord() {
+  soundEngine.playClick();
+  const title = getExportTitle();
+  try {
+    ensureMarkdownExtensions();
+    docxNs = await import('docx');
+    const { Document, Packer } = docxNs;
+    const tokens = marked.lexer(stripYamlFrontMatter(markdownContent.value || ''));
+    const children = await mdToDocxWithImages(tokens);
+
+    const doc = new Document({
+      creator: 'NiceMD',
+      title,
+      styles: {
+        default: {
+          document: {
+            run: { font: 'PingFang SC', size: 24, color: '333333' }
+          }
+        }
+      },
+      numbering: {
+        config: [{
+          reference: 'ordered-list',
+          levels: [{ level: 0, format: 'decimal', text: '%1.', alignment: 'left' }]
+        }]
+      },
+      sections: [{ properties: {}, children }]
+    });
+
+    const blob = await Packer.toBlob(doc);
+    downloadBlob(blob, title + '.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  } catch (err) {
+    logger.error('[NiceMD] docx export failed:', err);
+    alert('导出 Word 失败：' + (err.message || '未知错误'));
+  }
+}
+
+// ── PNG long-image export (Web desktop width 750px) ──
+async function exportPNG() {
+  soundEngine.playClick();
+  if (!markdownContent.value) return;
+  const title = getExportTitle();
+
+  let host = null;
+  try {
+    const styledHtml = getStyledHtml();
+    host = document.createElement('div');
+    host.style.cssText = 'position:absolute;left:0;top:0;width:750px;z-index:-9999;opacity:0.01;pointer-events:none;background:#ffffff;';
+    const inner = document.createElement('div');
+    inner.style.cssText = 'width:750px;padding:32px 40px;box-sizing:border-box;background:#ffffff;color:#2e3440;font-size:15px;line-height:1.8;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;';
+    inner.innerHTML = styledHtml;
+    host.appendChild(inner);
+    document.body.appendChild(host);
+
+    await prepareContainerImages(inner);
+
+    const { default: html2canvas } = await import('html2canvas');
+    const canvas = await html2canvas(inner, {
+      scale: 2,
+      useCORS: true,
+      allowTaint: true,
+      backgroundColor: '#ffffff',
+      logging: false,
+      windowWidth: 750
+    });
+
+    canvas.toBlob((blob) => {
+      if (blob) downloadBlob(blob, title + '.png', 'image/png');
+    }, 'image/png');
+  } catch (err) {
+    logger.error('[NiceMD] html2canvas Web PNG export failed:', err);
+  } finally {
+    if (host && host.parentNode) {
+      document.body.removeChild(host);
+    }
+  }
+}
+
+// ── PDF export via browser print (iframe) ──
+// (The html2pdf.js branch was dead code — the library was never imported,
+// so export always fell through to here. The dependency is removed.)
+function printViaIframe(bodyHtml, title) {
+  const iframe = document.createElement('iframe');
+  iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:none;visibility:hidden;';
+  document.body.appendChild(iframe);
+
+  const doc = iframe.contentWindow.document;
+  doc.open();
+  doc.write(`<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>${title}</title>
+  <style>
+    @media print {
+      body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      @page { margin: 15mm; }
+    }
+    body {
+      max-width: 750px;
+      margin: 20px auto;
+      padding: 20px;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      font-size: 15px;
+      line-height: 1.75;
+      color: #2e3440;
+      background: #fff;
+    }
+    img { max-width: 100%; height: auto; }
+    pre, code { font-family: "Fira Code", Consolas, Monaco, monospace; }
+  </style>
+</head>
+<body>
+  ${bodyHtml}
+</body>
+</html>`);
+  doc.close();
+
+  iframe.contentWindow.focus();
+  setTimeout(() => {
+    iframe.contentWindow.print();
+    setTimeout(() => {
+      if (iframe.parentNode) document.body.removeChild(iframe);
+    }, 1000);
+  }, 300);
+}
+
+async function exportPDF(options = {}) {
+  const { raw = false } = options;
+  soundEngine.playClick();
+  if (!markdownContent.value) return;
+  const title = getExportTitle();
+
+  let styledHtml = '';
+  if (raw) {
+    // Pure raw markdown HTML without WeChat preset theme styles or colors
+    const rawHtml = parseMarkdownWithDocToc(markdownContent.value);
+    styledHtml = cleanEmptyListItems(rawHtml);
+  } else {
+    styledHtml = getStyledHtml();
+  }
+
+  // Force Web mode container (750px desktop web width)
+  let host = null;
+  try {
+    host = document.createElement('div');
+    host.style.cssText = 'position:absolute;left:0;top:0;width:750px;z-index:-9999;opacity:0.01;pointer-events:none;background:#ffffff;';
+    const inner = document.createElement('div');
+    
+    if (raw) {
+      inner.style.cssText = 'width:750px;padding:36px 48px;box-sizing:border-box;background:#ffffff;color:#24292f;font-size:15px;line-height:1.7;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Helvetica Neue",Helvetica,Arial,sans-serif;';
+    } else {
+      inner.style.cssText = 'width:750px;padding:32px 40px;box-sizing:border-box;background:#ffffff;color:#2e3440;font-size:15px;line-height:1.8;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;';
+    }
+    inner.innerHTML = styledHtml;
+
+    // Prepend plain GitHub-like unstyled document CSS if raw mode
+    if (raw) {
+      const styleTag = document.createElement('style');
+      styleTag.textContent = `
+        h1, h2, h3, h4, h5, h6 { font-family: inherit; font-weight: 600; color: #1f2328; margin-top: 1.5em; margin-bottom: 0.6em; line-height: 1.25; }
+        h1 { font-size: 2em; border-bottom: 1px solid #d8dee4; padding-bottom: 0.3em; }
+        h2 { font-size: 1.5em; border-bottom: 1px solid #d8dee4; padding-bottom: 0.3em; }
+        h3 { font-size: 1.25em; }
+        p { margin-top: 0; margin-bottom: 1em; }
+        blockquote { padding: 0.5em 1em; color: #656d76; border-left: 0.25em solid #d0d7de; margin: 0 0 1em 0; background: #f6f8fa; border-radius: 0 4px 4px 0; }
+        pre { background: #f6f8fa; padding: 16px; border-radius: 6px; overflow: auto; font-family: Consolas, "Liberation Mono", Menlo, monospace; font-size: 13px; line-height: 1.45; }
+        code { font-family: Consolas, "Liberation Mono", Menlo, monospace; font-size: 85%; background: rgba(175,184,193,0.2); padding: 0.2em 0.4em; border-radius: 6px; }
+        pre code { background: transparent; padding: 0; }
+        table { border-collapse: collapse; width: 100%; margin-bottom: 1em; }
+        th, td { border: 1px solid #d0d7de; padding: 8px 12px; }
+        th { background: #f6f8fa; font-weight: 600; }
+        ul, ol { padding-left: 2em; margin-top: 0; margin-bottom: 1em; }
+        img { max-width: 100%; height: auto; }
+      `;
+      inner.insertBefore(styleTag, inner.firstChild);
+    }
+
+    host.appendChild(inner);
+    document.body.appendChild(host);
+
+    await prepareContainerImages(inner);
+
+  } catch (err) {
+    logger.warn('[NiceMD] PDF prepare failed, falling back to iframe print:', err);
+  } finally {
+    if (host && host.parentNode) {
+      document.body.removeChild(host);
+    }
+  }
+
+  printViaIframe(styledHtml, title);
+}
+
+const openLaunchpad = () => {
+  soundEngine.playChime();
+  isLaunchpadOpen.value = true;
+};
+
+const closeLaunchpad = () => {
+  soundEngine.playClick('backspace');
+  isLaunchpadOpen.value = false;
+};
+
+const isCollageModalOpen = ref(false);
+
+const openCollageModal = () => {
+  soundEngine.playClick();
+  isCollageModalOpen.value = true;
+};
+
+const closeCollageModal = () => {
+  soundEngine.playClick('backspace');
+  isCollageModalOpen.value = false;
+};
+
+const handleInsertCollageImage = ({ markdown, url }) => {
+  if (editorPanelRef.value?.insertTextAtCursor) {
+    editorPanelRef.value.insertTextAtCursor(markdown);
+  } else {
+    markdownContent.value += '\n' + markdown + '\n';
+  }
+};
+
+const settingsInitialTab = ref('');
+const isSidebarSyncing = ref(false);
+
+const CLOUD_SYNC_PROVIDER_NAMES = {
+  tidb: 'TiDB Cloud',
+  neon: 'Neon Postgres',
+  github: 'GitHub 仓库',
+  oss: '阿里云 OSS',
+};
+
+const openSettings = (tab = '') => {
+  soundEngine.playChime();
+  settingsInitialTab.value = typeof tab === 'string' ? tab : '';
+  isSettingsOpen.value = true;
+};
+
+async function handleSidebarCloudSync(action) {
+  if (isSidebarSyncing.value) return;
+
+  const info = getConfiguredCloudSyncInfo();
+  if (!info.configured || !info.syncArg) {
+    openSettings('cloud');
+    return;
+  }
+
+  const provider = info.provider;
+  const isGithub = provider === 'github';
+  const isOss = provider === 'oss';
+  const targetLabel = isGithub ? 'GitHub 仓库' : (isOss ? '阿里云 OSS' : '云端数据库');
+  const providerLabel = CLOUD_SYNC_PROVIDER_NAMES[provider] || targetLabel;
+
+  if (action === 'push') {
+    const ok = await showConfirm({
+      title: `全量备份到 ${targetLabel}`,
+      message: `确认将本地全部文档、分组、历史版本和自定义主题完整备份至 ${providerLabel} 吗？云端已有记录将被更新。`,
+      confirmText: '开始备份',
+    });
+    if (!ok) return;
+  } else if (action === 'pull') {
+    const ok = await showConfirm({
+      title: `从 ${targetLabel} 还原数据`,
+      message: `⚠️ 此操作将从 ${providerLabel} 拉取所有云端文档、分组、历史版本及自定义主题并更新本地，确定继续吗？`,
+      confirmText: '立即拉取',
+      danger: true,
+    });
+    if (!ok) return;
+  } else if (action !== 'bidirectional') {
+    return;
+  }
+
+  isSidebarSyncing.value = true;
+  try {
+    const localDocs = documents.value;
+    const localGroups = groups.value;
+    const localHistories = getAllDocSnapshots();
+    const localThemes = loadCustomThemes();
+
+    if (action === 'push') {
+      const res = await pushAllToCloud(
+        info.syncArg,
+        localDocs,
+        localGroups,
+        localHistories,
+        localThemes,
+        provider
+      );
+      soundEngine.playChime();
+      triggerAppToast(`已推送 ${res.pushedDocs} 篇文档、${res.pushedGroups} 个分组到 ${providerLabel}`);
+      return;
+    }
+
+    if (action === 'pull') {
+      const res = await pullFromCloud(info.syncArg, provider);
+      handleSyncComplete(res);
+      soundEngine.playChime();
+      triggerAppToast(`已从 ${providerLabel} 拉取 ${(res.docs || []).length} 篇文档、${(res.groups || []).length} 个分组`);
+      return;
+    }
+
+    const res = await syncCloudBidirectional(
+      info.syncArg,
+      localDocs,
+      localGroups,
+      localHistories,
+      localThemes,
+      provider
+    );
+    handleSyncComplete(res);
+    soundEngine.playChime();
+    triggerAppToast(`双向同步完成：共 ${(res.docs || []).length} 篇文档、${(res.groups || []).length} 个分组`);
+  } catch (err) {
+    triggerAppToast('同步失败：' + (err?.message || '请检查网络与云端配置'));
+  } finally {
+    isSidebarSyncing.value = false;
+  }
+}
+
+// ── Global App Toast ──
+const appToastText = ref('');
+let appToastTimer = null;
+
+const triggerAppToast = (msg) => {
+  appToastText.value = msg;
+  clearTimeout(appToastTimer);
+  appToastTimer = setTimeout(() => {
+    appToastText.value = '';
+  }, 2500);
+};
+
+// Renders html content helper for Launchpad
+const getCompiledHtml = () => {
+  if (!markdownContent.value) return '';
+  const rawHtml = parseMarkdownWithDocToc(markdownContent.value);
+  return cleanEmptyListItems(rawHtml);
+};
+
+const activeScrollPane = ref('editor');
+const scrollPercentage = ref(0);
+const syncScrollEnabled = ref(loadSyncScrollPreference());
+
+function refreshGeneralSettings() {
+  syncScrollEnabled.value = loadSyncScrollPreference();
+}
+
+// Modal & panel state
+const isSettingsOpen = ref(false);
+const isLaunchpadOpen = ref(false);
+const showThemePanel = ref(false);
+
+// Mobile layout views state
+const mobileActiveView = ref('editor'); // 'editor' or 'preview'
+const mobileSidebarOpen = ref(false);
+
+const previewVisible = ref(localStorage.getItem('nicemd_preview_visible') !== 'false');
+const editorVisible = ref(localStorage.getItem('nicemd_editor_visible') !== 'false');
+// 确保不会同时把编辑区与预览区都隐藏导致页面空白
+if (!previewVisible.value && !editorVisible.value) {
+  previewVisible.value = true;
+  localStorage.setItem('nicemd_preview_visible', 'true');
+}
+
+const togglePreview = () => {
+  soundEngine.playClick();
+  previewVisible.value = !previewVisible.value;
+  localStorage.setItem('nicemd_preview_visible', previewVisible.value.toString());
+  if (!previewVisible.value && !editorVisible.value) {
+    editorVisible.value = true;
+    localStorage.setItem('nicemd_editor_visible', 'true');
+  }
+};
+
+const toggleEditor = () => {
+  soundEngine.playClick();
+  editorVisible.value = !editorVisible.value;
+  localStorage.setItem('nicemd_editor_visible', editorVisible.value.toString());
+  if (!editorVisible.value) {
+    if (focusMode.value) focusMode.value = false;
+    if (!previewVisible.value) {
+      previewVisible.value = true;
+      localStorage.setItem('nicemd_preview_visible', 'true');
+    }
+  }
+};
+
+// ── 专注模式（笔记页 artifact 的做法）──
+// 进入：记下侧边栏原来的开/关，收起侧边栏（走已有的 sidebar-slide 抽屉
+// 过渡），预览栏用 grid-template-columns .55s 弹簧收到 0 并淡出
+// （opacity 0 + translateY(8px) scale(.985)，见 App.css 的 .is-focus）；
+// 退出：恢复侧边栏。移动端（≤960px）进入时强制切到编辑视图，避免
+// 预览视图下编辑栏与预览栏同时被藏掉而出现空白。
+const focusMode = ref(false);
+let focusPrevSidebarVisible = true;
+function toggleFocusMode() {
+  soundEngine.playClick();
+  focusMode.value = !focusMode.value;
+  if (focusMode.value) {
+    if (!editorVisible.value) {
+      editorVisible.value = true;
+      localStorage.setItem('nicemd_editor_visible', 'true');
+    }
+    focusPrevSidebarVisible = sidebarVisible.value;
+    sidebarVisible.value = false;
+    if (window.innerWidth <= 960) mobileActiveView.value = 'editor';
+  } else {
+    sidebarVisible.value = focusPrevSidebarVisible;
+  }
+}
+
+// ── 文档切换：先 120ms 快退再换内容（.nx-doc-leaving），换完重播
+// .5s 弹簧入场（.nx-doc-swap-in），避免“瞬间切掉、再淡入”的跳变。
+// 动画只落在内容后代上（编辑器正文 textarea / .cm-content、预览文章
+// .preview-body），行号、右侧栏、标签栏、工具栏都不动——见 style.css D2。
+// 快速连续点选时清掉待执行的切换，只执行最后一次。
+const docSwapLeaving = ref(false);
+const docSwapEnter = ref(false);
+let docSwapTimer = 0;
+let docSwapEnterTimer = 0;
+
+const toggleMobileSidebar = () => {
+  soundEngine.playClick();
+  mobileSidebarOpen.value = !mobileSidebarOpen.value;
+};
+
+// 关闭文档列表（侧边栏顶上的 ×，close-drawer）：窄屏（≤960px）关的是抽屉，
+// 宽屏关的是常驻侧边栏。之前这里只关了 mobileSidebarOpen，宽屏上它本来
+// 就是 false，点 × 等于没点；偏偏 .sidebar-toolbar-btn 的 display:flex
+// 还盖掉了 .drawer-close-btn 的 display:none，让 × 在宽屏上也露出来——
+// 露出来又关不掉。宽屏收起后从左侧图标栏的“文档”再点开（sidebarVisible
+// 的开关一直都在那儿，也会持久化）。
+const closeSidebarList = () => {
+  mobileSidebarOpen.value = false;
+  if (!isNarrowDrawer.value) sidebarVisible.value = false;
+};
+
+const handleToggleDocs = () => {
+  if (currentView.value !== 'editor') {
+    currentView.value = 'editor';
+    sidebarVisible.value = true;
+    return;
+  }
+  sidebarVisible.value = !sidebarVisible.value;
+};
+
+const sidebarRef = ref(null);
+const customSidebarSlotWidth = ref(null);
+const isSidebarResizing = ref(false);
+const sidebarSlotStyle = computed(() =>
+  customSidebarSlotWidth.value ? { '--sidebar-width': `${customSidebarSlotWidth.value}px` } : undefined
+);
+
+const handleScroll = (percentage) => {
+  if (!syncScrollEnabled.value) return;
+  scrollPercentage.value = percentage;
+};
+
+const handleFocusActive = (pane) => {
+  activeScrollPane.value = pane;
+};
+
+const handleEditorClick = () => {
+  sidebarRef.value?.expandActiveGroup();
+};
+
+onMounted(async () => {
+  // Item 4: decrypt stored credential envelopes into the session cache
+  // BEFORE any cloud-sync init reads the configs (step 5 below). Legacy
+  // plaintext configs are unaffected if unlock finds nothing to decrypt.
+  try { await unlockSecureCredentials(); } catch { /* legacy path still works */ }
+  window.dispatchEvent(new CustomEvent('nicemd-cloud-provider-changed'));
+
+  // 1. Load persisted state
+  documents.value = loadDocuments();
+  groups.value = loadGroups();
+  sidebarVisible.value = loadSidebarVisible();
+
+  // 1.5 Sanitize legacy auto-generated h1 background from document customStyles
+  let docModified = false;
+  documents.value.forEach(doc => {
+    if (doc.customStyles?.h1) {
+      if (doc.customStyles.h1.display === 'block' || doc.customStyles.h1.padding === '10px 24px' || (doc.customStyles.h1.backgroundColor && doc.customStyles.h1.color === '#ffffff')) {
+        delete doc.customStyles.h1.backgroundColor;
+        delete doc.customStyles.h1.display;
+        delete doc.customStyles.h1.padding;
+        delete doc.customStyles.h1.borderRadius;
+        delete doc.customStyles.h1.textAlign;
+        if (doc.customStyles.h1.color === '#ffffff') {
+          doc.customStyles.h1.color = '#2775b6';
+        }
+        docModified = true;
+      }
+    }
+    if (doc.customStyles?.customCss && /#nice h1[^{]*\{[^}]*background-color:[^}]*\}/i.test(doc.customStyles.customCss)) {
+      doc.customStyles.customCss = doc.customStyles.customCss.replace(/#nice h1[^{]*\{[^}]*background-color:[^}]*\}/gi, '');
+      docModified = true;
+    }
+  });
+  if (docModified) {
+    saveDocuments(documents.value);
+  }
+
+  // 2. First-time migration: seed default document
+  if (documents.value.length === 0) {
+    const id = generateId();
+    const now = Date.now();
+    documents.value = [{
+      id, title: '欢迎文档', content: defaultMarkdown,
+	      groupId: null, createdAt: now, updatedAt: now,
+	      customStyles: {}
+	    }];
+    saveDocuments(documents.value);
+  }
+
+  // 3. Restore open tabs & active document
+  const persistedTabsExist = hasPersistedOpenTabs();
+  const savedTabs = loadOpenTabs().filter(id => activeDocMap.value.has(id));
+  const savedActiveId = loadActiveDocId();
+  const explicitClosedAll = persistedTabsExist && savedTabs.length === 0 && !savedActiveId;
+  const initialActiveId = explicitClosedAll
+    ? null
+    : (activeDocMap.value.has(savedActiveId)
+        ? savedActiveId
+        : (documents.value.find(d => !d.isDeleted && !d.is_deleted)?.id || documents.value[0]?.id || null));
+  if (initialActiveId && !savedTabs.includes(initialActiveId)) {
+    savedTabs.push(initialActiveId);
+  }
+  openTabIds.value = savedTabs;
+  saveOpenTabs(savedTabs);
+  activeDocId.value = initialActiveId;
+
+  // 4. Apply theme
+  applyTheme(currentTheme.value);
+  document.documentElement.classList.remove('dark');
+  document.documentElement.setAttribute('data-color-mode', 'light');
+  try { localStorage.removeItem('nicemd_color_mode'); } catch (e) {}
+
+  // Probe server default OSS image storage if available
+  initStorageDefaultIfAvailable().then(() => refreshImageStorageSummary()).catch(() => {});
+
+  document.addEventListener('mousedown', handleImageMenuPointerDown);
+  document.addEventListener('mousedown', handleMoreMenuPointerDown);
+  document.addEventListener('keydown', handleToolbarMenuKeyDown);
+  document.addEventListener('scroll', closeToolbarPopoutsOnScroll, { capture: true, passive: true });
+  narrowToolbarQuery = window.matchMedia('(max-width: 640px)');
+  updateNarrowToolbar();
+  narrowToolbarQuery.addEventListener('change', updateNarrowToolbar);
+  narrowDrawerQuery = window.matchMedia('(max-width: 960px)');
+  updateNarrowDrawer();
+  narrowDrawerQuery.addEventListener('change', updateNarrowDrawer);
+  window.addEventListener(EDITOR_SETTINGS_UPDATED_EVENT, refreshGeneralSettings);
+
+  // 5. Immediate Cloud Sync on boot if enabled
+  if (isCloudSyncEnabled()) {
+    triggerAutoSyncImmediate(
+      documents.value,
+      groups.value,
+      getAllDocSnapshots(),
+      loadCustomThemes(),
+      () => {
+        isSidebarSyncing.value = true;
+      },
+      (err, res) => {
+        isSidebarSyncing.value = false;
+        if (!err && res) {
+          handleSyncComplete(res);
+        }
+      }
+    );
+  }
+
+  // 6. Load custom themes from localStorage (append, never replace built-ins)
+  try {
+    const saved = JSON.parse(localStorage.getItem('nicemd_custom_themes'));
+    if (saved && Array.isArray(saved)) {
+      const knownIds = new Set(themePresets.map(t => t.id));
+      saved.forEach(t => {
+        if (t && t.id && !knownIds.has(t.id)) {
+          themePresets.push(t);
+          knownIds.add(t.id);
+        }
+      });
+      themeCatalogVersion.value++;
+    }
+  } catch {}
+
+  // 6. Listen to messages from Chrome Assistant Extension
+  window.addEventListener('message', (event) => {
+    if (event.source !== window) return;
+    if (!event.data || typeof event.data !== 'object') return;
+
+    // Connection established (PONG)
+    if (event.data && event.data.type === 'NICEMD_PONG') {
+      if (!isExtensionConnected.value) {
+        logger.info('[NiceMD App] Assistant Extension connection active.');
+        isExtensionConnected.value = true;
+        window.postMessage({ type: 'NICEMD_GET_PENDING_IMPORT' }, '*');
+      }
+    }
+
+    // Pending import article retrieved
+    if (event.data && event.data.type === 'NICEMD_GET_PENDING_IMPORT_RESPONSE') {
+      if (event.data.success && event.data.article) {
+        const article = event.data.article;
+        logger.info('[NiceMD App] Loaded pending import article:', article.title);
+
+        markdownContent.value = article.markdown;
+
+        soundEngine.playChime();
+        void fireConfetti({
+          particleCount: 100,
+          spread: 70,
+          origin: { y: 0.6 }
+        });
+      }
+    }
+
+    // Background notification that a new article has been imported
+    if (event.data && event.data.type === 'NICEMD_IMPORT_NOTIFICATION') {
+      logger.info('[NiceMD App] Received background import trigger.');
+      window.postMessage({ type: 'NICEMD_GET_PENDING_IMPORT' }, '*');
+    }
+  });
+
+  // 6. Ping helper extension to check if it's loaded
+  setTimeout(() => {
+    window.postMessage({ type: 'NICEMD_PING' }, '*');
+  }, 1000);
+});
+
+onUnmounted(() => {
+  stopTabDrag();
+  closeTabMenu();
+  clearTimeout(suppressClickTimer);
+  clearTimeout(toolbarCopyTimer);
+  document.removeEventListener('mousedown', handleImageMenuPointerDown);
+  document.removeEventListener('mousedown', handleMoreMenuPointerDown);
+  document.removeEventListener('keydown', handleToolbarMenuKeyDown);
+  document.removeEventListener('scroll', closeToolbarPopoutsOnScroll, { capture: true });
+  narrowToolbarQuery?.removeEventListener('change', updateNarrowToolbar);
+  window.removeEventListener(EDITOR_SETTINGS_UPDATED_EVENT, refreshGeneralSettings);
+});
+
+// ── auto-save watchers ──
+// Single debounced persistence path (item 1): the markdownContent /
+// customStyles computed setters only mutate memory now. This 800ms
+// debounce is the only local save for typing; beforeunload below is
+// the crash/close safety net that flushes it synchronously.
+let docSaveTimer = null;
+watch(markdownContent, () => {
+  clearTimeout(docSaveTimer);
+  docSaveTimer = setTimeout(() => {
+    saveDocuments(documents.value);
+  }, 800);
+});
+
+// Flush any pending debounced save + realtime cloud writes before the
+// tab closes, so the 800ms/1200ms debounce can never lose the last edit.
+window.addEventListener('beforeunload', () => {
+  clearTimeout(docSaveTimer);
+  saveDocuments(documents.value);
+  void flushPendingRealtimeSync();
+});
+
+watch(sidebarVisible, (val) => {
+  saveSidebarVisible(val);
+});
+
+watch(customStyles, () => {
+  clearTimeout(docSaveTimer);
+  docSaveTimer = setTimeout(() => {
+    saveDocuments(documents.value);
+  }, 800);
+}, { deep: true });
+</script>
+
+<template>
+  <div class="app-container" :class="{ 'is-standalone-home': currentView === 'home', 'is-focus': focusMode }" data-color-mode="light">
+    <!-- 0. 官方独立全屏首页 (Wandor Liquid Glass Full Viewport Landing Page) -->
+    <HomeLandingView
+      v-if="currentView === 'home'"
+      @enter-editor="(prompt) => {
+        if (prompt && typeof prompt === 'string') {
+          ensureActiveDoc();
+          markdownContent = '# 创作草稿\n\n' + prompt;
+        }
+        currentView = 'editor';
+      }"
+      @open-templates="currentView = 'templates'"
+      @open-materials="currentView = 'materials'"
+      @open-launchpad="isLaunchpadOpen = true"
+      @insert-sample="handleFillSample(); currentView = 'editor';"
+      @import-file="(file) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          ensureActiveDoc();
+          markdownContent = e.target.result || '';
+          currentView = 'editor';
+        };
+        reader.readAsText(file);
+      }"
+    />
+
+    <!-- 工作台模式（含顶部 Header + 左侧 IconBar + 编辑排版双栏） -->
+    <template v-else>
+      <!-- Header spanning top full width -->
+      <header class="app-header">
+        <div class="header-left">
+          <div class="wandor-brand-box" @click="currentView = 'home'">
+            <BrandLogo :size="28" />
+            <span class="wandor-wordmark">EASY MD</span>
+            <span class="brand-studio-badge">STUDIO</span>
+          </div>
+          <button class="btn-menu-toggle" @click="toggleMobileSidebar" title="文档列表">
+            <Menu size="18" />
+          </button>
+        </div>
+
+        <!-- Mobile / Tablet View Switcher -->
+        <div class="header-center" :class="{ 'is-workspace-centered': sidebarVisible && currentView === 'editor' }">
+          <!-- Segmented View Switcher on Mobile/Tablet -->
+          <div class="mobile-view-tabs">
+            <button 
+              class="tab-view-btn" 
+              :class="{ 'is-active': mobileActiveView === 'editor' }" 
+              @click="mobileActiveView = 'editor'"
+            >
+              编辑
+            </button>
+            <button 
+              class="tab-view-btn" 
+              :class="{ 'is-active': mobileActiveView === 'preview' }" 
+              @click="mobileActiveView = 'preview'"
+            >
+              预览
+            </button>
+          </div>
+        </div>
+
+        <!-- 手机端设置入口：IconBar（含齿轮）在 ≤960px 下 display:none，
+             顶栏右侧是空的，放一个 36px 齿轮直通 openSettings()。
+             切换器是 absolute 真居中，加这个按钮不会顶偏它。 -->
+        <button
+          class="btn-header-settings"
+          :class="{ 'is-active': isSettingsOpen }"
+          @click="openSettings()"
+          title="偏好设置"
+          aria-label="偏好设置"
+        >
+          <Settings size="18" />
+        </button>
+      </header>
+
+      <!-- App Body: Left NavSidebar + Doc Panel + Main Content -->
+      <div class="app-body">
+        <!-- 左侧导航栏：只放导航（logo / 首页 / 文档 / 模板 / 素材 / 设置），不放文档和文件夹 -->
+        <div class="app-left">
+          <NavSidebar
+            :currentView="currentView"
+            :docsOpen="sidebarVisible"
+            @go-home="currentView = 'home'"
+            @open-templates="currentView = 'templates'"
+            @open-materials="currentView = 'materials'"
+            @open-settings="openSettings()"
+            @toggle-docs="handleToggleDocs"
+          />
+        </div>
+
+        <main class="app-main">
+          <!-- Sidebar Backdrop on Mobile -->
+          <div v-if="mobileSidebarOpen" class="sidebar-backdrop" @click="mobileSidebarOpen = false"></div>
+
+          <!-- 左侧文档栏：桌面端用外层轨道裁剪 + 右对齐固定宽抽屉，收起/展开与工作区同帧同步推进，消除占位跳变 -->
+          <div
+            v-show="currentView === 'editor'"
+            class="sidebar-slot"
+            :class="{
+              'is-collapsed': !sidebarVisible,
+              'is-resizing': isSidebarResizing
+            }"
+            :style="sidebarSlotStyle"
+          >
+            <div class="sidebar-slot-inner">
+              <Sidebar
+                ref="sidebarRef"
+                :class="{ 'mobile-drawer-open': mobileSidebarOpen }"
+                :inert="(isNarrowDrawer && !mobileSidebarOpen) || (!isNarrowDrawer && !sidebarVisible)"
+                :documents="documents"
+                :groups="groups"
+                :activeDocId="activeDocId"
+                :currentView="currentView"
+                :isCloudSyncing="isSidebarSyncing"
+                @width-change="(w) => { customSidebarSlotWidth = w; }"
+                @resize-state="(val) => { isSidebarResizing = val; }"
+                @select-doc="(id) => { handleSelectDoc(id); currentView = 'editor'; mobileSidebarOpen = false; }"
+                @swipe-close="mobileSidebarOpen = false"
+                @close-drawer="closeSidebarList"
+                @create-doc="(groupId) => { handleCreateDoc(groupId); currentView = 'editor'; }"
+                @open-doc-history="openDocHistory"
+                @rename-doc="handleRenameDoc"
+                @delete-doc="handleDeleteDoc"
+                @restore-doc="handleRestoreDoc"
+                @permanent-delete-doc="handlePermanentDeleteDoc"
+                @empty-recycle-bin="handleEmptyRecycleBin"
+                @create-group="handleCreateGroup"
+                @rename-group="handleRenameGroup"
+                @delete-group="handleDeleteGroup"
+                @move-doc="handleMoveDoc"
+                @reorder-docs="handleReorderDocs"
+                @reorder-groups="handleReorderGroups"
+                @duplicate-doc="handleDuplicateDoc"
+                @toggle-pin="handleTogglePinDoc"
+                @cloud-sync-action="handleSidebarCloudSync"
+                @open-cloud-settings="openSettings('cloud')"
+              />
+            </div>
+          </div>
+
+          <!-- 1. 模板中心 -->
+          <Transition name="nx-view" mode="out-in">
+          <TemplateCenter
+            v-if="currentView === 'templates'"
+            :current-theme="currentTheme"
+            @apply-theme="handleApplyTheme"
+            @save-theme="handleSaveTheme"
+            @save-custom-theme="handleSaveCustomTheme"
+            @back-to-editor="currentView = 'editor'"
+          />
+
+          <!-- 2. 素材中心 -->
+          <MaterialCenter
+            v-else-if="currentView === 'materials'"
+            @insert-material="handleInsertMaterial"
+            @apply-background="handleApplyBackground"
+            @back-to-editor="currentView = 'editor'"
+          />
+
+          <!-- 3. 编辑与排版双栏工作台 -->
+          <div v-else class="workspace-grid" :class="[`active-view-${mobileActiveView}`, { 'preview-hidden': !previewVisible, 'editor-hidden': !editorVisible, 'theme-panel-open': showThemePanel, 'is-focus': focusMode }]">
+          <!-- Document Tabs Bar -->
+          <div class="workspace-tabs" role="tablist" aria-label="已打开文档标签">
+            <div
+              ref="tabsScrollRef"
+              class="workspace-tabs-scroll"
+              :class="{ 'is-dragging': isDraggingTabs }"
+              @wheel.prevent="handleTabsWheel"
+              @mousedown="handleTabsMouseDown"
+              @dragstart.prevent
+            >
+              <!-- 浏览器标签激活滑块：顶部圆角 + 底部外撇反弧，用 transform 在激活标签之间滑动
+                   （量测 + rAF 合并读写 + ResizeObserver，见 moveTabGlider；它是滚动内容的一部分，随标签一起滚动）。 -->
+              <span class="workspace-tab-glider" ref="tabGliderRef" aria-hidden="true" />
+              <!-- nx-tab：新增标签弹簧入场、关闭淡出、剩余标签 FLIP 平移。
+                   TransitionGroup 只包标签本身（.workspace-tabs-group），滚动容器仍是外层
+                   .workspace-tabs-scroll，所以拖拽滚动 / wheel / scrollIntoView 不受影响。 -->
+              <TransitionGroup name="nx-tab" tag="div" class="workspace-tabs-group" @before-leave="fixTabLeaveSize">
+              <div
+                v-for="tab in openTabs"
+                :key="tab.id"
+                :data-tab-id="tab.id"
+                class="workspace-tab-item"
+                :class="{ 'is-active': tab.id === activeDocId, 'is-renaming': renamingTabId === tab.id }"
+                role="tab"
+                :aria-selected="tab.id === activeDocId"
+                @click="handleTabClick(tab.id)"
+                @dblclick.stop="startRenameTab(tab)"
+                @contextmenu.prevent.stop="openTabMenuFromContext($event, tab.id)"
+                @mousedown.middle.prevent
+                @auxclick.middle.stop="handleCloseTab(tab.id)"
+              >
+                <FileText size="12.5" class="workspace-tab-icon" />
+                <span
+                  v-if="renamingTabId !== tab.id"
+                  class="workspace-tab-title"
+                  :title="tab.title"
+                  data-tooltip-truncated="true"
+                >{{ tab.title }}</span>
+                <input
+                  v-else
+                  ref="tabRenameInputRef"
+                  v-model="tabRenameValue"
+                  class="workspace-tab-input"
+                  placeholder="输入文档名称"
+                  @blur="confirmRenameTab"
+                  @keyup.enter="confirmRenameTab"
+                  @keyup.escape="cancelRenameTab"
+                  @mousedown.stop
+                  @click.stop
+                  @dblclick.stop
+                />
+                <button
+                  v-show="renamingTabId !== tab.id"
+                  type="button"
+                  class="workspace-tab-close"
+                  data-no-tooltip="true"
+                  aria-label="关闭标签页"
+                  @click.stop="handleCloseTab(tab.id)"
+                  @mouseenter="scheduleTabMenuHoverOpen($event.currentTarget, tab.id)"
+                  @mouseleave="scheduleTabMenuClose"
+                >
+                  <X size="11.5" />
+                </button>
+              </div>
+              </TransitionGroup>
+            </div>
+            <button
+              type="button"
+              class="workspace-tab-add"
+              title="新建文档标签"
+              aria-label="新建文档标签"
+              @click="handleCreateDoc(null)"
+            >
+              <Plus size="14" />
+            </button>
+          </div>
+
+          <template v-if="openTabs.length > 0">
+          <!-- Top Toolbar: editor-header spanning 100% width across the top of both columns -->
+          <div class="editor-header workspace-toolbar">
+            <div class="header-actions">
+              <!-- Content Editing & Import Group -->
+              <div class="toolbar-btn-group">
+                <button @click="editorPanelRef?.openFindReplace()" class="btn-icon hide-on-narrow" title="查找与替换"><Search size="14.5" /></button>
+                <button @click="editorPanelRef?.toggleUrlImport()" class="btn-icon hide-on-narrow" title="URL 文章抓取导入"><Link size="14.5" /></button>
+                <div class="export-trigger-container" ref="imageMenuRef">
+                  <button
+                    @click="toggleImageMenu"
+                    class="btn-icon"
+                    :class="{ 'is-active': showImageMenu }"
+                    title="上传图片与配置图床"
+                  >
+                    <ImagePlus size="14.5" />
+                  </button>
+                  <div class="header-popout-panel align-left image-popout-panel" v-if="showImageMenu" :class="{ 'is-floating': isNarrowToolbar }" :style="isNarrowToolbar ? toolbarPopoutStyle : null">
+                    <div class="popout-status">
+                      <span class="popout-status-dot" :class="{ 'is-enabled': imageStorageSummary.enabled }"></span>
+                      <span class="popout-status-text">
+                        {{ imageStorageSummary.enabled ? `图床：${imageStorageSummary.label}` : '未启用图床（本地插入）' }}
+                      </span>
+                    </div>
+                    <button class="popout-item" @click="handleToolbarImageUpload">
+                      <ImagePlus size="14" />
+                      <span>上传图片</span>
+                    </button>
+                    <div class="popout-divider"></div>
+                    <button class="popout-item" @click="handleOpenImageStorageSettings">
+                      <Settings size="14" />
+                      <span>配置图床</span>
+                    </button>
+                  </div>
+                </div>
+                <button
+                  @click="openCollageModal"
+                  class="btn-icon hide-on-narrow show-on-mobile"
+                  title="封面拼图制作 (多格拼图与尺寸定制)"
+                  aria-label="封面拼图制作"
+                >
+                  <LayoutGrid size="14.5" />
+                </button>
+                <div class="export-trigger-container hide-on-narrow" ref="importMenuRef">
+                  <button @click="toggleImportMenu" class="btn-icon" :class="{ 'is-active': showImportMenu }" title="导入本地文档"><Upload size="14.5" /></button>
+                  <div class="header-popout-panel" v-if="showImportMenu" @mouseleave="showImportMenu = false" :class="{ 'is-floating': isNarrowToolbar }" :style="isNarrowToolbar ? toolbarPopoutStyle : null">
+                    <button class="popout-item" @click="editorPanelRef?.triggerFileInput('.md,.markdown'); showImportMenu = false"><FileCode size="14" /><span>Markdown (.md)</span></button>
+                    <button class="popout-item" @click="editorPanelRef?.triggerFileInput('.docx,.doc'); showImportMenu = false"><FileText size="14" /><span>Word (.docx)</span></button>
+                    <button class="popout-item" @click="editorPanelRef?.triggerFileInput('.html,.htm'); showImportMenu = false"><Globe size="14" /><span>HTML (.html)</span></button>
+                    <button class="popout-item" @click="editorPanelRef?.triggerFileInput('.txt'); showImportMenu = false"><FileCode size="14" /><span>纯文本 (.txt)</span></button>
+                  </div>
+                </div>
+                <button @click="handleFillSample()" class="btn-icon btn-toolbar-sample hide-on-narrow" aria-label="填充 Markdown 示例内容"><BookOpen size="13.5" /><span>示例</span></button>
+              </div>
+
+              <span class="toolbar-sep hide-on-narrow"></span>
+
+              <!-- History & Undo/Redo Group -->
+              <div class="toolbar-btn-group">
+                <button @click="editorPanelRef?.handleUndo()" class="btn-icon" title="撤销 (Ctrl+Z)"><Undo2 size="14.5" /></button>
+                <button @click="editorPanelRef?.handleRedo()" class="btn-icon" title="重做 (Ctrl+Y)"><Redo2 size="14.5" /></button>
+                <button @click="openDocHistory(activeDocument)" class="btn-icon hide-on-narrow" title="历史版本与内容比对"><History size="14.5" /></button>
+              </div>
+
+              <span class="toolbar-sep hide-on-narrow"></span>
+
+              <!-- Export & Clean Group：复制和清空在窄屏下放回行内（见 .toolbar-clear-btn
+                   的 order），导出按钮本身仍只在“···”菜单里，容器单独藏起来。 -->
+              <div class="toolbar-btn-group">
+                <button
+                  @click="handleCopyDocContent()"
+                  class="btn-icon"
+                  :class="{ 'is-copied': toolbarDocCopied }"
+                  title="复制当前文档内容"
+                >
+                  <Check v-if="toolbarDocCopied" size="14.5" />
+                  <Copy v-else size="14.5" />
+                </button>
+                <div class="export-trigger-container hide-on-narrow" ref="exportMenuRef">
+                  <button class="btn-icon" @click="toggleExportMenu" title="导出文件"><Download size="14.5" /></button>
+                  <div class="header-popout-panel" v-if="showExportMenu" @mouseleave="showExportMenu = false" :class="{ 'is-floating': isNarrowToolbar }" :style="isNarrowToolbar ? toolbarPopoutStyle : null">
+                    <button class="popout-item" @click="exportMD(); showExportMenu = false"><FileCode size="14" /><span>Markdown</span></button>
+                    <button class="popout-item" @click="exportHTML(); showExportMenu = false"><Globe size="14" /><span>HTML</span></button>
+                    <button class="popout-item" @click="exportWord(); showExportMenu = false"><FileText size="14" /><span>Word (.docx)</span></button>
+                    <button class="popout-item" @click="exportPDF(); showExportMenu = false"><Download size="14" /><span>PDF</span></button>
+                    <button class="popout-item" @click="exportPDF({ raw: true }); showExportMenu = false"><Download size="14" /><span>PDF (无主题)</span></button>
+                    <button class="popout-item" @click="exportPNG(); showExportMenu = false"><Image size="14" /><span>PNG 长图</span></button>
+                  </div>
+                </div>
+                <button @click="editorPanelRef?.clearContent()" class="btn-icon btn-danger toolbar-clear-btn" title="清空内容"><Trash2 size="14.5" /></button>
+              </div>
+
+              <!-- Spacer pushing Theme & Code style dropdowns to the far right -->
+              <span class="toolbar-spacer"></span>
+
+              <!-- 窄屏“···”更多工具：只在 ≤640px 显示（见 App.css .toolbar-more-btn），
+                   溢出工具收进这里，工具栏不再横向滚动。菜单复用浮动锚定
+                   （anchorToolbarPopout），每项先关菜单再调和原按钮一样的 handler。 -->
+              <div class="export-trigger-container toolbar-more-container" ref="moreMenuRef">
+                <button
+                  @click="toggleMoreMenu"
+                  class="btn-icon toolbar-more-btn"
+                  :class="{ 'is-active': showMoreMenu }"
+                  title="更多工具"
+                  aria-label="更多工具"
+                  aria-haspopup="true"
+                  :aria-expanded="showMoreMenu"
+                >
+                  <MoreHorizontal size="14.5" />
+                </button>
+                <!-- 窄屏“···”菜单：改回浮动下拉（不是底部弹出层）。每类只留一行：
+                     导入 / 导出 / 排版主题 / 代码主题点开对应的底部选择面板，
+                     查找 / 历史 / 专注直接执行。分组小标题不要了，行本身就是分类；
+                     带 › 的四行开子面板。 -->
+                <div class="header-popout-panel" v-if="showMoreMenu" :class="{ 'is-floating': isNarrowToolbar }" :style="isNarrowToolbar ? toolbarPopoutStyle : null">
+                  <div class="popout-menu-header" aria-hidden="true">更多工具</div>
+                  <button class="popout-item" @click="openPickerSheet('import')"><Upload size="14" /><span>导入</span><ChevronRight size="14" class="popout-item-chevron" /></button>
+                  <button class="popout-item" @click="openPickerSheet('export')"><Download size="14" /><span>导出</span><ChevronRight size="14" class="popout-item-chevron" /></button>
+                  <button class="popout-item" @click="openPickerSheet('theme')"><span class="theme-swatch-dot" :style="{ backgroundColor: activeThemeObj?.styles?.['--accent-color'] || '#116ACC' }"></span><span>排版主题</span><ChevronRight size="14" class="popout-item-chevron" /></button>
+                  <button class="popout-item" @click="openPickerSheet('code-theme')"><FileCode size="14" /><span>代码主题</span><ChevronRight size="14" class="popout-item-chevron" /></button>
+                  <div class="popout-divider"></div>
+                  <button class="popout-item" @click="closeMoreMenuAnd(() => editorPanelRef?.openFindReplace())"><Search size="14" /><span>查找与替换</span></button>
+                  <button class="popout-item" @click="closeMoreMenuAnd(() => openDocHistory(activeDocument))"><History size="14" /><span>历史版本</span></button>
+                  <button class="popout-item" @click="closeMoreMenuAnd(toggleFocusMode)">
+                    <Minimize v-if="focusMode" size="14" />
+                    <Maximize v-else size="14" />
+                    <span>{{ focusMode ? '退出专注模式' : '专注模式' }}</span>
+                  </button>
+                </div>
+
+                <!-- 窄屏底部选择面板：导入 —— “···”菜单里“导入”那一行打开它。
+                     只在 ≤640px 出现（v-if 里的 isNarrowToolbar），桌面端没有。 -->
+                <Transition name="sheet-backdrop">
+                  <div v-if="showImportSheet && isNarrowToolbar" class="bottom-sheet-backdrop" @click="closeWheelSheet()" aria-hidden="true"></div>
+                </Transition>
+                <Transition name="sheet-panel">
+                <div class="header-popout-panel is-floating is-bottom-sheet is-wheel-sheet" v-if="showImportSheet && isNarrowToolbar" role="dialog" aria-label="导入" @touchstart="onSheetTouchStart" @touchmove="onSheetTouchMove" @touchend="onSheetTouchEnd" @touchcancel="onSheetTouchEnd">
+                  <div class="bottom-sheet-head">
+                    <div class="bottom-sheet-handle" aria-hidden="true"></div>
+                    <div class="bottom-sheet-title-row">
+                      <span class="bottom-sheet-title">导入</span>
+                      <button type="button" class="bottom-sheet-close" @click="closeWheelSheet()" aria-label="关闭"><X size="16" /></button>
+                    </div>
+                  </div>
+                  <div class="wheel-picker" :ref="setWheelViewportRef" role="listbox" aria-label="导入方式" @pointerdown="onWheelPointerDown" @pointermove="onWheelPointerMove" @pointerup="onWheelPointerUp" @pointercancel="onWheelPointerUp" @contextmenu.prevent>
+                    <div class="wheel-highlight" aria-hidden="true"></div>
+                    <div class="wheel-list">
+                      <div
+                        v-for="(item, i) in wheelState.items"
+                        :key="item.id"
+                        class="wheel-item"
+                        :class="{ 'is-centre': i === wheelState.index }"
+                        role="option"
+                        :aria-selected="i === wheelState.index"
+                      >
+                        <span v-if="item.dot" class="theme-swatch-dot" :style="{ backgroundColor: item.dot }"></span>
+                        <component v-else-if="item.icon" :is="item.icon" size="15" />
+                        <span class="wheel-item-label">{{ item.label }}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                </Transition>
+
+                <!-- 窄屏底部选择面板：导出 -->
+                <Transition name="sheet-backdrop">
+                  <div v-if="showExportSheet && isNarrowToolbar" class="bottom-sheet-backdrop" @click="closeWheelSheet()" aria-hidden="true"></div>
+                </Transition>
+                <Transition name="sheet-panel">
+                <div class="header-popout-panel is-floating is-bottom-sheet is-wheel-sheet" v-if="showExportSheet && isNarrowToolbar" role="dialog" aria-label="导出" @touchstart="onSheetTouchStart" @touchmove="onSheetTouchMove" @touchend="onSheetTouchEnd" @touchcancel="onSheetTouchEnd">
+                  <div class="bottom-sheet-head">
+                    <div class="bottom-sheet-handle" aria-hidden="true"></div>
+                    <div class="bottom-sheet-title-row">
+                      <span class="bottom-sheet-title">导出</span>
+                      <button type="button" class="bottom-sheet-close" @click="closeWheelSheet()" aria-label="关闭"><X size="16" /></button>
+                    </div>
+                  </div>
+                  <div class="wheel-picker" :ref="setWheelViewportRef" role="listbox" aria-label="导出格式" @pointerdown="onWheelPointerDown" @pointermove="onWheelPointerMove" @pointerup="onWheelPointerUp" @pointercancel="onWheelPointerUp" @contextmenu.prevent>
+                    <div class="wheel-highlight" aria-hidden="true"></div>
+                    <div class="wheel-list">
+                      <div
+                        v-for="(item, i) in wheelState.items"
+                        :key="item.id"
+                        class="wheel-item"
+                        :class="{ 'is-centre': i === wheelState.index }"
+                        role="option"
+                        :aria-selected="i === wheelState.index"
+                      >
+                        <span v-if="item.dot" class="theme-swatch-dot" :style="{ backgroundColor: item.dot }"></span>
+                        <component v-else-if="item.icon" :is="item.icon" size="15" />
+                        <span class="wheel-item-label">{{ item.label }}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                </Transition>
+
+                <!-- 窄屏底部选择面板：代码主题 -->
+                <Transition name="sheet-backdrop">
+                  <div v-if="showCodeThemeSheet && isNarrowToolbar" class="bottom-sheet-backdrop" @click="closeWheelSheet()" aria-hidden="true"></div>
+                </Transition>
+                <Transition name="sheet-panel">
+                <div class="header-popout-panel is-floating is-bottom-sheet is-wheel-sheet" v-if="showCodeThemeSheet && isNarrowToolbar" role="dialog" aria-label="代码主题" @touchstart="onSheetTouchStart" @touchmove="onSheetTouchMove" @touchend="onSheetTouchEnd" @touchcancel="onSheetTouchEnd">
+                  <div class="bottom-sheet-head">
+                    <div class="bottom-sheet-handle" aria-hidden="true"></div>
+                    <div class="bottom-sheet-title-row">
+                      <span class="bottom-sheet-title">代码主题</span>
+                      <button type="button" class="bottom-sheet-close" @click="closeWheelSheet()" aria-label="关闭"><X size="16" /></button>
+                    </div>
+                  </div>
+                  <div class="wheel-picker" :ref="setWheelViewportRef" role="listbox" aria-label="代码主题" @pointerdown="onWheelPointerDown" @pointermove="onWheelPointerMove" @pointerup="onWheelPointerUp" @pointercancel="onWheelPointerUp" @contextmenu.prevent>
+                    <div class="wheel-highlight" aria-hidden="true"></div>
+                    <div class="wheel-list">
+                      <div
+                        v-for="(item, i) in wheelState.items"
+                        :key="item.id"
+                        class="wheel-item"
+                        :class="{ 'is-centre': i === wheelState.index }"
+                        role="option"
+                        :aria-selected="i === wheelState.index"
+                      >
+                        <span v-if="item.dot" class="theme-swatch-dot" :style="{ backgroundColor: item.dot }"></span>
+                        <component v-else-if="item.icon" :is="item.icon" size="15" />
+                        <span class="wheel-item-label">{{ item.label }}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                </Transition>
+              </div>
+
+              <!-- Document Theme Dropdown：窄屏下也放回行内（show-on-mobile），
+                   触发器压成 36px 色点 + 箭头（见 App.css），面板复用浮动锚定。 -->
+              <div class="export-trigger-container hide-on-narrow show-on-mobile toolbar-doc-theme-container" ref="docThemeMenuRef">
+                <button
+                  class="btn-toolbar-dropdown"
+                  :class="{ 'is-active': showDocThemeMenu }"
+                  @click="toggleDocThemeMenu"
+                  aria-label="切换文章排版主题"
+                >
+                  <span
+                    class="theme-swatch-dot"
+                    :style="{ backgroundColor: activeThemeObj?.styles?.['--accent-color'] || '#116ACC' }"
+                  ></span>
+                  <span class="dropdown-label-prefix">主题</span>
+                  <span class="dropdown-label-val">{{ activeThemeObj?.name || '山海' }}</span>
+                  <ChevronDown size="12" class="dropdown-chevron" />
+                </button>
+                <Transition name="sheet-backdrop">
+                  <div v-if="showDocThemeMenu && isNarrowToolbar" class="bottom-sheet-backdrop" @click="closeWheelSheet()" aria-hidden="true"></div>
+                </Transition>
+                <Transition name="sheet-panel">
+                <div class="header-popout-panel" v-if="showDocThemeMenu" role="dialog" aria-label="选择主题" @mouseleave="handleDocThemeMouseLeave" :class="{ 'is-floating': isNarrowToolbar, 'is-bottom-sheet': isNarrowToolbar, 'is-wheel-sheet': isNarrowToolbar }" :style="isNarrowToolbar ? toolbarPopoutStyle : null" @touchstart="onSheetTouchStart" @touchmove="onSheetTouchMove" @touchend="onSheetTouchEnd" @touchcancel="onSheetTouchEnd">
+                  <!-- 窄屏下的标题行只在滚轮面板里出现；桌面端下拉本来没有标题行，
+                       之前这里没加窄屏判断，桌面端会多出一个没样式的标题行 + 原生 × 按钮。 -->
+                  <div class="bottom-sheet-head" v-if="isNarrowToolbar">
+                    <div class="bottom-sheet-handle" aria-hidden="true"></div>
+                    <div class="bottom-sheet-title-row">
+                      <span class="bottom-sheet-title">选择主题</span>
+                      <button type="button" class="bottom-sheet-close" @click="closeWheelSheet()" aria-label="关闭"><X size="16" /></button>
+                    </div>
+                  </div>
+                  <div v-if="isNarrowToolbar" class="wheel-picker" :ref="setWheelViewportRef" role="listbox" aria-label="选择主题" @pointerdown="onWheelPointerDown" @pointermove="onWheelPointerMove" @pointerup="onWheelPointerUp" @pointercancel="onWheelPointerUp" @contextmenu.prevent>
+                    <div class="wheel-highlight" aria-hidden="true"></div>
+                    <div class="wheel-list">
+                      <div
+                        v-for="(item, i) in wheelState.items"
+                        :key="item.id"
+                        class="wheel-item"
+                        :class="{ 'is-centre': i === wheelState.index }"
+                        role="option"
+                        :aria-selected="i === wheelState.index"
+                      >
+                        <span v-if="item.dot" class="theme-swatch-dot" :style="{ backgroundColor: item.dot }"></span>
+                        <component v-else-if="item.icon" :is="item.icon" size="15" />
+                        <span class="wheel-item-label">{{ item.label }}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <template v-else>
+                  <button
+                    v-for="t in themePresets"
+                    :key="t.id"
+                    class="popout-item"
+                    :class="{ 'is-active': t.id === currentTheme }"
+                    @click="changeTheme(t.id); showDocThemeMenu = false"
+                  >
+                    <span
+                      class="theme-swatch-dot"
+                      :style="{ backgroundColor: t.styles?.['--accent-color'] || '#116ACC' }"
+                    ></span>
+                    <span>{{ t.name }}</span>
+                  </button>
+                  </template>
+                </div>
+                </Transition>
+              </div>
+
+              <!-- 手机预览模式顶部操作：发布 / 复制 / 自定义主题。只在 ≤960px 预览模式出现
+                   （见 App.css .preview-top-action），平时藏掉；底栏的五个按钮全部上移
+                   或去掉后，手机上不再留底栏。 -->
+              <button type="button" class="btn-icon preview-top-action preview-publish" @click="openLaunchpad" title="发布" aria-label="发布文章">
+                <Send size="18" stroke-width="1.8" />
+              </button>
+              <button type="button" class="btn-icon preview-top-action preview-copy" ref="mobileCopyBtnRef" @click.stop="togglePreviewCopyMenu" title="复制" aria-label="复制排版内容" aria-haspopup="menu">
+                <Copy size="18" stroke-width="1.7" />
+              </button>
+              <button type="button" class="btn-icon preview-top-action preview-theme" :class="{ 'is-active': showThemePanel }" @click="showThemePanel = !showThemePanel" title="自定义主题" aria-label="自定义主题" :aria-pressed="showThemePanel">
+                <Palette size="18" stroke-width="1.7" />
+              </button>
+
+              <!-- Code Theme Dropdown -->
+              <div class="export-trigger-container hide-on-narrow" ref="codeThemeMenuRef">
+                <button
+                  class="btn-toolbar-dropdown"
+                  :class="{ 'is-active': showCodeThemeMenu }"
+                  @click="toggleCodeThemeMenu"
+                  aria-label="切换代码块高亮主题"
+                >
+                  <Code2 size="13" class="dropdown-code-icon" />
+                  <span class="dropdown-label-prefix">代码</span>
+                  <span class="dropdown-label-val">{{ activeCodeThemeObj?.name || 'Atom One Dark' }}</span>
+                  <ChevronDown size="12" class="dropdown-chevron" />
+                </button>
+                <div class="header-popout-panel" v-if="showCodeThemeMenu" @mouseleave="showCodeThemeMenu = false" :class="{ 'is-floating': isNarrowToolbar }" :style="isNarrowToolbar ? toolbarPopoutStyle : null">
+                  <button
+                    v-for="ct in codeThemes"
+                    :key="ct.id"
+                    class="popout-item"
+                    :class="{ 'is-active': ct.id === currentCodeTheme }"
+                    @click="handleCodeThemeSelect(ct.id)"
+                  >
+                    <span>{{ ct.name }}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Split Workspace Columns below Toolbar -->
+          <div class="workspace-columns" :class="{ 'nx-doc-leaving': docSwapLeaving, 'nx-doc-swap-in': docSwapEnter }">
+            <div class="workspace-column editor-column" @click="handleEditorClick">
+              <EditorPanel
+                ref="editorPanelRef"
+                v-model="markdownContent"
+                :docId="activeDocId || ''"
+                :docTitle="activeDocument?.title ?? '未命名文档'"
+                :scrollPercentage="scrollPercentage"
+                :activePane="activeScrollPane"
+                :syncScrollEnabled="syncScrollEnabled"
+                :previewVisible="previewVisible"
+                @import="handleImport"
+                @scroll="handleScroll"
+                @focusActive="handleFocusActive"
+                @editor-click="handleEditorClick"
+                @togglePreview="togglePreview"
+                @toast="triggerAppToast"
+              />
+            </div>
+            <div class="workspace-column preview-column">
+              <PreviewPanel
+                ref="previewPanelRef"
+                :markdown="markdownContent"
+                :docTitle="activeDocument?.title ?? '未命名文档'"
+                :themeId="currentTheme"
+                :themes="allThemes"
+                :scrollPercentage="scrollPercentage"
+                :activePane="activeScrollPane"
+                :previewVisible="previewVisible"
+                :editorVisible="editorVisible"
+                :customStyles="customStyles"
+                :themePanelVisible="showThemePanel"
+                @change-theme="changeTheme"
+                @update:customStyles="customStyles = $event"
+                @save-theme="handleSaveTheme"
+                @save-custom-theme="handleSaveCustomTheme"
+                @update:themePanelVisible="showThemePanel = $event"
+                :codeThemeId="currentCodeTheme"
+                @update:codeThemeId="handleCodeThemeChangeFromPreview"
+                @scroll="handleScroll"
+                @focusActive="handleFocusActive"
+                @togglePreview="togglePreview"
+                @toggleEditor="toggleEditor"
+                @open-launchpad="openLaunchpad"
+              />
+            </div>
+          </div>
+          </template>
+          <div v-else class="workspace-empty-tabs-state">
+            <div class="empty-tabs-card">
+              <FileText size="28" class="empty-tabs-icon" />
+              <div class="empty-tabs-title">暂无打开的文档标签</div>
+              <div class="empty-tabs-desc">可从左侧文档列表点击打开已有文档，或直接新建空白文档开始写作。</div>
+              <button type="button" class="btn-empty-new-tab" @click="handleCreateDoc(null)">
+                <Plus size="14" />
+                <span>新建空白文档</span>
+              </button>
+            </div>
+          </div>
+        </div>
+          </Transition>
+      </main>
+    </div>
+  </template>
+
+    <!-- Launchpad Modal -->
+    <LaunchpadModal
+      :isOpen="isLaunchpadOpen"
+      :articleTitle="activeDocument?.title || ''"
+      :markdown="markdownContent"
+      :html="getCompiledHtml()"
+      :themeId="currentTheme"
+      :codeThemeId="currentCodeTheme"
+      @close="closeLaunchpad"
+    />
+
+    <!-- Settings Modal -->
+    <SettingsModal
+      :isOpen="isSettingsOpen"
+      :initialTab="settingsInitialTab"
+      @close="isSettingsOpen = false; settingsInitialTab = ''; refreshImageStorageSummary()"
+      @sync-complete="handleSyncComplete"
+    />
+
+    <!-- Document Version History & Diff Modal -->
+    <DocHistoryModal
+      :visible="historyModalVisible"
+      :doc="historyTargetDoc"
+      :currentContent="historyCurrentContent"
+      :currentCustomStyles="historyCurrentCustomStyles"
+      @close="historyModalVisible = false"
+      @restore-version="handleRestoreVersion"
+    />
+
+    <!-- Cover Collage Modal -->
+    <CoverCollageModal
+      :isOpen="isCollageModalOpen"
+      :markdown="markdownContent"
+      @close="closeCollageModal"
+      @insert-image="handleInsertCollageImage"
+      @toast="triggerAppToast"
+    />
+
+    <!-- Tab Close Context / Hover Menu -->
+    <Teleport to="body">
+      <div
+        v-if="tabMenuVisible"
+        ref="tabMenuRef"
+        class="tab-context-menu"
+        :style="tabMenuStyle"
+        role="menu"
+        @mouseenter="clearTabMenuTimers"
+        @mouseleave="scheduleTabMenuClose"
+      >
+        <template v-for="item in tabMenuItems" :key="item.key">
+          <div v-if="item.dividerBefore" class="tab-menu-divider"></div>
+          <button
+            type="button"
+            class="tab-menu-item"
+            :class="{ 'is-disabled': item.disabled, 'is-danger': item.danger }"
+            :disabled="item.disabled"
+            role="menuitem"
+            @click="handleSelectTabMenuItem(item)"
+          >
+            <component :is="item.icon" size="13.5" class="tab-menu-icon" />
+            <span>{{ item.label }}</span>
+          </button>
+        </template>
+      </div>
+    </Teleport>
+
+    <!-- Global Confirm Dialog -->
+    <ConfirmDialog />
+
+    <!-- Global App Floating Toast -->
+    <Transition name="toast-fade">
+      <div v-if="appToastText" class="app-floating-toast">
+        <Sparkles size="14" class="toast-sparkle" />
+        <span>{{ appToastText }}</span>
+      </div>
+    </Transition>
+  </div>
+</template>
+
+<style src="./App.css"></style>

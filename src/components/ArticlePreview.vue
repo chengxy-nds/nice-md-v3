@@ -1,0 +1,2509 @@
+<script setup>
+import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue';
+import {
+  FileText,
+  ZoomIn,
+  ZoomOut,
+  RotateCcw,
+  Download,
+  FileCode,
+  X,
+  ChevronLeft,
+  ChevronRight,
+  Maximize2,
+  MoveHorizontal
+} from '@lucide/vue';
+import 'katex/dist/katex.min.css';
+import { compileToWeChatHtml, cleanEmptyListItems } from '../utils/wechatStyles';
+import { ensureMarkdownExtensions } from '../utils/markdownExtensions';
+import { parseMarkdownWithDocToc } from '../utils/markdownToc';
+import { themes } from '../utils/themePresets';
+import { getCodeThemeStyles } from '../utils/codeThemes';
+import { soundEngine } from '../utils/synthAudio';
+import MaterialPopup from './MaterialPopup.vue';
+import { logger } from '../utils/logger.js';
+
+ensureMarkdownExtensions();
+
+const props = defineProps({
+  markdown: {
+    type: String,
+    default: ''
+  },
+  docTitle: {
+    type: String,
+    default: '未命名文档'
+  },
+  themeId: {
+    type: String,
+    default: 'raw-markdown'
+  },
+  codeThemeId: {
+    type: String,
+    default: 'mdnice-classic'
+  },
+  customStyles: {
+    type: Object,
+    default: () => ({})
+  },
+  isWeChatMode: {
+    type: Boolean,
+    default: false
+  },
+  editorVisible: {
+    type: Boolean,
+    default: true
+  },
+  scrollPercentage: {
+    type: Number,
+    default: 0
+  },
+  activePane: {
+    type: String,
+    default: ''
+  }
+});
+
+const emit = defineEmits(['element-click', 'scroll', 'focusActive', 'update:customStyles', 'open-customizer']);
+
+const wrapperRef = ref(null);
+const previewContainerRef = ref(null);
+const wechatFrameRef = ref(null);
+
+// ── Preview-Only Reading Width State & Persistence ──
+const PREVIEW_ONLY_WIDTH_KEY = 'nicemd_preview_only_width_v1';
+const DEFAULT_PREVIEW_ONLY_WIDTH = 860;
+const PREVIEW_WIDTH_PRESETS = [
+  { key: '760', label: '标准', value: 760 },
+  { key: '860', label: '适中', value: 860 },
+  { key: '1060', label: '宽屏', value: 1060 },
+  { key: 'full', label: '全宽', value: 'full' }
+];
+
+function loadSavedPreviewOnlyWidth() {
+  try {
+    const raw = localStorage.getItem(PREVIEW_ONLY_WIDTH_KEY);
+    if (raw === 'full') return 'full';
+    const num = Number(raw);
+    if (Number.isFinite(num) && num >= 600 && num <= 1400) {
+      return Math.round(num);
+    }
+  } catch {}
+  return DEFAULT_PREVIEW_ONLY_WIDTH;
+}
+
+const previewOnlyWidth = ref(loadSavedPreviewOnlyWidth());
+const lastNumericPreviewWidth = ref(
+  typeof previewOnlyWidth.value === 'number' ? previewOnlyWidth.value : DEFAULT_PREVIEW_ONLY_WIDTH
+);
+
+function savePreviewOnlyWidth(val) {
+  previewOnlyWidth.value = val;
+  if (typeof val === 'number') {
+    lastNumericPreviewWidth.value = val;
+  }
+  try {
+    localStorage.setItem(PREVIEW_ONLY_WIDTH_KEY, String(val));
+  } catch {}
+}
+
+function handlePreviewWidthSliderInput(e) {
+  const num = Number(e?.target?.value);
+  if (Number.isFinite(num) && num >= 600 && num <= 1400) {
+    savePreviewOnlyWidth(Math.round(num));
+  }
+}
+
+const isPreviewOnlyDesktop = computed(() => !props.editorVisible && !props.isWeChatMode);
+
+const previewOnlyMaxWidthCss = computed(() => {
+  if (!isPreviewOnlyDesktop.value) return 'none';
+  if (previewOnlyWidth.value === 'full') return '100%';
+  return `${previewOnlyWidth.value}px`;
+});
+
+const previewOnlyWidthLabel = computed(() =>
+  previewOnlyWidth.value === 'full' ? '100%' : `${previewOnlyWidth.value}px`
+);
+
+// ── Mermaid Hover Action Bar & Fullscreen Lightbox State ──
+const hoveredMermaidEl = ref(null);
+const hoveredMermaidPos = ref({ top: 0, right: 0, visible: false });
+const mermaidLightboxOpen = ref(false);
+const mermaidItems = ref([]);
+const activeMermaidIndex = ref(0);
+const mermaidZoom = ref(1);
+const mermaidPan = ref({ x: 0, y: 0 });
+const isMermaidPanning = ref(false);
+const mermaidThumbsRef = ref(null);
+let mermaidPanStart = { x: 0, y: 0 };
+let mermaidPanOrigin = { x: 0, y: 0 };
+let mermaidDidDrag = false;
+
+const activeMermaidItem = computed(() => mermaidItems.value[activeMermaidIndex.value] || null);
+const canSwitchMermaid = computed(() => mermaidItems.value.length > 1);
+
+function extractNormalizedMermaidSvg(mermaidNode, index = 0) {
+  const svgEl = mermaidNode?.querySelector?.('svg');
+  if (!svgEl) return null;
+
+  const clone = svgEl.cloneNode(true);
+  clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  clone.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink');
+
+  let width = 0;
+  let height = 0;
+  const vbAttr = svgEl.getAttribute('viewBox');
+  if (vbAttr) {
+    const parts = vbAttr.trim().split(/[\s,]+/).map(Number);
+    if (parts.length === 4 && parts[2] > 0 && parts[3] > 0) {
+      width = Math.ceil(parts[2]);
+      height = Math.ceil(parts[3]);
+    }
+  }
+  const rect = svgEl.getBoundingClientRect();
+  if ((!width || !height) && rect.width > 0 && rect.height > 0) {
+    width = Math.ceil(rect.width);
+    height = Math.ceil(rect.height);
+  }
+  if (!width || !height) {
+    width = 800;
+    height = 480;
+  }
+
+  if (!clone.getAttribute('viewBox')) {
+    clone.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  }
+  clone.setAttribute('width', String(width));
+  clone.setAttribute('height', String(height));
+  clone.style.maxWidth = 'none';
+  clone.style.width = `${width}px`;
+  clone.style.height = `${height}px`;
+  clone.style.background = '#ffffff';
+
+  const xml = new XMLSerializer().serializeToString(clone);
+  const dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(xml)}`;
+
+  return {
+    index,
+    width,
+    height,
+    xml,
+    dataUrl,
+    title: `流程图 ${index + 1}`
+  };
+}
+
+function collectAllRenderedMermaids(targetEl = null) {
+  const root = previewContainerRef.value;
+  if (!root) return { list: [], targetIdx: 0 };
+  const nodes = Array.from(root.querySelectorAll('.mermaid')).filter((el) => el.querySelector('svg'));
+  const list = [];
+  let targetIdx = 0;
+  nodes.forEach((node, idx) => {
+    const info = extractNormalizedMermaidSvg(node, idx);
+    if (info) {
+      if (node === targetEl) targetIdx = list.length;
+      list.push(info);
+    }
+  });
+  return { list, targetIdx };
+}
+
+function updateHoveredMermaidPosition(el) {
+  if (!el || !wrapperRef.value || !el.isConnected) {
+    hoveredMermaidPos.value.visible = false;
+    return;
+  }
+  const wrapRect = wrapperRef.value.getBoundingClientRect();
+  const elRect = el.getBoundingClientRect();
+  if (elRect.bottom <= wrapRect.top + 36 || elRect.top >= wrapRect.bottom - 36) {
+    hoveredMermaidPos.value.visible = false;
+    return;
+  }
+  hoveredMermaidPos.value = {
+    top: Math.max(8, elRect.top - wrapRect.top + 8),
+    right: Math.max(12, wrapRect.right - elRect.right + 8),
+    visible: true
+  };
+}
+
+function handlePreviewMouseMove(e) {
+  const target = e.target;
+  if (!target || !target.closest) return;
+  if (target.closest('.mermaid-hover-toolbar')) return;
+  const mEl = target.closest('.mermaid');
+  if (mEl && mEl.querySelector('svg')) {
+    if (hoveredMermaidEl.value !== mEl || !hoveredMermaidPos.value.visible) {
+      hoveredMermaidEl.value = mEl;
+      updateHoveredMermaidPosition(mEl);
+    }
+    return;
+  }
+  if (hoveredMermaidEl.value) {
+    hoveredMermaidEl.value = null;
+    hoveredMermaidPos.value.visible = false;
+  }
+}
+
+function handlePreviewMouseLeave() {
+  hoveredMermaidEl.value = null;
+  hoveredMermaidPos.value.visible = false;
+}
+
+function openMermaidLightboxFromEl(mermaidEl) {
+  const { list, targetIdx } = collectAllRenderedMermaids(mermaidEl);
+  if (!list.length) return;
+  soundEngine.playClick();
+  mermaidItems.value = list;
+  activeMermaidIndex.value = targetIdx;
+  mermaidZoom.value = 1;
+  mermaidPan.value = { x: 0, y: 0 };
+  mermaidLightboxOpen.value = true;
+  hoveredMermaidEl.value = null;
+  hoveredMermaidPos.value.visible = false;
+}
+
+function closeMermaidLightbox() {
+  cleanupMermaidPanListeners();
+  mermaidLightboxOpen.value = false;
+  mermaidZoom.value = 1;
+  mermaidPan.value = { x: 0, y: 0 };
+}
+
+function selectMermaidAt(idx) {
+  if (idx < 0 || idx >= mermaidItems.value.length) return;
+  soundEngine.playClick();
+  activeMermaidIndex.value = idx;
+  mermaidZoom.value = 1;
+  mermaidPan.value = { x: 0, y: 0 };
+  nextTick(() => {
+    const container = mermaidThumbsRef.value;
+    if (!container) return;
+    const activeBtn = container.querySelector('.editor-lightbox-thumb-btn.is-active');
+    if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
+      activeBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    }
+  });
+}
+
+function showPrevMermaid() {
+  if (!canSwitchMermaid.value) return;
+  const len = mermaidItems.value.length;
+  selectMermaidAt((activeMermaidIndex.value - 1 + len) % len);
+}
+
+function showNextMermaid() {
+  if (!canSwitchMermaid.value) return;
+  const len = mermaidItems.value.length;
+  selectMermaidAt((activeMermaidIndex.value + 1) % len);
+}
+
+function stepMermaidZoom(delta) {
+  const next = Math.max(0.25, Math.min(6, Math.round((mermaidZoom.value + delta) * 100) / 100));
+  mermaidZoom.value = next;
+  if (next === 1) {
+    mermaidPan.value = { x: 0, y: 0 };
+  }
+}
+
+function resetMermaidView() {
+  mermaidZoom.value = 1;
+  mermaidPan.value = { x: 0, y: 0 };
+}
+
+function handleMermaidWheel(e) {
+  const delta = e.deltaY < 0 ? 0.2 : -0.2;
+  stepMermaidZoom(delta);
+}
+
+function onMermaidPointerMove(e) {
+  if (!isMermaidPanning.value) return;
+  const dx = e.clientX - mermaidPanStart.x;
+  const dy = e.clientY - mermaidPanStart.y;
+  if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
+    mermaidDidDrag = true;
+  }
+  mermaidPan.value = {
+    x: mermaidPanOrigin.x + dx,
+    y: mermaidPanOrigin.y + dy
+  };
+}
+
+function cleanupMermaidPanListeners() {
+  isMermaidPanning.value = false;
+  window.removeEventListener('pointermove', onMermaidPointerMove);
+  window.removeEventListener('pointerup', cleanupMermaidPanListeners);
+  window.removeEventListener('pointercancel', cleanupMermaidPanListeners);
+}
+
+function startMermaidPan(e) {
+  if (e.button !== 0) return;
+  mermaidDidDrag = false;
+  isMermaidPanning.value = true;
+  mermaidPanStart = { x: e.clientX, y: e.clientY };
+  mermaidPanOrigin = { ...mermaidPan.value };
+  window.addEventListener('pointermove', onMermaidPointerMove);
+  window.addEventListener('pointerup', cleanupMermaidPanListeners);
+  window.addEventListener('pointercancel', cleanupMermaidPanListeners);
+}
+
+function handleMermaidImgClick() {
+  if (mermaidDidDrag) {
+    mermaidDidDrag = false;
+    return;
+  }
+  if (mermaidZoom.value < 1.75) {
+    mermaidZoom.value = 2;
+  } else {
+    resetMermaidView();
+  }
+}
+
+function sanitizeFileBaseName(raw) {
+  const cleaned = String(raw || 'mermaid')
+    .replace(/[\\/:*?"<>|]/g, '-')
+    .trim();
+  return cleaned || 'mermaid';
+}
+
+function downloadMermaidSvg(item = activeMermaidItem.value) {
+  if (!item?.xml) return;
+  soundEngine.playClick();
+  const baseName = sanitizeFileBaseName(props.docTitle);
+  const filename = `${baseName}-流程图${(item.index ?? 0) + 1}.svg`;
+  const blob = new Blob([item.xml], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function downloadMermaidPng(item = activeMermaidItem.value) {
+  if (!item?.dataUrl) return;
+  soundEngine.playClick();
+  const baseName = sanitizeFileBaseName(props.docTitle);
+  const filename = `${baseName}-流程图${(item.index ?? 0) + 1}.png`;
+
+  try {
+    const img = new Image();
+    img.decoding = 'sync';
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = reject;
+      img.src = item.dataUrl;
+    });
+
+    const pad = 28;
+    const rawW = (item.width || img.naturalWidth || 800) + pad * 2;
+    const rawH = (item.height || img.naturalHeight || 480) + pad * 2;
+    const maxDim = Math.max(rawW, rawH);
+    const scale = Math.min(3, Math.max(1.5, Math.floor((4096 / maxDim) * 10) / 10));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(rawW * scale);
+    canvas.height = Math.round(rawH * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.scale(scale, scale);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, rawW, rawH);
+    ctx.drawImage(img, pad, pad, rawW - pad * 2, rawH - pad * 2);
+
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    if (!blob) throw new Error('Canvas toBlob empty');
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (err) {
+    logger.warn('[ArticlePreview] PNG export fallback to SVG:', err);
+    downloadMermaidSvg(item);
+  }
+}
+
+function handleHoverMermaidDownloadPng() {
+  if (!hoveredMermaidEl.value) return;
+  const { list, targetIdx } = collectAllRenderedMermaids(hoveredMermaidEl.value);
+  const item = list[targetIdx] || extractNormalizedMermaidSvg(hoveredMermaidEl.value, 0);
+  if (item) downloadMermaidPng(item);
+}
+
+function handleHoverMermaidDownloadSvg() {
+  if (!hoveredMermaidEl.value) return;
+  const { list, targetIdx } = collectAllRenderedMermaids(hoveredMermaidEl.value);
+  const item = list[targetIdx] || extractNormalizedMermaidSvg(hoveredMermaidEl.value, 0);
+  if (item) downloadMermaidSvg(item);
+}
+
+// Material Replacement Popup state
+const materialPopupVisible = ref(false);
+const currentPopupKey = ref('h1');
+const currentPopupPos = ref({ x: 0, y: 0 });
+
+const materialSupportedTags = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'hr', 'u', 'ul', 'ol', 'li', 'table', 'tables'];
+
+function handlePopupSelect({ key, templateId }) {
+  const newStyles = JSON.parse(JSON.stringify(props.customStyles || {}));
+  if (!newStyles[key]) newStyles[key] = {};
+  newStyles[key].materialTemplateId = templateId;
+  emit('update:customStyles', newStyles);
+  materialPopupVisible.value = false;
+  clearActivePreviewTarget();
+}
+
+function handlePopupPrefixUpdate({ key, prefix }) {
+  const newStyles = JSON.parse(JSON.stringify(props.customStyles || {}));
+  if (!newStyles[key]) newStyles[key] = {};
+  newStyles[key].materialPrefix = prefix;
+  emit('update:customStyles', newStyles);
+}
+
+function handlePopupOpenCustomizer(key) {
+  materialPopupVisible.value = false;
+  clearActivePreviewTarget();
+  emit('open-customizer', key);
+}
+
+const activeCustomStyles = computed(() =>
+  props.themeId === 'raw-markdown' ? {} : (props.customStyles || {})
+);
+
+const customStyleVars = computed(() => {
+  const s = activeCustomStyles.value || {};
+  const vars = {};
+  if (s.body?.color) {
+    vars['--ct-body-color'] = s.body.color;
+    if (!s.p?.color) vars['--ct-p-color'] = s.body.color;
+    if (!s.li?.color) vars['--ct-li-color'] = s.body.color;
+  }
+  if (s.body?.backgroundColor) vars['--ct-body-bg'] = s.body.backgroundColor;
+  if (s.body?.padding) vars['--ct-body-padding'] = s.body.padding;
+  if (s.body?.fontSize) vars['--ct-body-size'] = s.body.fontSize;
+  if (s.body?.lineHeight) vars['--ct-body-lineheight'] = s.body.lineHeight;
+  if (s.body?.letterSpacing) vars['--ct-body-spacing'] = s.body.letterSpacing;
+  if (s.body?.fontFamily) vars['--ct-body-font'] = s.body.fontFamily;
+
+  if (s.h1?.color) vars['--ct-h1-color'] = s.h1.color;
+  if (s.h1?.fontSize) vars['--ct-h1-size'] = s.h1.fontSize;
+  if (s.h1?.fontWeight) vars['--ct-h1-weight'] = s.h1.fontWeight;
+
+  if (s.h2?.color) vars['--ct-h2-color'] = s.h2.color;
+  if (s.h2?.fontSize) vars['--ct-h2-size'] = s.h2.fontSize;
+  if (s.h2?.fontWeight) vars['--ct-h2-weight'] = s.h2.fontWeight;
+
+  if (s.h3?.color) vars['--ct-h3-color'] = s.h3.color;
+  if (s.h3?.fontSize) vars['--ct-h3-size'] = s.h3.fontSize;
+  if (s.h3?.fontWeight) vars['--ct-h3-weight'] = s.h3.fontWeight;
+
+  if (s.h4?.color) vars['--ct-h4-color'] = s.h4.color;
+  if (s.h4?.fontSize) vars['--ct-h4-size'] = s.h4.fontSize;
+  if (s.h4?.fontWeight) vars['--ct-h4-weight'] = s.h4.fontWeight;
+
+  if (s.h5?.color) vars['--ct-h5-color'] = s.h5.color;
+  if (s.h5?.fontSize) vars['--ct-h5-size'] = s.h5.fontSize;
+  if (s.h5?.fontWeight) vars['--ct-h5-weight'] = s.h5.fontWeight;
+
+  if (s.h6?.color) vars['--ct-h6-color'] = s.h6.color;
+  if (s.h6?.fontSize) vars['--ct-h6-size'] = s.h6.fontSize;
+  if (s.h6?.fontWeight) vars['--ct-h6-weight'] = s.h6.fontWeight;
+
+  if (s.p?.color) vars['--ct-p-color'] = s.p.color;
+  if (s.p?.fontSize) vars['--ct-p-size'] = s.p.fontSize;
+  if (s.p?.lineHeight) vars['--ct-p-lineheight'] = s.p.lineHeight;
+  if (s.p?.letterSpacing) vars['--ct-p-spacing'] = s.p.letterSpacing;
+  if (s.p?.textIndent) vars['--ct-p-indent'] = s.p.textIndent;
+  if (s.p?.textAlign) vars['--ct-p-align'] = s.p.textAlign;
+  if (s.p?.marginBottom) vars['--ct-p-margin-bottom'] = s.p.marginBottom;
+
+  if (s.li?.color) vars['--ct-li-color'] = s.li.color;
+
+  if (s.blockquote?.borderLeftColor) vars['--ct-bq-border'] = s.blockquote.borderLeftColor;
+  if (s.blockquote?.backgroundColor) vars['--ct-bq-bg'] = s.blockquote.backgroundColor;
+  if (s.blockquote?.textColor) vars['--ct-bq-text'] = s.blockquote.textColor;
+
+  if (s.code?.backgroundColor) vars['--ct-code-bg'] = s.code.backgroundColor;
+  if (s.code?.color) vars['--ct-code-color'] = s.code.color;
+  if (s.code?.fontSize) vars['--ct-code-size'] = s.code.fontSize;
+  if (s.code?.lineHeight) vars['--ct-code-lineheight'] = s.code.lineHeight;
+  if (s.code?.letterSpacing) vars['--ct-code-spacing'] = s.code.letterSpacing;
+  if (s.code?.fontFamily) vars['--ct-code-font'] = s.code.fontFamily;
+
+  if (s.pre?.backgroundColor) vars['--ct-pre-bg'] = s.pre.backgroundColor;
+
+  if (s.strong?.color) vars['--ct-strong-color'] = s.strong.color;
+  if (s.strong?.fontWeight) vars['--ct-strong-weight'] = s.strong.fontWeight;
+
+  if (s.img?.borderRadius) vars['--ct-img-radius'] = s.img.borderRadius;
+  return vars;
+});
+
+const injectedCustomCss = computed(() => {
+  const css = activeCustomStyles.value?.customCss || '';
+  if (!css || typeof css !== 'string') return '';
+
+  // 1. Strip all CSS comments first so comments never pollute or corrupt selectors
+  const noComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
+
+  // 2. Strip prefix aliases (#easymd, #nice, xiaofu, .markdown-body, .wechat-body)
+  const cleaned = noComments.replace(/(?:#(?:easymd|nice)|xiaofu|\.markdown-body|\.wechat-body)\s*/g, ' ').trim();
+  if (!cleaned) return '';
+
+  // Universal isolation selector: strictly exclude material blocks and ANY descendants inside them
+  const NOT_MAT = ':not([data-material="true"]):not([data-material="true"] *):not([data-material]):not([data-material] *):not(.material-block):not(.material-block *)';
+
+  // Map selectors so they ONLY apply inside preview-body or wechat-body (never leaking to the editor)
+  return cleaned.replace(/([^{}]+)\{([^}]+)\}/g, (m, selector, body) => {
+    const rawSelectors = selector.split(',');
+    const mapped = rawSelectors.map(s => {
+      const tag = s.trim();
+      if (!tag || tag === 'body' || tag === '#easymd' || tag === '#nice' || tag === '.markdown-body' || tag === ':scope') {
+        return `.preview-body${NOT_MAT}, .wechat-body${NOT_MAT}, .wechat-body > section:first-child${NOT_MAT}, .tc-rendered-paper${NOT_MAT}`;
+      }
+      if (tag.startsWith('.')) {
+        return `.preview-body ${tag}${NOT_MAT}, .wechat-body ${tag}${NOT_MAT}, .tc-rendered-paper ${tag}${NOT_MAT}`;
+      }
+      if (/^h[1-6]$/i.test(tag)) {
+        const h = tag.toLowerCase();
+        return `.preview-body ${h}${NOT_MAT}, .preview-body [data-heading="${h}"]${NOT_MAT}, .preview-body [data-heading="${h}"] > .content${NOT_MAT}, .wechat-body ${h}${NOT_MAT}, .wechat-body [data-heading="${h}"]${NOT_MAT}, .wechat-body [data-heading="${h}"] > .content${NOT_MAT}, .phone-screen-scroll ${h}${NOT_MAT}, .phone-screen-scroll [data-heading="${h}"]${NOT_MAT}, .tc-rendered-paper ${h}${NOT_MAT}, .tc-rendered-paper [data-heading="${h}"]${NOT_MAT}`;
+      }
+      if (tag === 'blockquote') {
+        return `.preview-body blockquote${NOT_MAT}, .wechat-body blockquote${NOT_MAT}, .phone-screen-scroll blockquote${NOT_MAT}, .tc-rendered-paper blockquote${NOT_MAT}`;
+      }
+      if (tag === 'hr') {
+        return `.preview-body hr${NOT_MAT}, .wechat-body hr${NOT_MAT}, .phone-screen-scroll hr${NOT_MAT}, .tc-rendered-paper hr${NOT_MAT}`;
+      }
+      if (tag === 'p') {
+        return `.preview-body p${NOT_MAT}, .wechat-body p${NOT_MAT}, .phone-screen-scroll p${NOT_MAT}, .tc-rendered-paper p${NOT_MAT}`;
+      }
+      if (tag === 'code') {
+        return `.preview-body code${NOT_MAT}:not([data-code-block="true"]):not(.code-snippet__fix), .preview-body span[data-tag="code"]${NOT_MAT}, .wechat-body code${NOT_MAT}:not([data-code-block="true"]):not(.code-snippet__fix)`;
+      }
+      if (tag === 'pre') {
+        return `.preview-body pre${NOT_MAT}:not([data-code-block="true"]), .wechat-body pre${NOT_MAT}:not([data-code-block="true"])`;
+      }
+      if (tag === 'table' || tag === 'th' || tag === 'td') {
+        return `.preview-body ${tag}${NOT_MAT}, .wechat-body ${tag}${NOT_MAT}, .tc-rendered-paper ${tag}${NOT_MAT}`;
+      }
+      if (tag === 'ul' || tag === 'ol' || tag === 'li') {
+        return `.preview-body ${tag}${NOT_MAT}, .wechat-body ${tag}${NOT_MAT}, .tc-rendered-paper ${tag}${NOT_MAT}`;
+      }
+      if (tag === 'img') {
+        return `.preview-body img${NOT_MAT}, .wechat-body img${NOT_MAT}, .tc-rendered-paper img${NOT_MAT}`;
+      }
+      return `.preview-body ${tag}${NOT_MAT}, .wechat-body ${tag}${NOT_MAT}, .phone-screen-scroll ${tag}${NOT_MAT}, .tc-rendered-paper ${tag}${NOT_MAT}`;
+    }).filter(Boolean);
+
+    // Append !important to declarations so custom CSS overrides base inline styles while preserving materials
+    const importantBody = body.split(';')
+      .map(line => {
+        const trimmed = line.trim();
+        if (!trimmed) return '';
+        if (trimmed.includes('!important')) return trimmed;
+        return `${trimmed} !important`;
+      })
+      .filter(Boolean)
+      .join('; ');
+
+    return `${mapped.join(', ')} {\n${importantBody}\n}`;
+  });
+});
+
+const activeThemeStyles = computed(() => {
+  const theme = themes.find(t => t.id === props.themeId) || themes[0];
+  const s = { ...(theme.styles || {}) };
+  delete s['--bg-app'];
+  delete s['--bg-editor'];
+  delete s['--bg-preview'];
+  delete s['--bg-card'];
+  delete s['--bg-header'];
+  delete s['--bg-sidebar'];
+  delete s['--bg-toolbar'];
+  delete s['--border-color'];
+  delete s['--text-main'];
+  delete s['--text-muted'];
+  delete s['--shadow-sm'];
+  delete s['--shadow-md'];
+  return s;
+});
+
+const effectiveCodeThemeId = computed(() => {
+  return props.customStyles?.code?.codeThemeId || props.codeThemeId || 'mdnice-classic';
+});
+
+const codeThemeStyles = computed(() => getCodeThemeStyles(effectiveCodeThemeId.value));
+const markdownBodyStyles = computed(() => ({
+  ...codeThemeStyles.value,
+  ...(activeCustomStyles.value?.body?.backgroundTexture === 'clean'
+    ? { backgroundImage: 'none' }
+    : {})
+}));
+
+const debouncedMarkdown = ref(props.markdown || '');
+let mdDebounceTimer = null;
+
+watch(() => props.markdown, (newVal) => {
+  if (mdDebounceTimer) clearTimeout(mdDebounceTimer);
+  mdDebounceTimer = setTimeout(() => {
+    debouncedMarkdown.value = newVal || '';
+  }, 60);
+}, { immediate: true });
+
+onBeforeUnmount(() => {
+  if (mdDebounceTimer) clearTimeout(mdDebounceTimer);
+});
+
+const compiledHtml = computed(() => {
+  if (!debouncedMarkdown.value) return '';
+  const rawHtml = parseMarkdownWithDocToc(debouncedMarkdown.value);
+  return cleanEmptyListItems(rawHtml);
+});
+
+const wechatStyledHtml = computed(() => {
+  if (!debouncedMarkdown.value) return '';
+  return compileToWeChatHtml(
+    compiledHtml.value,
+    props.themeId,
+    effectiveCodeThemeId.value,
+    activeCustomStyles.value?.customCss || '',
+    activeCustomStyles.value
+  );
+});
+
+watch(() => props.isWeChatMode, () => {
+  nextTick(() => {
+    const el = getScrollableElement();
+    if (el) {
+      const maxScroll = el.scrollHeight - el.clientHeight;
+      if (maxScroll > 0) {
+        el.scrollTop = props.scrollPercentage * maxScroll;
+      }
+    }
+  });
+});
+
+// ── Lazy heavy renderers (item 3) ──
+// KaTeX (~260kB) and Mermaid (~600kB + diagram chunks) used to load with
+// the preview on every page load. They are now fetched on demand: KaTeX
+// only when the rendered text contains math delimiters, Mermaid only when
+// the document contains a mermaid block. The KaTeX CSS stays a static
+// import so math never flashes unstyled once loaded.
+let katexAutoRender = null;
+let mermaidLib = null;
+async function loadKatexAutoRender() {
+  if (!katexAutoRender) katexAutoRender = (await import('katex/dist/contrib/auto-render.js')).default;
+  return katexAutoRender;
+}
+async function loadMermaid() {
+  if (!mermaidLib) {
+    mermaidLib = (await import('mermaid')).default;
+    mermaidLib.initialize({
+      startOnLoad: false,
+      theme: 'default',
+      securityLevel: 'loose',
+      flowchart: { htmlLabels: false },
+      sequence: { useMaxWidth: true }
+    });
+  }
+  return mermaidLib;
+}
+
+// Render KaTeX math formulas and Mermaid charts dynamically
+const renderMathAndCharts = async () => {
+  await nextTick();
+  if (!previewContainerRef.value) return;
+
+  // 1. Render KaTeX Math — only when math delimiters are present
+  try {
+    const text = previewContainerRef.value.textContent || '';
+    if (text.includes('$') || text.includes('\\(') || text.includes('\\[')) {
+      const renderMathInElement = await loadKatexAutoRender();
+      renderMathInElement(previewContainerRef.value, {
+        delimiters: [
+          { left: '$$', right: '$$', display: true },
+          { left: '$', right: '$', display: false },
+          { left: '\\(', right: '\\)', display: false },
+          { left: '\\[', right: '\\]', display: true }
+        ],
+        throwOnError: false
+      });
+    }
+  } catch (err) {
+    logger.warn('[ArticlePreview] KaTeX render error:', err);
+  }
+
+  // 2. Render Mermaid diagrams
+  try {
+    if (previewContainerRef.value) {
+      const mermaidNodes = previewContainerRef.value.querySelectorAll('.mermaid');
+      if (mermaidNodes.length > 0) {
+        const validNodes = [];
+        mermaidNodes.forEach((node) => {
+          if (!node || !node.isConnected) return;
+          // Skip elements that are completely hidden or detached
+          if (node.offsetWidth === 0 && node.offsetHeight === 0 && node.offsetParent === null) {
+            return;
+          }
+          const originalCode = node.getAttribute('data-original-code');
+          if (originalCode) {
+            node.textContent = decodeURIComponent(originalCode);
+          }
+          node.removeAttribute('data-processed');
+          if (node.textContent && node.textContent.trim()) {
+            validNodes.push(node);
+          }
+        });
+
+        if (validNodes.length > 0) {
+          const mermaid = await loadMermaid();
+          await mermaid.run({ nodes: validNodes }).catch((err) => {
+            logger.warn('[ArticlePreview] Mermaid run handled:', err);
+          });
+        }
+      }
+    }
+  } catch (err) {
+    logger.warn('[ArticlePreview] Mermaid render error:', err);
+  }
+};
+
+watch([debouncedMarkdown, () => props.themeId, () => props.codeThemeId, () => props.customStyles], () => {
+  renderMathAndCharts();
+}, { immediate: true, deep: true });
+
+watch(() => props.isWeChatMode, () => {
+  nextTick(() => {
+    renderMathAndCharts();
+    const el = getScrollableElement();
+    if (el) {
+      const maxScroll = el.scrollHeight - el.clientHeight;
+      if (maxScroll > 0) {
+        el.scrollTop = props.scrollPercentage * maxScroll;
+      }
+    }
+  });
+});
+
+onMounted(() => {
+  // Mermaid is initialised lazily inside loadMermaid() on first use.
+  renderMathAndCharts();
+});
+
+const getScrollableElement = () => {
+  if (props.isWeChatMode && wechatFrameRef.value) {
+    return wechatFrameRef.value;
+  }
+  return previewContainerRef.value;
+};
+
+const handleScroll = () => {
+  if (hoveredMermaidEl.value) {
+    updateHoveredMermaidPosition(hoveredMermaidEl.value);
+  }
+  const el = getScrollableElement();
+  if (el && props.activePane === 'preview') {
+    const scrollHeight = el.scrollHeight - el.clientHeight;
+    if (scrollHeight > 0) {
+      const percentage = el.scrollTop / scrollHeight;
+      emit('scroll', percentage);
+    }
+  }
+};
+
+watch(() => props.scrollPercentage, (percentage) => {
+  if (props.activePane !== 'preview') {
+    const el = getScrollableElement();
+    if (el) {
+      const maxScroll = el.scrollHeight - el.clientHeight;
+      el.scrollTop = percentage * maxScroll;
+    }
+  }
+});
+
+let activeTargetTimer = null;
+
+function clearActivePreviewTarget() {
+  if (activeTargetTimer) {
+    clearTimeout(activeTargetTimer);
+    activeTargetTimer = null;
+  }
+  const activeEls = document.querySelectorAll('.preview-active-target');
+  activeEls.forEach(el => el.classList.remove('preview-active-target'));
+}
+
+function setActivePreviewTarget(el) {
+  clearActivePreviewTarget();
+  if (!el) return;
+  el.classList.add('preview-active-target');
+  // Auto clear focus outline after 2.5s so it never stays stuck
+  activeTargetTimer = setTimeout(() => {
+    clearActivePreviewTarget();
+  }, 2500);
+}
+
+function handleGlobalKeydown(e) {
+  if (mermaidLightboxOpen.value) {
+    if (e.key === 'Escape') {
+      closeMermaidLightbox();
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      showPrevMermaid();
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      showNextMermaid();
+    } else if (e.key === '+' || e.key === '=') {
+      e.preventDefault();
+      stepMermaidZoom(0.25);
+    } else if (e.key === '-' || e.key === '_') {
+      e.preventDefault();
+      stepMermaidZoom(-0.25);
+    } else if (e.key === '0') {
+      e.preventDefault();
+      resetMermaidView();
+    }
+    return;
+  }
+  if (e.key === 'Escape') {
+    materialPopupVisible.value = false;
+    clearActivePreviewTarget();
+  }
+}
+
+function handleGlobalClick(e) {
+  if (!e.target || !e.target.closest) return;
+  // If click was outside preview container, popup and theme customizer, clear target
+  if (!e.target.closest('.preview-body') && !e.target.closest('.material-popup-container') && !e.target.closest('.theme-sidebar-wrapper') && !e.target.closest('.material-popup-mask')) {
+    clearActivePreviewTarget();
+  }
+}
+
+watch(materialPopupVisible, (val) => {
+  if (!val) {
+    clearActivePreviewTarget();
+  }
+});
+
+onMounted(() => {
+  window.addEventListener('keydown', handleGlobalKeydown);
+  document.addEventListener('click', handleGlobalClick);
+});
+
+onBeforeUnmount(() => {
+  cleanupMermaidPanListeners();
+  window.removeEventListener('keydown', handleGlobalKeydown);
+  document.removeEventListener('click', handleGlobalClick);
+  if (activeTargetTimer) {
+    clearTimeout(activeTargetTimer);
+    activeTargetTimer = null;
+  }
+});
+
+function scrollToPreviewHeading(targetId) {
+  const scrollContainer = getScrollableElement();
+  if (!scrollContainer || !targetId) return;
+  const targetEl = scrollContainer.querySelector(`#${CSS.escape(targetId)}`);
+  if (!targetEl) return;
+  const containerRect = scrollContainer.getBoundingClientRect();
+  const targetRect = targetEl.getBoundingClientRect();
+  const nextTop = scrollContainer.scrollTop + (targetRect.top - containerRect.top) - 16;
+  scrollContainer.scrollTo({ top: Math.max(0, nextTop), behavior: 'smooth' });
+  setActivePreviewTarget(targetEl);
+}
+
+function handlePreviewElementClick(e) {
+  const target = e.target;
+  if (!target || !target.closest) return;
+  if (target.closest('.mermaid-hover-toolbar') || target.closest('.preview-width-floating-bar')) return;
+  // Only trigger for clicks inside rendered content
+  if (!target.closest('.preview-body') && !target.closest('.wechat-phone-frame') && !target.closest('.tc-rendered-paper')) return;
+
+  const anchorLink = target.closest('a[href^="#"]');
+  if (anchorLink) {
+    e.preventDefault();
+    e.stopPropagation();
+    scrollToPreviewHeading(anchorLink.getAttribute('href').slice(1));
+    return;
+  }
+
+  if (target.closest('details, summary')) {
+    return;
+  }
+
+  // 0. Click on rendered Mermaid diagram -> Open interactive zoom & download lightbox
+  const mermaidEl = target.closest('.mermaid');
+  if (mermaidEl && mermaidEl.querySelector('svg')) {
+    e.preventDefault();
+    e.stopPropagation();
+    openMermaidLightboxFromEl(mermaidEl);
+    return;
+  }
+
+  clearActivePreviewTarget();
+
+  // 1. Check pre / code block / hljs first
+  if (target.closest('pre, code, .hljs')) {
+    emit('element-click', 'code');
+    return;
+  }
+
+  // 2. Check innermost inline tags FIRST
+  const inlinePriorityTags = [
+    ['mark', 'mark', '[data-tag="mark"]'],
+    ['kbd', 'kbd', '[data-tag="kbd"]'],
+    ['code', 'code', '[data-tag="code"]'],
+    ['del', 'del', 's, strike, [data-tag="del"], [data-tag="s"], [data-tag="strike"]'],
+    ['u', 'u', 'ins, [data-tag="u"], [data-tag="ins"]'],
+    ['strong', 'strong', 'b'],
+    ['em', 'em', 'i'],
+    ['sub', 'sub', '[data-tag="sub"]'],
+    ['sup', 'sup', '[data-tag="sup"]'],
+    ['a', 'a', 'a'],
+    ['img', 'img', 'img']
+  ];
+
+  // Helper to determine if an element already has a custom material template applied
+  const hasAppliedMaterial = (key) => {
+    const normKey = (key === 'tables' || key === 'th' || key === 'td' || key === 'thead' || key === 'tbody' || key === 'tr') ? 'table' : key;
+    const matId = props.customStyles?.[normKey]?.materialTemplateId || props.customStyles?.[key]?.materialTemplateId;
+    return Boolean(matId && matId !== 'none' && matId !== 'clean');
+  };
+
+  for (const [tag, section, extraSelector] of inlinePriorityTags) {
+    const sel = `${tag}, ${extraSelector}`;
+    const matchedEl = target.closest(sel);
+    if (matchedEl) {
+      setActivePreviewTarget(matchedEl);
+      if (hasAppliedMaterial(section)) {
+        emit('element-click', section);
+        emit('open-customizer', section);
+      } else if (materialSupportedTags.includes(section)) {
+        currentPopupKey.value = section;
+        currentPopupPos.value = { x: e.clientX, y: e.clientY };
+        materialPopupVisible.value = true;
+      } else {
+        emit('element-click', section);
+      }
+      return;
+    }
+  }
+
+  // 3. Check block containers second
+  const blockTags = [
+    ['h1', 'h1', '[data-heading="h1"], [data-tag="h1"]'],
+    ['h2', 'h2', '[data-heading="h2"], [data-tag="h2"]'],
+    ['h3', 'h3', '[data-heading="h3"], [data-tag="h3"]'],
+    ['h4', 'h4', '[data-heading="h4"], [data-tag="h4"]'],
+    ['h5', 'h5', '[data-heading="h5"], [data-tag="h5"]'],
+    ['h6', 'h6', '[data-heading="h6"], [data-tag="h6"]'],
+    ['blockquote', 'blockquote', 'blockquote, [data-tag="blockquote"]'],
+    ['table', 'table', 'th, td, thead, tbody, tfoot, tr, [data-tag="table"], [data-table-material], .table-container'],
+    ['li', 'li', 'ul, ol, li, [data-tag="li"]'],
+    ['hr', 'hr', 'hr, [data-tag="hr"]'],
+    ['p', 'p', 'p, [data-tag="p"]']
+  ];
+
+  for (const [tag, section, extraSelector] of blockTags) {
+    const sel = `${tag}, ${extraSelector}`;
+    const matchedEl = target.closest(sel);
+    if (matchedEl) {
+      setActivePreviewTarget(matchedEl);
+      if (hasAppliedMaterial(section)) {
+        // If material has already been replaced/applied, open Theme Customizer and anchor to it
+        emit('element-click', section);
+        emit('open-customizer', section);
+      } else if (materialSupportedTags.includes(section)) {
+        // If no material is applied yet, pop up the Material Selector popup
+        currentPopupKey.value = section;
+        currentPopupPos.value = { x: e.clientX, y: e.clientY };
+        materialPopupVisible.value = true;
+      } else {
+        emit('element-click', section);
+        emit('open-customizer', section);
+      }
+      return;
+    }
+  }
+
+  // 4. Fallback for font / inline text
+  if (target.closest('font, [color], [data-tag="font"], span, div, section')) {
+    const parentHeading = target.closest('[data-heading], [data-tag="h1"], [data-tag="h2"], [data-tag="h3"], [data-tag="h4"], [data-tag="h5"], [data-tag="h6"], h1, h2, h3, h4, h5, h6');
+    if (parentHeading) {
+      setActivePreviewTarget(parentHeading);
+      const headingTag = parentHeading.getAttribute('data-heading') || parentHeading.getAttribute('data-tag') || parentHeading.tagName.toLowerCase();
+      if (hasAppliedMaterial(headingTag)) {
+        emit('element-click', headingTag);
+        emit('open-customizer', headingTag);
+      } else if (materialSupportedTags.includes(headingTag)) {
+        currentPopupKey.value = headingTag;
+        currentPopupPos.value = { x: e.clientX, y: e.clientY };
+        materialPopupVisible.value = true;
+      } else {
+        emit('element-click', headingTag);
+        emit('open-customizer', headingTag);
+      }
+      return;
+    }
+    const parentTable = target.closest('table, th, td, thead, tbody, tfoot, tr, [data-tag="table"], [data-table-material], .table-container');
+    if (parentTable) {
+      setActivePreviewTarget(parentTable);
+      if (hasAppliedMaterial('table')) {
+        emit('element-click', 'table');
+        emit('open-customizer', 'table');
+      } else if (materialSupportedTags.includes('table')) {
+        currentPopupKey.value = 'table';
+        currentPopupPos.value = { x: e.clientX, y: e.clientY };
+        materialPopupVisible.value = true;
+      } else {
+        emit('element-click', 'table');
+        emit('open-customizer', 'table');
+      }
+      return;
+    }
+    const parentBlock = target.closest('li, [data-tag="li"]') ? target.closest('li, [data-tag="li"]') : (target.closest('blockquote, [data-tag="blockquote"]') ? target.closest('blockquote, [data-tag="blockquote"]') : (target.closest('p, [data-tag="p"]') ? target.closest('p, [data-tag="p"]') : null));
+    if (parentBlock) {
+      setActivePreviewTarget(parentBlock);
+      const blockKey = parentBlock.getAttribute('data-tag') || parentBlock.tagName.toLowerCase();
+      if (hasAppliedMaterial(blockKey)) {
+        emit('element-click', blockKey);
+        emit('open-customizer', blockKey);
+      } else if (materialSupportedTags.includes(blockKey)) {
+        currentPopupKey.value = blockKey;
+        currentPopupPos.value = { x: e.clientX, y: e.clientY };
+        materialPopupVisible.value = true;
+      } else {
+        emit('element-click', blockKey);
+        emit('open-customizer', blockKey);
+      }
+      return;
+    }
+  }
+
+  emit('element-click', 'body');
+}
+
+function handlePopupClose() {
+  materialPopupVisible.value = false;
+  clearActivePreviewTarget();
+}
+</script>
+
+<template>
+  <div
+    ref="wrapperRef"
+    class="article-preview-wrapper"
+    :style="customStyleVars"
+    @mouseenter="emit('focusActive', 'preview')"
+    @mousemove="handlePreviewMouseMove"
+    @mouseleave="handlePreviewMouseLeave"
+    @click="handlePreviewElementClick"
+  >
+    <component is="style" v-if="injectedCustomCss">{{ injectedCustomCss }}</component>
+
+    <!-- Hover Floating Action Pill for Mermaid Diagrams (outside v-html so WeChat copy stays pure) -->
+    <div
+      v-if="hoveredMermaidEl && hoveredMermaidPos.visible"
+      class="mermaid-hover-toolbar"
+      :style="{ top: `${hoveredMermaidPos.top}px`, right: `${hoveredMermaidPos.right}px` }"
+      @click.stop
+    >
+      <button
+        type="button"
+        class="mermaid-hover-btn"
+        title="全屏放大查看流程图"
+        aria-label="放大查看流程图"
+        @click="openMermaidLightboxFromEl(hoveredMermaidEl)"
+      >
+        <Maximize2 size="13" />
+        <span>放大</span>
+      </button>
+      <button
+        type="button"
+        class="mermaid-hover-btn"
+        title="下载高清 PNG 图片"
+        aria-label="下载 PNG"
+        @click="handleHoverMermaidDownloadPng"
+      >
+        <Download size="13" />
+        <span>PNG</span>
+      </button>
+      <button
+        type="button"
+        class="mermaid-hover-btn"
+        title="下载矢量 SVG 文件"
+        aria-label="下载 SVG"
+        @click="handleHoverMermaidDownloadSvg"
+      >
+        <FileCode size="13" />
+        <span>SVG</span>
+      </button>
+    </div>
+
+    <div
+      ref="previewContainerRef"
+      class="preview-body"
+      :class="{
+        'is-wechat-wrapper': props.isWeChatMode,
+        'is-preview-only': isPreviewOnlyDesktop
+      }"
+      :style="[activeThemeStyles, isPreviewOnlyDesktop ? { '--preview-only-max-width': previewOnlyMaxWidthCss } : null]"
+      :data-theme="props.themeId"
+      @scroll="handleScroll"
+    >
+      <div
+        class="preview-content-frame"
+        :class="{ 'wechat-phone-frame': props.isWeChatMode }"
+      >
+        <Transition name="preview-chrome">
+          <div v-if="props.isWeChatMode" class="phone-dynamic-island"></div>
+        </Transition>
+        <Transition name="preview-chrome">
+          <div v-if="props.isWeChatMode" class="phone-status-bar">
+            <span class="phone-time">09:41</span>
+            <div class="phone-icons">
+              <span class="wifi">📶</span>
+              <span class="battery">🔋</span>
+            </div>
+          </div>
+        </Transition>
+        <div
+          ref="wechatFrameRef"
+          :class="{ 'phone-screen-scroll': props.isWeChatMode, 'standard-screen-scroll': !props.isWeChatMode }"
+          @scroll="handleScroll"
+        >
+          <Transition name="preview-chrome">
+            <div v-if="props.isWeChatMode" class="phone-article-header">
+              <div class="phone-title">{{ docTitle }}</div>
+              <div class="phone-meta">
+                <span class="phone-author">EasyMD 作者</span>
+                <span class="phone-date">刚刚</span>
+                <span class="phone-account">EasyMD</span>
+              </div>
+            </div>
+          </Transition>
+
+          <!-- Single persistent content element for v-html to prevent Vue VNode unmount errors -->
+          <div
+            v-if="wechatStyledHtml"
+            class="markdown-body wechat-body"
+            :style="markdownBodyStyles"
+            v-html="wechatStyledHtml"
+          ></div>
+          <div
+            v-else-if="props.isWeChatMode"
+            class="phone-empty-placeholder"
+          >
+            <div class="desktop-empty-badge">
+              <FileText size="20" stroke-width="1.6" />
+            </div>
+            <div class="phone-empty-title">暂无文章内容</div>
+            <div class="phone-empty-sub">在左侧输入 Markdown 内容即可在此实时预览微信手机排版效果</div>
+          </div>
+          <div
+            v-else
+            class="markdown-body wechat-body desktop-empty-sheet"
+            :style="markdownBodyStyles"
+          >
+            <div class="desktop-empty-placeholder">
+              <div class="desktop-empty-badge">
+                <FileText size="22" stroke-width="1.6" />
+              </div>
+              <div class="desktop-empty-title">实时排版预览</div>
+              <div class="desktop-empty-sub">在左侧键入 Markdown，右侧实时呈现成稿样式</div>
+            </div>
+          </div>
+        </div>
+        <Transition name="preview-chrome">
+          <div v-if="props.isWeChatMode" class="phone-article-footer">
+            <span class="read-more">阅读原文</span>
+            <span class="read-count">阅读 100k+</span>
+          </div>
+        </Transition>
+        <Transition name="preview-chrome">
+          <div v-if="props.isWeChatMode" class="phone-home-indicator"></div>
+        </Transition>
+      </div>
+    </div>
+
+    <!-- Bottom Floating Preview Width Adjuster (only in Preview-Only desktop mode) -->
+    <Transition name="preview-chrome">
+      <div
+        v-if="isPreviewOnlyDesktop"
+        class="preview-width-floating-bar"
+        role="region"
+        aria-label="预览宽度调节"
+        @click.stop
+      >
+        <div class="preview-width-label-group">
+          <MoveHorizontal size="13" class="preview-width-icon" />
+          <span class="preview-width-title">预览宽度</span>
+        </div>
+
+        <div class="preview-width-presets" role="group" aria-label="预设宽度">
+          <button
+            v-for="preset in PREVIEW_WIDTH_PRESETS"
+            :key="preset.key"
+            type="button"
+            class="preview-width-preset-btn"
+            :class="{ 'is-active': previewOnlyWidth === preset.value }"
+            :title="preset.value === 'full' ? '铺满整个预览区域 (100%)' : `预览宽度 ${preset.value}px`"
+            @click="savePreviewOnlyWidth(preset.value)"
+          >
+            {{ preset.label }}
+          </button>
+        </div>
+
+        <div class="preview-width-slider-wrap">
+          <input
+            type="range"
+            min="600"
+            max="1400"
+            step="20"
+            class="preview-width-slider"
+            :value="previewOnlyWidth === 'full' ? 1400 : lastNumericPreviewWidth"
+            aria-label="自定义预览宽度像素"
+            @input="handlePreviewWidthSliderInput"
+          />
+          <span class="preview-width-val">{{ previewOnlyWidthLabel }}</span>
+        </div>
+      </div>
+    </Transition>
+
+    <!-- Click-to-Replace Material Popup -->
+    <MaterialPopup
+      :visible="materialPopupVisible"
+      :elementKey="currentPopupKey"
+      :currentMaterialId="props.customStyles?.[currentPopupKey]?.materialTemplateId || 'none'"
+      :currentPrefix="props.customStyles?.[currentPopupKey]?.materialPrefix || ''"
+      :position="currentPopupPos"
+      @select="handlePopupSelect"
+      @update-prefix="handlePopupPrefixUpdate"
+      @open-customizer="handlePopupOpenCustomizer"
+      @close="handlePopupClose"
+    />
+
+    <!-- Fullscreen Mermaid Interactive Preview & Download Lightbox -->
+    <Teleport to="body">
+      <div
+        v-if="mermaidLightboxOpen && activeMermaidItem"
+        class="editor-lightbox-backdrop mermaid-lightbox-backdrop"
+        @click="closeMermaidLightbox"
+      >
+        <div class="editor-lightbox-topbar" @click.stop>
+          <div class="editor-lightbox-btns">
+            <button
+              type="button"
+              class="editor-lightbox-btn is-icon"
+              title="缩小 (-)"
+              aria-label="缩小"
+              @click="stepMermaidZoom(-0.25)"
+            >
+              <ZoomOut size="15" />
+            </button>
+            <button
+              type="button"
+              class="editor-lightbox-zoom-badge"
+              title="点击重置 100% (0)"
+              @click="resetMermaidView"
+            >
+              {{ Math.round(mermaidZoom * 100) }}%
+            </button>
+            <button
+              type="button"
+              class="editor-lightbox-btn is-icon"
+              title="放大 (+)"
+              aria-label="放大"
+              @click="stepMermaidZoom(0.25)"
+            >
+              <ZoomIn size="15" />
+            </button>
+            <button
+              type="button"
+              class="editor-lightbox-btn is-icon"
+              title="重置适应窗口 (0)"
+              aria-label="重置适应窗口"
+              @click="resetMermaidView"
+            >
+              <RotateCcw size="14" />
+            </button>
+            <span class="editor-lightbox-sep"></span>
+            <button
+              type="button"
+              class="editor-lightbox-btn"
+              title="导出 3x 高清白底 PNG"
+              @click="downloadMermaidPng()"
+            >
+              <Download size="15" />
+              <span>下载 PNG</span>
+            </button>
+            <button
+              type="button"
+              class="editor-lightbox-btn"
+              title="导出矢量 SVG 源文件"
+              @click="downloadMermaidSvg()"
+            >
+              <FileCode size="15" />
+              <span>下载 SVG</span>
+            </button>
+            <button
+              type="button"
+              class="editor-lightbox-close"
+              aria-label="关闭预览 (Esc)"
+              @click="closeMermaidLightbox"
+            >
+              <X size="16" />
+            </button>
+          </div>
+        </div>
+
+        <div
+          class="editor-lightbox-stage"
+          @click.self="closeMermaidLightbox"
+          @wheel.prevent="handleMermaidWheel"
+        >
+          <div
+            class="mermaid-lightbox-card"
+            :class="{ 'is-zoomed': mermaidZoom > 1, 'is-panning': isMermaidPanning }"
+            :style="{
+              transform: `translate(${mermaidPan.x}px, ${mermaidPan.y}px) scale(${mermaidZoom})`
+            }"
+            @pointerdown="startMermaidPan"
+            @click.stop="handleMermaidImgClick"
+          >
+            <img
+              :src="activeMermaidItem.dataUrl"
+              :alt="activeMermaidItem.title"
+              class="mermaid-lightbox-img"
+              draggable="false"
+            />
+          </div>
+        </div>
+
+        <button
+          v-if="canSwitchMermaid"
+          type="button"
+          class="editor-lightbox-nav-btn editor-lightbox-nav-prev"
+          title="上一张流程图"
+          aria-label="上一张流程图"
+          @click.stop="showPrevMermaid"
+        >
+          <ChevronLeft size="22" />
+        </button>
+        <button
+          v-if="canSwitchMermaid"
+          type="button"
+          class="editor-lightbox-nav-btn editor-lightbox-nav-next"
+          title="下一张流程图"
+          aria-label="下一张流程图"
+          @click.stop="showNextMermaid"
+        >
+          <ChevronRight size="22" />
+        </button>
+
+        <div
+          v-if="mermaidItems.length > 0"
+          class="editor-lightbox-bottom-dock"
+          @click.stop
+        >
+          <div class="editor-lightbox-counter">
+            {{ activeMermaidIndex + 1 }} / {{ mermaidItems.length }}
+          </div>
+          <div
+            ref="mermaidThumbsRef"
+            class="editor-lightbox-thumbs"
+            role="listbox"
+            aria-label="文中流程图缩略图列表"
+          >
+            <button
+              v-for="(item, idx) in mermaidItems"
+              :key="`mermaid-thumb-${idx}`"
+              type="button"
+              role="option"
+              :aria-selected="idx === activeMermaidIndex"
+              class="editor-lightbox-thumb-btn mermaid-lightbox-thumb-btn"
+              :class="{ 'is-active': idx === activeMermaidIndex }"
+              :aria-label="`切换到第 ${idx + 1} 张流程图`"
+              @click="selectMermaidAt(idx)"
+            >
+              <img
+                :src="item.dataUrl"
+                :alt="item.title"
+                class="editor-lightbox-thumb-img mermaid-lightbox-thumb-img"
+                draggable="false"
+              />
+            </button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
+  </div>
+</template>
+
+<style scoped>
+.article-preview-wrapper {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+
+.preview-body {
+  flex: 1;
+  min-height: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: 0;
+  background-color: var(--bg-preview);
+  color: var(--text-main);
+  transition: background-color 0.38s ease, color 0.3s ease, padding 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.preview-body::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Flush full-bleed preview surface without outer margin, radius, or shadow */
+.preview-body:not(.is-wechat-wrapper) {
+  display: block;
+  padding: 0;
+  background-color: var(--ct-body-bg, var(--bg-preview, #ffffff));
+  background-image: none;
+  box-sizing: border-box;
+}
+
+:global(html.dark) .preview-body:not(.is-wechat-wrapper),
+:global(html[data-color-mode="dark"]) .preview-body:not(.is-wechat-wrapper) {
+  background-color: var(--bg-preview, #141413);
+}
+
+.preview-body:not(.is-wechat-wrapper) .preview-content-frame {
+  max-width: none;
+  width: 100%;
+  margin: 0;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.preview-body.is-preview-only:not(.is-wechat-wrapper) {
+  padding: 20px 24px 84px;
+  background-color: #f3f5f8;
+}
+
+:global(html.dark) .preview-body.is-preview-only:not(.is-wechat-wrapper),
+:global(html[data-color-mode="dark"]) .preview-body.is-preview-only:not(.is-wechat-wrapper) {
+  background-color: #0d0f13;
+}
+
+.preview-body.is-preview-only:not(.is-wechat-wrapper) .preview-content-frame {
+  max-width: var(--preview-only-max-width, 860px);
+  width: 100%;
+  margin: 0 auto;
+  min-height: calc(100% - 20px);
+  background-color: var(--ct-body-bg, var(--bg-preview, #ffffff));
+  border-radius: 10px;
+  box-shadow:
+    0 12px 36px -6px rgba(15, 23, 42, 0.12),
+    0 4px 14px -2px rgba(15, 23, 42, 0.07),
+    0 0 0 1px rgba(15, 23, 42, 0.06);
+  overflow: hidden;
+  transition: max-width 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+}
+
+:global(html.dark) .preview-body.is-preview-only:not(.is-wechat-wrapper) .preview-content-frame,
+:global(html[data-color-mode="dark"]) .preview-body.is-preview-only:not(.is-wechat-wrapper) .preview-content-frame {
+  background-color: var(--bg-preview, #181817);
+  box-shadow:
+    0 16px 42px -6px rgba(0, 0, 0, 0.65),
+    0 4px 16px -2px rgba(0, 0, 0, 0.45),
+    0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.markdown-body {
+  width: 100%;
+  box-sizing: border-box;
+  color: var(--ct-body-color, var(--text-main));
+  line-height: var(--ct-body-lineheight, 1.8);
+  font-size: var(--ct-body-size, 16px);
+  letter-spacing: var(--ct-body-spacing, 0.05em);
+  font-family: var(--ct-body-font, inherit);
+  word-break: break-word;
+  overflow-wrap: break-word;
+}
+
+.preview-body:not(.is-wechat-wrapper) .markdown-body {
+  flex: 1;
+  width: 100%;
+  max-width: none;
+  min-height: 100%;
+  margin: 0;
+  padding: 0 !important;
+  background: var(--ct-body-bg, var(--bg-preview, #ffffff));
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+  overflow: visible;
+  transition: background-color 0.25s ease;
+}
+
+.preview-body:not(.is-wechat-wrapper) .markdown-body :deep(#nice) {
+  min-height: 100%;
+  padding: 20px 24px 32px !important;
+  box-sizing: border-box;
+  border-radius: 0;
+}
+
+.preview-body.is-preview-only:not(.is-wechat-wrapper) .markdown-body :deep(#nice) {
+  padding: 28px 32px 84px !important;
+}
+
+:global(html.dark) .preview-body:not(.is-wechat-wrapper) .markdown-body,
+:global(html[data-color-mode="dark"]) .preview-body:not(.is-wechat-wrapper) .markdown-body {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/* Deep dark mode support for standard preview surface */
+:global(html.dark) .preview-body:not(.is-wechat-wrapper) .markdown-body > section:first-child,
+:global(html[data-color-mode="dark"]) .preview-body:not(.is-wechat-wrapper) .markdown-body > section:first-child {
+  background-color: transparent !important;
+  background-image: none !important;
+  color: var(--text-main) !important;
+}
+
+:global(html.dark) .preview-body:not(.is-wechat-wrapper) .markdown-body p:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),
+:global(html[data-color-mode="dark"]) .preview-body:not(.is-wechat-wrapper) .markdown-body p:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *) {
+  color: var(--text-main) !important;
+}
+
+:global(html.dark) .preview-body:not(.is-wechat-wrapper) .markdown-body li:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),
+:global(html[data-color-mode="dark"]) .preview-body:not(.is-wechat-wrapper) .markdown-body li:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *) {
+  color: var(--text-main) !important;
+}
+
+.markdown-body :deep(> :first-child),
+.markdown-body :deep(#nice > :first-child) {
+  margin-top: 0 !important;
+}
+
+.markdown-body :deep(h1) {
+  color: var(--ct-h1-color, var(--text-main));
+  font-size: var(--ct-h1-size, 1.9em);
+  font-weight: var(--ct-h1-weight, 800);
+  margin-top: 0.4em;
+  margin-bottom: 0.8em;
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--border-color);
+  letter-spacing: -0.4px;
+}
+
+.markdown-body :deep(h2) {
+  color: var(--ct-h2-color, var(--text-main));
+  font-size: var(--ct-h2-size, 1.5em);
+  font-weight: var(--ct-h2-weight, 700);
+  margin-top: 1.4em;
+  margin-bottom: 0.7em;
+  padding-bottom: 0.2em;
+  letter-spacing: -0.3px;
+}
+
+.markdown-body :deep(h3) {
+  color: var(--ct-h3-color, var(--text-main));
+  font-size: var(--ct-h3-size, 1.2em);
+  font-weight: var(--ct-h3-weight, 700);
+  margin-top: 1.2em;
+  margin-bottom: 0.6em;
+}
+
+.markdown-body :deep(p) {
+  color: var(--ct-p-color, var(--ct-body-color, var(--text-main)));
+  font-size: var(--ct-p-size, 16px);
+  line-height: var(--ct-p-lineheight, 1.75);
+  letter-spacing: var(--ct-p-spacing, normal);
+  text-indent: var(--ct-p-indent, 0);
+  text-align: var(--ct-p-align, left);
+  margin-top: 0;
+  margin-bottom: var(--ct-p-margin-bottom, 12px);
+}
+
+.markdown-body :deep(blockquote) {
+  padding: 14px 22px;
+  margin: 0 0 1.3em 0;
+  border-left: 4px solid var(--ct-bq-border, var(--accent-color));
+  background: var(--ct-bq-bg, var(--accent-bg));
+  border-radius: 0 8px 8px 0;
+}
+
+.markdown-body :deep(blockquote p) {
+  color: var(--ct-bq-text, var(--text-muted));
+  margin-bottom: 0;
+}
+
+.markdown-body :deep(ul), .markdown-body :deep(ol) {
+  padding-left: 24px;
+  margin-bottom: 1.2em;
+}
+
+.markdown-body :deep(li) {
+  color: var(--ct-li-color, var(--ct-body-color, var(--text-main)));
+  margin-bottom: 0.5em;
+}
+
+.markdown-body :deep([data-doc-toc="true"] a) {
+  cursor: pointer;
+  text-decoration: none;
+  transition: opacity 0.15s ease;
+}
+
+.markdown-body :deep([data-doc-toc="true"] a:hover),
+.markdown-body :deep(.footnote-ref a:hover),
+.markdown-body :deep(.footnote-backref:hover) {
+  text-decoration: underline !important;
+  opacity: 0.85;
+}
+
+.markdown-body :deep(details.md-container-details),
+.markdown-body :deep(details) {
+  margin: 16px 0;
+  padding: 12px 16px;
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 10px;
+  background: rgba(248, 250, 252, 0.72);
+}
+
+.markdown-body :deep(details > summary) {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--text-main);
+  user-select: none;
+}
+
+.markdown-body :deep(details[open] > summary) {
+  margin-bottom: 10px;
+}
+
+.markdown-body :deep(ruby) {
+  ruby-align: center;
+  margin: 0 1px;
+}
+
+.markdown-body :deep(ruby rp) {
+  display: none;
+}
+
+.markdown-body :deep(ruby rt) {
+  font-size: 0.68em;
+  color: var(--text-muted);
+}
+
+.markdown-body :deep(abbr) {
+  border-bottom: 1px dotted var(--text-muted);
+  text-decoration: none;
+  cursor: help;
+}
+
+:global(html.dark) .preview-body:not(.is-wechat-wrapper) .markdown-body :deep(details.md-container-details),
+:global(html.dark) .preview-body:not(.is-wechat-wrapper) .markdown-body :deep(details) {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+:global(html.dark) .preview-body:not(.is-wechat-wrapper) .markdown-body :deep([data-doc-toc="true"] a),
+:global(html.dark) .preview-body:not(.is-wechat-wrapper) .markdown-body :deep(.footnote-ref a),
+:global(html.dark) .preview-body:not(.is-wechat-wrapper) .markdown-body :deep(.footnote-backref) {
+  color: var(--accent-color, var(--brand-primary-light, #C9F2F6)) !important;
+}
+
+.markdown-body :deep(:not(pre) > code) {
+  font-family: "SF Mono", Consolas, Monaco, monospace;
+  font-size: var(--ct-code-size, 0.88em);
+  background: var(--ct-code-bg, var(--code-bg));
+  color: var(--ct-code-color, var(--code-text));
+  padding: 2px 7px;
+  border-radius: 5px;
+}
+
+.markdown-body :deep(pre.custom),
+.markdown-body :deep(pre) {
+  margin: 0;
+  padding: 0;
+  text-align: left;
+}
+
+.markdown-body :deep(.code-snippet__fix) {
+  margin-top: 16px !important;
+  margin-bottom: 16px !important;
+  border-radius: 8px !important;
+  overflow: hidden !important;
+}
+
+.markdown-body :deep(.code-snippet__fix pre) {
+  margin: 0 !important;
+  overflow-x: auto !important;
+  scrollbar-width: thin;
+}
+
+/* Syntax Highlighting Tokens in Preview */
+.markdown-body :deep(.hljs-keyword),
+.markdown-body :deep(.hljs-selector-tag) {
+  color: var(--hljs-keyword, #c678dd);
+  font-weight: 600;
+}
+
+.markdown-body :deep(.hljs-string),
+.markdown-body :deep(.hljs-regexp),
+.markdown-body :deep(.hljs-addition),
+.markdown-body :deep(.hljs-attribute),
+.markdown-body :deep(.hljs-template-variable) {
+  color: var(--hljs-string, #98c379);
+}
+
+.markdown-body :deep(.hljs-number),
+.markdown-body :deep(.hljs-literal) {
+  color: var(--hljs-number, #d19a66);
+}
+
+.markdown-body :deep(.hljs-type),
+.markdown-body :deep(.hljs-built_in),
+.markdown-body :deep(.hljs-class) {
+  color: var(--hljs-type, #e5c07b);
+}
+
+.markdown-body :deep(.hljs-title),
+.markdown-body :deep(.hljs-function),
+.markdown-body :deep(.hljs-section) {
+  color: var(--hljs-title, #61afef);
+  font-weight: 500;
+}
+
+.markdown-body :deep(.hljs-attr),
+.markdown-body :deep(.hljs-variable),
+.markdown-body :deep(.hljs-property) {
+  color: var(--hljs-attr, #d19a66);
+}
+
+.markdown-body :deep(.hljs-comment),
+.markdown-body :deep(.hljs-quote) {
+  color: var(--hljs-comment, #7f848e);
+  font-style: italic;
+}
+
+.markdown-body :deep(.hljs-meta),
+.markdown-body :deep(.hljs-operator),
+.markdown-body :deep(.hljs-symbol) {
+  color: var(--hljs-meta, #56b6c2);
+}
+
+.markdown-body :deep(.hljs-params),
+.markdown-body :deep(.hljs-subst),
+.markdown-body :deep(.hljs-tag) {
+  color: var(--hljs-text, #abb2bf);
+}
+
+.markdown-body :deep(table) {
+  border-collapse: collapse;
+  width: 100%;
+  margin-bottom: 1.2em;
+}
+
+.markdown-body :deep(th), .markdown-body :deep(td) {
+  border: 1px solid var(--border-color);
+  padding: 8px 12px;
+}
+
+.markdown-body :deep(th) {
+  background: var(--accent-bg);
+}
+
+.markdown-body :deep(strong),
+.markdown-body :deep(b) {
+  color: var(--ct-strong-color, var(--accent-color));
+  font-weight: var(--ct-strong-weight, 700);
+  background: transparent;
+  border: none;
+}
+
+.markdown-body :deep(img),
+.wechat-body :deep(img) {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  margin: 16px auto;
+  border-radius: var(--ct-img-radius, 8px);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+}
+
+[data-theme="raw-markdown"] .markdown-body :deep(img),
+[data-theme="raw-markdown"] .wechat-body :deep(img) {
+  border-radius: var(--ct-img-radius, 0px);
+  box-shadow: none;
+}
+
+.markdown-body :deep(section[data-role="image-container"]),
+.wechat-body :deep(section[data-role="image-container"]) {
+  margin: 20px 0;
+  text-align: center;
+}
+
+/* Preview Content Frame */
+.preview-content-frame {
+  width: 100%;
+  interpolate-size: allow-keywords;
+  transition:
+    width 0.46s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.46s cubic-bezier(0.22, 1, 0.36, 1),
+    min-height 0.46s cubic-bezier(0.22, 1, 0.36, 1),
+    margin 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 0.4s ease,
+    border-color 0.3s ease,
+    background 0.3s ease,
+    box-shadow 0.4s ease;
+}
+
+.preview-chrome-enter-active,
+.preview-chrome-leave-active {
+  transition: opacity 0.2s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.preview-chrome-enter-from,
+.preview-chrome-leave-to {
+  opacity: 0;
+  transform: translateY(-5px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .preview-body,
+  .preview-content-frame,
+  .preview-chrome-enter-active,
+  .preview-chrome-leave-active {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* WeChat Simulated Phone Frame */
+.preview-body.is-wechat-wrapper {
+  background: rgba(0, 0, 0, 0.04);
+  padding: 24px 16px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  overflow-y: auto;
+  min-height: 100%;
+}
+
+:global(html.dark) .preview-body.is-wechat-wrapper,
+:global(html[data-color-mode="dark"]) .preview-body.is-wechat-wrapper {
+  background: rgba(0, 0, 0, 0.25);
+}
+
+.preview-content-frame.wechat-phone-frame {
+  display: flex;
+  flex-direction: column;
+  /* 375px 定宽在 375px 真机上加左右 padding 和右侧栏必溢出：封顶 100%。 */
+  width: min(375px, 100%);
+  max-width: 100%;
+  height: 780px;
+  min-height: 780px;
+  background: #ffffff;
+  border-radius: 2.75rem;
+  box-shadow: 0 0 60px rgba(0, 0, 0, 0.1);
+  border: 4px solid #1e293b;
+  overflow: hidden;
+  position: relative;
+  flex-shrink: 0;
+  margin: 12px auto 24px;
+  box-sizing: border-box;
+}
+
+:global(html.dark) .preview-content-frame.wechat-phone-frame,
+:global(html[data-color-mode="dark"]) .preview-content-frame.wechat-phone-frame {
+  border-color: #334155;
+  box-shadow: 0 0 60px rgba(0, 0, 0, 0.5);
+}
+
+.standard-screen-scroll {
+  width: 100%;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.phone-dynamic-island {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 88px;
+  height: 20px;
+  background: #000000;
+  border-radius: 10px;
+  z-index: 20;
+}
+
+.phone-status-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 20px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #000000;
+  background: #ffffff;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.phone-screen-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 0.75rem 1rem 1.5rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  display: flex;
+  flex-direction: column;
+}
+
+.phone-article-header {
+  margin-bottom: 0.75rem !important;
+  border-bottom: 1px solid #f1f5f9 !important;
+  padding-bottom: 0.5rem !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  flex-shrink: 0;
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+}
+
+.wechat-body {
+  width: 100%;
+  flex: 1 0 auto;
+}
+
+.phone-empty-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  min-height: 240px;
+  padding: 32px 16px;
+  text-align: center;
+  color: #94a3b8;
+  gap: 10px;
+  user-select: none;
+}
+
+.desktop-empty-sheet {
+  display: flex;
+  flex-direction: column;
+}
+
+.desktop-empty-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  min-height: 360px;
+  padding: 48px 24px;
+  text-align: center;
+  gap: 10px;
+  user-select: none;
+}
+
+.desktop-empty-badge {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: #F4F6FA;
+  border: 1px solid #EAECEF;
+  color: #71839D;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+:global(html.dark) .desktop-empty-badge {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.08);
+  color: #94a3b8;
+}
+
+.desktop-empty-title,
+.phone-empty-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #475569;
+  letter-spacing: -0.01em;
+}
+
+:global(html.dark) .desktop-empty-title,
+:global(html.dark) .phone-empty-title {
+  color: #cbd5e1;
+}
+
+.desktop-empty-sub,
+.phone-empty-sub {
+  font-size: 12.5px;
+  line-height: 1.6;
+  max-width: 310px;
+  color: #94a3b8;
+}
+
+.wechat-phone-frame .markdown-body {
+  max-width: 100% !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+
+.wechat-body :deep(#nice) {
+  padding: 10px 12px !important;
+  border-radius: 8px;
+  box-sizing: border-box;
+}
+
+.wechat-body :deep(#nice > :first-child),
+.wechat-body :deep(#nice > section:first-child) {
+  margin-top: 0 !important;
+  padding-top: 0 !important;
+}
+
+.phone-title {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif !important;
+  font-size: 1.25rem !important;
+  font-weight: 700 !important;
+  color: #1e293b !important;
+  line-height: 1.35 !important;
+  margin: 0 0 0.5rem 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  text-align: left !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  word-break: break-all !important;
+  overflow-wrap: anywhere !important;
+  word-wrap: break-word !important;
+  white-space: normal !important;
+}
+
+.phone-meta {
+  display: flex !important;
+  align-items: center !important;
+  gap: 0.5rem !important;
+  font-size: 0.75rem !important;
+  color: #64748b !important;
+  background: transparent !important;
+}
+
+.phone-author {
+  color: #576b95 !important;
+  font-weight: 600 !important;
+}
+
+.phone-article-footer {
+  margin-top: 0;
+  padding: 10px 20px 6px;
+  border-top: 1px solid #f1f5f9;
+  background: #ffffff;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.75rem;
+  color: #94a3b8;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.phone-home-indicator {
+  height: 1.25rem;
+  background: #ffffff;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.phone-home-indicator::after {
+  content: '';
+  width: 7.5rem;
+  height: 0.25rem;
+  background: #cbd5e1;
+  border-radius: 0.125rem;
+}
+
+/* 真机上去框：手机（或粗指针设备）上看微信预览，屏幕里再套一部假手机
+   （灵动岛、假 09:41 状态栏、假 Home 条、4px 深色边框）既占地方又别扭。
+   去掉全部框体装饰，文章按真实宽度通栏显示，只留文章标题头；外层本来
+   的滚动区接管滚动，不再内外两层套着滚。桌面端不受影响。 */
+@media (max-width: 960px), (pointer: coarse) {
+  .preview-body:not(.is-wechat-wrapper) {
+    padding: 0;
+  }
+  .preview-body:not(.is-wechat-wrapper) .markdown-body {
+    border-radius: 0;
+  }
+  .preview-body:not(.is-wechat-wrapper) .markdown-body :deep(#nice) {
+    padding: 18px 16px 28px !important;
+  }
+  .preview-body.is-wechat-wrapper {
+    padding: 0;
+    background: transparent;
+  }
+  :global(html.dark) .preview-body.is-wechat-wrapper,
+  :global(html[data-color-mode="dark"]) .preview-body.is-wechat-wrapper {
+    background: transparent;
+  }
+  .preview-content-frame.wechat-phone-frame {
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    margin: 0;
+  }
+  :global(html.dark) .preview-content-frame.wechat-phone-frame,
+  :global(html[data-color-mode="dark"]) .preview-content-frame.wechat-phone-frame {
+    box-shadow: none;
+  }
+  .phone-dynamic-island,
+  .phone-status-bar,
+  .phone-article-footer,
+  .phone-home-indicator {
+    display: none;
+  }
+  .phone-screen-scroll {
+    overflow-y: visible;
+  }
+}
+
+/* Math & Mermaid styling */
+.math-block {
+  margin: 1.2em 0;
+  text-align: center;
+  overflow-x: auto;
+}
+.math-inline {
+  display: inline-block;
+  vertical-align: middle;
+  margin: 0 2px;
+  white-space: nowrap;
+}
+.markdown-body :deep(.katex),
+.wechat-body :deep(.katex) {
+  display: inline-block;
+  vertical-align: middle;
+  color: var(--accent-color, #2775b6);
+}
+[data-theme="raw-markdown"] .markdown-body :deep(.katex),
+[data-theme="raw-markdown"] .wechat-body :deep(.katex) {
+  color: var(--text-main, #1f2328);
+}
+.markdown-body :deep(.katex-display),
+.wechat-body :deep(.katex-display) {
+  display: block;
+  margin: 1.2em 0;
+  text-align: center;
+}
+.markdown-body :deep(.math-inline-img),
+.wechat-body :deep(.math-inline-img) {
+  display: inline-block !important;
+  vertical-align: middle !important;
+  margin: 0 4px !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+.markdown-body :deep(.math-block-img),
+.wechat-body :deep(.math-block-img) {
+  display: block !important;
+  margin: 16px auto !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+.markdown-body :deep(.mermaid),
+.wechat-body :deep(.mermaid),
+.mermaid {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  margin: 1.5em 0;
+  padding: 12px 8px;
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 10px;
+  cursor: zoom-in;
+  transition: background-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.markdown-body :deep(.mermaid:hover),
+.wechat-body :deep(.mermaid:hover) {
+  background-color: rgba(0, 180, 197, 0.04);
+  box-shadow: inset 0 0 0 1px rgba(0, 180, 197, 0.24);
+}
+
+.mermaid-hover-toolbar {
+  position: absolute;
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 5px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.18);
+  backdrop-filter: blur(8px);
+}
+
+.mermaid-hover-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 5px;
+  border: none;
+  background: transparent;
+  color: #f8fafc;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.mermaid-hover-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+:global(.mermaid-lightbox-card) {
+  background: #ffffff;
+  padding: 24px 32px;
+  border-radius: 12px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  max-width: 88vw;
+  max-height: calc(100vh - 196px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  transition: transform 0.16s ease;
+  transform-origin: center center;
+}
+
+:global(.mermaid-lightbox-card.is-panning) {
+  cursor: grabbing;
+  transition: none;
+}
+
+:global(.mermaid-lightbox-img) {
+  max-width: calc(88vw - 64px);
+  max-height: calc(100vh - 244px);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
+  user-select: none;
+}
+
+:global(.mermaid-lightbox-thumb-btn) {
+  background: #ffffff !important;
+}
+
+:global(.mermaid-lightbox-thumb-img) {
+  object-fit: contain !important;
+  padding: 3px;
+  box-sizing: border-box;
+  background: #ffffff;
+}
+
+.offscreen-pane {
+  position: absolute !important;
+  left: -9999px !important;
+  top: -9999px !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  height: 0 !important;
+  overflow: hidden !important;
+}
+
+/* ultra-thin code-block scrollbar */
+.markdown-body :deep(pre)::-webkit-scrollbar,
+.wechat-body :deep(pre)::-webkit-scrollbar {
+  height: 4px;
+}
+.markdown-body :deep(pre)::-webkit-scrollbar-track,
+.wechat-body :deep(pre)::-webkit-scrollbar-track {
+  background: transparent;
+}
+.markdown-body :deep(pre)::-webkit-scrollbar-thumb,
+.wechat-body :deep(pre)::-webkit-scrollbar-thumb {
+  background: rgba(255,255,255,0.06);
+  border-radius: 2px;
+}
+.markdown-body :deep(pre):hover::-webkit-scrollbar-thumb,
+.wechat-body :deep(pre):hover::-webkit-scrollbar-thumb {
+  background: rgba(255,255,255,0.15);
+}
+
+/* ── Bottom Floating Preview Width Bar (Preview-Only Mode) ── */
+.preview-width-floating-bar {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
+  font-family: var(--font-sans);
+  user-select: none;
+  opacity: 0.88;
+  transition: opacity 0.18s ease, box-shadow 0.18s ease;
+}
+
+.preview-width-floating-bar:hover,
+.preview-width-floating-bar:focus-within {
+  opacity: 1;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12), 0 2px 8px rgba(15, 23, 42, 0.06);
+}
+
+:global(html.dark) .preview-width-floating-bar {
+  background: rgba(28, 28, 32, 0.9);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
+.preview-width-label-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+:global(html.dark) .preview-width-label-group {
+  color: #94a3b8;
+}
+
+.preview-width-icon {
+  color: #64748b;
+  flex-shrink: 0;
+}
+
+.preview-width-presets {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 7px;
+  background: #f1f5f9;
+}
+
+:global(html.dark) .preview-width-presets {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.preview-width-preset-btn {
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1;
+  padding: 5px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.preview-width-preset-btn:hover:not(.is-active) {
+  color: #0f172a;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.preview-width-preset-btn.is-active {
+  background: #ffffff;
+  color: #00A9B8;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+:global(html.dark) .preview-width-preset-btn {
+  color: #cbd5e1;
+}
+
+:global(html.dark) .preview-width-preset-btn.is-active {
+  background: #27272a;
+  color: #38bdf8;
+}
+
+.preview-width-slider-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding-left: 4px;
+  border-left: 1px solid #e2e8f0;
+}
+
+:global(html.dark) .preview-width-slider-wrap {
+  border-left-color: rgba(255, 255, 255, 0.1);
+}
+
+.preview-width-slider {
+  width: 88px;
+  height: 4px;
+  accent-color: #00A9B8;
+  cursor: pointer;
+}
+
+.preview-width-val {
+  min-width: 42px;
+  text-align: right;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #334155;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+:global(html.dark) .preview-width-val {
+  color: #e2e8f0;
+}
+</style>

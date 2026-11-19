@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- 浏览器顶栏颜色跟应用顶栏走（--bg-header）：浅色近白，深色 #202024。 -->
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#202024" />
+    <title>EasyMD - 极简多平台分发编辑器</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="alternate icon" type="image/png" href="/favicon.svg" />
+    <!-- Google Fonts: IBM Plex Mono, Noto Sans SC, Inter Tight, Geist, Special Elite, Outfit, Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Noto+Sans+SC:wght@400;500;600&family=Inter+Tight:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=Geist:wght@400;500;600;700&family=Special+Elite&family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <!-- Iconfont 阿里巴巴矢量图标库 -->
+    <link rel="stylesheet" href="https://at.alicdn.com/t/c/font_4468641_v2e6p3t5e6.css" />
+  </head>
+  <body>
+    <div id="app"></div>
+    <!-- Run setImmediate polyfill as a synchronous classic script BEFORE the
+         ES module bundle is evaluated. If it runs after, bluebird (bundled in
+         mammoth) doesn't see setImmediate at init time and falls back to a
+         window.postMessage("setImmediate...") scheduler, which triggers
+         JSON.parse errors in the assistant extension's content script. -->
+    <script>
+      if (!window.setImmediate) {
+        window.setImmediate = function (fn) {
+          var args = Array.prototype.slice.call(arguments, 1);
+          return setTimeout(function () { fn.apply(null, args); }, 0);
+        };
+        window.clearImmediate = function (id) {
+          clearTimeout(id);
+        };
+      }
+    </script>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

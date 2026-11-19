@@ -1,0 +1,2295 @@
+/* ── Root layout: left (iconbar + sidebar) | right (header + main) ── */
+.app-container {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  /* 移动端：100vh 在 iOS 上含浏览器工具栏区，地址栏收起/键盘弹起时底部会跳；
+     dvh 跟随实际可视高度，写在后面做兜底（不支持 dvh 的浏览器仍用 100vh）。 */
+  height: 100dvh;
+  width: 100vw;
+  background-color: var(--bg-app);
+  color: var(--text-main);
+  /* P1-6: transition: all 会把任何属性变化都拉进过渡，改为只过渡主题切换
+     实际改的背景色/文字色。 */
+  transition: background-color 0.2s var(--ease-glide), color 0.2s var(--ease-glide);
+  overflow: hidden;
+}
+
+.app-container.is-standalone-home {
+  height: 100vh;
+  height: 100dvh;
+  width: 100vw;
+  display: block;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+html.dark .app-container.is-standalone-home {
+  background: #0a0a0a;
+}
+
+.app-header {
+  position: relative;
+  height: 54px;
+  display: none;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--border-color);
+  background: var(--bg-header);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: var(--shadow-header);
+  z-index: 20;
+  flex-shrink: 0;
+  transition: background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 180px;
+}
+
+.wandor-brand-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+  padding: 4px 6px;
+  border-radius: 8px;
+  transition: opacity 0.18s ease;
+}
+
+.wandor-brand-box:hover {
+  opacity: 0.85;
+}
+
+.brand-logo-wrapper {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.brand-logo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 7px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.wandor-brand-box:hover .brand-logo-img {
+  transform: scale(1.06) rotate(-2deg);
+}
+
+.logo-light {
+  display: block;
+}
+.logo-dark {
+  display: none;
+}
+
+html.dark .logo-light {
+  display: none;
+}
+html.dark .logo-dark {
+  display: block;
+}
+
+.wandor-wordmark {
+  font-family: 'Inter Tight', 'Outfit', sans-serif;
+  font-size: 16.5px;
+  font-weight: 800;
+  color: var(--text-main, #0F172A);
+  letter-spacing: -0.025em;
+  line-height: 1;
+}
+
+html.dark .wandor-wordmark {
+  color: #ffffff;
+}
+
+.brand-studio-badge {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--brand-primary, #116ACC);
+  background: var(--brand-primary-subtle, var(--brand-primary-tint, rgba(0, 200, 215, 0.15)));
+  border: 1px solid var(--brand-primary-tint, rgba(0, 200, 215, 0.15));
+  padding: 2px 6px;
+  border-radius: 5px;
+  line-height: 1;
+}
+
+/* Center Floating Capsule Toolbar */
+.header-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex: 1;
+  position: relative;
+}
+
+.header-center.is-workspace-centered {
+  position: absolute;
+  left: calc(50% + clamp(8.5rem, 11vw, 12rem) + 25px);
+  top: 50%;
+  width: max-content;
+  flex: none;
+  transform: translate(-50%, -50%);
+}
+
+/* Floating Toast */
+.app-floating-toast {
+  position: fixed;
+  top: 84px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(15, 23, 42, 0.88);
+  backdrop-filter: blur(12px);
+  color: #ffffff;
+  padding: 8px 20px;
+  border-radius: 9999px;
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  z-index: 99999;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.toast-sparkle {
+  color: #fbbf24;
+}
+
+.toast-fade-enter-active,
+.toast-fade-leave-active {
+  transition: opacity 0.25s var(--ease-standard), transform 0.25s var(--ease-standard);
+}
+
+.toast-fade-enter-from,
+.toast-fade-leave-to {
+  opacity: 0;
+  transform: translate(-50%, -10px);
+}
+
+.app-body {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.app-left {
+  display: flex;
+  flex-shrink: 0;
+  height: 100%;
+  min-width: 44px;
+  background: var(--bg-app);
+  border-right: 0;
+}
+
+.header-logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.logo-icon {
+  color: var(--accent-color);
+}
+
+.logo-text {
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: 20px;
+  letter-spacing: -0.5px;
+}
+
+.version-tag {
+  font-size: 10px;
+  font-weight: 700;
+  background: var(--accent-bg);
+  color: var(--accent-color);
+  border: 1px solid var(--border-color);
+  padding: 2px 6px;
+  border-radius: 20px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-left: 4px;
+}
+
+.header-selects {
+  display: flex;
+  gap: 8px;
+}
+
+.header-left-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.btn-header-action {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  padding: 4px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  transition: all 0.2s ease;
+  min-width: 40px;
+}
+
+.btn-header-action span {
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.02em;
+}
+
+.btn-header-action:hover {
+  background: var(--accent-bg);
+  color: var(--accent-color);
+}
+
+.btn-header-action.btn-danger {
+  color: #ef4444;
+}
+
+.btn-header-action.btn-danger:hover {
+  background: rgba(239, 68, 68, 0.1);
+  color: #dc2626;
+}
+
+.btn-header-action.is-active {
+  background: var(--accent-bg);
+  color: var(--accent-color);
+}
+
+.export-trigger-container {
+  position: relative;
+}
+
+.header-popout-panel {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 6px;
+  background: var(--bg-editor);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 170px;
+  opacity: 0;
+  visibility: hidden;
+  transition: all 0.2s ease;
+  z-index: 100;
+}
+
+.export-trigger-container:hover .header-popout-panel {
+  opacity: 1;
+  visibility: visible;
+}
+
+.header-popout-panel .popout-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: none;
+  color: var(--text-main);
+  padding: 7px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.header-popout-panel .popout-item:hover {
+  background: var(--accent-bg);
+  color: var(--accent-color);
+}
+
+.toolbar-sep {
+  width: 1px;
+  height: 20px;
+  background: var(--border-color);
+  display: inline-block;
+}
+
+.theme-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--accent-color);
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: var(--accent-bg);
+  border: 1px solid var(--border-color);
+  font-family: var(--font-sans);
+  display: inline-flex;
+  align-items: center;
+}
+
+.header-select {
+  background: var(--bg-editor);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  padding: 6px 32px 6px 12px;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 600;
+  font-family: var(--font-sans);
+  outline: none;
+  cursor: pointer;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%234c566a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'%3E%3C/path%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  box-shadow: var(--shadow-sm);
+  transition: border-color 0.2s ease;
+}
+
+.header-select:hover {
+  border-color: var(--accent-color);
+}
+
+.export-dropdown {
+  position: relative;
+}
+
+.export-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  background: var(--bg-editor);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  box-shadow: var(--shadow-md);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 100;
+  min-width: 180px;
+  animation: fadeIn 0.15s ease;
+}
+
+.export-menu button {
+  background: transparent;
+  border: none;
+  color: var(--text-main);
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.15s ease;
+  font-family: var(--font-sans);
+}
+
+.export-menu button:hover {
+  background: var(--accent-bg);
+  color: var(--accent-color);
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.btn-secondary-settings {
+  background: var(--bg-editor);
+  color: var(--text-main);
+  border: 2px solid var(--border-color);
+  padding: 8px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: all 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.btn-secondary-settings:hover {
+  background: var(--border-color);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  color: var(--accent-color);
+}
+
+.btn-secondary-settings:active {
+  transform: translateY(1px);
+}
+
+.app-main {
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+  gap: 0;
+}
+
+/* ── 左侧文档侧边栏丝滑收起/展开轨道 ──
+   外层 .sidebar-slot 宽度在 0 ↔ var(--sidebar-width) 间过渡，内层固定宽度
+   且右对齐（justify-content: flex-end），让侧边栏内部永不重排折行、右边框与
+   工作区同帧同步推动——彻底消除原来 translateX 滑出时的空白占位与收尾瞬间跳变。 */
+.sidebar-slot {
+  --sidebar-width: clamp(14.25rem, 16.5vw, 18.5rem);
+  width: var(--sidebar-width);
+  flex: 0 0 auto;
+  height: 100%;
+  overflow: hidden;
+  transition: width 300ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.sidebar-slot.is-collapsed {
+  width: 0;
+}
+
+.sidebar-slot.is-resizing {
+  transition: none !important;
+}
+
+.sidebar-slot-inner {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.sidebar-slot.is-collapsed .sidebar-resizer {
+  pointer-events: none;
+}
+
+/* ── C. 视图切换（首页 / 编辑器 / 模板 / 素材）── mode="out-in"：
+   交叉淡入 + 12px 上滑，约 0.28s；出场 180ms 快收、不带过冲 */
+.nx-view-enter-active {
+  transition: opacity var(--motion-slow) var(--ease-out), transform var(--motion-slow) var(--ease-out);
+}
+.nx-view-leave-active {
+  transition: opacity 180ms var(--ease-exit), transform 180ms var(--ease-exit);
+}
+.nx-view-enter-from {
+  opacity: 0;
+  transform: translateY(12px);
+}
+.nx-view-leave-to {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+
+.workspace-grid {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+.workspace-tabs {
+  height: 42px;
+  display: flex;
+  align-items: flex-end;
+  gap: 0;
+  padding: 6px 10px 0 4px;
+  background: #E8EDF5;
+  flex-shrink: 0;
+  width: 100%;
+  box-sizing: border-box;
+  user-select: none;
+  z-index: 11;
+}
+
+html.dark .workspace-tabs {
+  background: #13161B;
+}
+
+.workspace-tabs-scroll {
+  display: flex;
+  align-items: flex-end;
+  gap: 0;
+  max-width: calc(100% - 36px);
+  height: 100%;
+  padding: 0 10px;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  /* 滑块与离开中标签的定位基准（见 .workspace-tab-glider / .nx-tab-leave-active） */
+  position: relative;
+}
+
+/* 标签组（TransitionGroup 根节点）：只包标签本身，盖在滑动背景卡片上方（z-index: 2） */
+.workspace-tabs-group {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  gap: 0;
+  flex-shrink: 0;
+  min-height: 100%;
+  box-sizing: border-box;
+}
+
+/* ── 浏览器标签激活滑动卡片（Chrome Refresh 流畅圆角 + 外撇底弧）──
+   整张圆角白底页签作为滑块，顶部 10px 圆角、底部 ::before/::after 10px 反弧外撇，
+   与下方白色工具栏无缝融为一体；切换标签时按真实位置顺滑平移。 */
+.workspace-tab-glider {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 36px;
+  width: 0;
+  background: var(--bg-editor, #ffffff);
+  border: none;
+  border-radius: 10px 10px 0 0;
+  box-sizing: border-box;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 1;
+  transition: transform 280ms var(--ease-glide), width 280ms var(--ease-glide), opacity var(--motion-base) var(--ease-out);
+  will-change: transform, width;
+}
+
+.workspace-tab-glider::before,
+.workspace-tab-glider::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  width: 10px;
+  height: 10px;
+  pointer-events: none;
+}
+
+.workspace-tab-glider::before {
+  left: -10px;
+  background: radial-gradient(circle at 0 0, transparent 9.6px, var(--bg-editor, #ffffff) 10.2px);
+}
+
+.workspace-tab-glider::after {
+  right: -10px;
+  background: radial-gradient(circle at 100% 0, transparent 9.6px, var(--bg-editor, #ffffff) 10.2px);
+}
+
+.workspace-tab-glider.is-visible {
+  opacity: 1;
+}
+
+/* 首屏挂载时直接落位，不从 0 宽滑过去 */
+.workspace-tab-glider.is-instant {
+  transition: none;
+}
+
+html.dark .workspace-tab-glider {
+  background: var(--bg-editor, #1b1b1f);
+}
+
+html.dark .workspace-tab-glider::before {
+  background: radial-gradient(circle at 0 0, transparent 9.6px, var(--bg-editor, #1b1b1f) 10.2px);
+}
+
+html.dark .workspace-tab-glider::after {
+  background: radial-gradient(circle at 100% 0, transparent 9.6px, var(--bg-editor, #1b1b1f) 10.2px);
+}
+
+/* ── 标签栏过渡（nx-tab / TransitionGroup）──
+   新增：弹簧入场（fade + scale(.96) + 2px 上滑）；关闭：200ms 快收淡出 +
+   轻微缩小的同时向右滑 8px；剩余标签 FLIP 平移 250ms 弹簧跟进。
+   只用 opacity / transform。离开中的标签 position: absolute 脱离 flex 流
+   （宽高由 @before-leave 的 fixTabLeaveSize 写死），剩余标签才能立刻
+   平移而不是等它淡出完再跳过去。 */
+.nx-tab-enter-active {
+  transition: opacity var(--motion-base) var(--ease-enter), transform var(--motion-base) var(--ease-enter);
+}
+
+.nx-tab-leave-active {
+  transition: opacity 200ms var(--ease-exit), transform 200ms var(--ease-exit);
+  position: absolute;
+}
+
+.nx-tab-enter-from {
+  opacity: 0;
+  transform: scale(.96) translateY(2px);
+}
+
+.nx-tab-leave-to {
+  opacity: 0;
+  transform: scale(.96) translateX(8px);
+}
+
+.nx-tab-move {
+  transition: transform 250ms var(--ease-spring);
+}
+
+.workspace-tabs-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.workspace-tabs-scroll.is-dragging,
+.workspace-tabs-scroll.is-dragging * {
+  cursor: grabbing !important;
+}
+
+.workspace-tab-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  width: 164px;
+  min-width: 164px;
+  max-width: 164px;
+  flex-shrink: 0;
+  padding: 0 8px 0 12px;
+  border-radius: 10px 10px 0 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: #475569;
+  font-size: 12.5px;
+  font-weight: 500;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: color var(--motion-fast) var(--ease-out);
+}
+
+.workspace-tab-item > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* 悬停胶囊底色（::before 内缩圆角胶囊，Chrome 质感） */
+.workspace-tab-item::before {
+  content: '';
+  position: absolute;
+  inset: 4px 4px;
+  border-radius: 8px;
+  background: transparent;
+  pointer-events: none;
+  z-index: 0;
+  transition: background var(--motion-fast) var(--ease-out);
+}
+
+.workspace-tab-item:hover:not(.is-active)::before {
+  background: rgba(15, 23, 42, 0.065);
+}
+
+.workspace-tab-item.is-renaming:not(.is-active)::before {
+  background: rgba(255, 255, 255, 0.72);
+}
+
+html.dark .workspace-tab-item {
+  background: transparent;
+  box-shadow: none;
+  color: #94a3b8;
+}
+
+html.dark .workspace-tab-item:hover:not(.is-active) {
+  color: #f1f5f9;
+}
+
+html.dark .workspace-tab-item:hover:not(.is-active)::before {
+  background: rgba(255, 255, 255, 0.075);
+}
+
+html.dark .workspace-tab-item.is-renaming:not(.is-active)::before {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* 标签间竖线分割（::after 1px × 16px，激活/悬停及其左侧相邻标签自动隐藏） */
+.workspace-tab-item::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 50%;
+  width: 1px;
+  height: 16px;
+  transform: translateY(-50%);
+  border-radius: 1px;
+  background: rgba(15, 23, 42, 0.16);
+  pointer-events: none;
+  z-index: 2;
+  transition: opacity var(--motion-fast) var(--ease-out);
+}
+
+html.dark .workspace-tab-item::after {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.workspace-tab-item.is-active::after,
+.workspace-tab-item:hover::after,
+.workspace-tab-item.is-renaming::after,
+.workspace-tab-item:has(+ .workspace-tab-item.is-active)::after,
+.workspace-tab-item:has(+ .workspace-tab-item:hover)::after,
+.workspace-tab-item:has(+ .workspace-tab-item.is-renaming)::after {
+  opacity: 0;
+}
+
+.workspace-tab-item:hover:not(.is-active) {
+  color: #0F172A;
+}
+
+/* 激活态底色与弧形耳角由下层 .workspace-tab-glider 承担，这里保持透明只改字重与字色 */
+.workspace-tab-item.is-active {
+  background: transparent;
+  box-shadow: none;
+  color: #0F172A;
+  font-weight: 600;
+  z-index: 2;
+}
+
+html.dark .workspace-tab-item.is-active {
+  background: transparent;
+  box-shadow: none;
+  color: #f8fafc;
+}
+
+.workspace-tab-icon {
+  flex-shrink: 0;
+  color: #64748b;
+  transition: color var(--motion-fast) var(--ease-out);
+}
+
+.workspace-tab-item:hover:not(.is-active) .workspace-tab-icon {
+  color: #334155;
+}
+
+.workspace-tab-item.is-active .workspace-tab-icon {
+  color: #00A9B8;
+}
+
+html.dark .workspace-tab-item.is-active .workspace-tab-icon {
+  color: var(--brand-primary-light, #C9F2F6);
+}
+
+.workspace-tab-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspace-tab-item.is-renaming {
+  width: 164px;
+  min-width: 164px;
+  max-width: 164px;
+  padding: 0 10px 0 12px;
+}
+
+.workspace-tab-input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid #00A9B8;
+  box-shadow: 0 0 0 2px rgba(0, 169, 184, 0.14);
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-family: inherit;
+  outline: none;
+  box-sizing: border-box;
+}
+
+html.dark .workspace-tab-input {
+  background: #14161c;
+  border-color: var(--brand-primary-light, #C9F2F6);
+  box-shadow: 0 0 0 2px rgba(0, 200, 215, 0.18);
+  color: #f1f5f9;
+}
+
+.workspace-tab-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+  /* 浏览器标签规范：每个标签常显 × 关闭按钮，圆形淡灰悬停反馈 */
+  opacity: 0.72;
+  transition: opacity var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out), background var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
+}
+
+.workspace-tab-item.is-active .workspace-tab-close {
+  opacity: 0.88;
+  color: #475569;
+}
+
+.workspace-tab-item:hover .workspace-tab-close,
+.workspace-tab-item:focus-within .workspace-tab-close,
+.workspace-tab-close:focus-visible {
+  opacity: 1;
+}
+
+.workspace-tab-close:hover {
+  background: rgba(15, 23, 42, 0.1);
+  color: #0F172A;
+  opacity: 1;
+}
+
+.workspace-tab-close:active {
+  transform: scale(.9);
+}
+
+html.dark .workspace-tab-close {
+  color: #94a3b8;
+}
+
+html.dark .workspace-tab-item.is-active .workspace-tab-close {
+  color: #cbd5e1;
+}
+
+html.dark .workspace-tab-close:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #f8fafc;
+}
+
+.workspace-tab-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  width: 28px;
+  height: 28px;
+  margin-left: 0;
+  margin-bottom: 4px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #475569;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out);
+}
+
+.workspace-tab-add:hover {
+  background: rgba(15, 23, 42, 0.08);
+  color: #0F172A;
+}
+
+.workspace-tab-add:active {
+  transform: scale(.94);
+}
+
+html.dark .workspace-tab-add {
+  color: #94a3b8;
+}
+
+html.dark .workspace-tab-add:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #f8fafc;
+}
+
+.tab-context-menu {
+  position: fixed;
+  z-index: 9999;
+  min-width: 136px;
+  padding: 5px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-family: var(--font-sans);
+  box-sizing: border-box;
+}
+
+/* Hover bridge between tab close button and dropdown */
+.tab-context-menu::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -8px;
+  height: 8px;
+}
+
+html.dark .tab-context-menu {
+  background: #1e2028;
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+.tab-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 9px;
+  border: none;
+  border-radius: var(--btn-radius, 8px);
+  background: transparent;
+  color: #1e293b;
+  font-size: 12.5px;
+  font-weight: 500;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.tab-menu-item:hover:not(:disabled) {
+  background: #f0f5fb;
+  color: #1e293b;
+}
+
+html.dark .tab-menu-item {
+  color: #e2e8f0;
+}
+
+html.dark .tab-menu-item:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.tab-menu-item.is-danger:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.08);
+  color: #dc2626;
+}
+
+.tab-menu-item.is-disabled,
+.tab-menu-item:disabled {
+  color: #94a3b8;
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+
+.tab-menu-icon {
+  flex-shrink: 0;
+  color: #71839d;
+}
+
+.tab-menu-item.is-danger:hover:not(:disabled) .tab-menu-icon {
+  color: #dc2626;
+}
+
+.tab-menu-divider {
+  height: 1px;
+  background: #f1f5f9;
+  margin: 2px 4px;
+}
+
+html.dark .tab-menu-divider {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.workspace-empty-tabs-state {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.72);
+  padding: 24px;
+}
+
+html.dark .workspace-empty-tabs-state {
+  background: #14151a;
+}
+
+.empty-tabs-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  max-width: 340px;
+  gap: 10px;
+  color: #718198;
+}
+
+.empty-tabs-icon {
+  color: #94a3b8;
+  opacity: 0.75;
+}
+
+.empty-tabs-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+html.dark .empty-tabs-title {
+  color: #f1f5f9;
+}
+
+.empty-tabs-desc {
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.btn-empty-new-tab {
+  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid #d5e5fb;
+  background: #edf4ff;
+  color: #00A9B8;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-empty-new-tab:hover {
+  background: var(--brand-primary, #00C8D7);
+  border-color: var(--brand-primary, #00C8D7);
+  color: #ffffff;
+}
+
+.workspace-toolbar {
+  height: 46px;
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  border-bottom: 1px solid #EEF1F5;
+  background: var(--bg-editor, #ffffff);
+  box-shadow: none;
+  flex-shrink: 0;
+  width: 100%;
+  z-index: 10;
+  box-sizing: border-box;
+  transition: background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+html.dark .workspace-toolbar {
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+.header-actions {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  width: 100%;
+}
+
+.toolbar-btn-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 0;
+  border-radius: 8px;
+  background: transparent;
+  transition: all 0.2s ease;
+}
+
+.toolbar-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--border-subtle, #EDF1F7);
+  display: inline-block;
+  margin: 0 4px;
+  opacity: 1;
+}
+
+.toolbar-spacer {
+  flex: 1;
+}
+
+.workspace-toolbar .btn-icon {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-muted, #64748B);
+  border-radius: 7px;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.workspace-toolbar .btn-icon:hover {
+  color: var(--text-main, #0F172A);
+  background: #F3F5F8;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+html.dark .workspace-toolbar .btn-icon:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.workspace-toolbar .btn-icon.is-active {
+  color: var(--brand-primary, #116ACC);
+  background: var(--brand-primary-subtle, var(--brand-primary-tint, rgba(0, 200, 215, 0.15)));
+  border-color: var(--brand-primary-tint, rgba(0, 200, 215, 0.15));
+}
+
+/* 窄屏“···”更多工具按钮：桌面端不展示，只在 ≤640px 出现（见下）。 */
+.workspace-toolbar .btn-icon.toolbar-more-btn {
+  display: none;
+}
+
+/* 手机预览模式顶部操作（发布 / 复制 / 自定义主题）：平时藏掉，只在
+   ≤960px 预览模式出现（见下方 .active-view-preview 规则）。 */
+.workspace-toolbar .btn-icon.preview-top-action {
+  display: none;
+}
+
+.workspace-toolbar .btn-icon.is-copied {
+  color: #16a34a;
+  background: rgba(22, 163, 74, 0.1);
+  border-color: rgba(22, 163, 74, 0.25);
+}
+
+.workspace-toolbar .btn-icon.btn-danger {
+  color: var(--text-muted, #64748B);
+}
+
+.workspace-toolbar .btn-icon.btn-danger:hover {
+  background: rgba(239, 68, 68, 0.08);
+  border-color: rgba(239, 68, 68, 0.2);
+  color: #dc2626;
+}
+
+.btn-toolbar-sample {
+  width: auto;
+  padding: 0 7px;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  font-family: var(--font-sans);
+}
+
+.export-trigger-container {
+  position: relative;
+}
+
+.header-popout-panel {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 6px;
+  background: var(--bg-popover, #FFFFFF);
+  border: 1px solid var(--border-color, #E2E8F0);
+  border-radius: 10px;
+  box-shadow: var(--shadow-popover);
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 200;
+  min-width: 164px;
+  font-family: var(--font-sans);
+  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.header-popout-panel.align-left {
+  left: 0;
+  right: auto;
+}
+
+/* ── 窄屏浮动菜单 ──
+   工具栏 ≤640px 横向滚动后成了滚动容器，会裁掉里面绝对定位的下拉菜单
+   （手机上点图片按钮，菜单打开了也被裁得看不见）；position:fixed 让菜单
+   脱离裁剪，top/left/maxHeight 由 JS 按触发按钮位置算
+   （App.vue anchorToolbarPopout）。只在窄屏下启用（.is-floating），桌面端不动。 */
+.header-popout-panel.is-floating {
+  position: fixed;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.image-popout-panel {
+  min-width: 186px;
+  opacity: 1;
+  visibility: visible;
+}
+
+.popout-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted, #64748B);
+  border-bottom: 1px solid var(--border-subtle, #EDF1F7);
+  margin-bottom: 2px;
+  white-space: nowrap;
+}
+
+/* “···”菜单顶部的小标题：按钮本身没地方写字，菜单里写一句“更多工具”，
+   新用户一眼就知道这些功能收在这里。 */
+.popout-menu-header {
+  padding: 5px 10px 3px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-muted, #64748B);
+}
+
+.popout-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #94a3b8;
+  flex-shrink: 0;
+}
+
+.popout-status-dot.is-enabled {
+  background: #10b981;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.16);
+}
+
+.popout-divider {
+  height: 1px;
+  background: var(--border-subtle, #EDF1F7);
+  margin: 2px 4px;
+}
+
+[data-color-mode="dark"] .popout-status,
+html.dark .popout-status {
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+  color: #94a3b8;
+}
+
+[data-color-mode="dark"] .popout-divider,
+html.dark .popout-divider {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* 下拉菜单里的分组小标题（目前只有“···”菜单是多分组的，其余面板都是
+   单类列表，不用分组）：11px 灰色粗体，上面留空，1px 细线只起组间隔作用，
+   分类靠标题认，不靠细线。 */
+.popout-section-label {
+  padding: 8px 10px 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted, #64748B);
+  white-space: nowrap;
+}
+
+html.dark .popout-section-label {
+  color: #94a3b8;
+}
+
+.popout-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary, #334155);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  border-radius: 6px;
+  transition: all 0.12s ease;
+  width: 100%;
+  text-align: left;
+  font-family: var(--font-sans);
+}
+
+.popout-item:hover {
+  background: var(--bg-capsule, #F1F5F9);
+  color: var(--text-main, #0F172A);
+}
+
+html.dark .popout-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.popout-item.is-active {
+  background: var(--brand-primary-subtle, var(--brand-primary-tint, rgba(0, 200, 215, 0.15)));
+  color: var(--brand-primary, #116ACC);
+  font-weight: 600;
+}
+
+/* “···”菜单里开子面板的那几行：右端 › 顶到头，表示点开还有一层。 */
+.popout-item-chevron {
+  margin-left: auto;
+  color: var(--text-muted, #64748B);
+  flex-shrink: 0;
+}
+
+html.dark .popout-item.is-active {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.theme-swatch-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+}
+
+.btn-toolbar-dropdown {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  background: #F6F8FA;
+  border: 1px solid #E8ECF2;
+  color: var(--text-main, #0F172A);
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: none;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+  font-family: var(--font-sans);
+}
+
+html.dark .btn-toolbar-dropdown {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.dropdown-label-prefix {
+  color: var(--text-muted, #64748B);
+  font-weight: 500;
+}
+
+.dropdown-label-val {
+  color: var(--text-main, #0F172A);
+  font-weight: 600;
+}
+
+.dropdown-code-icon {
+  color: var(--brand-primary, #116ACC);
+  opacity: 0.85;
+}
+
+.dropdown-chevron {
+  color: var(--text-muted, #64748B);
+  opacity: 0.75;
+  margin-left: 1px;
+}
+
+.btn-toolbar-dropdown:hover,
+.btn-toolbar-dropdown.is-active {
+  background: #EEF3F9;
+  border-color: var(--brand-primary, #00B4C5);
+  box-shadow: 0 0 0 2px var(--brand-primary-tint, rgba(0, 200, 215, 0.12));
+}
+
+.workspace-columns {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+  transition: grid-template-columns 0.36s var(--ease-glide);
+}
+
+.workspace-column {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  min-height: 0;
+  max-height: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.workspace-grid.preview-hidden .workspace-column.preview-column {
+  overflow: visible;
+  z-index: 5;
+}
+
+.workspace-column.editor-column {
+  border-right: 1px solid #EAECEF;
+}
+
+html.dark .workspace-column.editor-column {
+  border-right-color: var(--border-color);
+}
+
+.workspace-grid.preview-hidden .workspace-columns {
+  /* 收起后的预览列宽度必须等于右侧栏本身的宽度（50px，border-box）。
+     以前是 46px，列比栏窄 4px：网格收起的 .36s 里栏被 overflow:hidden
+     持续挤压裁切，按钮跟着左右晃；改成 50px 后栏不再被挤。 */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 50px);
+}
+
+.workspace-grid.preview-hidden .workspace-column.editor-column {
+  border-right: none;
+}
+
+.workspace-grid.editor-hidden .workspace-columns,
+.workspace-grid.theme-panel-open.editor-hidden .workspace-columns {
+  grid-template-columns: minmax(0, 0px) minmax(0, 1fr);
+}
+
+.workspace-grid.editor-hidden .workspace-column.editor-column {
+  opacity: 0;
+  pointer-events: none;
+  border-right: none;
+}
+
+.workspace-grid.theme-panel-open:not(.preview-hidden):not(.editor-hidden) .workspace-columns {
+  grid-template-columns: calc(50% - 12rem) calc(50% + 12rem);
+}
+
+.workspace-grid.theme-panel-open.preview-hidden .workspace-columns {
+  /* 同上：收起宽度与右侧栏 50px 对齐，不挤栏。 */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 50px);
+}
+
+/* ── 专注模式（笔记页 artifact 的做法）──
+   预览栏用 grid-template-columns .55s 弹簧收到 0，同时预览列本身
+   opacity 0 + translateY(8px) scale(.985) 淡出；侧边栏由 sidebarVisible
+   收起，走已有的 sidebar-slide 抽屉过渡。只用 grid / transform / opacity。
+   进入 .55s 弹簧，退出回到基础的 .36s glide（出场快收，符合 A-F 的
+   “入场弹簧、出场快”）。窄屏（≤960px）下 JS 已强制切到编辑视图，
+   避免预览视图里两栏同时被藏掉；这里再兜底：专注时预览列不占位。 */
+.workspace-grid.is-focus .workspace-columns,
+.app-container.is-focus .workspace-grid .workspace-columns {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0);
+  transition: grid-template-columns 550ms var(--ease-spring);
+}
+.workspace-grid .preview-column {
+  transition: opacity 550ms var(--ease-spring), transform 550ms var(--ease-spring);
+}
+.workspace-grid.is-focus .preview-column {
+  opacity: 0;
+  transform: translateY(8px) scale(.985);
+  pointer-events: none;
+}
+.workspace-grid.is-focus .workspace-column.editor-column {
+  border-right: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-slot,
+  .workspace-columns {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.workspace-grid.theme-panel-open .preview-column {
+  min-width: 0;
+}
+
+/* Mobile menu and view tabs */
+.btn-menu-toggle {
+  display: none;
+  background: transparent;
+  border: none;
+  color: var(--text-main);
+  padding: 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s;
+}
+
+.btn-menu-toggle:hover {
+  background: var(--border-color);
+}
+
+.mobile-view-tabs {
+  display: none;
+  background: rgba(0, 0, 0, 0.04);
+  border: 1px solid var(--border-color);
+  padding: 2px;
+  border-radius: 8px;
+  gap: 2px;
+}
+
+.tab-view-btn {
+  background: transparent;
+  border: none;
+  padding: 6px 16px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.tab-view-btn.is-active {
+  background: var(--bg-editor);
+  color: var(--text-main);
+  box-shadow: var(--shadow-sm);
+}
+
+/* 手机端顶栏设置按钮（≤960px 才显示，见下）：样式照 .btn-menu-toggle，
+   36px 触摸热区；打开状态用品牌色底，与 IconBar 齿轮的 is-active 呼应。 */
+.btn-header-settings {
+  display: none;
+  background: transparent;
+  border: none;
+  color: var(--text-main);
+  width: 36px;
+  height: 36px;
+  padding: 9px;
+  border-radius: 8px;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.2s;
+}
+
+.btn-header-settings:hover {
+  background: var(--border-color);
+}
+
+.btn-header-settings.is-active {
+  color: var(--brand-primary, #116ACC);
+  background: var(--brand-primary-subtle, var(--brand-primary-tint, rgba(0, 200, 215, 0.15)));
+}
+
+.sidebar-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(4px);
+  z-index: 99;
+}
+
+.btn-menu-toggle {
+  display: none;
+}
+
+.mobile-view-tabs {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  .app-left {
+    display: none;
+  }
+  
+  .btn-menu-toggle {
+    display: flex;
+  }
+
+  /* 手机模式品牌只留 logo 图标：wordmark “EASY MD” + “STUDIO” 徽章仍藏掉。
+     375px 宽下完整品牌（图标 28 + 文字约 75 + 徽章约 50 + 间距）加汉堡约 190px，
+     会撞上绝对居中的编辑/预览切换器（约 150px 宽，居中在 187px 处）；
+     只留 28px 图标时左组约 88px，切换器仍有空隙。header-left 的 180px
+     最小宽照旧收掉，不然空占一截、切换器居中会偏。 */
+  .wandor-brand-box {
+    display: flex;
+    padding: 2px 4px;
+  }
+  .wandor-brand-box .wandor-wordmark,
+  .wandor-brand-box .brand-studio-badge {
+    display: none;
+  }
+  .header-left {
+    min-width: 0;
+    position: relative;
+    z-index: 1;
+  }
+  .btn-menu-toggle {
+    padding: 6px;
+  }
+  
+  .btn-header-settings {
+    display: flex;
+  }
+  
+  .mobile-view-tabs {
+    display: flex;
+  }
+
+  /* 移动端切换器：29px 太矮不好点，提到 36px+；横向 padding 从 18px 收到 13px，
+     给左上角回来的 logo 图标留出空隙，切换器本身仍是 absolute 真居中。 */
+  .tab-view-btn {
+    padding: 10px 13px;
+  }
+
+  /* 长标题标签：单标签最宽 210px 在手机上占一半还多，窄屏下收成 160px，
+     标题省略号本来就有（.workspace-tab-title 的 text-overflow），+ 号本来
+     就在滚动容器外、永远可见；激活滑块量的是标签实际宽，截断不影响它。 */
+  .workspace-tab-item {
+    min-width: 88px;
+    max-width: 160px;
+  }
+
+  /* 顶栏三条细线堆在一起显碎（顶栏底边、标签条底线、工具栏底边）。
+     去掉标签条这一条（容器和每条标签各画了一条重合的底线），标签与工具栏
+     连成一块 chrome；激活标签的底色 + 顶部滑块仍能分辨，工具栏底边还在。 */
+  .workspace-tabs,
+  .workspace-tab-item,
+  .workspace-tab-item.is-active,
+  html.dark .workspace-tabs,
+  html.dark .workspace-tab-item,
+  html.dark .workspace-tab-item.is-active {
+    box-shadow: none;
+  }
+
+  /* ── 移动端不展示标签条（38px 整条藏掉，不留空白）──
+     只 display:none，不动任何 JS：标签数据、激活滑块、关闭/重命名逻辑全在
+     桌面端照常工作；隐藏时 moveTabGlider 量到宽 0 的标签只会把滑块收成
+     0 宽不可见，切回桌面宽度时 ResizeObserver 会重新量一次落位。
+     文档切换走汉堡抽屉里的侧边栏（已有“新建文档”+ 号按钮，分组里也有
+     + 号），标签条里的 + 号在移动端不再需要。 */
+  .workspace-tabs {
+    display: none !important;
+  }
+
+  .app-header {
+    display: flex;
+    /* 刘海屏安全区：顶部 padding 吃掉刘海高度，高度跟着加回来。 */
+    padding: env(safe-area-inset-top) 12px 0;
+    height: calc(4rem + env(safe-area-inset-top));
+    /* 注意：这里刻意不用 position:sticky。布局是 100dvh + overflow:hidden，
+       编辑/预览各自在列内滚动，顶栏和工具栏都在滚动区之外、永远不会被卷走，
+       正常文档流就固定在顶部；之前加的 sticky 反而害了工具栏（见下）。 */
+  }
+
+  /* 工具栏不在此 sticky：之前写的是 top:calc(4rem + safe-area)，以为是相对
+     视口顶到顶栏底边；但 sticky 的 top 是相对最近滚动容器
+     （.workspace-grid，overflow:hidden）的顶边量的，而 grid 顶边本来就
+     在顶栏底边 —— 工具栏被多顶下去一整个顶栏高（~64px），流内原位留空
+     露出灰底（--bg-app #F3F5F8），编辑区首行顶到空位里、被下移的工具栏
+     从中间截断 —— 就是截图里顶栏下的灰带 + 半行字。正常文档流下工具栏
+     本来就在顶栏正下方、滚动区之外，不需要 sticky；删掉即恢复。
+     桌面端一直是静态定位，不变。 */
+
+  .app-floating-toast {
+    top: calc(72px + env(safe-area-inset-top));
+  }
+
+  /* 编辑/预览切换器在顶栏里绝对居中：品牌已藏、左边只剩汉堡按钮，
+     flex 居中会被左边按钮顶偏，absolute + translate 才是真居中
+     （.app-header 本身是 position: relative；top 里加一半安全区，
+     刘海机上也不会偏）。 */
+  .header-center,
+  .header-center.is-workspace-centered {
+    position: absolute;
+    left: 50%;
+    top: calc(50% + env(safe-area-inset-top) / 2);
+    width: max-content;
+    flex: none;
+    justify-content: center;
+    transform: translate(-50%, -50%);
+  }
+  
+  .header-selects {
+    display: none;
+  }
+  
+  /* 窄屏走固定浮层抽屉：拍平桌面端裁剪轨道，不影响 fixed 定位与滑入动画 */
+  .sidebar-slot,
+  .sidebar-slot.is-collapsed {
+    display: contents !important;
+    width: auto !important;
+    overflow: visible !important;
+    transition: none !important;
+  }
+
+  .sidebar-slot-inner {
+    display: contents !important;
+  }
+
+  /* Sidebar as floating mobile drawer */
+  .sidebar-container {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    bottom: 0 !important;
+    width: min(300px, 86vw) !important;
+    height: 100% !important;
+    /* 底部横条安全区：抽屉底部内容不被 Home Indicator 遮住。 */
+    padding-bottom: env(safe-area-inset-bottom) !important;
+    /* 顶部刘海安全区：灵动岛机型上抽屉顶行不顶到刘海区。 */
+    padding-top: calc(10px + env(safe-area-inset-top, 0px)) !important;
+    z-index: 100 !important;
+    background: var(--bg-editor) !important;
+    box-shadow: var(--shadow-lg) !important;
+    transform: translateX(-100%);
+    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  }
+  
+  .sidebar-container.mobile-drawer-open {
+    transform: translateX(0);
+  }
+  
+  .workspace-grid {
+    height: 100% !important;
+  }
+
+  .workspace-column {
+    height: 100% !important;
+  }
+
+  /* ── 单列布局：.workspace-columns 也必须收成 1fr ──
+     之前只把 .workspace-grid 写成 grid-template-columns:1fr，但它本身是
+     display:flex，那条规则是死的；.workspace-columns 仍是两列，
+     display:none 的那列留下一个空轨道，可见列只占一半宽，右半边就是
+     手机截图里的灰色空区。preview-hidden / 主题面板 / 专注模式的双列
+     规则特异度更高，这里一并覆盖。 */
+  .workspace-columns,
+  .workspace-grid.preview-hidden .workspace-columns,
+  .workspace-grid.editor-hidden .workspace-columns,
+  .workspace-grid.theme-panel-open:not(.preview-hidden):not(.editor-hidden) .workspace-columns,
+  .workspace-grid.theme-panel-open.preview-hidden .workspace-columns,
+  .workspace-grid.theme-panel-open.editor-hidden .workspace-columns,
+  .workspace-grid.is-focus .workspace-columns,
+  .app-container.is-focus .workspace-grid .workspace-columns {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  /* 单列后编辑列右边不再有相邻列，1px 分隔线只会画在屏幕右边缘。 */
+  .workspace-column.editor-column {
+    border-right: none;
+  }
+
+  /* Segmented switcher logic */
+  .workspace-grid.active-view-editor .preview-column {
+    display: none !important;
+  }
+
+  .workspace-grid.active-view-preview .editor-column {
+    display: none !important;
+  }
+
+  /* 预览模式：手机上编辑工具整行都没用了，藏掉图片 / 拼图 / 撤销 / 重做 /
+     复制 / 清空这些编辑组，省出一行给文章，也不会在读文章时误点清空；
+     排版主题和“···”是 .header-actions 的直接子项、不在组里，留下来。 */
+  .workspace-grid.active-view-preview .workspace-toolbar .toolbar-btn-group,
+  .workspace-grid.active-view-preview .workspace-toolbar .toolbar-sep,
+  .workspace-grid.active-view-preview .workspace-toolbar .toolbar-spacer {
+    display: none !important;
+  }
+
+  /* 手机预览：发布 / 复制 / 自定义主题移到顶部这一栏；手机预览 / 隐藏预览
+     直接去掉，底栏在手机上整条藏掉（见 PreviewPanel）。 */
+  .workspace-grid.active-view-preview .workspace-toolbar .btn-icon.preview-top-action {
+    display: inline-flex;
+  }
+
+  /* 手机编辑：键盘一弹，顶栏工具条就被顶出视野，排版主题按钮放在编辑工具栏里
+     根本够不着，还占一个位置；直接藏掉。换主题去预览模式（顶部有主题名）
+     或点“···”里的排版主题。预览模式不受影响。 */
+  .workspace-grid.active-view-editor .workspace-toolbar .export-trigger-container.toolbar-doc-theme-container {
+    display: none !important;
+  }
+
+}
+
+/* ── 窄屏工具栏：不横向滚动，溢出工具收进“···”菜单 ──
+   之前这里是 overflow-x:auto，工具栏一滑到底才能点到后面的按钮；现在
+   ≤640px 行内留 7 个常用工具（图片 / 拼图 / 撤销 / 重做 / 复制 / 排版主题 /
+   清空）+ 右端一个“···”，其余工具（class 为 hide-on-narrow 的元素）藏
+   起来，进“···”菜单里找。菜单是 fixed 浮动定位，不会被裁。桌面端不受影响。 */
+@media (max-width: 640px) {
+  .workspace-toolbar {
+    overflow-x: visible;
+    /* 两侧 padding 从 16px 收到 8px：8 个 36px 按钮在 320px 宽的旧小屏上
+       也能放下（可用宽 304px，按钮共 288px，剩 16px 作间隙），不至于把
+       最右的“···”顶出屏幕；375px 上只是间隙更匀。 */
+    padding: 0 8px;
+  }
+  .header-actions {
+    /* 占满工具栏宽；justify-content: space-between 让可见的图标均匀
+       铺满整行，取代原来 flex:1 的 spacer——spacer 是截图里大片空白的
+       真凶：≤640px 下主题/代码下拉、导出组等全被 hide-on-narrow 藏掉，
+       只剩几个按钮，spacer 独占了中间全部空宽，把“···”顶到最右端，
+       中间就是一片死空白。
+       注意是“按图标分”不是“按组分”：下面的 display:contents 把按钮组
+       拍平，8 个图标/触发器成为这一行的直接子项，组内 1px 紧贴、组间
+       大空档的一簇一簇就没了。
+       gap 必须清 0：space-between 之外再加 4px 固定间隙，320px 上
+       288px 按钮 + 7×4px 间隙 = 316px > 304px 可用宽，“···”会被顶出去。 */
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 0;
+  }
+  /* 按钮组拍平：.toolbar-btn-group 只剩布局壳，display:contents 让里面的
+     按钮/触发器直接参与 .header-actions 的 space-between 分配，8 个图标
+     /触发器间距相等。hide-on-narrow 的元素仍是 display:none !important，
+     不受影响。
+  .workspace-toolbar .toolbar-btn-group {
+    display: contents;
+  }
+  /* spacer 在窄屏下不再需要：space-between 已经把“···”推到最右端。 */
+  .toolbar-spacer {
+    display: none;
+  }
+  /* 窄屏下放回行内的图标（拼图）：hide-on-narrow 藏掉的元素里，只有带
+     show-on-mobile 的单个图标按钮恢复显示；查找 / 历史 / 专注现在回到
+     “···”菜单里，不再放回行内。 */
+  .workspace-toolbar .btn-icon.hide-on-narrow.show-on-mobile {
+    display: inline-flex !important;
+  }
+  /* 排版主题下拉的触发器容器也要恢复显示（它不是 .btn-icon，上面的规则
+     够不着）；容器只是定位壳，block 就够，里面的下拉按钮自己定尺寸。 */
+  .workspace-toolbar .export-trigger-container.hide-on-narrow.show-on-mobile {
+    display: block !important;
+  }
+  /* 行内顺序：DOM 里“···”在主题下拉前面、清空在主题下拉前面，直接按 DOM
+     排会是 …复制 / 清空 / “···”/ 主题；用 order 排成用户要的顺序：
+     图片 / 拼图 / 撤销 / 重做 / 复制 / 主题 / 清空 / “···”。
+     按钮组被 display:contents 拍平后，里面的按钮本身就是 flex 子项，
+     order 直接生效；桌面端不在这个媒体块里，不受影响。 */
+  .workspace-toolbar .toolbar-doc-theme-container {
+    order: 20;
+  }
+  .workspace-toolbar .btn-icon.toolbar-clear-btn {
+    order: 21;
+  }
+  .workspace-toolbar .toolbar-more-container {
+    order: 30;
+  }
+  /* 排版主题触发器窄屏压成 36px 方块：只留主题色点 + 下拉箭头，文字
+     （“主题 / 山海·经典”）藏掉——全写出来要 110px+，7 个按钮加它
+     就放不下了。面板还是原来那个，点开照常选主题。 */
+  .workspace-toolbar .toolbar-doc-theme-container .btn-toolbar-dropdown {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    justify-content: center;
+    gap: 4px;
+  }
+  .workspace-toolbar .toolbar-doc-theme-container .btn-toolbar-dropdown .dropdown-label-prefix,
+  .workspace-toolbar .toolbar-doc-theme-container .btn-toolbar-dropdown .dropdown-label-val {
+    display: none;
+  }
+  /* 预览模式行内顺序：主题 / 发布 / 复制 / 自定义主题 / “···”。 */
+  .workspace-toolbar .btn-icon.preview-top-action.preview-publish {
+    order: 22;
+  }
+  .workspace-toolbar .btn-icon.preview-top-action.preview-copy {
+    order: 23;
+  }
+  .workspace-toolbar .btn-icon.preview-top-action.preview-theme {
+    order: 24;
+  }
+  /* 预览模式：主题触发器放开，显示当前主题名（色点 + 名字 + 箭头），不再压成
+     36px 方块；名字过长省略。“主题”二字仍藏掉，只留名字，省宽度。 */
+  .workspace-grid.active-view-preview .workspace-toolbar .toolbar-doc-theme-container .btn-toolbar-dropdown {
+    width: auto;
+    height: 32px;
+    padding: 0 8px;
+  }
+  .workspace-grid.active-view-preview .workspace-toolbar .toolbar-doc-theme-container .btn-toolbar-dropdown .dropdown-label-val {
+    display: inline;
+    max-width: 88px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .hide-on-narrow {
+    display: none !important;
+  }
+  /* “···”按钮：默认 display:none（见 .toolbar-more-btn），窄屏才出现，
+     放在 spacer 右边，也就是工具栏最右端。 */
+  .workspace-toolbar .btn-icon.toolbar-more-btn {
+    display: inline-flex;
+  }
+  /* 带文字的“示例”按钮宽自适应，只定高不定宽，别把它压成 32px 截掉文字。 */
+  .workspace-toolbar .btn-icon:not(.btn-toolbar-sample) {
+    width: 32px;
+    height: 32px;
+  }
+  .workspace-toolbar .btn-toolbar-sample,
+  .workspace-toolbar .btn-toolbar-dropdown {
+    height: 32px;
+  }
+  .workspace-toolbar .btn-icon,
+  .workspace-toolbar .btn-toolbar-dropdown,
+  .workspace-toolbar .export-trigger-container,
+  .workspace-toolbar .toolbar-btn-group,
+  .workspace-toolbar .toolbar-sep {
+    flex-shrink: 0;
+  }
+
+  /* ── 窄屏底部弹出层：选择主题 / 导入 / 导出 / 代码主题 ──
+     ≤640px 下这四个选择面板不再用触发按钮旁边的浮动下拉，改成从屏幕底部
+     滑上的 bottom sheet：左右各留 8px 边距、顶部圆角、拖动条、标题行、
+     背后遮罩、最高 75vh 内部滚动。anchorToolbarPopout() 对它们不再写内联
+     top/left/maxHeight（见 App.vue，asSheet 参数 / openPickerSheet），
+     位置全部由这里控制。“···”菜单本身是浮动下拉，不是弹出层。 */
+  .header-popout-panel.is-bottom-sheet {
+    left: 8px;
+    right: 8px;
+    bottom: 0;
+    top: auto;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    max-height: 75vh;
+    max-height: 75dvh;
+    margin: 0;
+    border-radius: 16px 16px 0 0;
+    padding: 0 8px calc(10px + env(safe-area-inset-bottom));
+    box-shadow: 0 -8px 32px rgba(15, 23, 42, 0.18);
+  }
+  /* 下滑拖动时 transition:none，避免面板滞后于手指；松手弹回靠 base 的
+     transition: all .18s。 */
+  .header-popout-panel.is-bottom-sheet.is-dragging {
+    transition: none !important;
+  }
+  /* 遮罩：盖住编辑区和预览区。注意它在工具条的层叠上下文里（z-index: 10），
+     顶栏（z-index: 20）盖在它上面，所以顶栏那一小条不会被遮暗——面板
+     本身不和顶栏重叠，无影响；点顶栏按钮仍会关掉面板（外面点按关闭）。 */
+  .bottom-sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    z-index: 150;
+  }
+  /* 拖动条 + 标题行：sticky 在面板顶部，列表再长也不会被卷走；背景跟面板
+     走 inherit，保证深浅模式下和面板底色严丝合缝。 */
+  .bottom-sheet-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    flex-shrink: 0;
+    margin: 0 -8px;
+    padding: 8px 12px 4px;
+    background: inherit;
+    border-bottom: 1px solid var(--border-subtle, #EDF1F7);
+  }
+  html.dark .bottom-sheet-head {
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+  }
+  .bottom-sheet-handle {
+    width: 36px;
+    height: 4px;
+    margin: 0 auto 8px;
+    border-radius: 2px;
+    background: var(--border-color, #E2E8F0);
+  }
+  .bottom-sheet-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 36px;
+  }
+  .bottom-sheet-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text-main, #0F172A);
+  }
+  .bottom-sheet-close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-muted, #64748B);
+    cursor: pointer;
+  }
+  .bottom-sheet-close:active {
+    background: var(--bg-capsule, #F1F5F9);
+    color: var(--text-main, #0F172A);
+  }
+  /* 进出场动画：只动 transform / opacity，符合项目动效规则；
+     整块都在 ≤640px 媒体块里，桌面端 Transition 的 class 没有样式。 */
+  @keyframes sheet-slide-up {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
+  }
+  @keyframes sheet-slide-down {
+    from { transform: translateY(0); }
+    to { transform: translateY(100%); }
+  }
+  @keyframes sheet-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes sheet-fade-out {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
+  .sheet-panel-enter-active {
+    animation: sheet-slide-up 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .sheet-panel-leave-active {
+    animation: sheet-slide-down 0.22s ease-in;
+  }
+  .sheet-backdrop-enter-active {
+    animation: sheet-fade-in 0.2s ease;
+  }
+  .sheet-backdrop-leave-active {
+    animation: sheet-fade-out 0.2s ease;
+  }
+  /* ── 滚轮选择器（iOS UIPickerView 风格）：四个底部面板在 ≤640px 下改成
+     矮滚轮 —— 标题行 + 5 行滚轮（220px）+ 底部安全区，整块约 300px，
+     上面的文章预览 / 编辑区还露着。一次显示 5 行（44px/行），中间行落
+     在高亮带里；行的淡入淡出由 JS 按距中心的距离写 opacity / scale
+     （只动 transform / opacity）。面板本身不再滚动，滚动只发生在滚轮
+     里（touch-action:none + pointer 事件）；下滑关闭只从标题区触发。 */
+  .header-popout-panel.is-bottom-sheet.is-wheel-sheet {
+    overflow: hidden;
+  }
+  .wheel-picker {
+    position: relative;
+    height: 220px;
+    margin: 0 -8px;
+    overflow: hidden;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    cursor: grab;
+    flex-shrink: 0;
+  }
+  .wheel-picker:active {
+    cursor: grabbing;
+  }
+  .wheel-highlight {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    top: 88px;
+    height: 44px;
+    border-radius: 10px;
+    background: rgba(100, 116, 139, 0.16);
+    pointer-events: none;
+  }
+  /* 深色模式：0.16 的灰带在深色底上几乎看不见，提到 0.28 再加一条细描边，
+     居中行不只靠加粗区分。 */
+  html.dark .wheel-highlight,
+  [data-color-mode="dark"] .wheel-highlight {
+    background: rgba(148, 163, 184, 0.28);
+    box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.25);
+  }
+  .wheel-list {
+    padding: 88px 0;
+    will-change: transform;
+  }
+  .wheel-item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 44px;
+    font-size: 16px;
+    line-height: 1.25;
+    color: var(--text-main, #0F172A);
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .wheel-item.is-centre {
+    font-weight: 700;
+  }
+  .wheel-item .wheel-item-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* 滚轮里的主题色点要比工具条上那个 8px 的大，不然看不清。 */
+  .wheel-item .theme-swatch-dot {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+/* 减弱动效：底部弹出层进出场直接出现 / 消失。 */
+@media (max-width: 640px) and (prefers-reduced-motion: reduce) {
+  .sheet-panel-enter-active,
+  .sheet-panel-leave-active,
+  .sheet-backdrop-enter-active,
+  .sheet-backdrop-leave-active {
+    animation: none;
+  }
+}
+
+/* ── 触屏：悬停才出现的操作要常显、热区要够大（P0-3 / P1-2）──
+   照抄 Sidebar.vue / MaterialCenter.vue 里已验证的 hover:none 模式。 */
+@media (hover: none) {
+  /* tab 的 ×：触屏没有悬停，非激活 tab 的 × 默认 opacity:0 根本看不见。 */
+  .workspace-tab-close {
+    opacity: 0.7;
+    position: relative;
+  }
+  /* 视觉仍是 18px，::after 把点按热区扩到 28px，不挤标题。 */
+  .workspace-tab-close::after {
+    content: '';
+    position: absolute;
+    inset: -5px;
+  }
+  .workspace-tab-add {
+    width: 44px;
+  }
+  /* 工具栏图标：视觉图标不变，只把按钮盒子扩到 36px。 */
+  .workspace-toolbar .btn-icon:not(.btn-toolbar-sample) {
+    width: 36px;
+    height: 36px;
+  }
+  /* 触屏没有悬停：:hover 样式会在点按后粘住不掉 —— iOS 上“···”点完一直
+     带个圆角方框边就是这么来的（平时边框是透明的，:hover 才画出来）。
+     这里把工具栏按钮 / + 号 / 汉堡的 hover 效果清掉，改用 :active 给按压
+     反馈；.is-active（菜单打开中的蓝底）是 class 控制的，不受影响。 */
+  .workspace-toolbar .btn-icon:not(.is-active):hover {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    color: var(--text-muted, #64748B);
+  }
+  .workspace-toolbar .btn-icon:active {
+    transform: scale(.92);
+    background: var(--bg-card, #FFFFFF);
+  }
+  .workspace-tab-add:hover,
+  html.dark .workspace-tab-add:hover {
+    background: transparent;
+  }
+  .workspace-tab-add:active {
+    background: #edf4ff;
+  }
+  html.dark .workspace-tab-add:active {
+    background: var(--brand-primary-tint, rgba(0, 200, 215, 0.15));
+  }
+  .btn-menu-toggle:hover {
+    background: transparent;
+  }
+  .btn-menu-toggle:active {
+    background: var(--border-color);
+  }
+  /* 设置齿轮同款处理：触屏上 hover 会粘住，打开态的蓝底要留住。 */
+  .btn-header-settings:not(.is-active):hover {
+    background: transparent;
+  }
+  .btn-header-settings:active {
+    background: var(--border-color);
+  }
+  .tab-view-btn:active {
+    transform: scale(.96);
+  }
+}
+
+/* ── 粗指针（触屏）：输入框字号 <16px 时 iOS 聚焦会自动放大页面 ──
+   全量覆盖所有文本类输入/选择框，不止编辑器：
+   - 编辑器本体已在 EditorPanel.vue 里钳到 ≥16px（effectiveEditorFontSize，
+     桌面端用户字号不动）；查找/替换、URL 导入输入已在 EditorPanel.vue
+     里提到 16px；标签重命名 .workspace-tab-input 本来就在下面这条里。
+   - 其余 <16px 的输入之前都没覆盖：侧边栏搜索/新建分组/文档重命名、
+     模板中心与素材中心搜索、素材弹窗、首页输入、启动页/历史记录/封面
+     拼图/设置/主题自定义等弹窗里的文本、数字、日期输入与 select。
+     它们大多继承 body 字号或 font:inherit（约 12.5–14px），点一下就
+     触发 iOS 自动放大。
+   - 用 !important 是因为各组件的 scoped 样式（如 .rename-input 12.5px）
+     特异度高于全局规则，不加就盖不住。只在 pointer:coarse 下生效，
+     桌面端完全不动；checkbox/radio/file/range/color 不在列表里，不受影响。
+   - viewport 刻意不改（index.html 仍是 width=device-width, initial-scale=1.0，
+     无 user-scalable=no / maximum-scale=1）：用户仍可手动双指缩放，
+     只是聚焦输入框时不再被系统自动放大。 */
+@media (pointer: coarse) {
+  .workspace-tab-input,
+  input:not([type]),
+  input[type="text"],
+  input[type="search"],
+  input[type="url"],
+  input[type="number"],
+  input[type="password"],
+  input[type="email"],
+  input[type="tel"],
+  input[type="date"],
+  input[type="datetime-local"],
+  input[type="time"],
+  input[type="month"],
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
+/* ── 横屏 / 短视口 ──
+   横屏手机（约 844×390）顶栏 + 工具栏 + 编辑区底栏已经吃掉约 150px，
+   300px 的滚轮面板占到屏幕高度的 77%，“上面预览还露着”不成立。
+   短视口下：面板封顶 60dvh、滚轮只显示 3 行（JS 的居中 / 点行计算跟
+   .wheel-picker 的实际高度走，见 App.vue wheelVisibleRows），顶栏收紧。 */
+@media (max-width: 960px) and (orientation: landscape) and (max-height: 500px) {
+  .app-header {
+    height: calc(3.5rem + env(safe-area-inset-top));
+  }
+  .header-popout-panel.is-bottom-sheet {
+    max-height: 60vh;
+    max-height: 60dvh;
+  }
+  .wheel-picker {
+    height: 132px;
+  }
+  .wheel-highlight {
+    top: 44px;
+  }
+  .wheel-list {
+    padding: 44px 0;
+  }
+}
+
+/* ── 手机 Toast 改到底部 ──
+   原来钉在顶部（72px + 安全区），正好压在工具栏 / 编辑区顶部；
+   ≤640px 改到底部、安全区上方。 */
+@media (max-width: 640px) {
+  .app-floating-toast {
+    top: auto;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* 桌面端主题切换入口已移至右侧侧边栏，隐藏顶部工具栏里的重复按钮；≤960px 预览模式保留作移动端回退 */
+@media (min-width: 961px) {
+  .workspace-toolbar .toolbar-doc-theme-container {
+    display: none !important;
+  }
+}
+

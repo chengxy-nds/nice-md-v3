@@ -1,0 +1,682 @@
+import { logger } from './logger.js';
+import {
+  getTidbConfig,
+  saveTidbConfig,
+  isTidbSyncEnabled,
+  getTidbLastSyncTime,
+  setTidbLastSyncTime,
+  testTidbConnection,
+  pushAllToTidb,
+  pullFromTidb,
+  syncTidbBidirectional,
+  syncSingleDocToTidb,
+  syncSingleGroupToTidb,
+  syncSingleHistoryToTidb,
+  syncSingleCustomThemeToTidb,
+  deleteDocInTidb,
+  permanentDeleteDocInTidb,
+  permanentDeleteDocsInTidb,
+  deleteGroupInTidb,
+  deleteHistoryInTidb,
+  clearDocHistoriesInTidb,
+  deleteCustomThemeInTidb
+} from './tidbStorage';
+
+import {
+  getNeonConfig,
+  saveNeonConfig,
+  isNeonSyncEnabled,
+  getLastSyncTime as getNeonLastSyncTime,
+  setLastSyncTime as setNeonLastSyncTime,
+  testNeonConnection,
+  pushAllToNeon,
+  pullFromNeon,
+  syncNeonBidirectional,
+  syncSingleDocToNeon,
+  syncSingleGroupToNeon,
+  syncSingleHistoryToNeon,
+  syncSingleCustomThemeToNeon,
+  deleteDocInNeon,
+  permanentDeleteDocInNeon,
+  permanentDeleteDocsInNeon,
+  deleteGroupInNeon,
+  deleteHistoryInNeon,
+  clearDocHistoriesInNeon,
+  deleteCustomThemeInNeon
+} from './neonStorage';
+
+import {
+  getGithubConfig,
+  saveGithubConfig,
+  isGithubSyncEnabled,
+  hasGithubCredentials,
+  getGithubLastSyncTime,
+  setGithubLastSyncTime,
+  testGithubConnection,
+  pushAllToGithub,
+  pullFromGithub,
+  syncGithubBidirectional,
+  recordGithubTombstone,
+  scheduleGithubRealtimeSync
+} from './githubStorage';
+
+import {
+  getOssSyncConfig,
+  saveOssSyncConfig,
+  isOssSyncEnabled,
+  hasOssSyncCredentials,
+  getOssLastSyncTime,
+  setOssLastSyncTime,
+  testOssSyncConnection,
+  pushAllToOss,
+  pullFromOss,
+  syncOssBidirectional,
+  recordOssTombstone,
+  scheduleOssRealtimeSync
+} from './ossSyncStorage';
+
+import {
+  recordDeletedTombstone,
+  recordDeletedTombstonesBatch
+} from './syncTombstones';
+
+const CLOUD_SYNC_PROVIDER_KEY = 'nicemd_cloud_sync_provider_v1';
+const SUPPORTED_PROVIDERS = ['tidb', 'neon', 'github', 'oss'];
+
+export {
+  getTidbConfig,
+  saveTidbConfig,
+  isTidbSyncEnabled,
+  getNeonConfig,
+  saveNeonConfig,
+  isNeonSyncEnabled,
+  getGithubConfig,
+  saveGithubConfig,
+  isGithubSyncEnabled,
+  hasGithubCredentials,
+  getGithubLastSyncTime,
+  getOssSyncConfig,
+  saveOssSyncConfig,
+  isOssSyncEnabled,
+  hasOssSyncCredentials,
+  getOssLastSyncTime
+};
+
+// Normalize credential input so TiDB/Neon accept string or config object, while GitHub/OSS use config object.
+const asConnStr = (cfgOrConn, fallbackCfg) =>
+  typeof cfgOrConn === 'string' ? cfgOrConn : (cfgOrConn?.connectionString ?? fallbackCfg.connectionString);
+
+const asGithubCfg = (cfgOrConn) =>
+  cfgOrConn && typeof cfgOrConn === 'object' ? cfgOrConn : getGithubConfig();
+
+const asOssCfg = (cfgOrConn) =>
+  cfgOrConn && typeof cfgOrConn === 'object' ? cfgOrConn : getOssSyncConfig();
+
+const PROVIDER_ADAPTERS = {
+  tidb: {
+    getConfig: getTidbConfig,
+    saveConfig: saveTidbConfig,
+    hasCredentials: (cfg) => Boolean(cfg?.connectionString?.trim()),
+    isEnabled: isTidbSyncEnabled,
+    getLastSyncTime: getTidbLastSyncTime,
+    setLastSyncTime: setTidbLastSyncTime,
+    canAutoSync: (cfg) => Boolean(cfg.autoSync && cfg.connectionString?.trim()),
+    testConnection: (cfgOrConn) => testTidbConnection(asConnStr(cfgOrConn, getTidbConfig())),
+    pushAll: (cfgOrConn, docs, groups, histories, themes) =>
+      pushAllToTidb(asConnStr(cfgOrConn, getTidbConfig()), docs, groups, histories, themes),
+    pull: (cfgOrConn) => pullFromTidb(asConnStr(cfgOrConn, getTidbConfig())),
+    syncBidirectional: (cfgOrConn, docs, groups, histories, themes) =>
+      syncTidbBidirectional(asConnStr(cfgOrConn, getTidbConfig()), docs, groups, histories, themes),
+    getSyncArg: (cfg) => cfg.connectionString,
+    syncDoc: (cfg, doc) => syncSingleDocToTidb(cfg.connectionString, doc),
+    syncGroup: (cfg, group) => syncSingleGroupToTidb(cfg.connectionString, group),
+    syncHistory: (cfg, history) => syncSingleHistoryToTidb(cfg.connectionString, history),
+    syncTheme: (cfg, theme) => syncSingleCustomThemeToTidb(cfg.connectionString, theme),
+    deleteDoc: (cfg, docId) => deleteDocInTidb(cfg.connectionString, docId),
+    permanentDeleteDoc: (cfg, docId) => permanentDeleteDocInTidb(cfg.connectionString, docId),
+    permanentDeleteDocsBatch: (cfg, docIds) => permanentDeleteDocsInTidb(cfg.connectionString, docIds),
+    deleteGroup: (cfg, groupId) => deleteGroupInTidb(cfg.connectionString, groupId),
+    deleteHistory: (cfg, historyId) => deleteHistoryInTidb(cfg.connectionString, historyId),
+    clearDocHistories: (cfg, docId) => clearDocHistoriesInTidb(cfg.connectionString, docId),
+    deleteTheme: (cfg, themeId) => deleteCustomThemeInTidb(cfg.connectionString, themeId),
+  },
+  neon: {
+    getConfig: getNeonConfig,
+    saveConfig: saveNeonConfig,
+    hasCredentials: (cfg) => Boolean(cfg?.connectionString?.trim()),
+    isEnabled: isNeonSyncEnabled,
+    getLastSyncTime: getNeonLastSyncTime,
+    setLastSyncTime: setNeonLastSyncTime,
+    canAutoSync: (cfg) => Boolean(cfg.autoSync && cfg.connectionString?.trim()),
+    testConnection: (cfgOrConn) => testNeonConnection(asConnStr(cfgOrConn, getNeonConfig())),
+    pushAll: (cfgOrConn, docs, groups, histories, themes) =>
+      pushAllToNeon(asConnStr(cfgOrConn, getNeonConfig()), docs, groups, histories, themes),
+    pull: (cfgOrConn) => pullFromNeon(asConnStr(cfgOrConn, getNeonConfig())),
+    syncBidirectional: (cfgOrConn, docs, groups, histories, themes) =>
+      syncNeonBidirectional(asConnStr(cfgOrConn, getNeonConfig()), docs, groups, histories, themes),
+    getSyncArg: (cfg) => cfg.connectionString,
+    syncDoc: (cfg, doc) => syncSingleDocToNeon(cfg.connectionString, doc),
+    syncGroup: (cfg, group) => syncSingleGroupToNeon(cfg.connectionString, group),
+    syncHistory: (cfg, history) => syncSingleHistoryToNeon(cfg.connectionString, history),
+    syncTheme: (cfg, theme) => syncSingleCustomThemeToNeon(cfg.connectionString, theme),
+    deleteDoc: (cfg, docId) => deleteDocInNeon(cfg.connectionString, docId),
+    permanentDeleteDoc: (cfg, docId) => permanentDeleteDocInNeon(cfg.connectionString, docId),
+    permanentDeleteDocsBatch: (cfg, docIds) => permanentDeleteDocsInNeon(cfg.connectionString, docIds),
+    deleteGroup: (cfg, groupId) => deleteGroupInNeon(cfg.connectionString, groupId),
+    deleteHistory: (cfg, historyId) => deleteHistoryInNeon(cfg.connectionString, historyId),
+    clearDocHistories: (cfg, docId) => clearDocHistoriesInNeon(cfg.connectionString, docId),
+    deleteTheme: (cfg, themeId) => deleteCustomThemeInNeon(cfg.connectionString, themeId),
+  },
+  github: {
+    getConfig: getGithubConfig,
+    saveConfig: saveGithubConfig,
+    hasCredentials: (cfg) => hasGithubCredentials(cfg),
+    isEnabled: isGithubSyncEnabled,
+    getLastSyncTime: getGithubLastSyncTime,
+    setLastSyncTime: setGithubLastSyncTime,
+    canAutoSync: (cfg) => Boolean(cfg.autoSync && hasGithubCredentials(cfg)),
+    testConnection: (cfgOrConn) => testGithubConnection(asGithubCfg(cfgOrConn)),
+    pushAll: (cfgOrConn, docs, groups, histories, themes) =>
+      pushAllToGithub(asGithubCfg(cfgOrConn), docs, groups, histories, themes),
+    pull: (cfgOrConn) => pullFromGithub(asGithubCfg(cfgOrConn)),
+    syncBidirectional: (cfgOrConn, docs, groups, histories, themes) =>
+      syncGithubBidirectional(asGithubCfg(cfgOrConn), docs, groups, histories, themes),
+    getSyncArg: (cfg) => cfg,
+    // Docs/groups changes are handled by App.vue's debounced watch -> syncBidirectional so typing never spams commits.
+    syncDoc: () => {},
+    syncGroup: () => {},
+    syncHistory: () => scheduleGithubRealtimeSync(),
+    syncTheme: () => scheduleGithubRealtimeSync(),
+    deleteDoc: () => {},
+    permanentDeleteDoc: (_cfg, docId) => recordGithubTombstone('docs', docId),
+    permanentDeleteDocsBatch: (_cfg, docIds) => recordDeletedTombstonesBatch('docs', docIds),
+    deleteGroup: (_cfg, groupId) => recordGithubTombstone('groups', groupId),
+    deleteHistory: (_cfg, historyId) => {
+      recordGithubTombstone('histories', historyId);
+      scheduleGithubRealtimeSync();
+    },
+    clearDocHistories: (_cfg, docId) => {
+      recordGithubTombstone('clearedHistoryDocs', docId);
+      scheduleGithubRealtimeSync();
+    },
+    deleteTheme: (_cfg, themeId) => {
+      recordGithubTombstone('themes', themeId);
+      scheduleGithubRealtimeSync();
+    },
+  },
+  oss: {
+    getConfig: getOssSyncConfig,
+    saveConfig: saveOssSyncConfig,
+    hasCredentials: (cfg) => hasOssSyncCredentials(cfg),
+    isEnabled: isOssSyncEnabled,
+    getLastSyncTime: getOssLastSyncTime,
+    setLastSyncTime: setOssLastSyncTime,
+    canAutoSync: (cfg) => Boolean(cfg.autoSync && hasOssSyncCredentials(cfg)),
+    testConnection: (cfgOrConn) => testOssSyncConnection(asOssCfg(cfgOrConn)),
+    pushAll: (cfgOrConn, docs, groups, histories, themes) =>
+      pushAllToOss(asOssCfg(cfgOrConn), docs, groups, histories, themes),
+    pull: (cfgOrConn) => pullFromOss(asOssCfg(cfgOrConn)),
+    syncBidirectional: (cfgOrConn, docs, groups, histories, themes) =>
+      syncOssBidirectional(asOssCfg(cfgOrConn), docs, groups, histories, themes),
+    getSyncArg: (cfg) => cfg,
+    syncDoc: () => {},
+    syncGroup: () => {},
+    syncHistory: () => scheduleOssRealtimeSync(),
+    syncTheme: () => scheduleOssRealtimeSync(),
+    deleteDoc: () => {},
+    permanentDeleteDoc: (_cfg, docId) => recordOssTombstone('docs', docId),
+    permanentDeleteDocsBatch: (_cfg, docIds) => recordDeletedTombstonesBatch('docs', docIds),
+    deleteGroup: (_cfg, groupId) => recordOssTombstone('groups', groupId),
+    deleteHistory: (_cfg, historyId) => {
+      recordOssTombstone('histories', historyId);
+      scheduleOssRealtimeSync();
+    },
+    clearDocHistories: (_cfg, docId) => {
+      recordOssTombstone('clearedHistoryDocs', docId);
+      scheduleOssRealtimeSync();
+    },
+    deleteTheme: (_cfg, themeId) => {
+      recordOssTombstone('themes', themeId);
+      scheduleOssRealtimeSync();
+    },
+  },
+};
+
+function getAdapter(provider) {
+  return PROVIDER_ADAPTERS[provider] || PROVIDER_ADAPTERS.tidb;
+}
+
+// Track sync epoch and in-flight delete mutations so stale sync responses never resurrect deleted items.
+let syncGeneration = 0;
+const activeMutationPromises = new Set();
+
+export function bumpSyncGeneration() {
+  syncGeneration += 1;
+  return syncGeneration;
+}
+
+function trackMutationPromise(promise) {
+  if (promise && typeof promise.then === 'function') {
+    activeMutationPromises.add(promise);
+    const cleanup = () => activeMutationPromises.delete(promise);
+    promise.then(cleanup, cleanup);
+  }
+  return promise;
+}
+
+async function waitForPendingMutations() {
+  if (activeMutationPromises.size === 0) return;
+  await Promise.allSettled(Array.from(activeMutationPromises));
+}
+
+/**
+ * Get active cloud provider ('tidb' | 'neon' | 'github')
+ */
+export function getActiveCloudProvider() {
+  try {
+    const saved = localStorage.getItem(CLOUD_SYNC_PROVIDER_KEY);
+    if (SUPPORTED_PROVIDERS.includes(saved)) {
+      return saved;
+    }
+  } catch {}
+
+  for (const id of SUPPORTED_PROVIDERS) {
+    if (PROVIDER_ADAPTERS[id].isEnabled()) return id;
+  }
+  return 'tidb';
+}
+
+/**
+ * Set active cloud provider and ensure only ONE provider is enabled at a time (mutual exclusion)
+ */
+export function setActiveCloudProvider(provider, enable = true) {
+  try {
+    if (!SUPPORTED_PROVIDERS.includes(provider)) return;
+    localStorage.setItem(CLOUD_SYNC_PROVIDER_KEY, provider);
+
+    if (enable) {
+      for (const id of SUPPORTED_PROVIDERS) {
+        const adapter = PROVIDER_ADAPTERS[id];
+        const cfg = adapter.getConfig();
+        if (id === provider) {
+          cfg.enabled = true;
+          adapter.saveConfig(cfg);
+        } else if (cfg.enabled) {
+          cfg.enabled = false;
+          adapter.saveConfig(cfg);
+        }
+      }
+    }
+
+    window.dispatchEvent(new CustomEvent('nicemd-cloud-provider-changed', { detail: { provider, enable } }));
+  } catch (e) {
+    logger.error('Failed to set active cloud provider', e);
+  }
+}
+
+/**
+ * Disable all cloud synchronization providers
+ */
+export function disableAllCloudSync() {
+  try {
+    for (const id of SUPPORTED_PROVIDERS) {
+      const adapter = PROVIDER_ADAPTERS[id];
+      const cfg = adapter.getConfig();
+      if (cfg.enabled) {
+        cfg.enabled = false;
+        adapter.saveConfig(cfg);
+      }
+    }
+    window.dispatchEvent(new CustomEvent('nicemd-cloud-provider-changed', { detail: { provider: null, enable: false } }));
+  } catch (e) {
+    logger.error('Failed to disable cloud sync', e);
+  }
+}
+
+/**
+ * Check if active cloud sync is enabled
+ */
+export function isCloudSyncEnabled() {
+  return getAdapter(getActiveCloudProvider()).isEnabled();
+}
+
+/**
+ * Get active provider config
+ */
+export function getActiveCloudConfig() {
+  return getAdapter(getActiveCloudProvider()).getConfig();
+}
+
+/**
+ * Inspect whether any custom cloud sync channel is configured (enabled or has valid credentials).
+ */
+export function getConfiguredCloudSyncInfo() {
+  for (const id of SUPPORTED_PROVIDERS) {
+    const adapter = getAdapter(id);
+    if (adapter.isEnabled()) {
+      const cfg = adapter.getConfig();
+      return {
+        configured: true,
+        enabled: true,
+        provider: id,
+        config: cfg,
+        syncArg: adapter.getSyncArg(cfg),
+        lastSyncTime: adapter.getLastSyncTime ? adapter.getLastSyncTime() : 0,
+      };
+    }
+  }
+
+  const active = getActiveCloudProvider();
+  const activeAdapter = getAdapter(active);
+  const activeCfg = activeAdapter.getConfig();
+  if (activeAdapter.hasCredentials(activeCfg)) {
+    return {
+      configured: true,
+      enabled: false,
+      provider: active,
+      config: activeCfg,
+      syncArg: activeAdapter.getSyncArg(activeCfg),
+      lastSyncTime: activeAdapter.getLastSyncTime ? activeAdapter.getLastSyncTime() : 0,
+    };
+  }
+
+  for (const id of SUPPORTED_PROVIDERS) {
+    const adapter = getAdapter(id);
+    const cfg = adapter.getConfig();
+    if (adapter.hasCredentials(cfg)) {
+      return {
+        configured: true,
+        enabled: false,
+        provider: id,
+        config: cfg,
+        syncArg: adapter.getSyncArg(cfg),
+        lastSyncTime: adapter.getLastSyncTime ? adapter.getLastSyncTime() : 0,
+      };
+    }
+  }
+
+  return {
+    configured: false,
+    enabled: false,
+    provider: active,
+    config: activeCfg,
+    syncArg: null,
+    lastSyncTime: 0,
+  };
+}
+
+/**
+ * Test Connection for a provider
+ */
+export async function testCloudConnection(provider, credentialsOrConn) {
+  return await getAdapter(provider).testConnection(credentialsOrConn);
+}
+
+/**
+ * Push all local data to active cloud provider
+ */
+export async function pushAllToCloud(credentialsOrConn, docs, groups, histories, customThemes, provider = null) {
+  cancelPendingAutoSync();
+  await waitForPendingMutations();
+  const targetProvider = provider || getActiveCloudProvider();
+  return await getAdapter(targetProvider).pushAll(credentialsOrConn, docs, groups, histories, customThemes);
+}
+
+/**
+ * Pull all cloud data from active provider
+ */
+export async function pullFromCloud(credentialsOrConn, provider = null) {
+  cancelPendingAutoSync();
+  await waitForPendingMutations();
+  const targetProvider = provider || getActiveCloudProvider();
+  return await getAdapter(targetProvider).pull(credentialsOrConn);
+}
+
+/**
+ * Bi-directional Sync with active cloud provider
+ */
+export async function syncCloudBidirectional(credentialsOrConn, localDocs, localGroups, localHistories, localThemes, provider = null) {
+  cancelPendingAutoSync();
+  await waitForPendingMutations();
+  const targetProvider = provider || getActiveCloudProvider();
+  return await getAdapter(targetProvider).syncBidirectional(credentialsOrConn, localDocs, localGroups, localHistories, localThemes);
+}
+
+// ── Realtime sync: debounce high-frequency writes (item 1) ──────────────
+// Before this change every keystroke triggered an immediate cloud write
+// (via App.vue's markdownContent setter -> realtimeSyncDoc) plus a full
+// localStorage serialisation. Deletes stay immediate: they are rare and
+// correctness-critical, and must not be delayed behind a later write.
+// Debounced actions coalesce per entity id and flush after 1200ms of
+// inactivity; flushPendingRealtimeSync() forces the pending writes out
+// (used by the beforeunload handler in App.vue so no edit is lost).
+const REALTIME_DEBOUNCE_MS = 1200;
+const DEBOUNCED_REALTIME_ACTIONS = new Set(['syncDoc', 'syncGroup', 'syncTheme', 'syncHistory']);
+const pendingRealtime = new Map(); // key -> { action, payload, timer, resolvers }
+
+function realtimeKey(action, payload) {
+  const id = payload && typeof payload === 'object' ? (payload.id || payload.docId || payload.themeId || '') : String(payload ?? '');
+  return `${action}:${id}`;
+}
+
+function flushRealtimeEntry(key) {
+  const entry = pendingRealtime.get(key);
+  if (!entry) return Promise.resolve();
+  pendingRealtime.delete(key);
+  clearTimeout(entry.timer);
+  if (!isCloudSyncEnabled()) {
+    entry.resolvers.forEach((r) => r(undefined));
+    return Promise.resolve();
+  }
+  const adapter = getAdapter(getActiveCloudProvider());
+  const promise = trackMutationPromise(adapter[entry.action](adapter.getConfig(), entry.payload));
+  promise.then(
+    (v) => {
+      if (v !== false && adapter.setLastSyncTime) {
+        adapter.setLastSyncTime(Date.now());
+      }
+      entry.resolvers.forEach((r) => r(v));
+    },
+    () => entry.resolvers.forEach((r) => r(undefined)),
+  );
+  return promise;
+}
+
+export function flushPendingRealtimeSync() {
+  return Promise.all([...pendingRealtime.keys()].map((key) => flushRealtimeEntry(key)));
+}
+
+export function cancelPendingRealtimeSync() {
+  for (const entry of pendingRealtime.values()) {
+    clearTimeout(entry.timer);
+    entry.resolvers.forEach((r) => r(undefined));
+  }
+  pendingRealtime.clear();
+}
+
+function dispatchRealtime(action, payload) {
+  if (!isCloudSyncEnabled() || !payload) return;
+  if (DEBOUNCED_REALTIME_ACTIONS.has(action)) {
+    const key = realtimeKey(action, payload);
+    const existing = pendingRealtime.get(key);
+    if (existing) {
+      clearTimeout(existing.timer);
+      existing.payload = payload;
+      existing.timer = setTimeout(() => { void flushRealtimeEntry(key); }, REALTIME_DEBOUNCE_MS);
+      return new Promise((resolve) => existing.resolvers.push(resolve));
+    }
+    const entry = { action, payload, timer: null, resolvers: [] };
+    entry.timer = setTimeout(() => { void flushRealtimeEntry(key); }, REALTIME_DEBOUNCE_MS);
+    pendingRealtime.set(key, entry);
+    return new Promise((resolve) => entry.resolvers.push(resolve));
+  }
+  const adapter = getAdapter(getActiveCloudProvider());
+  return trackMutationPromise(adapter[action](adapter.getConfig(), payload));
+}
+
+export const realtimeSyncDoc = (doc) => dispatchRealtime('syncDoc', doc);
+export const realtimeSyncGroup = (group) => dispatchRealtime('syncGroup', group);
+export const realtimeSyncHistory = (history) => dispatchRealtime('syncHistory', history);
+export const realtimeSyncCustomTheme = (theme) => dispatchRealtime('syncTheme', theme);
+
+export const realtimeDeleteDoc = (docId) => {
+  if (!docId) return;
+  bumpSyncGeneration();
+  return dispatchRealtime('deleteDoc', docId);
+};
+
+export const realtimePermanentDeleteDoc = (docId) => {
+  if (!docId) return;
+  recordDeletedTombstone('docs', docId);
+  bumpSyncGeneration();
+  return dispatchRealtime('permanentDeleteDoc', docId);
+};
+
+export const realtimePermanentDeleteDocsBatch = (docIds = []) => {
+  const cleanIds = (Array.isArray(docIds) ? docIds : []).filter(Boolean);
+  if (cleanIds.length === 0) return;
+  recordDeletedTombstonesBatch('docs', cleanIds);
+  bumpSyncGeneration();
+  cancelPendingAutoSync();
+  return dispatchRealtime('permanentDeleteDocsBatch', cleanIds);
+};
+
+export const realtimeDeleteGroup = (groupId) => {
+  if (!groupId) return;
+  recordDeletedTombstone('groups', groupId);
+  bumpSyncGeneration();
+  return dispatchRealtime('deleteGroup', groupId);
+};
+
+export const realtimeDeleteHistory = (historyId) => {
+  if (!historyId) return;
+  recordDeletedTombstone('histories', historyId);
+  return dispatchRealtime('deleteHistory', historyId);
+};
+
+export const realtimeClearDocHistories = (docId) => {
+  if (!docId) return;
+  recordDeletedTombstone('clearedHistoryDocs', docId);
+  return dispatchRealtime('clearDocHistories', docId);
+};
+
+export const realtimeDeleteCustomTheme = (themeId) => {
+  if (!themeId) return;
+  recordDeletedTombstone('themes', themeId);
+  return dispatchRealtime('deleteTheme', themeId);
+};
+
+// Background auto sync debounce & Auth error guard
+let cloudAutoSyncTimer = null;
+const cloudAuthErrorProviders = new Set();
+
+window.addEventListener('nicemd-tidb-config-updated', () => {
+  cloudAuthErrorProviders.delete('tidb');
+});
+window.addEventListener('nicemd-neon-config-updated', () => {
+  cloudAuthErrorProviders.delete('neon');
+});
+window.addEventListener('nicemd-github-config-updated', () => {
+  cloudAuthErrorProviders.delete('github');
+});
+window.addEventListener('nicemd-oss-sync-config-updated', () => {
+  cloudAuthErrorProviders.delete('oss');
+});
+window.addEventListener('nicemd-cloud-provider-changed', () => {
+  cloudAuthErrorProviders.clear();
+});
+
+export function cancelPendingAutoSync() {
+  if (cloudAutoSyncTimer) {
+    clearTimeout(cloudAutoSyncTimer);
+    cloudAutoSyncTimer = null;
+  }
+}
+
+function isAuthError(errMsg = '') {
+  return (
+    errMsg.includes('1045') ||
+    errMsg.includes('401') ||
+    errMsg.includes('403 权限不足') ||
+    errMsg.includes('28P01') ||
+    errMsg.includes('Access denied') ||
+    errMsg.includes('password authentication failed')
+  );
+}
+
+export function triggerAutoSyncDebounced(docs, groups, histories = [], customThemes = [], onSyncStart, onSyncEnd) {
+  if (!isCloudSyncEnabled()) return;
+  const provider = getActiveCloudProvider();
+  if (cloudAuthErrorProviders.has(provider)) return;
+
+  const adapter = getAdapter(provider);
+  const config = adapter.getConfig();
+  if (!adapter.canAutoSync(config)) return;
+
+  cancelPendingAutoSync();
+
+  cloudAutoSyncTimer = setTimeout(async () => {
+    cloudAutoSyncTimer = null;
+    await waitForPendingMutations();
+    const myGen = syncGeneration;
+    try {
+      if (typeof onSyncStart === 'function') onSyncStart();
+      const res = await adapter.syncBidirectional(adapter.getSyncArg(config), docs, groups, histories, customThemes);
+      if (myGen !== syncGeneration) {
+        if (typeof onSyncEnd === 'function') onSyncEnd(null, null);
+        return;
+      }
+      if (typeof onSyncEnd === 'function') onSyncEnd(null, res);
+    } catch (err) {
+      if (myGen !== syncGeneration) {
+        if (typeof onSyncEnd === 'function') onSyncEnd(null, null);
+        return;
+      }
+      const errMsg = err?.message || String(err);
+      if (isAuthError(errMsg)) {
+        cloudAuthErrorProviders.add(provider);
+        logger.warn(`[${provider.toUpperCase()} Auto-Sync] 鉴权或权限验证失败 (${errMsg})。后台自动同步已暂停，请在「设置 -> 云端同步」中更新凭证。`);
+      } else {
+        logger.warn(`[${provider.toUpperCase()} Auto-Sync] Sync failed:`, err);
+      }
+      if (typeof onSyncEnd === 'function') onSyncEnd(err);
+    }
+  }, 2000);
+}
+
+/**
+ * Immediate bidirectional auto-sync (e.g. on application boot)
+ */
+export async function triggerAutoSyncImmediate(docs, groups, histories = [], customThemes = [], onSyncStart, onSyncEnd) {
+  if (!isCloudSyncEnabled()) return;
+  const provider = getActiveCloudProvider();
+  if (cloudAuthErrorProviders.has(provider)) return;
+
+  const adapter = getAdapter(provider);
+  const config = adapter.getConfig();
+  if (!adapter.canAutoSync(config)) return;
+
+  cancelPendingAutoSync();
+  await waitForPendingMutations();
+  const myGen = syncGeneration;
+  try {
+    if (typeof onSyncStart === 'function') onSyncStart();
+    const res = await adapter.syncBidirectional(adapter.getSyncArg(config), docs, groups, histories, customThemes);
+    if (myGen !== syncGeneration) {
+      if (typeof onSyncEnd === 'function') onSyncEnd(null, null);
+      return;
+    }
+    if (typeof onSyncEnd === 'function') onSyncEnd(null, res);
+    return res;
+  } catch (err) {
+    if (myGen !== syncGeneration) {
+      if (typeof onSyncEnd === 'function') onSyncEnd(null, null);
+      return;
+    }
+    const errMsg = err?.message || String(err);
+    if (isAuthError(errMsg)) {
+      cloudAuthErrorProviders.add(provider);
+    }
+    if (typeof onSyncEnd === 'function') onSyncEnd(err);
+  }
+}

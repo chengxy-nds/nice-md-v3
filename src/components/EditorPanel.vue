@@ -1,0 +1,3820 @@
+<script setup>
+import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue';
+import {
+  Upload,
+  Download,
+  X,
+  ChevronUp,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Bold,
+  Italic,
+  Strikethrough,
+  Code,
+  Link,
+  Undo2,
+  Redo2,
+  Search,
+  Image,
+  Trash2,
+  Eye,
+  EyeOff,
+  FileCode,
+  FileText,
+  Globe,
+  Palette,
+  Code2,
+  Copy,
+  ExternalLink,
+  ZoomIn,
+  ZoomOut,
+  RotateCcw,
+  Crop
+} from '@lucide/vue';
+import ImageCropperModal from './ImageCropperModal.vue';
+import { soundEngine } from '../utils/synthAudio';
+import {
+  EDITOR_SETTINGS_UPDATED_EVENT,
+  loadEditorPreferences,
+  parseEditorFontSizeNumber
+} from '../utils/editorPreferences';
+import { showConfirm } from '../utils/confirmDialog';
+import {
+  countDocWords,
+  countDocChars,
+  countDocLines,
+  countDocImages,
+  extractDocImages
+} from '../utils/docStats';
+import { writeTextToClipboard } from '../utils/clipboard';
+import { detectUrlAtOffset, downloadUrlResource, getFastPreviewImageUrl } from '../utils/editorUrlHelper';
+import { fireConfetti } from '../utils/celebrate';
+import { htmlToMarkdown } from '../utils/htmlToMarkdown';
+import { isStorageEnabled, uploadToOSS } from '../utils/fileStorage';
+import {
+  EditorView,
+  lineNumbers as cmLineNumbers,
+  highlightActiveLineGutter,
+  highlightSpecialChars,
+  placeholder as cmPlaceholder,
+  drawSelection,
+  dropCursor,
+  rectangularSelection,
+  crosshairCursor,
+  highlightActiveLine,
+  keymap
+} from '@codemirror/view';
+import { EditorState } from '@codemirror/state';
+import {
+  indentOnInput,
+  syntaxHighlighting,
+  defaultHighlightStyle,
+  HighlightStyle,
+  bracketMatching
+} from '@codemirror/language';
+import { tags } from '@lezer/highlight';
+import { history, defaultKeymap, historyKeymap, indentWithTab } from '@codemirror/commands';
+import { highlightSelectionMatches, searchKeymap } from '@codemirror/search';
+import { closeBrackets, autocompletion, closeBracketsKeymap, completionKeymap } from '@codemirror/autocomplete';
+import { markdown } from '@codemirror/lang-markdown';
+import { logger } from '../utils/logger.js';
+
+const props = defineProps({
+  modelValue: {
+    type: String,
+    default: ''
+  },
+  docId: {
+    type: String,
+    default: ''
+  },
+  docTitle: {
+    type: String,
+    default: '未命名文档'
+  },
+  scrollPercentage: {
+    type: Number,
+    default: 0
+  },
+  activePane: {
+    type: String,
+    default: ''
+  },
+  syncScrollEnabled: {
+    type: Boolean,
+    default: true
+  },
+  previewVisible: {
+    type: Boolean,
+    default: true
+  },
+  currentTheme: {
+    type: String,
+    default: 'raw-markdown'
+  },
+  themePresets: {
+    type: Array,
+    default: () => []
+  },
+  currentCodeTheme: {
+    type: String,
+    default: 'atom-one-dark'
+  },
+  codeThemes: {
+    type: Array,
+    default: () => []
+  }
+});
+
+const emit = defineEmits(['update:modelValue', 'update:currentTheme', 'update:currentCodeTheme', 'import', 'scroll', 'focusActive', 'editor-click', 'togglePreview', 'toast', 'export-md', 'export-html', 'export-word', 'export-pdf', 'export-pdf-raw', 'export-png']);
+
+const showDocThemeMenu = ref(false);
+const showCodeThemeMenu = ref(false);
+
+const activeThemeObj = computed(() =>
+  (props.themePresets || []).find(t => t.id === props.currentTheme) || (props.themePresets || [])[0]
+);
+
+const activeCodeThemeObj = computed(() =>
+  (props.codeThemes || []).find(ct => ct.id === props.currentCodeTheme) || (props.codeThemes || [])[0]
+);
+
+const editorText = ref(props.modelValue);
+const isDragOver = ref(false);
+const jiggleActive = ref(false);
+const initialEditorPrefs = loadEditorPreferences();
+const isMuted = ref(soundEngine.getMuteState());
+const editorFontSize = ref(initialEditorPrefs.fontSize);
+const editorFontFamily = ref(initialEditorPrefs.fontFamily);
+const editorLineHeightRatio = ref(initialEditorPrefs.lineHeight);
+const editorLetterSpacing = ref(initialEditorPrefs.letterSpacing);
+const editorFontFeatureSettings = ref(initialEditorPrefs.fontFeatureSettings);
+// 触屏（粗指针）上 iOS 聚焦 <16px 的输入区会自动放大页面：只在触屏上把
+// 生效字号钳到 ≥16px，桌面端完全不动用户自己的设置；设置里改字号后也一样生效。
+const isCoarsePointer = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+const effectiveEditorFontSize = computed(() => {
+  if (!isCoarsePointer) return editorFontSize.value;
+  return `${Math.max(16, parseEditorFontSizeNumber(editorFontSize.value))}px`;
+});
+// 手机窄屏默认不显示行号（42px 占 375px 屏的 11%）；设置里的行号开关
+// 仍可重新打开（loadPreferences 按存的值来，不再二次拦截）。
+const showLineNumbers = ref(localStorage.getItem('nicemd_line_numbers') !== 'false' && !(isCoarsePointer && window.innerWidth <= 480));
+
+const loadPreferences = () => {
+  const prefs = loadEditorPreferences();
+  const nextShowLineNumbers = localStorage.getItem('nicemd_line_numbers') !== 'false';
+  const needsRebuild = (
+    prefs.fontSize !== editorFontSize.value ||
+    prefs.fontFamily !== editorFontFamily.value ||
+    prefs.lineHeight !== editorLineHeightRatio.value ||
+    prefs.letterSpacing !== editorLetterSpacing.value ||
+    prefs.fontFeatureSettings !== editorFontFeatureSettings.value ||
+    nextShowLineNumbers !== showLineNumbers.value
+  );
+
+  isMuted.value = soundEngine.getMuteState();
+  editorFontSize.value = prefs.fontSize;
+  editorFontFamily.value = prefs.fontFamily;
+  editorLineHeightRatio.value = prefs.lineHeight;
+  editorLetterSpacing.value = prefs.letterSpacing;
+  editorFontFeatureSettings.value = prefs.fontFeatureSettings;
+  showLineNumbers.value = nextShowLineNumbers;
+
+  if (cmView && needsRebuild) {
+    const currentSelection = cmView.state.selection;
+    const prevScrollTop = cmView.scrollDOM ? cmView.scrollDOM.scrollTop : 0;
+    let anchorPos = 0;
+    if (prevScrollTop > 0) {
+      try {
+        anchorPos = cmView.lineBlockAtHeight(prevScrollTop).from;
+      } catch {
+        anchorPos = 0;
+      }
+    }
+    cmView.destroy();
+    cmView = null;
+    nextTick(() => {
+      initCodeMirror();
+      if (!cmView) return;
+      const docLen = cmView.state.doc.length;
+      if (currentSelection) {
+        try {
+          cmView.dispatch({
+            selection: {
+              anchor: Math.min(currentSelection.main.anchor, docLen),
+              head: Math.min(currentSelection.main.head, docLen)
+            }
+          });
+        } catch {}
+      }
+      if (prevScrollTop > 0) {
+        requestAnimationFrame(() => {
+          if (!cmView) return;
+          isProgrammaticEditorScroll = true;
+          try {
+            const safeAnchor = Math.min(anchorPos, cmView.state.doc.length);
+            cmView.dispatch({
+              effects: EditorView.scrollIntoView(safeAnchor, { y: 'start', yMargin: 0 })
+            });
+          } finally {
+            requestAnimationFrame(() => {
+              isProgrammaticEditorScroll = false;
+            });
+          }
+        });
+      }
+    });
+  }
+};
+
+
+
+const isUrlImportOpen = ref(false);
+const importUrl = ref('');
+const isExtracting = ref(false);
+const showImportMenu = ref(false);
+
+const toggleUrlImport = () => {
+  soundEngine.playClick();
+  isUrlImportOpen.value = !isUrlImportOpen.value;
+};
+
+const startUrlExtraction = async () => {
+  const url = importUrl.value.trim();
+  if (!url) return;
+
+  isExtracting.value = true;
+  soundEngine.playClick();
+
+  const fetchUrlViaExtension = (targetUrl) => {
+    return new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        window.removeEventListener('message', handler);
+        reject(new Error('插件响应超时，请确认已安装并启用 NiceMD 极简发布助手插件'));
+      }, 5000);
+
+      const handler = (event) => {
+        if (event.source !== window) return;
+        if (!event.data || typeof event.data !== 'object') return;
+        if (event.data.type === 'NICEMD_FETCH_URL_RESPONSE') {
+          clearTimeout(timeout);
+          window.removeEventListener('message', handler);
+          resolve(event.data);
+        }
+      };
+      window.addEventListener('message', handler);
+      window.postMessage({ type: 'NICEMD_FETCH_URL', url: targetUrl }, '*');
+    });
+  };
+
+  try {
+    const res = await fetchUrlViaExtension(url);
+    if (res.success && res.html) {
+      const { extractArticleFromHtml } = await import('../utils/articleExtractor');
+      const extracted = extractArticleFromHtml(res.html, res.finalUrl || url);
+
+      editorText.value = extracted.markdown;
+      emit('update:modelValue', extracted.markdown);
+
+      isUrlImportOpen.value = false;
+      importUrl.value = '';
+
+      soundEngine.playChime();
+      void fireConfetti({
+        particleCount: 80,
+        spread: 60,
+        origin: { y: 0.6 }
+      });
+    } else {
+      alert('提取失败: ' + (res.error || '无法获取网页内容'));
+    }
+  } catch (err) {
+    alert(err.message);
+  } finally {
+    isExtracting.value = false;
+  }
+};
+
+// Update value and emit event
+const handleInput = (e) => {
+  emit('update:modelValue', editorText.value);
+};
+
+// Play audio based on key pressed
+const handleKeyDown = (e) => {
+  if (e.key === ' ') {
+    soundEngine.playClick('space');
+  } else if (e.key === 'Backspace') {
+    soundEngine.playClick('backspace');
+  } else if (e.key === 'Enter') {
+    soundEngine.playClick('space'); // Enter is solid
+  } else if (e.key.length === 1) {
+    soundEngine.playClick('default');
+  }
+};
+
+const toggleMute = () => {
+  isMuted.value = soundEngine.toggleMute();
+};
+
+// ── format insertion ──
+const showFloatBar = ref(false);
+const hasFloatSelection = ref(false);
+const floatBarPos = ref({ top: 0, left: 0 });
+const floatBarAbove = ref(true);
+const floatBarRef = ref(null);
+const showTablePicker = ref(false);
+const tableRows = ref(1);
+const tableCols = ref(1);
+const tablePickerPos = ref({ top: 0, left: 0 });
+const tablePickerTriggerRef = ref(null);
+
+const hoveredUrlInfo = ref(null);
+const urlImgStatus = ref('loading');
+const urlImgNaturalSize = ref({ width: 0, height: 0 });
+const lightboxImageUrl = ref('');
+const lightboxRawUrl = ref('');
+const lightboxImageName = ref('');
+const lightboxActiveIndex = ref(-1);
+const lightboxImgRef = ref(null);
+const lightboxThumbsRef = ref(null);
+const lightboxZoom = ref(1);
+const lightboxPan = ref({ x: 0, y: 0 });
+const lightboxImgLoading = ref(false);
+const lightboxUseRaw = ref(false);
+const isLightboxPanning = ref(false);
+const lightboxHasTransform = computed(() =>
+  Boolean(lightboxRawUrl.value && getFastPreviewImageUrl(lightboxRawUrl.value, 1200) !== lightboxRawUrl.value)
+);
+let urlHoverHideTimer = null;
+let isHoveringUrlCard = false;
+let lightboxPanStart = { x: 0, y: 0 };
+let lightboxPanOrigin = { x: 0, y: 0 };
+let lightboxDidDrag = false;
+
+// Close the table picker whenever the float bar hides (deselect, click away, etc.)
+watch(showFloatBar, (v) => {
+  if (!v) showTablePicker.value = false;
+  if (v) {
+    // 浮动条显示出来后用真实宽度再钳制一次 left：估算宽 420px 只是上限，
+    // 实际按钮多少会变，375px 屏上必须按实测宽算，否则右侧仍可能被裁。
+    nextTick(() => {
+      const el = floatBarRef.value;
+      if (!el) return;
+      const w = el.getBoundingClientRect().width;
+      const maxLeft = Math.max(8, window.innerWidth - w - 8);
+      floatBarPos.value = { ...floatBarPos.value, left: Math.max(8, Math.min(maxLeft, floatBarPos.value.left)) };
+    });
+  }
+});
+
+function toggleTablePicker() {
+  showTablePicker.value = !showTablePicker.value;
+  if (showTablePicker.value && tablePickerTriggerRef.value) {
+    const r = tablePickerTriggerRef.value.getBoundingClientRect();
+    tablePickerPos.value = {
+      top: r.bottom + 8,
+      left: r.left + r.width / 2
+    };
+  }
+}
+
+function getLineStart(text, pos) {
+  const before = text.lastIndexOf('\n', pos - 1);
+  return before === -1 ? 0 : before + 1;
+}
+
+function insertFormat(type) {
+  soundEngine.playClick();
+  if (cmView) {
+    const range = cmView.state.selection.main;
+    const sel = cmView.state.sliceDoc(range.from, range.to);
+
+    const prefixLineCM = (prefix) => {
+      const line = cmView.state.doc.lineAt(range.from);
+      cmView.dispatch({
+        changes: { from: line.from, to: line.from, insert: prefix }
+      });
+      cmView.focus();
+    };
+
+    if (type === 'h1') return prefixLineCM('# ');
+    if (type === 'h2') return prefixLineCM('## ');
+    if (type === 'h3') return prefixLineCM('### ');
+    if (type === 'h4') return prefixLineCM('#### ');
+    if (type === 'h5') return prefixLineCM('##### ');
+    if (type === 'h6') return prefixLineCM('###### ');
+    if (type === 'quote') return prefixLineCM('> ');
+    if (type === 'ul') return prefixLineCM('- ');
+    if (type === 'ol') return prefixLineCM('1. ');
+    if (type === 'tasklist') return prefixLineCM('- [ ] ');
+    if (type === 'hr') return insertBlock(null, 0, 0, '\n---\n');
+    if (type === 'codeblock') return insertBlock(null, 0, 0, '\n```\n' + (sel || 'code') + '\n```\n');
+    if (type === 'table') return insertBlock(null, 0, 0, '\n| 列1 | 列2 | 列3 |\n| --- | --- | --- |\n| 内容 | 内容 | 内容 |\n');
+
+    const fmt = {
+      bold: [`**${sel || '粗体文字'}**`, 2, 2],
+      italic: [`*${sel || '斜体文字'}*`, 1, 1],
+      strike: [`~~${sel || '删除文字'}~~`, 2, 2],
+      code: ['`' + (sel || 'code') + '`', 1, 1],
+      link: ['[' + (sel || '链接文字') + '](url)', 0, 0]
+    };
+    const f = fmt[type];
+    if (f) {
+      const [text, preLen, postLen] = f;
+      cmView.dispatch({
+        changes: { from: range.from, to: range.to, insert: text },
+        selection: { anchor: sel ? range.from + text.length - postLen : range.from + preLen }
+      });
+      cmView.focus();
+    }
+    return;
+  }
+
+  const ta = textareaRef.value;
+  if (!ta) return;
+  const start = ta.selectionStart;
+  const end = ta.selectionEnd;
+  const sel = ta.value.substring(start, end);
+  const fmt = {
+    bold: [`**${sel || '粗体文字'}**`, 2, 2],
+    italic: [`*${sel || '斜体文字'}*`, 1, 1],
+    strike: [`~~${sel || '删除文字'}~~`, 2, 2],
+    code: ['`' + (sel || 'code') + '`', 1, 1],
+    link: ['[' + (sel || '链接文字') + '](url)', 0, 0],
+    h1: () => prefixLines(ta, '# '),
+    h2: () => prefixLines(ta, '## '),
+    h3: () => prefixLines(ta, '### '),
+    quote: () => prefixLines(ta, '> '),
+    ul: () => prefixLines(ta, '- '),
+    ol: () => prefixLinesOL(ta),
+    hr: () => insertBlock(ta, start, end, '\n---\n'),
+    codeblock: () => insertBlock(ta, start, end, '\n```\n' + (sel || 'code') + '\n```\n'),
+    table: () => insertBlock(ta, start, end, '\n| 列1 | 列2 | 列3 |\n| --- | --- | --- |\n| 内容 | 内容 | 内容 |\n'),
+    tasklist: () => prefixLines(ta, '- [ ] '),
+    h4: () => prefixLines(ta, '#### '),
+    h5: () => prefixLines(ta, '##### '),
+    h6: () => prefixLines(ta, '###### '),
+  };
+  const f = fmt[type];
+  if (typeof f === 'function') { f(); return; }
+  if (!f) return;
+  const [text, preLen, postLen] = f;
+  ta.setRangeText(text, start, end, 'end');
+  editorText.value = ta.value;
+  emit('update:modelValue', ta.value);
+  ta.focus();
+  if (sel) {
+    ta.setSelectionRange(start + text.length - postLen - sel.length, start + text.length - postLen);
+  }
+}
+
+function insertBlock(ta, start, end, text) {
+  if (cmView) {
+    const range = cmView.state.selection.main;
+    cmView.dispatch({
+      changes: { from: range.from, to: range.to, insert: text },
+      selection: { anchor: range.from + text.length }
+    });
+    cmView.focus();
+    return;
+  }
+  if (!ta) ta = textareaRef.value;
+  if (!ta) return;
+  if (start === undefined) start = ta.selectionStart;
+  if (end === undefined) end = ta.selectionEnd;
+  ta.setRangeText(text, start, end, 'end');
+  editorText.value = ta.value;
+  emit('update:modelValue', ta.value);
+  ta.focus();
+}
+
+function insertTableAt(rows, cols) {
+  soundEngine.playClick();
+  const header = '| ' + Array.from({ length: cols }, (_, i) => `列${i + 1}`).join(' | ') + ' |';
+  const sep = '| ' + Array.from({ length: cols }, () => '---').join(' | ') + ' |';
+  const body = Array.from({ length: rows - 1 }, () =>
+    '| ' + Array.from({ length: cols }, () => '内容').join(' | ') + ' |'
+  );
+  const table = ['', header, sep, ...body, ''].join('\n');
+  insertBlock(textareaRef.value, undefined, undefined, table);
+  showFloatBar.value = false;
+  showTablePicker.value = false;
+}
+
+function prefixLines(ta, prefix) {
+  const start = ta.selectionStart;
+  const end = ta.selectionEnd;
+  const lineStart = getLineStart(ta.value, start);
+  const before = ta.value.substring(0, lineStart);
+  const selected = ta.value.substring(lineStart, end);
+  const after = ta.value.substring(end);
+  const prefixed = selected.split('\n').map(l => prefix + l).join('\n');
+  ta.value = before + prefixed + after;
+  editorText.value = ta.value;
+  emit('update:modelValue', ta.value);
+  ta.focus();
+  ta.setSelectionRange(lineStart, lineStart + prefixed.length);
+}
+
+function prefixLinesOL(ta) {
+  const start = ta.selectionStart;
+  const end = ta.selectionEnd;
+  const lineStart = getLineStart(ta.value, start);
+  const before = ta.value.substring(0, lineStart);
+  const selected = ta.value.substring(lineStart, end);
+  const after = ta.value.substring(end);
+  let i = 1;
+  const prefixed = selected.split('\n').map(l => (i++) + '. ' + l).join('\n');
+  ta.value = before + prefixed + after;
+  editorText.value = ta.value;
+  emit('update:modelValue', ta.value);
+  ta.focus();
+  ta.setSelectionRange(lineStart, lineStart + prefixed.length);
+}
+
+// 浮动条宽约 420px（渲染后以真实宽度为准，见 showFloatBar 的 watcher）：
+// 先按估算宽度钳制，375px 屏上旧的 innerWidth-420 算出来是负数，
+// 原写法会被 Math.max(16, …) 顶到 16，条又宽过屏幕右侧。
+function clampFloatBarLeft(x) {
+  const estWidth = Math.min(420, window.innerWidth - 16);
+  const maxLeft = Math.max(8, window.innerWidth - estWidth - 8);
+  return Math.max(8, Math.min(maxLeft, x));
+}
+
+// Position the floating bar above (or below) the line containing `pos`.
+function positionFloatBar(pos, clientEvent = null) {
+  // 浮动条在 ≤480px 会换成两到三行（约 130px 高），选区离顶不够时改放下方。
+  const aboveThreshold = window.innerWidth <= 480 ? 140 : 120;
+  if (cmView) {
+    const coords = cmView.coordsAtPos(pos);
+    if (coords) {
+      floatBarAbove.value = coords.top > aboveThreshold;
+      floatBarPos.value = {
+        top: floatBarAbove.value ? coords.top : coords.bottom,
+        left: clampFloatBarLeft(coords.left)
+      };
+      return;
+    }
+    if (clientEvent && clientEvent.clientY !== undefined) {
+      floatBarAbove.value = clientEvent.clientY > aboveThreshold;
+      floatBarPos.value = {
+        top: floatBarAbove.value ? clientEvent.clientY : clientEvent.clientY,
+        left: clampFloatBarLeft(clientEvent.clientX)
+      };
+      return;
+    }
+  }
+
+  const ta = textareaRef.value;
+  if (!ta) {
+    if (clientEvent && clientEvent.clientY !== undefined) {
+      floatBarAbove.value = clientEvent.clientY > aboveThreshold;
+      floatBarPos.value = {
+        top: floatBarAbove.value ? clientEvent.clientY : clientEvent.clientY,
+        left: clampFloatBarLeft(clientEvent.clientX)
+      };
+    }
+    return;
+  }
+  const rect = ta.getBoundingClientRect();
+  const taStyle = getComputedStyle(ta);
+  const lineH = parseFloat(taStyle.lineHeight) || 24;
+  const padTop = parseFloat(taStyle.paddingTop) || 16;
+  const textBefore = ta.value.substring(0, pos);
+  const lineIdx = textBefore.split('\n').length - 1;
+  const lineTop = rect.top + padTop + lineIdx * lineH - ta.scrollTop;
+  const lineBottom = lineTop + lineH;
+  // If not enough room above, flip the bar below the selection instead.
+  floatBarAbove.value = lineTop > aboveThreshold;
+  floatBarPos.value = {
+    top: floatBarAbove.value ? lineTop : lineBottom,
+    left: clampFloatBarLeft(rect.left + 20)
+  };
+}
+
+function getSelectedText() {
+  if (cmView) {
+    const sel = cmView.state.selection.main;
+    return sel.empty ? '' : cmView.state.sliceDoc(sel.from, sel.to);
+  }
+  const ta = textareaRef.value;
+  if (!ta) return '';
+  return ta.value.slice(ta.selectionStart, ta.selectionEnd);
+}
+
+async function handleCopySelection() {
+  const selected = getSelectedText();
+  if (!selected) return;
+  try {
+    await writeTextToClipboard(selected);
+    soundEngine.playClick();
+    showFloatBar.value = false;
+    emit('toast', '已复制选中文本');
+  } catch (err) {
+    logger.error('[NiceMD] Copy selection failed:', err);
+    emit('toast', '复制失败，请检查剪贴板权限');
+  }
+}
+
+// Show floating bar on text selection
+function onTextSelect(e = null) {
+  if (cmView) {
+    const sel = cmView.state.selection.main;
+    if (sel.empty) {
+      hasFloatSelection.value = false;
+      showFloatBar.value = false;
+      return;
+    }
+    hasFloatSelection.value = true;
+    hideUrlPreviewImmediately();
+    positionFloatBar(sel.from, e);
+    showFloatBar.value = true;
+    return;
+  }
+
+  const ta = textareaRef.value;
+  if (!ta) return;
+  const s = ta.selectionStart, endIdx = ta.selectionEnd;
+  if (s === endIdx) {
+    hasFloatSelection.value = false;
+    showFloatBar.value = false;
+    return;
+  }
+  hasFloatSelection.value = true;
+  hideUrlPreviewImmediately();
+  positionFloatBar(s, e);
+  showFloatBar.value = true;
+}
+
+// Right-click: suppress the browser context menu and show our toolbar.
+function onContextMenu(e = null) {
+  if (e && e.preventDefault) {
+    e.preventDefault();
+  }
+  if (cmView) {
+    const sel = cmView.state.selection.main;
+    hasFloatSelection.value = !sel.empty;
+    hideUrlPreviewImmediately();
+    positionFloatBar(sel.from, e);
+    showFloatBar.value = true;
+    return;
+  }
+
+  const ta = textareaRef.value;
+  if (!ta) {
+    if (e && e.clientY !== undefined) {
+      hasFloatSelection.value = false;
+      positionFloatBar(0, e);
+      showFloatBar.value = true;
+    }
+    return;
+  }
+  const s = ta.selectionStart;
+  hasFloatSelection.value = s !== ta.selectionEnd;
+  hideUrlPreviewImmediately();
+  positionFloatBar(s, e);
+  showFloatBar.value = true;
+}
+
+// ── editor URL hover preview & download ──
+function clearUrlHoverTimer() {
+  if (urlHoverHideTimer) {
+    clearTimeout(urlHoverHideTimer);
+    urlHoverHideTimer = null;
+  }
+}
+
+function hideUrlPreviewImmediately() {
+  clearUrlHoverTimer();
+  hoveredUrlInfo.value = null;
+  if (cmView?.contentDOM && cmView.contentDOM.style.cursor) {
+    cmView.contentDOM.style.cursor = '';
+  }
+}
+
+function scheduleHideUrlPreview() {
+  clearUrlHoverTimer();
+  urlHoverHideTimer = setTimeout(() => {
+    if (!isHoveringUrlCard) {
+      hoveredUrlInfo.value = null;
+      if (cmView?.contentDOM) {
+        cmView.contentDOM.style.cursor = '';
+      }
+    }
+  }, 260);
+}
+
+function handleEditorMouseMove(e) {
+  if (!cmView || e.buttons !== 0 || showFloatBar.value) {
+    return;
+  }
+  const pos = cmView.posAtCoords({ x: e.clientX, y: e.clientY });
+  if (pos === null) {
+    if (cmView.contentDOM) cmView.contentDOM.style.cursor = '';
+    if (hoveredUrlInfo.value && !isHoveringUrlCard) scheduleHideUrlPreview();
+    return;
+  }
+
+  const line = cmView.state.doc.lineAt(pos);
+  const hit = detectUrlAtOffset(line.text, pos - line.from);
+  if (!hit) {
+    if (cmView.contentDOM) cmView.contentDOM.style.cursor = '';
+    if (hoveredUrlInfo.value && !isHoveringUrlCard) scheduleHideUrlPreview();
+    return;
+  }
+
+  const docFrom = line.from + hit.fromOffset;
+  const docTo = line.from + hit.toOffset;
+  const startCoords = cmView.coordsAtPos(docFrom);
+  const endCoords = cmView.coordsAtPos(docTo);
+  if (!startCoords || !endCoords) {
+    if (cmView.contentDOM) cmView.contentDOM.style.cursor = '';
+    return;
+  }
+
+  const singleLine = Math.abs(startCoords.top - endCoords.top) < 8;
+  const withinVertical = e.clientY >= startCoords.top - 4 && e.clientY <= endCoords.bottom + 4;
+  const withinHorizontal = singleLine
+    ? (e.clientX >= startCoords.left - 4 && e.clientX <= endCoords.right + 4)
+    : (
+        (e.clientY > startCoords.bottom + 2 || e.clientX >= startCoords.left - 4) &&
+        (e.clientY < endCoords.top - 2 || e.clientX <= endCoords.right + 4)
+      );
+  if (!withinVertical || !withinHorizontal) {
+    if (cmView.contentDOM) cmView.contentDOM.style.cursor = '';
+    if (hoveredUrlInfo.value && !isHoveringUrlCard) scheduleHideUrlPreview();
+    return;
+  }
+
+  cmView.contentDOM.style.cursor = 'pointer';
+  clearUrlHoverTimer();
+
+  if (
+    hoveredUrlInfo.value &&
+    hoveredUrlInfo.value.from === docFrom &&
+    hoveredUrlInfo.value.to === docTo &&
+    hoveredUrlInfo.value.url === hit.url
+  ) {
+    return;
+  }
+
+  if (hit.type === 'image') {
+    urlImgStatus.value = 'loading';
+    urlImgNaturalSize.value = { width: 0, height: 0 };
+  }
+
+  const cardWidth = hit.type === 'image' ? 284 : 300;
+  const estimatedHeight = hit.type === 'image' ? 245 : 132;
+  const placeBelow = startCoords.top < estimatedHeight + 24;
+  const left = Math.max(12, Math.min(window.innerWidth - cardWidth - 16, startCoords.left));
+  const top = placeBelow ? endCoords.bottom + 4 : startCoords.top - 4;
+
+  hoveredUrlInfo.value = {
+    url: hit.url,
+    previewSrc: hit.type === 'image' ? getFastPreviewImageUrl(hit.url, 560) : hit.url,
+    from: docFrom,
+    to: docTo,
+    type: hit.type,
+    isDownloadableFile: hit.isDownloadableFile,
+    filename: hit.filename,
+    host: hit.host,
+    top,
+    left,
+    placeBelow
+  };
+}
+
+function onUrlImgLoad(e) {
+  const img = e.target;
+  urlImgStatus.value = 'loaded';
+  urlImgNaturalSize.value = {
+    width: img?.naturalWidth || 0,
+    height: img?.naturalHeight || 0
+  };
+}
+
+function onUrlImgError() {
+  if (hoveredUrlInfo.value && hoveredUrlInfo.value.previewSrc !== hoveredUrlInfo.value.url) {
+    hoveredUrlInfo.value = {
+      ...hoveredUrlInfo.value,
+      previewSrc: hoveredUrlInfo.value.url
+    };
+    return;
+  }
+  urlImgStatus.value = 'error';
+}
+
+function openHoveredUrl(url) {
+  if (!url) return;
+  soundEngine.playClick();
+  window.open(url, '_blank', 'noopener,noreferrer');
+}
+
+async function handleDownloadHoveredUrl(url, filename) {
+  if (!url) return;
+  soundEngine.playClick();
+  try {
+    const res = await downloadUrlResource(url, filename);
+    emit('toast', res.method === 'anchor' ? '已在新标签页打开下载链接' : `已触发下载 ${res.filename}`);
+  } catch (err) {
+    logger.error('[NiceMD] Download URL failed:', err);
+    emit('toast', '下载失败，可尝试新窗口打开');
+  }
+}
+
+async function handleCopyHoveredUrl(url) {
+  if (!url) return;
+  try {
+    await writeTextToClipboard(url);
+    soundEngine.playClick();
+    emit('toast', '已复制 URL 链接');
+  } catch (err) {
+    logger.error('[NiceMD] Copy URL failed:', err);
+    emit('toast', '复制链接失败');
+  }
+}
+
+function openUrlLightbox(url, name = '', explicitIndex = -1) {
+  if (!url) return;
+  soundEngine.playClick();
+  const fastUrl = getFastPreviewImageUrl(url, 1200);
+  const sameDisplayUrl = lightboxImageUrl.value === fastUrl;
+  lightboxRawUrl.value = url;
+  lightboxUseRaw.value = fastUrl === url;
+  lightboxImageUrl.value = fastUrl;
+  lightboxImageName.value = name || '图片预览';
+  if (explicitIndex >= 0 && explicitIndex < editorImages.value.length) {
+    lightboxActiveIndex.value = explicitIndex;
+  } else {
+    lightboxActiveIndex.value = editorImages.value.findIndex((it) => it.url === url);
+  }
+  lightboxZoom.value = 1;
+  lightboxPan.value = { x: 0, y: 0 };
+  if (!sameDisplayUrl) {
+    lightboxImgLoading.value = true;
+  }
+  hideUrlPreviewImmediately();
+  nextTick(() => {
+    if (lightboxImgRef.value?.complete && lightboxImgRef.value.naturalWidth > 0) {
+      lightboxImgLoading.value = false;
+    }
+  });
+}
+
+function openFirstDocImageLightbox() {
+  const first = editorImages.value[0];
+  if (!first) return;
+  openUrlLightbox(first.url, first.alt || '图片 1', 0);
+}
+
+function closeUrlLightbox() {
+  cleanupLightboxPanListeners();
+  lightboxImageUrl.value = '';
+  lightboxRawUrl.value = '';
+  lightboxImageName.value = '';
+  lightboxActiveIndex.value = -1;
+  lightboxZoom.value = 1;
+  lightboxPan.value = { x: 0, y: 0 };
+  lightboxImgLoading.value = false;
+  isLightboxPanning.value = false;
+}
+
+// 编辑区灯箱里左右切换文中的图：按正文出现顺序提取全部图片（含 =WxH 尺寸图片与 <img>），
+// 与底部状态栏“N 图”统计完全一致。
+const editorImages = computed(() => extractDocImages(editorText.value));
+
+const lightboxImageIndex = computed(() => {
+  if (!lightboxRawUrl.value) return -1;
+  const idx = lightboxActiveIndex.value;
+  if (idx >= 0 && idx < editorImages.value.length && editorImages.value[idx]?.url === lightboxRawUrl.value) {
+    return idx;
+  }
+  return editorImages.value.findIndex((it) => it.url === lightboxRawUrl.value);
+});
+const canSwitchLightboxImage = computed(
+  () => lightboxImageIndex.value >= 0 && editorImages.value.length > 1,
+);
+
+function scrollActiveLightboxThumbIntoView() {
+  nextTick(() => {
+    const container = lightboxThumbsRef.value;
+    if (!container) return;
+    const activeEl = container.querySelector('.editor-lightbox-thumb-btn.is-active');
+    if (activeEl && typeof activeEl.scrollIntoView === 'function') {
+      activeEl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    }
+  });
+}
+
+function selectLightboxImageAt(idx) {
+  const target = editorImages.value[idx];
+  if (!target) return;
+  openUrlLightbox(target.url, target.alt || `图片 ${idx + 1}`, idx);
+  scrollActiveLightboxThumbIntoView();
+}
+
+function showPrevLightboxImage() {
+  if (!canSwitchLightboxImage.value) return;
+  const len = editorImages.value.length;
+  const nextIdx = (lightboxImageIndex.value - 1 + len) % len;
+  selectLightboxImageAt(nextIdx);
+}
+
+function showNextLightboxImage() {
+  if (!canSwitchLightboxImage.value) return;
+  const len = editorImages.value.length;
+  const nextIdx = (lightboxImageIndex.value + 1) % len;
+  selectLightboxImageAt(nextIdx);
+}
+
+// 手机上左右滑动切换：没放大时才算，放大了横滑是拖图；横滑超过 50px 才算，竖滑不触发。
+let lightboxTouchX = null;
+let lightboxTouchY = null;
+function onLightboxTouchStart(e) {
+  if (lightboxZoom.value > 1) { lightboxTouchX = null; return; }
+  const t = e.changedTouches[0];
+  lightboxTouchX = t?.clientX ?? null;
+  lightboxTouchY = t?.clientY ?? null;
+}
+function onLightboxTouchEnd(e) {
+  if (lightboxTouchX == null) return;
+  const t = e.changedTouches[0];
+  const dx = (t?.clientX ?? lightboxTouchX) - lightboxTouchX;
+  const dy = (t?.clientY ?? lightboxTouchY ?? 0) - (lightboxTouchY ?? 0);
+  lightboxTouchX = null;
+  lightboxTouchY = null;
+  if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy)) return;
+  if (dx < 0) showNextLightboxImage();
+  else showPrevLightboxImage();
+}
+
+function stepLightboxZoom(delta) {
+  const next = Math.max(0.25, Math.min(5, Math.round((lightboxZoom.value + delta) * 100) / 100));
+  lightboxZoom.value = next;
+  if (next <= 1) {
+    lightboxPan.value = { x: 0, y: 0 };
+  }
+}
+
+function resetLightboxView() {
+  lightboxZoom.value = 1;
+  lightboxPan.value = { x: 0, y: 0 };
+}
+
+function toggleLightboxOriginal() {
+  if (!lightboxRawUrl.value || !lightboxHasTransform.value) return;
+  soundEngine.playClick();
+  lightboxUseRaw.value = !lightboxUseRaw.value;
+  lightboxImgLoading.value = true;
+  lightboxImageUrl.value = lightboxUseRaw.value
+    ? lightboxRawUrl.value
+    : getFastPreviewImageUrl(lightboxRawUrl.value, 1200);
+}
+
+function handleLightboxWheel(e) {
+  const step = e.deltaY < 0 ? 0.2 : -0.2;
+  stepLightboxZoom(step);
+}
+
+function onLightboxImgLoad() {
+  lightboxImgLoading.value = false;
+}
+
+function onLightboxImgError() {
+  if (!lightboxUseRaw.value && lightboxRawUrl.value && lightboxImageUrl.value !== lightboxRawUrl.value) {
+    lightboxUseRaw.value = true;
+    lightboxImageUrl.value = lightboxRawUrl.value;
+    return;
+  }
+  lightboxImgLoading.value = false;
+  emit('toast', '大图加载失败，可点击新窗口打开');
+}
+
+function handleLightboxPanMove(e) {
+  if (!isLightboxPanning.value) return;
+  const dx = e.clientX - lightboxPanStart.x;
+  const dy = e.clientY - lightboxPanStart.y;
+  if (Math.hypot(dx, dy) > 4) {
+    lightboxDidDrag = true;
+  }
+  lightboxPan.value = {
+    x: lightboxPanOrigin.x + dx,
+    y: lightboxPanOrigin.y + dy
+  };
+}
+
+function cleanupLightboxPanListeners() {
+  window.removeEventListener('pointermove', handleLightboxPanMove);
+  window.removeEventListener('pointerup', handleLightboxPanEnd);
+}
+
+function handleLightboxPanEnd() {
+  isLightboxPanning.value = false;
+  cleanupLightboxPanListeners();
+}
+
+function startLightboxPan(e) {
+  lightboxDidDrag = false;
+  if (lightboxZoom.value <= 1) return;
+  e.preventDefault();
+  isLightboxPanning.value = true;
+  lightboxPanStart = { x: e.clientX, y: e.clientY };
+  lightboxPanOrigin = { ...lightboxPan.value };
+  window.addEventListener('pointermove', handleLightboxPanMove);
+  window.addEventListener('pointerup', handleLightboxPanEnd);
+}
+
+function handleLightboxImgClick() {
+  if (lightboxDidDrag) {
+    lightboxDidDrag = false;
+    return;
+  }
+  if (lightboxZoom.value < 1.75) {
+    lightboxZoom.value = 2;
+  } else {
+    resetLightboxView();
+  }
+}
+
+// ── In-place Image Cropping Engine Integration ──
+const isCropperOpen = ref(false);
+const cropTargetUrl = ref('');
+const cropTargetName = ref('');
+
+function handleStartCrop(url, name = '') {
+  if (!url) return;
+  soundEngine.playClick();
+  cropTargetUrl.value = url;
+  cropTargetName.value = name || '图片';
+  isCropperOpen.value = true;
+  hideUrlPreviewImmediately();
+}
+
+function handleStartCropFromLightbox() {
+  const url = lightboxRawUrl.value || lightboxImageUrl.value;
+  const name = lightboxImageName.value;
+  closeUrlLightbox();
+  handleStartCrop(url, name);
+}
+
+function handleCropperReplace({ originalUrl, newUrl, alt }) {
+  replaceEditorText(originalUrl, newUrl);
+  soundEngine.playChime();
+  emit('toast', '已成功替换正文中的原图！');
+}
+
+function handleCropperInsert({ newUrl, markdownSnippet }) {
+  insertTextAtCursor(markdownSnippet);
+  soundEngine.playChime();
+  emit('toast', '已将裁剪图片插入文档');
+}
+
+// ── undo / redo ──
+function handleUndo() {
+  soundEngine.playClick();
+  document.execCommand('undo');
+  textareaRef.value?.focus();
+}
+function handleRedo() {
+  soundEngine.playClick();
+  document.execCommand('redo');
+  textareaRef.value?.focus();
+}
+
+// ── export dropdown ──
+const showExportMenu = ref(false);
+
+// ── find / replace ──
+const showFindReplace = ref(false);
+const findText = ref('');
+const replaceText = ref('');
+const showReplaceInput = ref(false);
+const findCaseSensitive = ref(false);
+const findMatchCount = ref(0);
+const findCurrentIndex = ref(0);
+
+const findMatches = computed(() => {
+  if (!findText.value) return [];
+  const text = cmView ? cmView.state.doc.toString() : (textareaRef.value?.value || editorText.value || '');
+  const search = findText.value;
+  if (!search) return [];
+  const flags = findCaseSensitive.value ? 'g' : 'gi';
+  const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  let re;
+  try {
+    re = new RegExp(escaped, flags);
+  } catch {
+    return [];
+  }
+  const matches = [];
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    matches.push({ start: m.index, end: m.index + search.length });
+    if (matches.length > 999) break;
+  }
+  return matches;
+});
+
+function updateFindStats() {
+  findMatchCount.value = findMatches.value.length;
+  if (findMatchCount.value === 0) {
+    findCurrentIndex.value = 0;
+    return;
+  }
+  let pos = 0;
+  if (cmView) {
+    pos = cmView.state.selection.main.from;
+  } else if (textareaRef.value) {
+    pos = textareaRef.value.selectionStart || 0;
+  }
+  let idx = findMatches.value.findIndex(m => m.start >= pos);
+  if (idx === -1) idx = 0;
+  findCurrentIndex.value = idx + 1;
+}
+
+function openFindReplace() {
+  soundEngine.playClick();
+  showFindReplace.value = !showFindReplace.value;
+  if (showFindReplace.value) {
+    findText.value = '';
+    replaceText.value = '';
+    showReplaceInput.value = false;
+    findCaseSensitive.value = false;
+    nextTick(() => findInputRef.value?.focus());
+  }
+}
+
+function doFind(forward = true) {
+  if (!findText.value) return;
+  const matches = findMatches.value;
+  if (matches.length === 0) {
+    findMatchCount.value = 0;
+    findCurrentIndex.value = 0;
+    return;
+  }
+
+  let currentPos = -1;
+  if (cmView) {
+    currentPos = cmView.state.selection.main.from;
+  } else if (textareaRef.value) {
+    currentPos = textareaRef.value.selectionStart || 0;
+  }
+
+  let idx;
+  if (forward) {
+    idx = matches.findIndex(m => m.start > currentPos);
+    if (idx === -1) idx = 0; // wrap around
+  } else {
+    const reversed = [...matches].reverse();
+    idx = reversed.findIndex(m => m.start < currentPos);
+    if (idx === -1) idx = 0; // wrap around
+    const target = reversed[idx];
+    idx = matches.indexOf(target);
+  }
+
+  const m = matches[idx];
+  findCurrentIndex.value = idx + 1;
+  findMatchCount.value = matches.length;
+
+  if (cmView) {
+    cmView.dispatch({
+      selection: { anchor: m.start, head: m.end },
+      scrollIntoView: true
+    });
+    setTimeout(() => {
+      if (!cmView) return;
+      const coords = cmView.coordsAtPos(m.start);
+      const scrollEl = cmView.scrollDOM || cmContainerRef.value?.querySelector('.cm-scroller');
+      if (coords && scrollEl) {
+        const scrollRect = scrollEl.getBoundingClientRect();
+        if (coords.top < scrollRect.top || coords.bottom > scrollRect.bottom) {
+          const delta = coords.top - scrollRect.top - (scrollRect.height / 3);
+          scrollEl.scrollTop += delta;
+        }
+      }
+    }, 20);
+    cmView.focus();
+  } else if (textareaRef.value) {
+    const ta = textareaRef.value;
+    ta.setSelectionRange(m.start, m.end);
+    ta.focus();
+    const lineIdx = ta.value.substring(0, m.start).split('\n').length - 1;
+    const lineH = 24;
+    const targetScroll = lineIdx * lineH - ta.clientHeight / 2;
+    ta.scrollTop = Math.max(0, targetScroll);
+  }
+}
+
+function doFindPrev() { doFind(false); }
+function doFindNext() { doFind(true); }
+
+function doReplace() {
+  if (!findText.value) return;
+  if (cmView) {
+    const sel = cmView.state.selection.main;
+    const currentSelectedText = cmView.state.doc.sliceString(sel.from, sel.to);
+    const flags = findCaseSensitive.value ? '' : 'i';
+    const escaped = findText.value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (new RegExp('^' + escaped + '$', flags).test(currentSelectedText)) {
+      cmView.dispatch({
+        changes: { from: sel.from, to: sel.to, insert: replaceText.value },
+        selection: { anchor: sel.from, head: sel.from + replaceText.value.length },
+        scrollIntoView: true
+      });
+      editorText.value = cmView.state.doc.toString();
+      emit('update:modelValue', editorText.value);
+    }
+  } else if (textareaRef.value) {
+    const ta = textareaRef.value;
+    const start = ta.selectionStart;
+    const sel = ta.value.substring(start, ta.selectionEnd);
+    const flags = findCaseSensitive.value ? '' : 'i';
+    const escaped = findText.value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (new RegExp('^' + escaped + '$', flags).test(sel)) {
+      document.execCommand('insertText', false, replaceText.value);
+      editorText.value = ta.value;
+      emit('update:modelValue', ta.value);
+    }
+  }
+  nextTick(() => {
+    updateFindStats();
+    doFindNext();
+  });
+}
+
+function doReplaceAll() {
+  if (!findText.value) return;
+  const search = findText.value;
+  const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const flags = findCaseSensitive.value ? 'g' : 'gi';
+
+  if (cmView) {
+    const docStr = cmView.state.doc.toString();
+    const newDocStr = docStr.replace(new RegExp(escaped, flags), replaceText.value);
+    cmView.dispatch({
+      changes: { from: 0, to: docStr.length, insert: newDocStr }
+    });
+    editorText.value = newDocStr;
+    emit('update:modelValue', newDocStr);
+    updateFindStats();
+  } else if (textareaRef.value) {
+    const ta = textareaRef.value;
+    const before = ta.value;
+    ta.value = before.replace(new RegExp(escaped, flags), replaceText.value);
+    editorText.value = ta.value;
+    emit('update:modelValue', ta.value);
+    updateFindStats();
+  }
+}
+
+function closeFindReplace() {
+  showFindReplace.value = false;
+  findText.value = '';
+  replaceText.value = '';
+  showReplaceInput.value = false;
+}
+
+function onFindKeydown(e) {
+  if (e.key === 'Escape') {
+    closeFindReplace();
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    if (e.shiftKey) doFindPrev();
+    else doFindNext();
+  }
+}
+
+function onFindInput() {
+  updateFindStats();
+  if (findText.value) {
+    doFind(true);
+  }
+}
+
+const findInputRef = ref(null);
+
+// Watch findText changes to update stats
+watch(findText, () => {
+  if (showFindReplace.value) updateFindStats();
+});
+watch(findCaseSensitive, () => {
+  if (showFindReplace.value) updateFindStats();
+});
+
+// ── Unified Image Insertion Engine (OSS auto-detection & Direct Upload) ──
+function insertTextAtCursor(text) {
+  const insertion = '\n' + text + '\n';
+  if (cmView) {
+    const range = cmView.state.selection.main;
+    cmView.dispatch({
+      changes: { from: range.from, to: range.to, insert: insertion },
+      selection: { anchor: range.from + insertion.length }
+    });
+    cmView.focus();
+  } else if (textareaRef.value) {
+    const ta = textareaRef.value;
+    const start = ta.selectionStart || 0;
+    const end = ta.selectionEnd || 0;
+    ta.setRangeText(insertion, start, end, 'end');
+    editorText.value = ta.value;
+    emit('update:modelValue', ta.value);
+  } else {
+    editorText.value += insertion;
+    emit('update:modelValue', editorText.value);
+  }
+}
+
+function replaceEditorText(target, replacement) {
+  if (cmView) {
+    const docStr = cmView.state.doc.toString();
+    const idx = docStr.indexOf(target);
+    if (idx !== -1) {
+      cmView.dispatch({
+        changes: { from: idx, to: idx + target.length, insert: replacement }
+      });
+    }
+  } else if (textareaRef.value) {
+    const ta = textareaRef.value;
+    ta.value = ta.value.replace(target, replacement);
+    editorText.value = ta.value;
+    emit('update:modelValue', ta.value);
+  } else {
+    editorText.value = editorText.value.replace(target, replacement);
+    emit('update:modelValue', editorText.value);
+  }
+}
+
+// FileReader 包一层 Promise：多图要按选中的顺序一张一张插，
+// processImageInsertion 必须真正等到插入完成再返回，
+// 不能只靠 reader.onload 回调（那样 await 回来时图还没插进去，
+// 几张图的插入顺序就乱了）。
+function readFileAsDataURL(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (ev) => resolve(ev.target.result);
+    reader.onerror = () => reject(reader.error || new Error('读取图片失败'));
+    reader.readAsDataURL(file);
+  });
+}
+
+// 上传占位符的唯一序号：同名图片在同一毫秒上传时，
+// Date.now() 会撞车，replaceEditorText 只换第一个匹配到的，
+// 会换错地方。
+let imageUploadSeq = 0;
+
+async function processImageInsertion(file) {
+  if (!file || !file.type?.startsWith('image/')) return;
+  const alt = file.name ? file.name.replace(/\.[^.]+$/, '') : 'image';
+
+  // 1. Auto-detect if OSS cloud storage is configured
+  if (isStorageEnabled()) {
+    const placeholder = `![⏳ 正在上传云端图片 (${alt})...](upload-${Date.now()}-${++imageUploadSeq})`;
+    insertTextAtCursor(placeholder);
+
+    try {
+      // Direct upload to OSS
+      const url = await uploadToOSS(file);
+      replaceEditorText(placeholder, `![${alt}](${url})`);
+      soundEngine.playChime();
+    } catch (err) {
+      logger.error('[OSS Upload Failed]', err);
+      // Fallback: convert to base64 so user's image is not lost
+      const dataUrl = await readFileAsDataURL(file);
+      replaceEditorText(placeholder, `![${alt}](${dataUrl})`);
+      // 图床上传失败：用 toast 把原因说清楚，再自动转本地插入，不静默失败。
+      emit('toast', `图床上传失败（${err.message}），已转为本地图片插入`);
+    }
+  } else {
+    // 2. OSS is not configured -> Convert to base64 data URL
+    const dataUrl = await readFileAsDataURL(file);
+    insertTextAtCursor(`![${alt}](${dataUrl})`);
+    soundEngine.playClick();
+    emit('toast', '已插入本地图片');
+  }
+}
+
+/* ── 隐藏 file input（iOS Safari 修复）──
+   iOS Safari 会忽略未挂载到文档的 input 上的程序化 click()：点“上传图片”
+   后选图框根本打不开，且没有任何报错。必须先把 input 挂到 body（视觉隐藏，
+   不拦截点按），在用户手势里同步 click()，选完/取消后移除。 */
+function openHiddenFileInput(accept, onPick, multiple = false) {
+  document.querySelectorAll('.nx-hidden-file-input').forEach((el) => el.remove());
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = accept;
+  input.multiple = multiple;
+  input.className = 'nx-hidden-file-input';
+  input.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;';
+  input.onchange = (e) => {
+    const files = e.target.files;
+    input.remove();
+    onPick(files?.length ? files : null);
+  };
+  input.oncancel = () => input.remove();
+  document.body.appendChild(input);
+  input.click();
+}
+
+// ── Toolbar image upload button ──
+// 多选：input 上加了 multiple（iOS 相册也支持一次选多张），
+// 选中的图按顺序一张一张插；一张坏了不影响后面的。
+function handleImageUpload() {
+  openHiddenFileInput('image/*', async (files) => {
+    if (!files?.length) return;
+    soundEngine.playClick();
+    for (const file of files) {
+      try {
+        await processImageInsertion(file);
+      } catch (err) {
+        logger.error('[Image Insert Failed]', err);
+        emit('toast', `图片 ${file.name || ''} 插入失败`);
+      }
+    }
+  }, true);
+}
+
+// ── Clipboard Paste Event Handler ──
+async function handleEditorPaste(e) {
+  const clipboardData = e.clipboardData;
+  if (!clipboardData) return;
+
+  const items = clipboardData.items;
+  const files = clipboardData.files;
+  let imageFile = null;
+
+  if (files && files.length > 0) {
+    for (const file of files) {
+      if (file.type.startsWith('image/')) {
+        imageFile = file;
+        break;
+      }
+    }
+  }
+  if (!imageFile && items && items.length > 0) {
+    for (const item of items) {
+      if (item.type.startsWith('image/')) {
+        imageFile = item.getAsFile();
+        break;
+      }
+    }
+  }
+
+  if (imageFile) {
+    e.preventDefault();
+    await processImageInsertion(imageFile);
+  }
+}
+
+// ── Drag & Drop Event Handler ──
+async function handleEditorDrop(e) {
+  const dataTransfer = e.dataTransfer;
+  if (!dataTransfer) return;
+
+  const files = dataTransfer.files;
+  if (files && files.length > 0) {
+    for (const file of files) {
+      if (file.type.startsWith('image/')) {
+        e.preventDefault();
+        await processImageInsertion(file);
+        return;
+      }
+    }
+  }
+}
+
+function scrollToTop() {
+  soundEngine.playClick();
+  if (cmView && cmView.scrollDOM) {
+    cmView.scrollDOM.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  if (textareaRef.value) {
+    textareaRef.value.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  if (lineGutterRef.value) {
+    lineGutterRef.value.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  emit('focusActive', 'editor');
+  emit('scroll', 0);
+}
+
+function scrollToBottom() {
+  soundEngine.playClick();
+  if (cmView && cmView.scrollDOM) {
+    cmView.scrollDOM.scrollTo({ top: cmView.scrollDOM.scrollHeight, behavior: 'smooth' });
+  }
+  if (textareaRef.value) {
+    textareaRef.value.scrollTo({ top: textareaRef.value.scrollHeight, behavior: 'smooth' });
+  }
+  if (lineGutterRef.value) {
+    lineGutterRef.value.scrollTo({ top: lineGutterRef.value.scrollHeight, behavior: 'smooth' });
+  }
+  emit('focusActive', 'editor');
+  emit('scroll', 1);
+}
+
+const clearContent = async () => {
+  const ok = await showConfirm({
+    title: '清空编辑器',
+    message: '确定要清空当前文档的全部内容吗？',
+    confirmText: '清空',
+    danger: true
+  });
+  if (ok) {
+    editorText.value = '';
+    emit('update:modelValue', '');
+    soundEngine.playClick('backspace');
+  }
+};
+
+// Compute line numbers
+const lineNumbers = computed(() => {
+  const lines = editorText.value.split('\n').length;
+  return Array.from({ length: Math.max(lines, 1) }, (_, i) => i + 1);
+});
+
+// ── 底部统计 countUp（笔记页 artifact 的做法）──
+// 切换文档时，单词/字数/行数/图数从 0 用 650ms 立方缓出（1-(1-p)^3）数到目标值；
+// 打字时不重播，直接显示实时值。isCountingStats 为真时显示动画值，否则显示实时值。
+// 字数和图数走 src/utils/docStats.js 的统一口径；字数/图数只在编辑区底部显示，文档列表不再显示。
+const liveStats = computed(() => ({
+  words: countDocWords(editorText.value),
+  zi: countDocChars(editorText.value),
+  lines: countDocLines(editorText.value),
+  images: countDocImages(editorText.value)
+}));
+const animatedStats = ref({ words: 0, zi: 0, lines: 0, images: 0 });
+const isCountingStats = ref(false);
+let statCountRaf = 0;
+function startStatCountUp() {
+  cancelAnimationFrame(statCountRaf);
+  const target = liveStats.value;
+  if (!target.words && !target.zi && !target.lines && !target.images) {
+    animatedStats.value = { words: 0, zi: 0, lines: 0, images: 0 };
+    isCountingStats.value = false;
+    return;
+  }
+  isCountingStats.value = true;
+  const start = performance.now();
+  const DURATION = 650;
+  const tick = (now) => {
+    const p = Math.min((now - start) / DURATION, 1);
+    const eased = 1 - Math.pow(1 - p, 3);
+    animatedStats.value = {
+      words: Math.round(target.words * eased),
+      zi: Math.round(target.zi * eased),
+      lines: Math.round(target.lines * eased),
+      images: Math.round(target.images * eased)
+    };
+    if (p < 1) {
+      statCountRaf = requestAnimationFrame(tick);
+    } else {
+      isCountingStats.value = false;
+    }
+  };
+  statCountRaf = requestAnimationFrame(tick);
+}
+const displayStats = computed(() => (isCountingStats.value ? animatedStats.value : liveStats.value));
+watch(() => props.docId, (newId, oldId) => {
+  if (newId !== oldId) nextTick(startStatCountUp);
+});
+onUnmounted(() => cancelAnimationFrame(statCountRaf));
+
+// Handle Drag & Drop
+const onDragOver = (e) => {
+  e.preventDefault();
+  isDragOver.value = true;
+};
+
+const onDragLeave = () => {
+  isDragOver.value = false;
+};
+
+const onDrop = async (e) => {
+  e.preventDefault();
+  isDragOver.value = false;
+  
+  const files = e.dataTransfer.files;
+  if (files.length > 0) {
+    await processFile(files[0]);
+  }
+};
+
+// Handle File Input Selection
+const triggerFileInput = (accept = '.md,.markdown,.txt,.docx,.doc,.html,.htm') => {
+  openHiddenFileInput(accept, async (files) => {
+    if (files?.length > 0) {
+      await processFile(files[0]);
+    }
+  });
+};
+
+// Process File (Word, TXT, MD, HTML)
+const processFile = async (file) => {
+  const extension = file.name.split('.').pop().toLowerCase();
+  
+  // Satisfying drop animation & chime
+  jiggleActive.value = true;
+  soundEngine.playChime();
+  setTimeout(() => {
+    jiggleActive.value = false;
+  }, 800);
+
+  try {
+    if (extension === 'docx' || extension === 'doc') {
+      // Word .docx / .doc import using mammoth browser bundle + JSZip fallback
+      const arrayBuffer = await file.arrayBuffer();
+      const mammothMod = await import('mammoth/mammoth.browser.js');
+      const m = mammothMod.default || mammothMod;
+
+      let markdown = '';
+      
+      // 1. Try convertToMarkdown
+      if (typeof m?.convertToMarkdown === 'function') {
+        try {
+          const res = await m.convertToMarkdown({ arrayBuffer });
+          if (res && res.value && res.value.trim()) {
+            markdown = res.value.trim();
+          }
+        } catch (e) {
+          logger.warn('[NiceMD] mammoth convertToMarkdown error:', e);
+        }
+      }
+
+      // 2. Try convertToHtml -> htmlToMarkdown
+      if (!markdown && typeof m?.convertToHtml === 'function') {
+        try {
+          const res = await m.convertToHtml({ arrayBuffer });
+          if (res && res.value && res.value.trim()) {
+            markdown = htmlToMarkdown(res.value);
+          }
+        } catch (e) {
+          logger.warn('[NiceMD] mammoth convertToHtml error:', e);
+        }
+      }
+
+      // 3. Try extractRawText
+      if (!markdown && typeof m?.extractRawText === 'function') {
+        try {
+          const res = await m.extractRawText({ arrayBuffer });
+          if (res && res.value && res.value.trim()) {
+            markdown = res.value.trim();
+          }
+        } catch (e) {
+          logger.warn('[NiceMD] mammoth extractRawText error:', e);
+        }
+      }
+
+      if (!markdown) {
+        throw new Error('无法从 Word 文件解析文本内容。');
+      }
+
+      emit('import', { content: markdown, type: 'md', filename: file.name });
+    } else if (extension === 'html' || extension === 'htm') {
+      // HTML import -> convert to Markdown
+      const text = await file.text();
+      const markdown = htmlToMarkdown(text);
+      emit('import', { content: markdown, type: 'md', filename: file.name });
+    } else {
+      // Markdown (.md, .markdown) or TXT (.txt) import
+      const text = await file.text();
+      emit('import', { content: text, type: 'md', filename: file.name });
+    }
+  } catch (err) {
+    logger.error('[NiceMD] Process file failed:', err);
+    if (extension === 'docx' || extension === 'doc') {
+      alert(`导入失败: ${err.message || '格式解析异常'}`);
+    } else {
+      try {
+        const text = await file.text();
+        emit('import', { content: text, type: 'md', filename: file.name });
+      } catch (fallbackErr) {
+        logger.error('[NiceMD] Fallback text read failed:', fallbackErr);
+      }
+    }
+  }
+};
+
+// Synchronized scrolling
+const textareaRef = ref(null);
+const lineGutterRef = ref(null);
+
+const handleScroll = () => {
+  if (textareaRef.value) {
+    if (lineGutterRef.value) {
+      lineGutterRef.value.scrollTop = textareaRef.value.scrollTop;
+    }
+    if (props.syncScrollEnabled && props.activePane === 'editor') {
+      const scrollHeight = textareaRef.value.scrollHeight - textareaRef.value.clientHeight;
+      if (scrollHeight > 0) {
+        const percentage = textareaRef.value.scrollTop / scrollHeight;
+        emit('scroll', percentage);
+      }
+    }
+  }
+};
+
+let isProgrammaticEditorScroll = false;
+
+watch(() => props.scrollPercentage, (percentage) => {
+  if (!props.syncScrollEnabled || props.activePane === 'editor') return;
+  if (cmView?.scrollDOM) {
+    const maxScroll = cmView.scrollDOM.scrollHeight - cmView.scrollDOM.clientHeight;
+    if (maxScroll > 0) {
+      isProgrammaticEditorScroll = true;
+      cmView.scrollDOM.scrollTop = percentage * maxScroll;
+      requestAnimationFrame(() => {
+        isProgrammaticEditorScroll = false;
+      });
+    }
+    return;
+  }
+  if (textareaRef.value) {
+    const maxScroll = textareaRef.value.scrollHeight - textareaRef.value.clientHeight;
+    textareaRef.value.scrollTop = percentage * maxScroll;
+    if (lineGutterRef.value) {
+      lineGutterRef.value.scrollTop = textareaRef.value.scrollTop;
+    }
+  }
+});
+
+// ── CodeMirror 6 Markdown Syntax Highlighting ──
+const isSyntaxHighlightActive = ref(true);
+const cmContainerRef = ref(null);
+let cmView = null;
+let isUpdatingFromCodeMirror = false;
+
+const markdownHighlightStyle = HighlightStyle.define([
+  { tag: tags.heading, color: '#245b9e', fontWeight: '700' },
+  { tag: [tags.heading1, tags.heading2], color: '#174b83', fontWeight: '700' },
+  { tag: tags.strong, color: '#172b4d', fontWeight: '700' },
+  { tag: tags.emphasis, color: '#7654a6', fontStyle: 'italic' },
+  { tag: tags.strikethrough, textDecoration: 'line-through', color: '#718096' },
+  { tag: tags.link, color: '#167a72', textDecoration: 'underline' },
+  { tag: tags.url, color: '#28836f' },
+  { tag: tags.quote, color: '#697b91', fontStyle: 'italic' },
+  { tag: tags.list, color: '#b06a28', fontWeight: '600' },
+  { tag: tags.monospace, color: '#a04424', fontFamily: "'JetBrains Mono', Consolas, Monaco, monospace" },
+  { tag: tags.processingInstruction, color: '#8a98aa' },
+  { tag: tags.meta, color: '#8a98aa' }
+]);
+
+function initCodeMirror() {
+  if (!cmContainerRef.value || cmView) return;
+
+  const lineHeightRatio = parseFloat(editorLineHeightRatio.value || '1.72') || 1.72;
+  const editorLineHeight = Math.round(parseEditorFontSizeNumber(effectiveEditorFontSize.value) * lineHeightRatio);
+
+  const customMarkdownTheme = EditorView.theme({
+    "&": {
+      height: "100%",
+      fontSize: effectiveEditorFontSize.value,
+      fontFamily: editorFontFamily.value,
+      letterSpacing: editorLetterSpacing.value,
+      fontFeatureSettings: editorFontFeatureSettings.value,
+      backgroundColor: "transparent",
+      color: "var(--text-main)",
+      caretColor: "var(--accent-color)"
+    },
+    ".cm-scroller": {
+      fontFamily: "inherit",
+      letterSpacing: "inherit",
+      fontFeatureSettings: "inherit"
+    },
+    ".cm-content": {
+      padding: "28px 0 48px",
+      lineHeight: editorLineHeightRatio.value,
+      fontFamily: "inherit",
+      letterSpacing: "inherit",
+      fontFeatureSettings: "inherit",
+      caretColor: "var(--accent-color)"
+    },
+    ".cm-cursor, .cm-dropCursor": {
+      borderLeftColor: "var(--accent-color)"
+    },
+    ".cm-gutters": {
+      display: showLineNumbers.value ? "flex" : "none",
+      backgroundColor: "transparent",
+      borderRight: "none",
+      color: "var(--text-muted, #94a3b8)",
+      minWidth: "48px",
+      paddingLeft: "10px"
+    },
+    ".cm-lineNumbers": {
+      minWidth: "36px"
+    },
+    ".cm-lineNumbers .cm-gutterElement": {
+      padding: "0 4px",
+      minWidth: "34px",
+      textAlign: "center",
+      fontSize: "11px",
+      fontFamily: "'JetBrains Mono', Consolas, monospace",
+      color: "#B6C0CE",
+      opacity: "0.85",
+      lineHeight: `${editorLineHeight}px`,
+      boxSizing: "border-box"
+    },
+    ".cm-activeLineGutter": {
+      backgroundColor: "transparent",
+      color: "#475569",
+      opacity: "1 !important",
+      fontWeight: "600"
+    },
+    ".cm-activeLine": {
+      backgroundColor: "transparent"
+    },
+    ".cm-placeholder": {
+      color: "var(--text-muted, #64748b)",
+      opacity: "0.72",
+      fontFamily: "inherit",
+      fontStyle: "normal"
+    },
+    ".cm-line": {
+      padding: "0 24px",
+      lineHeight: editorLineHeightRatio.value
+    },
+    /* Warm Yellow-Orange Search & Selection Match Highlighting */
+    ".cm-selectionMatch": {
+      backgroundColor: "rgba(245, 158, 11, 0.35) !important",
+      borderRadius: "2px",
+      outline: "1px solid rgba(245, 158, 11, 0.6)"
+    },
+    ".cm-searchMatch": {
+      backgroundColor: "rgba(251, 191, 36, 0.45) !important",
+      borderRadius: "2px",
+      outline: "1px solid rgba(245, 158, 11, 0.55)"
+    },
+    ".cm-searchMatch.cm-searchMatch-selected": {
+      backgroundColor: "#f59e0b !important",
+      color: "#1c1917 !important",
+      fontWeight: "700",
+      borderRadius: "2px",
+      outline: "2px solid #d97706"
+    },
+    "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground": {
+      backgroundColor: "var(--brand-primary-tint, rgba(0, 200, 215, 0.15)) !important"
+    }
+  });
+
+  const updateListener = EditorView.updateListener.of((update) => {
+    if (update.docChanged) {
+      hideUrlPreviewImmediately();
+      isUpdatingFromCodeMirror = true;
+      const text = update.state.doc.toString();
+      editorText.value = text;
+      emit('update:modelValue', text);
+      isUpdatingFromCodeMirror = false;
+    }
+  });
+
+  cmView = new EditorView({
+    doc: editorText.value || '',
+    extensions: [
+      ...(showLineNumbers.value ? [cmLineNumbers(), highlightActiveLineGutter()] : []),
+      highlightSpecialChars(),
+      history(),
+      drawSelection(),
+      dropCursor(),
+      EditorState.allowMultipleSelections.of(true),
+      indentOnInput(),
+      syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+      syntaxHighlighting(markdownHighlightStyle),
+      bracketMatching(),
+      closeBrackets(),
+      autocompletion(),
+      rectangularSelection(),
+      crosshairCursor(),
+      highlightActiveLine(),
+      highlightSelectionMatches(),
+      cmPlaceholder("从这里开始写作… 支持 Markdown，也可以直接粘贴或拖入文件。"),
+      markdown(),
+      EditorView.lineWrapping,
+      customMarkdownTheme,
+      EditorView.domEventHandlers({
+        focus: () => {
+          emit('focusActive', 'editor');
+          emit('editor-click');
+        },
+        mousedown: () => {
+          hideUrlPreviewImmediately();
+        },
+        mousemove: (e) => {
+          handleEditorMouseMove(e);
+        },
+        mouseleave: () => {
+          scheduleHideUrlPreview();
+        },
+        click: (e) => {
+          emit('focusActive', 'editor');
+          emit('editor-click');
+          if (cmView && cmView.state.selection.main.empty) {
+            showFloatBar.value = false;
+          }
+        },
+        mouseup: (e) => {
+          setTimeout(() => {
+            onTextSelect(e);
+          }, 10);
+        },
+        keyup: (e) => {
+          onTextSelect(e);
+        },
+        contextmenu: (e) => {
+          onContextMenu(e);
+          return true;
+        },
+        paste: (e) => {
+          handleEditorPaste(e);
+        },
+        drop: (e) => {
+          handleEditorDrop(e);
+        }
+      }),
+      keymap.of([
+        ...closeBracketsKeymap,
+        ...defaultKeymap,
+        ...searchKeymap,
+        ...historyKeymap,
+        ...completionKeymap,
+        indentWithTab
+      ]),
+      updateListener
+    ],
+    parent: cmContainerRef.value
+  });
+
+  // Handle CodeMirror scroll for sync preview
+  if (cmView && cmView.scrollDOM) {
+    cmView.scrollDOM.addEventListener('scroll', () => {
+      hideUrlPreviewImmediately();
+      if (isProgrammaticEditorScroll) return;
+      if (props.syncScrollEnabled && props.activePane === 'editor' && cmView.scrollDOM) {
+        const scrollHeight = cmView.scrollDOM.scrollHeight - cmView.scrollDOM.clientHeight;
+        if (scrollHeight > 0) {
+          const percentage = cmView.scrollDOM.scrollTop / scrollHeight;
+          emit('scroll', percentage);
+        }
+      }
+    });
+  }
+}
+
+watch(isSyntaxHighlightActive, (active) => {
+  if (active) {
+    nextTick(() => {
+      initCodeMirror();
+    });
+  } else if (cmView) {
+    cmView.destroy();
+    cmView = null;
+  }
+});
+
+let lastSyncedDocId = props.docId;
+
+watch([() => props.docId, () => props.modelValue], ([newDocId, newVal]) => {
+  const docSwitched = newDocId !== lastSyncedDocId;
+  lastSyncedDocId = newDocId;
+
+  if (isUpdatingFromCodeMirror && !docSwitched) return;
+  const val = newVal ?? '';
+  if (editorText.value !== val) {
+    editorText.value = val;
+  }
+  if (cmView) {
+    const currentDoc = cmView.state.doc.toString();
+    if (currentDoc !== val) {
+      if (docSwitched) {
+        cmView.dispatch({
+          changes: { from: 0, to: currentDoc.length, insert: val },
+          selection: { anchor: 0, head: 0 }
+        });
+        if (cmView.scrollDOM) cmView.scrollDOM.scrollTop = 0;
+      } else {
+        const prevScrollTop = cmView.scrollDOM ? cmView.scrollDOM.scrollTop : 0;
+        const prevSel = cmView.state.selection.main;
+        const nextAnchor = Math.min(prevSel.anchor, val.length);
+        const nextHead = Math.min(prevSel.head, val.length);
+        cmView.dispatch({
+          changes: { from: 0, to: currentDoc.length, insert: val },
+          selection: { anchor: nextAnchor, head: nextHead }
+        });
+        requestAnimationFrame(() => {
+          if (cmView?.scrollDOM) {
+            cmView.scrollDOM.scrollTop = prevScrollTop;
+          }
+        });
+      }
+    } else if (docSwitched && cmView.scrollDOM) {
+      cmView.scrollDOM.scrollTop = 0;
+    }
+  } else if (textareaRef.value && textareaRef.value.value !== val) {
+    textareaRef.value.value = val;
+  }
+});
+
+
+
+function handleGlobalPointerDown(e) {
+  const target = e.target;
+  if (hoveredUrlInfo.value && (!target || !target.closest('.editor-url-hover-card'))) {
+    hideUrlPreviewImmediately();
+  }
+  if (!showFloatBar.value) return;
+  if (target && (target.closest('.float-format-bar') || target.closest('.table-picker'))) {
+    return;
+  }
+  showFloatBar.value = false;
+  showTablePicker.value = false;
+}
+
+function handleGlobalKeydown(e) {
+  if (lightboxImageUrl.value) {
+    if (e.key === 'Escape') {
+      closeUrlLightbox();
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      showPrevLightboxImage();
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      showNextLightboxImage();
+    } else if (e.key === '+' || e.key === '=') {
+      e.preventDefault();
+      stepLightboxZoom(0.25);
+    } else if (e.key === '-' || e.key === '_') {
+      e.preventDefault();
+      stepLightboxZoom(-0.25);
+    } else if (e.key === '0') {
+      e.preventDefault();
+      resetLightboxView();
+    }
+    return;
+  }
+  if (e.key === 'Escape' && hoveredUrlInfo.value) {
+    hideUrlPreviewImmediately();
+  }
+}
+
+onMounted(() => {
+  window.addEventListener(EDITOR_SETTINGS_UPDATED_EVENT, loadPreferences);
+  document.addEventListener('pointerdown', handleGlobalPointerDown);
+  document.addEventListener('keydown', handleGlobalKeydown);
+  if (isSyntaxHighlightActive.value) {
+    nextTick(() => {
+      initCodeMirror();
+    });
+  }
+});
+
+onUnmounted(() => {
+  window.removeEventListener(EDITOR_SETTINGS_UPDATED_EVENT, loadPreferences);
+  document.removeEventListener('pointerdown', handleGlobalPointerDown);
+  document.removeEventListener('keydown', handleGlobalKeydown);
+  cleanupLightboxPanListeners();
+  clearUrlHoverTimer();
+  if (cmView) {
+    cmView.destroy();
+    cmView = null;
+  }
+});
+
+defineExpose({ handleUndo, handleRedo, openFindReplace, closeFindReplace, handleImageUpload, toggleUrlImport, triggerFileInput, clearContent, insertTextAtCursor, openCropper: handleStartCrop })
+</script>
+
+<template>
+  <div 
+    class="editor-panel" 
+    :class="{ 'is-jiggle': jiggleActive }"
+    @dragover="onDragOver"
+    @dragleave="onDragLeave"
+    @drop="onDrop"
+    @click="emit('editor-click'); emit('focusActive', 'editor')"
+    @mouseenter="emit('focusActive', 'editor')"
+  >
+    <div class="editor-body">
+      <!-- Fallback Line number gutter for standard textarea mode -->
+      <div class="line-gutter" ref="lineGutterRef" v-if="!isSyntaxHighlightActive && showLineNumbers">
+        <div
+          v-for="num in lineNumbers"
+          :key="num"
+          class="line-number"
+        >
+          {{ num }}
+        </div>
+      </div>
+
+      <div class="editor-input-area" :style="{ fontSize: effectiveEditorFontSize, fontFamily: editorFontFamily, lineHeight: editorLineHeightRatio, letterSpacing: editorLetterSpacing, fontFeatureSettings: editorFontFeatureSettings }" @drop="handleEditorDrop" @dragover.prevent>
+        <div v-show="isSyntaxHighlightActive" ref="cmContainerRef" class="codemirror-markdown-editor"></div>
+        <textarea
+          v-show="!isSyntaxHighlightActive"
+          ref="textareaRef"
+          v-model="editorText"
+          @input="handleInput"
+          @keydown="handleKeyDown"
+          @scroll="handleScroll"
+          @mouseup="onTextSelect"
+          @keyup="onTextSelect"
+          @contextmenu.prevent="onContextMenu"
+          @paste="handleEditorPaste"
+          @drop="handleEditorDrop"
+          @focus="emit('editor-click'); emit('focusActive', 'editor')"
+          @click="emit('editor-click'); emit('focusActive', 'editor')"
+          placeholder="在这里输入 Markdown 内容，或者直接将 .md / .html 文件拖拽进这里..."
+          spellcheck="false"
+        ></textarea>
+      </div>
+
+      <!-- Floating format bar on text selection -->
+      <div
+        v-if="showFloatBar"
+        ref="floatBarRef"
+        class="float-format-bar"
+        :class="{ 'is-below': !floatBarAbove }"
+        :style="{ top: floatBarPos.top + 'px', left: floatBarPos.left + 'px' }"
+        @mousedown.prevent
+      >
+        <button v-if="hasFloatSelection" class="float-copy-btn" @click="handleCopySelection" title="复制选中文本"><Copy size="14" /></button>
+        <span v-if="hasFloatSelection" class="float-sep"></span>
+        <button @click="insertFormat('bold'); showFloatBar = false" title="粗体"><Bold size="14" /></button>
+        <button @click="insertFormat('italic'); showFloatBar = false" title="斜体"><Italic size="14" /></button>
+        <button @click="insertFormat('strike'); showFloatBar = false" title="删除线"><Strikethrough size="14" /></button>
+        <button @click="insertFormat('code'); showFloatBar = false" title="行内代码"><Code size="14" /></button>
+        <button @click="insertFormat('link'); showFloatBar = false" title="链接"><Link size="14" /></button>
+        <span class="float-sep float-sep-mid"></span>
+        <span class="float-row-break"></span>
+        <button @click="insertFormat('h1'); showFloatBar = false">H1</button>
+        <button @click="insertFormat('h2'); showFloatBar = false">H2</button>
+        <button @click="insertFormat('h3'); showFloatBar = false">H3</button>
+        <button @click="insertFormat('quote'); showFloatBar = false" title="引用">❝</button>
+        <button @click="insertFormat('ul'); showFloatBar = false" title="无序列表">•≡</button>
+        <button @click="insertFormat('ol'); showFloatBar = false" title="有序列表">1.</button>
+        <button @click="insertFormat('tasklist'); showFloatBar = false" title="任务清单">☑</button>
+        <span class="float-sep"></span>
+        <button @click="insertFormat('codeblock'); showFloatBar = false" title="代码块">{ }</button>
+        <button ref="tablePickerTriggerRef" @click="toggleTablePicker" title="表格">⊞</button>
+        <button @click="insertFormat('hr'); showFloatBar = false" title="分隔线">—</button>
+      </div>
+
+      <!-- Editor URL Hover Preview / Action Card -->
+      <div
+        v-if="hoveredUrlInfo"
+        class="editor-url-hover-card"
+        :class="{ 'is-below': hoveredUrlInfo.placeBelow, 'is-image-card': hoveredUrlInfo.type === 'image' }"
+        :style="{ top: hoveredUrlInfo.top + 'px', left: hoveredUrlInfo.left + 'px' }"
+        @mouseenter="isHoveringUrlCard = true; clearUrlHoverTimer()"
+        @mouseleave="isHoveringUrlCard = false; scheduleHideUrlPreview()"
+        @mousedown.stop
+      >
+        <template v-if="hoveredUrlInfo.type === 'image'">
+          <div
+            class="url-img-preview-box"
+            @click="openUrlLightbox(hoveredUrlInfo.url, hoveredUrlInfo.filename)"
+          >
+            <img
+              :src="hoveredUrlInfo.previewSrc"
+              :alt="hoveredUrlInfo.filename || '图片预览'"
+              class="url-img-preview-thumb"
+              :class="{ 'is-hidden': urlImgStatus === 'error' }"
+              decoding="async"
+              fetchpriority="high"
+              @load="onUrlImgLoad"
+              @error="onUrlImgError"
+            />
+            <div v-if="urlImgStatus === 'loading'" class="url-img-status">
+              <span class="url-img-spinner"></span>
+              <span>加载预览中...</span>
+            </div>
+            <div v-else-if="urlImgStatus === 'error'" class="url-img-status is-error">
+              <Image size="18" />
+              <span>图片暂无法预览，可新窗口打开或下载</span>
+            </div>
+          </div>
+          <div class="url-card-footer">
+            <span class="url-meta-label">
+              <template v-if="urlImgStatus === 'loaded' && urlImgNaturalSize.width">
+                {{ urlImgNaturalSize.width }}×{{ urlImgNaturalSize.height }}
+              </template>
+              <template v-else>
+                图片预览
+              </template>
+            </span>
+            <div class="url-card-actions">
+              <button
+                class="url-action-btn"
+                @click="openUrlLightbox(hoveredUrlInfo.url, hoveredUrlInfo.filename)"
+              >
+                <ZoomIn size="13" />
+                <span>预览</span>
+              </button>
+              <button
+                class="url-action-btn"
+                @click="handleStartCrop(hoveredUrlInfo.url, hoveredUrlInfo.filename)"
+              >
+                <Crop size="13" />
+                <span>裁剪</span>
+              </button>
+              <button
+                class="url-action-btn"
+                title="新窗口打开"
+                @click="openHoveredUrl(hoveredUrlInfo.url)"
+              >
+                <ExternalLink size="13" />
+              </button>
+              <button
+                class="url-action-btn"
+                title="下载图片"
+                @click="handleDownloadHoveredUrl(hoveredUrlInfo.url, hoveredUrlInfo.filename)"
+              >
+                <Download size="13" />
+              </button>
+              <button
+                class="url-action-btn"
+                title="复制链接"
+                @click="handleCopyHoveredUrl(hoveredUrlInfo.url)"
+              >
+                <Copy size="13" />
+              </button>
+            </div>
+          </div>
+        </template>
+
+        <template v-else>
+          <div class="url-link-card-head">
+            <FileText v-if="hoveredUrlInfo.isDownloadableFile" size="15" class="url-type-icon" />
+            <Globe v-else size="15" class="url-type-icon" />
+            <span class="url-link-title">
+              {{ hoveredUrlInfo.filename || hoveredUrlInfo.host || '外部链接' }}
+            </span>
+            <span v-if="hoveredUrlInfo.host && hoveredUrlInfo.filename" class="url-host-badge">
+              {{ hoveredUrlInfo.host }}
+            </span>
+          </div>
+          <div class="url-link-raw">{{ hoveredUrlInfo.url }}</div>
+          <div class="url-card-actions is-link-actions">
+            <button
+              class="url-action-btn is-primary"
+              title="在新标签页打开 URL"
+              @click="openHoveredUrl(hoveredUrlInfo.url)"
+            >
+              <ExternalLink size="13" />
+              <span>跳转 URL</span>
+            </button>
+            <button
+              class="url-action-btn"
+              title="下载该资源"
+              @click="handleDownloadHoveredUrl(hoveredUrlInfo.url, hoveredUrlInfo.filename)"
+            >
+              <Download size="13" />
+              <span>下载</span>
+            </button>
+            <button
+              class="url-action-btn is-icon-only"
+              title="复制 URL"
+              @click="handleCopyHoveredUrl(hoveredUrlInfo.url)"
+            >
+              <Copy size="13" />
+            </button>
+          </div>
+        </template>
+      </div>
+
+      <!-- Fullscreen Image Preview Lightbox -->
+      <Teleport to="body">
+        <div
+          v-if="lightboxImageUrl"
+          class="editor-lightbox-backdrop"
+          @click="closeUrlLightbox"
+        >
+          <div class="editor-lightbox-topbar" @click.stop>
+            <div class="editor-lightbox-btns">
+              <button
+                class="editor-lightbox-btn is-icon"
+                title="缩小 (-)"
+                data-action="zoom-out"
+                @click="stepLightboxZoom(-0.25)"
+              >
+                <ZoomOut size="15" />
+              </button>
+              <button
+                class="editor-lightbox-zoom-badge"
+                title="点击重置 100% (0)"
+                @click="resetLightboxView"
+              >
+                {{ Math.round(lightboxZoom * 100) }}%
+              </button>
+              <button
+                class="editor-lightbox-btn is-icon"
+                title="放大 (+)"
+                data-action="zoom-in"
+                @click="stepLightboxZoom(0.25)"
+              >
+                <ZoomIn size="15" />
+              </button>
+              <button
+                class="editor-lightbox-btn is-icon"
+                title="重置适应窗口 (0)"
+                @click="resetLightboxView"
+              >
+                <RotateCcw size="14" />
+              </button>
+              <button
+                v-if="lightboxHasTransform"
+                class="editor-lightbox-btn"
+                :class="{ 'is-active': lightboxUseRaw }"
+                :title="lightboxUseRaw ? '当前显示原始高清图，点击切回加速版' : '当前显示加速图，点击加载原始高清图'"
+                @click="toggleLightboxOriginal"
+              >
+                <span>原图</span>
+              </button>
+              <span class="editor-lightbox-sep"></span>
+              <button
+                class="editor-lightbox-btn"
+                @click="openHoveredUrl(lightboxRawUrl || lightboxImageUrl)"
+              >
+                <ExternalLink size="15" />
+                <span>打开</span>
+              </button>
+              <button
+                class="editor-lightbox-btn"
+                @click="handleStartCropFromLightbox"
+              >
+                <Crop size="15" />
+                <span>裁剪</span>
+              </button>
+              <button
+                class="editor-lightbox-btn"
+                @click="handleDownloadHoveredUrl(lightboxRawUrl || lightboxImageUrl, lightboxImageName)"
+              >
+                <Download size="15" />
+                <span>下载</span>
+              </button>
+              <button
+                class="editor-lightbox-close"
+                aria-label="关闭预览 (Esc)"
+                @click="closeUrlLightbox"
+              >
+                <X size="16" />
+              </button>
+            </div>
+          </div>
+          <div
+            class="editor-lightbox-stage"
+            @click.self="closeUrlLightbox"
+            @wheel.prevent="handleLightboxWheel"
+            @touchstart.passive="onLightboxTouchStart"
+            @touchend.passive="onLightboxTouchEnd"
+          >
+            <img
+              ref="lightboxImgRef"
+              :src="lightboxImageUrl"
+              :alt="lightboxImageName"
+              class="editor-lightbox-img"
+              :class="{ 'is-zoomed': lightboxZoom > 1, 'is-panning': isLightboxPanning }"
+              :style="{
+                transform: `translate(${lightboxPan.x}px, ${lightboxPan.y}px) scale(${lightboxZoom})`
+              }"
+              @load="onLightboxImgLoad"
+              @error="onLightboxImgError"
+              @pointerdown="startLightboxPan"
+              @click.stop="handleLightboxImgClick"
+              draggable="false"
+            />
+            <div v-if="lightboxImgLoading" class="editor-lightbox-loading">正在加载高清图片...</div>
+          </div>
+
+          <!-- 左右切换文中的图：当前这张不在正文图片列表里时不显示 -->
+          <button
+            v-if="canSwitchLightboxImage"
+            class="editor-lightbox-nav-btn editor-lightbox-nav-prev"
+            @click.stop="showPrevLightboxImage"
+            title="上一张"
+            aria-label="上一张图片"
+          >
+            <ChevronLeft size="22" />
+          </button>
+          <button
+            v-if="canSwitchLightboxImage"
+            class="editor-lightbox-nav-btn editor-lightbox-nav-next"
+            @click.stop="showNextLightboxImage"
+            title="下一张"
+            aria-label="下一张图片"
+          >
+            <ChevronRight size="22" />
+          </button>
+
+          <!-- 底部缩略图导航栏 + 计数 -->
+          <div
+            v-if="lightboxImageIndex >= 0 && editorImages.length > 0"
+            class="editor-lightbox-bottom-dock"
+            @click.stop
+          >
+            <div class="editor-lightbox-counter">
+              {{ lightboxImageIndex + 1 }} / {{ editorImages.length }}
+            </div>
+            <div
+              ref="lightboxThumbsRef"
+              class="editor-lightbox-thumbs"
+              role="listbox"
+              aria-label="文中图片缩略图列表"
+            >
+              <button
+                v-for="(imgItem, idx) in editorImages"
+                :key="`${idx}-${imgItem.url}`"
+                type="button"
+                role="option"
+                :aria-selected="idx === lightboxImageIndex"
+                class="editor-lightbox-thumb-btn"
+                :class="{ 'is-active': idx === lightboxImageIndex }"
+                :aria-label="`切换到第 ${idx + 1} 张图片`"
+                @click="selectLightboxImageAt(idx)"
+              >
+                <img
+                  :src="getFastPreviewImageUrl(imgItem.url, 240)"
+                  :alt="imgItem.alt || `图片 ${idx + 1}`"
+                  class="editor-lightbox-thumb-img"
+                  loading="eager"
+                  draggable="false"
+                  @error="(e) => { if (e.target && e.target.src !== imgItem.url) e.target.src = imgItem.url; }"
+                />
+              </button>
+            </div>
+          </div>
+        </div>
+      </Teleport>
+
+      <!-- Table size picker (fixed-positioned so it's not clipped by the bar's overflow) -->
+      <div
+        v-if="showTablePicker"
+        class="table-picker"
+        :style="{ top: tablePickerPos.top + 'px', left: tablePickerPos.left + 'px' }"
+        @mousedown.prevent
+      >
+        <div class="table-picker-grid">
+          <div
+            v-for="r in 8"
+            :key="'r' + r"
+            class="table-picker-row"
+          >
+            <div
+              v-for="c in 8"
+              :key="'c' + c"
+              class="table-picker-cell"
+              :class="{ 'is-selected': r <= tableRows && c <= tableCols }"
+              @mouseenter="tableRows = r; tableCols = c"
+              @click="insertTableAt(r, c)"
+            ></div>
+          </div>
+        </div>
+        <div class="table-picker-label">{{ tableRows }} 行 × {{ tableCols }} 列</div>
+      </div>
+
+      <!-- Scroll quick-jump buttons -->
+      <div class="scroll-quick-btns">
+        <button @click="scrollToTop" class="scroll-quick-btn" title="回到顶部"><ChevronUp size="16" /></button>
+        <button @click="scrollToBottom" class="scroll-quick-btn" title="去到底部"><ChevronDown size="16" /></button>
+      </div>
+
+      <!-- Dropzone Overlay -->
+      <div 
+        class="drag-overlay" 
+        :class="{ 'is-active': isDragOver }"
+      >
+        <div class="drag-message">
+          <Upload size="48" class="upload-icon" />
+          <h3>把文档扔到这里！</h3>
+          <p>支持拖入 .md 或 .html 文件，我们将智能解析</p>
+        </div>
+      </div>
+
+      <!-- URL Import Popover -->
+      <div v-if="isUrlImportOpen" class="url-import-popover">
+        <div class="popover-header">
+          <h4>从 URL 提取文章</h4>
+          <button @click="isUrlImportOpen = false" class="btn-close-popover">
+            <X size="14" />
+          </button>
+        </div>
+        <div class="popover-body">
+          <input 
+            v-model="importUrl" 
+            type="text" 
+            placeholder="粘贴微信、掘金、CSDN、知乎等文章链接..."
+            @keyup.enter="startUrlExtraction"
+            :disabled="isExtracting"
+          />
+          <button 
+            @click="startUrlExtraction" 
+            class="btn-submit-url"
+            :disabled="isExtracting || !importUrl.trim()"
+          >
+            <span v-if="isExtracting">正在提取...</span>
+            <span v-else>立即提取</span>
+          </button>
+        </div>
+      </div>
+      <!-- Inline Find Bar -->
+      <div v-if="showFindReplace" class="find-bar">
+        <div class="find-bar-row">
+          <div class="find-input-wrap">
+            <Search size="13" class="find-input-icon" />
+            <input
+              ref="findInputRef"
+              v-model="findText"
+              type="text"
+              placeholder="查找..."
+              class="find-input"
+              @keydown="onFindKeydown"
+              @input="onFindInput"
+            />
+            <span v-if="findText" class="find-count">{{ findCurrentIndex }}/{{ findMatchCount }}</span>
+          </div>
+          <button @click="doFindPrev" class="find-nav-btn" title="上一个"><ChevronUp size="13" /></button>
+          <button @click="doFindNext" class="find-nav-btn" title="下一个"><ChevronDown size="13" /></button>
+          <button
+            @click="findCaseSensitive = !findCaseSensitive"
+            class="find-opt-btn"
+            :class="{ 'is-active': findCaseSensitive }"
+            title="区分大小写"
+          >Aa</button>
+          <button
+            @click="showReplaceInput = !showReplaceInput"
+            class="find-opt-btn"
+            :class="{ 'is-active': showReplaceInput }"
+            title="替换"
+          >
+            <span style="font-size:11px;line-height:1;">ab→</span>
+          </button>
+          <button @click="closeFindReplace" class="find-close-btn"><X size="13" /></button>
+        </div>
+        <div v-if="showReplaceInput" class="find-bar-row">
+          <div class="find-input-wrap">
+            <span class="find-input-icon" style="font-size:10px;">→</span>
+            <input
+              v-model="replaceText"
+              type="text"
+              placeholder="替换为..."
+              class="find-input"
+              @keydown="onFindKeydown"
+            />
+          </div>
+          <button @click="doReplace" class="find-action-btn">替换</button>
+          <button @click="doReplaceAll" class="find-action-btn" title="全部替换">全部</button>
+        </div>
+      </div>
+    </div>
+
+        <div class="editor-footer">
+          <span title="中英文分词词数">{{ displayStats.words }} 词</span>
+          <span title="正文可见字数（不含 Markdown 符号与链接地址）">{{ displayStats.zi }} 字</span>
+          <span title="文档总行数">{{ displayStats.lines }} 行</span>
+          <button
+            v-if="displayStats.images > 0"
+            type="button"
+            class="editor-footer-img-btn"
+            title="点击从第 1 张开始预览文中图片"
+            aria-label="预览文中图片"
+            @click="openFirstDocImageLightbox"
+          >
+            {{ displayStats.images }}图
+          </button>
+        </div>
+
+    <!-- In-place Image Cropper Modal -->
+    <ImageCropperModal
+      :isOpen="isCropperOpen"
+      :imageUrl="cropTargetUrl"
+      :altText="cropTargetName"
+      :canReplace="true"
+      @close="isCropperOpen = false"
+      @replace="handleCropperReplace"
+      @insert="handleCropperInsert"
+      @toast="emit('toast', $event)"
+    />
+  </div>
+</template>
+
+<style scoped>
+.editor-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+  background: var(--bg-editor);
+  position: relative;
+  overflow: hidden;
+}
+
+/* Jiggle Animation on file import */
+@keyframes jiggle {
+  0% { transform: scale(1); }
+  25% { transform: scale(0.97) rotate(-1deg); }
+  50% { transform: scale(1.02) rotate(1deg); }
+  75% { transform: scale(0.99) rotate(-0.5deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+
+.is-jiggle {
+  animation: jiggle 0.6s ease;
+  box-shadow: 0 12px 30px rgba(0,0,0,0.15);
+}
+
+.editor-body {
+  display: flex;
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+}
+
+.editor-input-area {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+}
+
+
+
+.line-gutter {
+  padding: 28px 0 48px 10px;
+  width: 48px;
+  background: transparent;
+  border-right: none;
+  text-align: center;
+  user-select: none;
+  font-family: 'JetBrains Mono', Consolas, monospace;
+  font-size: 11px;
+  font-weight: 500;
+  color: #B6C0CE;
+  opacity: 0.85;
+  overflow-y: hidden;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.line-number {
+  height: 26px;
+  line-height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0;
+}
+
+textarea {
+  position: absolute;
+  top: 0; left: 0; width: 100%; height: 100%;
+  margin: 0; padding: 28px 28px 48px; box-sizing: border-box;
+  font-family: inherit;
+  font-size: inherit; font-weight: 400; letter-spacing: inherit;
+  line-height: inherit; font-feature-settings: inherit; white-space: pre-wrap; overflow-wrap: break-word; word-break: break-word;
+  tab-size: 2; -moz-tab-size: 2;
+  border: none; outline: none; overflow-y: scroll;
+  background: var(--bg-editor);
+  color: var(--text-main);
+  caret-color: var(--accent-color);
+  resize: none;
+}
+
+textarea::placeholder {
+  color: var(--text-muted);
+  opacity: 0.6;
+}
+
+.codemirror-markdown-editor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--bg-editor);
+  overflow: hidden;
+}
+
+.codemirror-markdown-editor :deep(.cm-editor) {
+  height: 100%;
+}
+
+.codemirror-markdown-editor :deep(.cm-scroller) {
+  overflow: auto;
+}
+
+.codemirror-markdown-editor :deep(.cm-line) {
+  max-width: none;
+}
+
+/* Drag overlay styling */
+.drag-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: var(--bg-editor);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  border: 1px dashed var(--accent-color);
+  border-radius: 12px;
+  transform: scale(0.95);
+}
+
+.drag-overlay.is-active {
+  opacity: 0.95;
+  pointer-events: auto;
+  transform: scale(1);
+}
+
+.drag-message {
+  text-align: center;
+  color: var(--text-main);
+}
+
+.upload-icon {
+  color: var(--accent-color);
+  animation: bounce 1.5s infinite;
+  margin-bottom: 16px;
+}
+
+@keyframes bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+.drag-message h3 {
+  font-size: 18px;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.drag-message p {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.editor-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  /* 底部横条安全区：全面屏手机上字数行不被 Home Indicator 顶到；
+     全局是 border-box，所以高度里把 inset 加回来，内容区仍是 28px。
+     env() 在桌面端是 0，桌面端高度不变。 */
+  height: calc(28px + env(safe-area-inset-bottom));
+  padding: 0 20px env(safe-area-inset-bottom);
+  border-top: 1px solid #F2F4F7;
+  background: transparent;
+  font-size: 11.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: #94A3B8;
+  flex-shrink: 0;
+}
+
+:global(html.dark) .editor-footer {
+  border-top-color: rgba(255, 255, 255, 0.08);
+  color: var(--text-muted, #64748B);
+}
+
+.editor-footer-img-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 2px 6px;
+  margin: -2px -4px;
+  border-radius: 5px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition: color 0.16s ease, background-color 0.16s ease, transform 0.12s ease;
+}
+
+.editor-footer-img-btn:hover {
+  color: var(--brand-primary, #00B4C5);
+  background: rgba(0, 180, 197, 0.1);
+}
+
+.editor-footer-img-btn:active {
+  transform: scale(0.95);
+}
+
+/* ── Inline Find Bar (Responsive & Compact rem sizing) ── */
+.find-bar {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.5rem;
+  z-index: 50;
+  background: var(--bg-editor);
+  border: 1px solid var(--border-color);
+  border-radius: 0.375rem;
+  box-shadow: 0 0.1875rem 0.75rem rgba(0, 0, 0, 0.08);
+  padding: 0.25rem 0.375rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: min(18.5rem, calc(100vw - 2.5rem));
+}
+
+.find-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.find-input-wrap {
+  flex: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.find-input-icon {
+  position: absolute;
+  left: 0.4375rem;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.find-input {
+  width: 100%;
+  padding: 0.125rem 3rem 0.125rem 1.625rem;
+  border: 1px solid var(--border-color);
+  border-radius: 0.25rem;
+  font-size: 0.75rem;
+  font-family: inherit;
+  background: var(--bg-app);
+  color: var(--text-main);
+  outline: none;
+  height: 1.625rem;
+  box-sizing: border-box;
+}
+
+.find-input:focus {
+  border-color: var(--accent-color);
+}
+
+.find-count {
+  position: absolute;
+  right: 0.4375rem;
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.find-nav-btn,
+.find-opt-btn,
+.find-close-btn,
+.find-action-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  border-radius: 0.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.625rem;
+  width: 1.625rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  font-family: inherit;
+  transition: all 0.12s ease;
+  flex-shrink: 0;
+}
+
+.find-nav-btn:hover,
+.find-opt-btn:hover,
+.find-close-btn:hover {
+  background: var(--accent-bg);
+  color: var(--text-main);
+}
+
+.find-opt-btn.is-active {
+  background: var(--accent-color);
+  color: #fff;
+}
+
+.find-action-btn {
+  width: auto;
+  padding: 0 0.5rem;
+  font-size: 0.6875rem;
+  border: 1px solid var(--border-color);
+}
+
+.find-action-btn:hover {
+  background: var(--accent-bg);
+  color: var(--accent-color);
+  border-color: var(--accent-color);
+}
+
+.find-close-btn:hover {
+  background: rgba(239, 68, 68, 0.1);
+  color: #ef4444;
+}
+
+@media (max-width: 480px) {
+  .find-bar {
+    left: 0.25rem;
+    right: 0.25rem;
+    min-width: 0;
+    padding: 0.25rem;
+  }
+  .find-bar-row {
+    gap: 0.125rem;
+  }
+  .find-input {
+    padding: 0.125rem 2.5rem 0.125rem 1.375rem;
+    height: 1.5rem;
+    font-size: 0.6875rem;
+  }
+  .find-nav-btn,
+  .find-opt-btn,
+  .find-close-btn {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+  .find-action-btn {
+    height: 1.5rem;
+    padding: 0 0.375rem;
+    font-size: 0.65rem;
+  }
+}
+
+/* 触屏：查找输入 11px、URL 导入输入（无字号，走浏览器默认 ~13px）聚焦时
+   iOS 会自动放大页面，提到 16px。 */
+@media (pointer: coarse) {
+  .find-input,
+  .url-import-popover input {
+    font-size: 16px;
+  }
+}
+
+/* 触屏：查找和悬浮格式条的小按钮（24px）热区扩到 36px，视觉图标不变。 */
+@media (hover: none) {
+  .find-nav-btn,
+  .find-opt-btn,
+  .find-close-btn {
+    width: 36px;
+    height: 36px;
+  }
+  .float-format-bar button {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+/* URL Import Popover styles */
+.url-import-popover {
+  position: absolute;
+  top: 56px;
+  right: 16px;
+  width: 320px;
+  background: var(--bg-editor);
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-md);
+  border-radius: 8px;
+  z-index: 100;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* 窄屏：定宽 320px + right:16px 在 320px 屏上会溢出左边缘 16px，改成左右贴边。 */
+@media (max-width: 640px) {
+  .url-import-popover {
+    left: 8px;
+    right: 8px;
+    width: auto;
+  }
+}
+
+.popover-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.popover-header h4 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-main);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.btn-close-popover {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  padding: 2px;
+}
+
+.btn-close-popover:hover {
+  color: var(--text-main);
+}
+
+.popover-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.popover-body input {
+  padding: 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  font-size: 12px;
+  background: var(--bg-app);
+  color: var(--text-main);
+  outline: none;
+  font-family: inherit;
+}
+
+.popover-body input:focus {
+  border-color: var(--accent-color);
+}
+
+.btn-submit-url {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  border: 1px solid var(--btn-primary-border);
+  padding: 8px 14px;
+  border-radius: var(--btn-primary-radius, 9999px);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--btn-primary-shadow);
+  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  font-family: inherit;
+}
+
+.btn-submit-url:hover:not(:disabled) {
+  background: var(--btn-primary-hover);
+  transform: translateY(-1px);
+  box-shadow: var(--btn-primary-hover-shadow);
+}
+
+.btn-submit-url:active:not(:disabled) {
+  background: var(--btn-primary-active);
+  transform: translateY(0);
+}
+
+.btn-submit-url:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+html.dark .btn-submit-url {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  border-color: var(--btn-primary-border);
+}
+
+html.dark .btn-submit-url:hover:not(:disabled) {
+  background: var(--btn-primary-hover);
+}
+
+html.dark .btn-submit-url:hover:not(:disabled) {
+  background: var(--btn-primary-hover, #f4f4f5);
+}
+
+/* Floating format bar on selection */
+.float-format-bar {
+  position: fixed;
+  display: flex; align-items: center; gap: 2px;
+  background: var(--bg-editor);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  padding: 4px 6px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+  z-index: 9999;
+  /* Lift fully above the selected line with a small gap */
+  transform: translateY(calc(-100% - 10px));
+  max-width: 92vw;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+
+/* When there's no room above the selection, show below it instead */
+.float-format-bar.is-below {
+  transform: translateY(10px);
+}
+.float-format-bar button {
+  background: transparent; border: none; color: var(--text-muted);
+  width: 28px; height: 28px; border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; font-size: 11px; font-weight: 700;
+  transition: all 0.12s ease;
+}
+.float-format-bar button:hover { background: var(--accent-bg); color: var(--accent-color); }
+.float-sep { width: 1px; height: 16px; background: var(--border-color); margin: 0 3px; }
+/* 换行点：只在 ≤480px 启用（见下方媒体查询），把浮动条分成常用行和格式行。 */
+.float-row-break { display: none; }
+
+/* Table size picker popover */
+.table-picker {
+  position: fixed;
+  transform: translateX(-50%);
+  background: var(--bg-editor);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+  padding: 10px;
+  z-index: 10000;
+}
+
+.table-picker-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.table-picker-row {
+  display: flex;
+  gap: 2px;
+}
+
+.table-picker-cell {
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--border-color);
+  border-radius: 2px;
+  cursor: pointer;
+  transition: all 0.08s ease;
+}
+
+.table-picker-cell:hover,
+.table-picker-cell.is-selected {
+  background: var(--accent-color);
+  border-color: var(--accent-color);
+}
+
+.table-picker-label {
+  margin-top: 8px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .float-format-bar {
+    padding: 3px 4px;
+    border-radius: 8px;
+    /* 窄屏改成多行：常用操作在第一行，标题/列表/代码块在下面，不再横向滚动；
+       36px 按钮（hover:none 的 36px 规则写在前面，这里必须再写一次，
+       否则同优先级下后写的 24px 会赢）。 */
+    flex-wrap: wrap;
+    overflow-x: visible;
+    max-width: 94vw;
+  }
+  .float-format-bar button {
+    width: 36px;
+    height: 36px;
+    font-size: 12px;
+  }
+  .float-sep {
+    height: 14px;
+    margin: 0 2px;
+  }
+  /* 中间的分隔线由换行点代替，第二行从 H1 开始。 */
+  .float-sep-mid { display: none; }
+  .float-row-break {
+    display: block;
+    flex-basis: 100%;
+    height: 0;
+  }
+}
+
+/* Floating quick-scroll buttons */
+.scroll-quick-btns {
+  position: absolute;
+  bottom: 14px;
+  right: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 10;
+}
+
+.scroll-quick-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid #EAECEF;
+  background: var(--bg-editor);
+  color: #94A3B8;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.55;
+  transition: all 0.15s ease;
+}
+
+.scroll-quick-btn:hover {
+  opacity: 1;
+  color: var(--accent-color);
+  border-color: var(--accent-color);
+}
+
+@media (max-width: 640px) {
+  /* 浮动回顶 / 回底按钮：视觉仍是 28px，::after 把点按热区扩到 40px；
+     触屏没有 hover，常驻 0.5 透明度不会变，点按时用 :active 回到不透明给反馈。 */
+  .scroll-quick-btn {
+    position: relative;
+  }
+  .scroll-quick-btn::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+  }
+  .scroll-quick-btn:active {
+    opacity: 1;
+  }
+}
+
+/* Export dropdown in toolbar */
+.export-trigger-container {
+  position: relative;
+}
+.header-popout-panel {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 6px;
+  background: var(--bg-card, #FFFFFF);
+  border: 1px solid var(--border-color, #E2E8F0);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(19, 10, 46, 0.12), 0 2px 8px rgba(19, 10, 46, 0.04);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  z-index: 200;
+  min-width: 150px;
+}
+.btn-toolbar-dropdown {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg-card, #FFFFFF);
+  border: 1px solid var(--border-color, #E2E8F0);
+  color: var(--text-main, #374151);
+  padding: 5px 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.btn-toolbar-dropdown:hover,
+.btn-toolbar-dropdown.is-active {
+  background: var(--brand-primary-subtle, rgba(0, 200, 215, 0.08));
+  border-color: var(--brand-primary, #00C8D7);
+  color: var(--brand-primary, #00C8D7);
+}
+
+.popout-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border: none;
+  background: transparent;
+  color: var(--text-main, #374151);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  border-radius: 6px;
+  transition: all 0.12s ease;
+}
+.popout-item:hover {
+  background: var(--bg-capsule, #F3F4F6);
+  color: var(--text-main, #1F2937);
+}
+.popout-item.is-active {
+  background: var(--brand-primary-subtle, rgba(0, 200, 215, 0.08));
+  color: var(--brand-primary, #00C8D7);
+  font-weight: 600;
+}
+
+/* CodeMirror Search & Selection Match Warm Yellow-Orange Highlighting */
+:deep(.cm-selectionMatch) {
+  background-color: rgba(245, 158, 11, 0.35) !important;
+  border-radius: 2px;
+  outline: 1px solid rgba(245, 158, 11, 0.6) !important;
+}
+
+:deep(.cm-searchMatch) {
+  background-color: rgba(251, 191, 36, 0.45) !important;
+  border-radius: 2px;
+  outline: 1px solid rgba(245, 158, 11, 0.55) !important;
+}
+
+:deep(.cm-searchMatch.cm-searchMatch-selected) {
+  background-color: #f59e0b !important;
+  color: #1c1917 !important;
+  font-weight: 700 !important;
+  border-radius: 2px;
+  outline: 2px solid #d97706 !important;
+}
+
+:deep(.cm-selectionBackground) {
+  background-color: rgba(245, 158, 11, 0.3) !important;
+}
+
+/* Editor URL Hover Card */
+.editor-url-hover-card {
+  position: fixed;
+  z-index: 10010;
+  width: 300px;
+  background: var(--bg-editor, #ffffff);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 10px;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.06);
+  padding: 10px;
+  transform: translateY(-100%);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.editor-url-hover-card.is-image-card {
+  width: 284px;
+}
+
+.editor-url-hover-card.is-below {
+  transform: translateY(0);
+}
+
+.url-img-preview-box {
+  position: relative;
+  width: 100%;
+  min-height: 92px;
+  max-height: 176px;
+  border-radius: 7px;
+  overflow: hidden;
+  border: 1px solid var(--border-color, #e2e8f0);
+  background: repeating-conic-gradient(rgba(148, 163, 184, 0.12) 0% 25%, transparent 0% 50%) 50% / 14px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: zoom-in;
+}
+
+.url-img-preview-thumb {
+  display: block;
+  max-width: 100%;
+  max-height: 174px;
+  object-fit: contain;
+  cursor: zoom-in;
+}
+
+.url-img-preview-thumb.is-hidden {
+  display: none;
+}
+
+.url-img-status {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px;
+  font-size: 11.5px;
+  color: var(--text-muted, #64748b);
+  background: var(--bg-editor, #ffffff);
+  text-align: center;
+  pointer-events: none;
+}
+
+.url-img-spinner {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid rgba(148, 163, 184, 0.35);
+  border-top-color: var(--accent-color, #116acc);
+  animation: url-spin 0.7s linear infinite;
+}
+
+@keyframes url-spin {
+  to { transform: rotate(360deg); }
+}
+
+.url-img-status.is-error {
+  color: var(--text-muted, #64748b);
+}
+
+.url-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.url-meta-label {
+  font-size: 11px;
+  color: var(--text-muted, #64748b);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.url-link-card-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.url-type-icon {
+  flex-shrink: 0;
+  color: var(--accent-color, #116acc);
+}
+
+.url-link-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-main, #1e293b);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+  min-width: 0;
+}
+
+.url-host-badge {
+  font-size: 10.5px;
+  color: var(--text-muted, #64748b);
+  background: var(--bg-capsule, #f1f5f9);
+  padding: 1px 6px;
+  border-radius: 4px;
+  max-width: 110px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
+}
+
+.url-link-raw {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-muted, #64748b);
+  word-break: break-all;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  background: var(--bg-toolbar, #f8fafc);
+  border-radius: 6px;
+  padding: 5px 7px;
+}
+
+.url-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.url-card-actions.is-link-actions {
+  width: 100%;
+}
+
+.url-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color, #e2e8f0);
+  background: var(--bg-editor, #ffffff);
+  color: var(--text-main, #334155);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.12s ease;
+  white-space: nowrap;
+}
+
+.url-card-actions.is-link-actions .url-action-btn:not(.is-icon-only) {
+  flex: 1;
+}
+
+.url-action-btn.is-icon-only {
+  width: 26px;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.url-action-btn:hover {
+  border-color: var(--accent-color, #116acc);
+  color: var(--accent-color, #116acc);
+  background: var(--accent-bg, rgba(0, 200, 215, 0.08));
+}
+
+.url-action-btn.is-primary {
+  background: var(--accent-color, #116acc);
+  border-color: var(--accent-color, #116acc);
+  color: #ffffff;
+}
+
+.url-action-btn.is-primary:hover {
+  opacity: 0.92;
+  color: #ffffff;
+}
+</style>
+
+<style>
+.editor-lightbox-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10050;
+  background: rgba(15, 23, 42, 0.82);
+  backdrop-filter: blur(4px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.editor-lightbox-topbar {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: min(94vw, 880px);
+  width: max-content;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f8fafc;
+}
+
+.editor-lightbox-btns {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.editor-lightbox-btn,
+.editor-lightbox-close,
+.editor-lightbox-zoom-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.editor-lightbox-btn.is-icon {
+  padding: 0 7px;
+}
+
+.editor-lightbox-zoom-badge {
+  min-width: 48px;
+  padding: 0 8px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.editor-lightbox-btn.is-active {
+  background: var(--brand-primary, #00C8D7);
+  border-color: var(--brand-primary-light, #C9F2F6);
+  color: #ffffff;
+}
+
+.editor-lightbox-sep {
+  width: 1px;
+  height: 16px;
+  background: rgba(255, 255, 255, 0.18);
+  margin: 0 2px;
+}
+
+.editor-lightbox-close {
+  padding: 0 7px;
+}
+
+.editor-lightbox-btn:hover,
+.editor-lightbox-close:hover,
+.editor-lightbox-zoom-badge:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.editor-lightbox-btn.is-active:hover {
+  background: var(--brand-primary, #00C8D7);
+}
+
+.editor-lightbox-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 52px 0 96px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  user-select: none;
+}
+
+.editor-lightbox-img {
+  max-width: 86vw;
+  max-height: calc(100vh - 188px);
+  border-radius: 8px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+  object-fit: contain;
+  cursor: zoom-in;
+  transition: transform 0.16s ease;
+  transform-origin: center center;
+}
+
+.editor-lightbox-img.is-zoomed {
+  cursor: grab;
+}
+
+.editor-lightbox-img.is-panning {
+  cursor: grabbing;
+  transition: none;
+}
+
+.editor-lightbox-loading {
+  position: fixed;
+  bottom: 108px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #e2e8f0;
+  font-size: 12px;
+  z-index: 4;
+}
+
+/* Lightbox 左右切换：文中的图一张一张翻，首尾循环。 */
+.editor-lightbox-nav-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #f8fafc;
+  cursor: pointer;
+  z-index: 3;
+  transition: background 0.18s ease, transform 0.18s ease;
+}
+
+.editor-lightbox-nav-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.editor-lightbox-nav-btn:active {
+  transform: translateY(-50%) scale(0.94);
+}
+
+.editor-lightbox-nav-prev {
+  left: 16px;
+}
+
+.editor-lightbox-nav-next {
+  right: 16px;
+}
+
+.editor-lightbox-bottom-dock {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: min(92vw, 760px);
+}
+
+.editor-lightbox-counter {
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #e2e8f0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.editor-lightbox-thumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(10px);
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.editor-lightbox-thumbs::-webkit-scrollbar {
+  height: 4px;
+}
+
+.editor-lightbox-thumbs::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+}
+
+.editor-lightbox-thumb-btn {
+  position: relative;
+  width: 58px;
+  height: 42px;
+  padding: 0;
+  border-radius: 7px;
+  border: 2px solid transparent;
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+  flex-shrink: 0;
+  cursor: pointer;
+  opacity: 0.56;
+  transition: opacity 0.18s ease, transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.editor-lightbox-thumb-btn:hover {
+  opacity: 0.9;
+  transform: translateY(-1px);
+}
+
+.editor-lightbox-thumb-btn.is-active {
+  opacity: 1;
+  border-color: var(--brand-primary, #00C8D7);
+  box-shadow: 0 0 0 2px rgba(0, 200, 215, 0.28);
+  transform: translateY(-1px) scale(1.04);
+}
+
+.editor-lightbox-thumb-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+@media (max-width: 640px) {
+  .editor-lightbox-nav-prev {
+    left: 8px;
+  }
+
+  .editor-lightbox-nav-next {
+    right: 8px;
+  }
+
+  .editor-lightbox-thumb-btn {
+    width: 48px;
+    height: 36px;
+  }
+}
+</style>
