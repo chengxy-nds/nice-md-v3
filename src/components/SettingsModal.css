@@ -5,9 +5,9 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(248, 250, 252, 0.58);
-  backdrop-filter: blur(12px) saturate(120%);
-  -webkit-backdrop-filter: blur(12px) saturate(120%);
+  background: rgba(248, 250, 252, 0.28);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -15,7 +15,7 @@
 }
 
 :global(html.dark) .modal-overlay {
-  background: rgba(15, 23, 42, 0.58);
+  background: rgba(15, 23, 42, 0.42);
 }
 
 /* B. 弹窗过渡改走 style.css 的共享 nx-modal（遮罩淡入+blur、卡片弹簧），

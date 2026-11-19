@@ -269,21 +269,40 @@ async function waitForPendingMutations() {
   await Promise.allSettled(Array.from(activeMutationPromises));
 }
 
+const CLOUD_SYNC_MANUALLY_DISABLED_KEY = 'nicemd_cloud_sync_manually_disabled_v1';
+
+function isManuallyDisabled() {
+  try {
+    return localStorage.getItem(CLOUD_SYNC_MANUALLY_DISABLED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Get active cloud provider ('tidb' | 'neon' | 'github')
+ * Get active cloud provider ('tidb' | 'neon' | 'github' | 'oss')
  */
 export function getActiveCloudProvider() {
+  let saved = null;
   try {
-    const saved = localStorage.getItem(CLOUD_SYNC_PROVIDER_KEY);
-    if (SUPPORTED_PROVIDERS.includes(saved)) {
-      return saved;
-    }
+    saved = localStorage.getItem(CLOUD_SYNC_PROVIDER_KEY);
   } catch {}
 
+  if (SUPPORTED_PROVIDERS.includes(saved) && PROVIDER_ADAPTERS[saved].isEnabled()) {
+    return saved;
+  }
   for (const id of SUPPORTED_PROVIDERS) {
     if (PROVIDER_ADAPTERS[id].isEnabled()) return id;
   }
-  return 'tidb';
+  if (SUPPORTED_PROVIDERS.includes(saved)) {
+    const adapter = PROVIDER_ADAPTERS[saved];
+    if (adapter.hasCredentials(adapter.getConfig())) return saved;
+  }
+  for (const id of SUPPORTED_PROVIDERS) {
+    const adapter = PROVIDER_ADAPTERS[id];
+    if (adapter.hasCredentials(adapter.getConfig())) return id;
+  }
+  return SUPPORTED_PROVIDERS.includes(saved) ? saved : 'tidb';
 }
 
 /**
@@ -295,12 +314,15 @@ export function setActiveCloudProvider(provider, enable = true) {
     localStorage.setItem(CLOUD_SYNC_PROVIDER_KEY, provider);
 
     if (enable) {
+      localStorage.removeItem(CLOUD_SYNC_MANUALLY_DISABLED_KEY);
       for (const id of SUPPORTED_PROVIDERS) {
         const adapter = PROVIDER_ADAPTERS[id];
         const cfg = adapter.getConfig();
         if (id === provider) {
-          cfg.enabled = true;
-          adapter.saveConfig(cfg);
+          if (!cfg.enabled) {
+            cfg.enabled = true;
+            adapter.saveConfig(cfg);
+          }
         } else if (cfg.enabled) {
           cfg.enabled = false;
           adapter.saveConfig(cfg);
@@ -319,6 +341,7 @@ export function setActiveCloudProvider(provider, enable = true) {
  */
 export function disableAllCloudSync() {
   try {
+    localStorage.setItem(CLOUD_SYNC_MANUALLY_DISABLED_KEY, '1');
     for (const id of SUPPORTED_PROVIDERS) {
       const adapter = PROVIDER_ADAPTERS[id];
       const cfg = adapter.getConfig();
@@ -333,11 +356,32 @@ export function disableAllCloudSync() {
   }
 }
 
+function ensureConfiguredProviderEnabled() {
+  if (isManuallyDisabled()) return false;
+  for (const id of SUPPORTED_PROVIDERS) {
+    if (PROVIDER_ADAPTERS[id].isEnabled()) return true;
+  }
+  const candidate = getActiveCloudProvider();
+  const adapter = getAdapter(candidate);
+  const cfg = adapter.getConfig();
+  if (adapter.hasCredentials(cfg)) {
+    cfg.enabled = true;
+    adapter.saveConfig(cfg);
+    try {
+      localStorage.setItem(CLOUD_SYNC_PROVIDER_KEY, candidate);
+    } catch {}
+    return true;
+  }
+  return false;
+}
+
 /**
  * Check if active cloud sync is enabled
  */
 export function isCloudSyncEnabled() {
-  return getAdapter(getActiveCloudProvider()).isEnabled();
+  const activeAdapter = getAdapter(getActiveCloudProvider());
+  if (activeAdapter.isEnabled()) return true;
+  return ensureConfiguredProviderEnabled();
 }
 
 /**
@@ -351,6 +395,7 @@ export function getActiveCloudConfig() {
  * Inspect whether any custom cloud sync channel is configured (enabled or has valid credentials).
  */
 export function getConfiguredCloudSyncInfo() {
+  ensureConfiguredProviderEnabled();
   for (const id of SUPPORTED_PROVIDERS) {
     const adapter = getAdapter(id);
     if (adapter.isEnabled()) {

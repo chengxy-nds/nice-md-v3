@@ -53,7 +53,6 @@
         <span class="nav-btn-icon ic-docs"><FileText size="18" stroke-width="1.7" /></span>
         <div class="nav-tooltip" role="tooltip">
           <span class="nav-tooltip-label">我的文档</span>
-          <span class="nav-tooltip-shortcut">{{ currentView === 'editor' ? (docsOpen ? '点击收起' : '点击展开') : '回到编辑' }}</span>
         </div>
       </button>
       <button
@@ -77,7 +76,72 @@
         <div class="nav-tooltip" role="tooltip"><span class="nav-tooltip-label">素材中心</span></div>
       </button>
     </div>
+
     <div class="nav-rail-bottom">
+      <!-- 云端同步：上下结构（上方同步图标 + 下方状态绿点与精简时间） -->
+      <div class="nav-sync-wrapper" ref="syncMenuRef">
+        <button
+          type="button"
+          class="nav-rail-btn nav-target nav-sync-btn"
+          data-key="sync"
+          :class="{
+            'is-active': showSyncMenu,
+            'is-syncing': isCloudSyncing,
+            'is-configured': cloudSyncInfo.configured
+          }"
+          aria-label="云同步"
+          :aria-expanded="cloudSyncInfo.configured ? showSyncMenu : undefined"
+          :disabled="isCloudSyncing"
+          @click="handleSyncTriggerClick"
+          @mouseenter="onButtonHover"
+          @focus="onButtonHover"
+        >
+          <span class="nav-btn-icon ic-sync" :class="{ 'is-spinning': isCloudSyncing }">
+            <RefreshCw size="16" stroke-width="1.8" />
+          </span>
+          <span class="nav-sync-caption">
+            <span class="nav-sync-caption-text">{{ railSyncShortText }}</span>
+          </span>
+          <div v-show="!showSyncMenu" class="nav-tooltip nav-sync-tooltip" role="tooltip">
+            <span class="nav-tooltip-label">{{ syncTooltipLabel }}</span>
+            <span v-if="syncTooltipMeta" class="nav-tooltip-meta">{{ syncTooltipMeta }}</span>
+          </div>
+        </button>
+
+        <Transition name="nav-sync-pop">
+          <div v-if="showSyncMenu && cloudSyncInfo.configured" class="nav-sync-dropdown" role="menu">
+            <div class="nav-sync-header">
+              <span class="nav-sync-provider">
+                <span class="nav-sync-status-dot" aria-hidden="true"></span>
+                {{ currentProviderLabel }}
+              </span>
+              <span v-if="formattedLastSyncTime" class="nav-sync-time">{{ formattedLastSyncTime }}</span>
+            </div>
+            <button
+              v-for="item in syncMenuOptions"
+              :key="item.action"
+              type="button"
+              class="nav-sync-item"
+              role="menuitem"
+              @click="handleSelectSyncAction(item.action)"
+            >
+              <component :is="item.icon" size="14" stroke-width="1.75" class="nav-sync-item-svg" />
+              <span class="nav-sync-item-title">{{ item.title }}</span>
+            </button>
+            <div class="nav-sync-divider"></div>
+            <button
+              type="button"
+              class="nav-sync-item"
+              role="menuitem"
+              @click="handleOpenCloudSettings"
+            >
+              <Settings size="14" stroke-width="1.75" class="nav-sync-item-svg" />
+              <span class="nav-sync-item-title">同步设置</span>
+            </button>
+          </div>
+        </Transition>
+      </div>
+
       <button
         type="button" class="nav-rail-btn nav-target" data-key="settings"
         aria-label="设置"
@@ -92,25 +156,155 @@
 </template>
 
 <script setup>
-import { ref, onUnmounted } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import {
   House,
   FileText,
   LayoutTemplate,
   Image,
-  Settings
+  Settings,
+  RefreshCw,
+  Upload,
+  Download
 } from '@lucide/vue';
 import BrandLogo from './BrandLogo.vue';
+import { getConfiguredCloudSyncInfo } from '../utils/cloudSync';
 
-defineProps({
+const props = defineProps({
   currentView: { type: String, default: 'editor' },
-  docsOpen: { type: Boolean, default: false }
+  docsOpen: { type: Boolean, default: false },
+  isCloudSyncing: { type: Boolean, default: false }
 });
 
 const emit = defineEmits([
   'go-home', 'open-templates', 'open-materials',
-  'open-settings', 'toggle-docs'
+  'open-settings', 'toggle-docs',
+  'cloud-sync-action', 'open-cloud-settings'
 ]);
+
+const CLOUD_PROVIDER_LABELS = {
+  tidb: 'TiDB',
+  neon: 'Neon',
+  github: 'GitHub',
+  oss: 'OSS',
+};
+
+const cloudSyncInfo = ref(getConfiguredCloudSyncInfo());
+const showSyncMenu = ref(false);
+const syncMenuRef = ref(null);
+
+const currentProviderLabel = computed(() =>
+  CLOUD_PROVIDER_LABELS[cloudSyncInfo.value.provider] || '云同步'
+);
+
+function formatHHMM(ts) {
+  const num = Number(ts);
+  if (!num || !Number.isFinite(num) || num <= 0) return '';
+  const d = new Date(num);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function formatCompactSyncTime(ts) {
+  const num = Number(ts);
+  if (!num || !Number.isFinite(num) || num <= 0) return '';
+  const d = new Date(num);
+  if (Number.isNaN(d.getTime())) return '';
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  const hhmm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const isToday =
+    d.getFullYear() === now.getFullYear() &&
+    d.getMonth() === now.getMonth() &&
+    d.getDate() === now.getDate();
+  if (isToday) return hhmm;
+  return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${hhmm}`;
+}
+
+const formattedLastSyncTime = computed(() =>
+  cloudSyncInfo.value.configured ? formatCompactSyncTime(cloudSyncInfo.value.lastSyncTime) : ''
+);
+
+const railSyncShortText = computed(() => {
+  if (props.isCloudSyncing) return '同步中';
+  if (!cloudSyncInfo.value.configured) return '未配置';
+  const hhmm = formatHHMM(cloudSyncInfo.value.lastSyncTime);
+  return hhmm || '已就绪';
+});
+
+const syncTooltipLabel = computed(() => {
+  if (props.isCloudSyncing) return '正在同步...';
+  if (!cloudSyncInfo.value.configured) return '云同步';
+  return currentProviderLabel.value;
+});
+
+const syncTooltipMeta = computed(() => {
+  if (props.isCloudSyncing) return '';
+  if (!cloudSyncInfo.value.configured) return '点击配置';
+  return formattedLastSyncTime.value || '已就绪';
+});
+
+const syncMenuOptions = [
+  {
+    action: 'bidirectional',
+    title: '双向同步',
+    icon: RefreshCw,
+  },
+  {
+    action: 'push',
+    title: '推送备份',
+    icon: Upload,
+  },
+  {
+    action: 'pull',
+    title: '拉取恢复',
+    icon: Download,
+  },
+];
+
+function refreshCloudSyncState() {
+  cloudSyncInfo.value = getConfiguredCloudSyncInfo();
+}
+
+function handleSyncTriggerClick() {
+  if (props.isCloudSyncing) return;
+  refreshCloudSyncState();
+  if (!cloudSyncInfo.value.configured) {
+    showSyncMenu.value = false;
+    emit('open-cloud-settings');
+    return;
+  }
+  showSyncMenu.value = !showSyncMenu.value;
+}
+
+function handleSelectSyncAction(action) {
+  showSyncMenu.value = false;
+  emit('cloud-sync-action', action, cloudSyncInfo.value.provider);
+}
+
+function handleOpenCloudSettings() {
+  showSyncMenu.value = false;
+  emit('open-cloud-settings');
+}
+
+function handleSyncMenuPointerDown(e) {
+  if (showSyncMenu.value && syncMenuRef.value && !syncMenuRef.value.contains(e.target)) {
+    showSyncMenu.value = false;
+  }
+}
+
+function handleSyncMenuKeyDown(e) {
+  if (e.key === 'Escape' && showSyncMenu.value) {
+    showSyncMenu.value = false;
+  }
+}
+
+watch(() => props.isCloudSyncing, (syncing) => {
+  if (!syncing) {
+    refreshCloudSyncState();
+  }
+});
 
 /* ── 液体滑块：与右侧栏（PreviewPanel 的 right-glider）100% 同步算法：
       实色圆片（#ECEFF2）+ 距离自适应 scaleY 纵向拉伸 + 210ms 弹性回缩，
@@ -134,6 +328,7 @@ function moveGliderToEl(btn, stretch = true) {
 
   gliderRef.value.style.width = `${btnRect.width}px`;
   gliderRef.value.style.height = `${btnRect.height}px`;
+  gliderRef.value.style.borderRadius = btn.classList.contains('nav-sync-btn') ? '11px' : '999px';
   gliderRef.value.style.transform = `translate(${left}px, ${top}px) scaleY(${stretchY})`;
   gliderRef.value.classList.add('is-visible');
 
@@ -161,10 +356,31 @@ function handleRailMouseLeave() {
   }
 }
 
-onUnmounted(() => {
-  clearTimeout(stretchTimer);
+onMounted(() => {
+  refreshCloudSyncState();
+  window.addEventListener('nicemd-cloud-provider-changed', refreshCloudSyncState);
+  window.addEventListener('nicemd-cloud-sync-completed', refreshCloudSyncState);
+  window.addEventListener('nicemd-tidb-config-updated', refreshCloudSyncState);
+  window.addEventListener('nicemd-neon-config-updated', refreshCloudSyncState);
+  window.addEventListener('nicemd-github-config-updated', refreshCloudSyncState);
+  window.addEventListener('nicemd-oss-sync-config-updated', refreshCloudSyncState);
+  window.addEventListener('storage', refreshCloudSyncState);
+  document.addEventListener('mousedown', handleSyncMenuPointerDown);
+  document.addEventListener('keydown', handleSyncMenuKeyDown);
 });
 
+onUnmounted(() => {
+  clearTimeout(stretchTimer);
+  window.removeEventListener('nicemd-cloud-provider-changed', refreshCloudSyncState);
+  window.removeEventListener('nicemd-cloud-sync-completed', refreshCloudSyncState);
+  window.removeEventListener('nicemd-tidb-config-updated', refreshCloudSyncState);
+  window.removeEventListener('nicemd-neon-config-updated', refreshCloudSyncState);
+  window.removeEventListener('nicemd-github-config-updated', refreshCloudSyncState);
+  window.removeEventListener('nicemd-oss-sync-config-updated', refreshCloudSyncState);
+  window.removeEventListener('storage', refreshCloudSyncState);
+  document.removeEventListener('mousedown', handleSyncMenuPointerDown);
+  document.removeEventListener('keydown', handleSyncMenuKeyDown);
+});
 </script>
 
 <style scoped>
@@ -347,6 +563,223 @@ html.dark .nav-rail-btn.is-active {
   background: rgba(255, 255, 255, 0.09);
 }
 
+/* ── 云同步按钮：上下结构（上方同步图标变色表征状态 + 下方精简时间） ── */
+.nav-sync-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.nav-rail-btn.nav-sync-btn {
+  width: 44px;
+  height: auto;
+  min-height: 44px;
+  padding: 6px 2px 5px;
+  border-radius: 11px;
+  flex-direction: column;
+  gap: 3px;
+}
+.nav-sync-btn .nav-btn-icon {
+  width: 18px;
+  height: 18px;
+  transition: color 0.2s ease;
+}
+.nav-sync-btn.is-configured .ic-sync {
+  color: #10b981;
+}
+.nav-sync-btn.is-configured:hover .ic-sync,
+.nav-sync-btn.is-configured.is-active .ic-sync {
+  color: #059669;
+}
+.nav-sync-caption {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  line-height: 1;
+}
+.nav-sync-caption-text {
+  font-size: 9.5px;
+  font-weight: 500;
+  color: #64748b;
+  line-height: 1;
+  letter-spacing: -0.2px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition: color 0.2s ease;
+}
+.nav-sync-btn:hover .nav-sync-caption-text,
+.nav-sync-btn.is-active .nav-sync-caption-text {
+  color: var(--text-main, #0f172a);
+}
+.nav-sync-btn.is-syncing,
+.nav-sync-btn.is-syncing .ic-sync,
+.nav-sync-btn.is-syncing .nav-sync-caption-text {
+  color: var(--brand-primary-hover, #00A9B8);
+  cursor: wait;
+}
+html.dark .nav-sync-btn.is-configured .ic-sync {
+  color: #34d399;
+}
+html.dark .nav-sync-btn.is-configured:hover .ic-sync,
+html.dark .nav-sync-btn.is-configured.is-active .ic-sync {
+  color: #6ee7b7;
+}
+html.dark .nav-sync-caption-text {
+  color: #94a3b8;
+}
+html.dark .nav-sync-btn:hover .nav-sync-caption-text,
+html.dark .nav-sync-btn.is-active .nav-sync-caption-text {
+  color: #f1f5f9;
+}
+html.dark .nav-sync-btn.is-syncing,
+html.dark .nav-sync-btn.is-syncing .ic-sync,
+html.dark .nav-sync-btn.is-syncing .nav-sync-caption-text {
+  color: var(--brand-primary-light, #C9F2F6);
+}
+
+/* 同步图标微动效 & 旋转 */
+@keyframes syncRotateOnce {
+  0% { transform: rotate(0deg); }
+  70% { transform: rotate(195deg); }
+  100% { transform: rotate(180deg); }
+}
+.nav-rail-btn:hover .ic-sync:not(.is-spinning) {
+  animation: syncRotateOnce 0.55s var(--ease-out);
+}
+@keyframes syncSpinLoop {
+  to { transform: rotate(360deg); }
+}
+.ic-sync.is-spinning {
+  animation: syncSpinLoop 0.9s linear infinite;
+}
+
+/* 同步右侧极简弹出菜单（对齐右侧栏一键复制面板质感） */
+.nav-sync-dropdown {
+  position: absolute;
+  left: calc(100% + 12px);
+  bottom: 0;
+  width: 158px;
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-color, rgba(0, 0, 0, 0.08));
+  border-radius: 10px;
+  padding: 5px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.04);
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.nav-sync-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 7px 6px;
+  border-bottom: 1px solid var(--border-color, rgba(0, 0, 0, 0.06));
+  margin-bottom: 2px;
+}
+.nav-sync-provider {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-main, #1e293b);
+  line-height: 1.2;
+}
+.nav-sync-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #10b981;
+  flex-shrink: 0;
+}
+.nav-sync-time {
+  font-size: 11px;
+  font-weight: 400;
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.nav-sync-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-main, #18181b);
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.14s var(--ease-out), color 0.14s var(--ease-out);
+}
+.nav-sync-item:hover {
+  background: var(--bg-capsule, #f4f4f5);
+}
+.nav-sync-item-svg {
+  color: #64748b;
+  flex-shrink: 0;
+  transition: color 0.14s var(--ease-out);
+}
+.nav-sync-item:hover .nav-sync-item-svg {
+  color: var(--text-main, #0f172a);
+}
+.nav-sync-item-title {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-main, #18181b);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.nav-sync-divider {
+  height: 1px;
+  background: var(--border-color, rgba(0, 0, 0, 0.06));
+  margin: 3px 4px;
+}
+.nav-sync-pop-enter-active {
+  transition: opacity var(--motion-base) var(--ease-enter), transform var(--motion-base) var(--ease-enter);
+  transform-origin: bottom left;
+}
+.nav-sync-pop-leave-active {
+  transition: opacity 150ms var(--ease-exit), transform 150ms var(--ease-exit);
+  transform-origin: bottom left;
+}
+.nav-sync-pop-enter-from,
+.nav-sync-pop-leave-to {
+  opacity: 0;
+  transform: translateX(-6px) scale(0.95);
+}
+html.dark .nav-sync-dropdown {
+  background: #242429;
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.48);
+}
+html.dark .nav-sync-header,
+html.dark .nav-sync-divider {
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+  background-color: transparent;
+}
+html.dark .nav-sync-divider {
+  background: rgba(255, 255, 255, 0.08);
+}
+html.dark .nav-sync-provider,
+html.dark .nav-sync-item-title {
+  color: #f3f4f6;
+}
+html.dark .nav-sync-item-svg {
+  color: #9ca3af;
+}
+html.dark .nav-sync-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+html.dark .nav-sync-item:hover .nav-sync-item-svg {
+  color: #ffffff;
+}
+
 /* ── 左侧图标微动效（和右侧栏一个做法）：滑过时图标自己动一下，
       播一次就完，带过冲回稳的晃动才显得好玩自然；不是定住一个
       倾斜角的 transition——定住不动又硬又容易抖。 ── */
@@ -416,40 +849,49 @@ html.dark .nav-rail-btn.is-active {
   animation: gearSpin 0.6s var(--ease-out);
 }
 
-/* ── 文字提示：滑过图标，右边浮出名字 ── */
+/* ── 文字提示：滑过图标，右边浮出单行轻量胶囊 ── */
 .nav-tooltip {
   position: absolute;
-  left: calc(100% + 14px);
+  left: calc(100% + 12px);
   top: 50%;
-  transform: translateY(-50%) translateX(-8px) scale(0.92);
+  transform: translateY(-50%) translateX(-6px) scale(0.94);
   background: var(--bg-card, #FFFFFF);
   color: var(--text-main, #1F2937);
-  font-size: 13.5px;
+  font-size: 12.5px;
   font-weight: 500;
-  line-height: 1.35;
-  padding: 8px 13px;
-  border-radius: 9px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08), 0 1px 4px rgba(0, 0, 0, 0.06);
+  line-height: 1.25;
+  padding: 6px 11px;
+  border-radius: 8px;
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.05);
   border: 1px solid var(--border-subtle, #EDEDF0);
   white-space: nowrap;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.1s var(--ease-glide) 0ms, transform 0.18s var(--ease-out) 0ms;
   z-index: 10;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
 }
 .nav-target:hover .nav-tooltip,
 .nav-target:focus-visible .nav-tooltip {
   opacity: 1;
   transform: translateY(-50%) translateX(0) scale(1);
-  transition: opacity 0.14s var(--ease-glide) 280ms, transform 0.28s var(--ease-spring) 280ms;
+  transition: opacity 0.14s var(--ease-glide) 220ms, transform 0.26s var(--ease-spring) 220ms;
 }
-.nav-tooltip-shortcut {
+.nav-tooltip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #10b981;
+  flex-shrink: 0;
+}
+.nav-tooltip-meta {
   font-size: 11.5px;
-  color: var(--text-secondary, #64748b);
+  color: #94a3b8;
   font-weight: 400;
+  font-variant-numeric: tabular-nums;
 }
 html.dark .nav-tooltip {
   background: #242429;
@@ -457,7 +899,7 @@ html.dark .nav-tooltip {
   color: #F3F4F6;
   box-shadow: 0 8px 24px -2px rgba(0, 0, 0, 0.5), 0 2px 6px -1px rgba(0, 0, 0, 0.3);
 }
-html.dark .nav-tooltip-shortcut {
+html.dark .nav-tooltip-meta {
   color: #9CA3AF;
 }
 </style>

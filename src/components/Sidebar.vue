@@ -14,7 +14,6 @@ import {
   Folder,
   FolderOpen,
   ChevronRight,
-  ChevronDown,
   Pencil,
   Trash2,
   Trash,
@@ -22,151 +21,15 @@ import {
   Check,
   X,
   RotateCcw,
-  RefreshCw,
-  Upload,
-  Download,
-  Settings,
   ArrowDownWideNarrow,
   FoldVertical,
   UnfoldVertical
 } from '@lucide/vue';
 import { showConfirm } from '../utils/confirmDialog';
 import SidebarDocItem from './SidebarDocItem.vue';
-import { getConfiguredCloudSyncInfo } from '../utils/cloudSync';
-
-const CLOUD_PROVIDER_LABELS = {
-  tidb: 'TiDB Cloud',
-  neon: 'Neon Postgres',
-  github: 'GitHub 仓库',
-  oss: '阿里云 OSS',
-};
-
-const cloudSyncInfo = ref(getConfiguredCloudSyncInfo());
-const showSyncMenu = ref(false);
-const syncMenuRef = ref(null);
-
-const currentProviderLabel = computed(() =>
-  CLOUD_PROVIDER_LABELS[cloudSyncInfo.value.provider] || '云端同步'
-);
-
-function formatCompactSyncTime(ts) {
-  const num = Number(ts);
-  if (!num || !Number.isFinite(num) || num <= 0) return '';
-  const d = new Date(num);
-  if (Number.isNaN(d.getTime())) return '';
-  const now = new Date();
-  const pad = (n) => String(n).padStart(2, '0');
-  const hhmm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  const isToday =
-    d.getFullYear() === now.getFullYear() &&
-    d.getMonth() === now.getMonth() &&
-    d.getDate() === now.getDate();
-  if (isToday) return hhmm;
-  return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${hhmm}`;
-}
-
-function formatFullSyncTime(ts) {
-  const num = Number(ts);
-  if (!num || !Number.isFinite(num) || num <= 0) return '';
-  const d = new Date(num);
-  if (Number.isNaN(d.getTime())) return '';
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-}
-
-const formattedLastSyncTime = computed(() =>
-  cloudSyncInfo.value.configured ? formatCompactSyncTime(cloudSyncInfo.value.lastSyncTime) : ''
-);
-
-const fullLastSyncTime = computed(() =>
-  cloudSyncInfo.value.configured ? formatFullSyncTime(cloudSyncInfo.value.lastSyncTime) : ''
-);
-
-const syncButtonTitle = computed(() => {
-  if (props.isCloudSyncing) return '正在执行云端同步...';
-  if (!cloudSyncInfo.value.configured) return '未设置自定义同步，点击前往配置';
-  const timeSuffix = fullLastSyncTime.value ? ` · 最近同步 ${fullLastSyncTime.value}` : '';
-  if (cloudSyncInfo.value.enabled) return `${currentProviderLabel.value} 自动同步已开启${timeSuffix}`;
-  return `已配置 ${currentProviderLabel.value}${timeSuffix}`;
-});
-
-const syncMenuOptions = computed(() => {
-  const isGithub = cloudSyncInfo.value.provider === 'github';
-  const targetName = isGithub ? '仓库' : '云端';
-  return [
-    {
-      action: 'bidirectional',
-      title: '双向同步',
-      desc: `合并本地和${targetName}最新内容`,
-      icon: RefreshCw,
-      colorClass: 'icon-blue',
-    },
-    {
-      action: 'push',
-      title: isGithub ? '推送到仓库' : '备份到云端',
-      desc: `将本地文档与分组备份到${targetName}`,
-      icon: Upload,
-      colorClass: 'icon-green',
-    },
-    {
-      action: 'pull',
-      title: isGithub ? '从仓库拉取' : '从云端恢复',
-      desc: `将${targetName}内容拉取还原到本地`,
-      icon: Download,
-      colorClass: 'icon-purple',
-    },
-  ];
-});
-
-function refreshCloudSyncState() {
-  cloudSyncInfo.value = getConfiguredCloudSyncInfo();
-}
-
-function handleSyncTriggerClick() {
-  if (props.isCloudSyncing) return;
-  refreshCloudSyncState();
-  if (!cloudSyncInfo.value.configured) {
-    showSyncMenu.value = false;
-    emit('open-cloud-settings');
-    return;
-  }
-  showSyncMenu.value = !showSyncMenu.value;
-}
-
-function handleSelectSyncAction(action) {
-  showSyncMenu.value = false;
-  emit('cloud-sync-action', action, cloudSyncInfo.value.provider);
-}
-
-function handleOpenCloudSettings() {
-  showSyncMenu.value = false;
-  emit('open-cloud-settings');
-}
-
-function handleSyncMenuPointerDown(e) {
-  if (showSyncMenu.value && syncMenuRef.value && !syncMenuRef.value.contains(e.target)) {
-    showSyncMenu.value = false;
-  }
-}
-
-function handleSyncMenuKeyDown(e) {
-  if (e.key === 'Escape' && showSyncMenu.value) {
-    showSyncMenu.value = false;
-  }
-}
 
 onMounted(() => {
-  refreshCloudSyncState();
   loadSavedSidebarWidth();
-  window.addEventListener('nicemd-cloud-provider-changed', refreshCloudSyncState);
-  window.addEventListener('nicemd-cloud-sync-completed', refreshCloudSyncState);
-  window.addEventListener('nicemd-tidb-config-updated', refreshCloudSyncState);
-  window.addEventListener('nicemd-neon-config-updated', refreshCloudSyncState);
-  window.addEventListener('nicemd-github-config-updated', refreshCloudSyncState);
-  window.addEventListener('nicemd-oss-sync-config-updated', refreshCloudSyncState);
-  window.addEventListener('storage', refreshCloudSyncState);
-  document.addEventListener('mousedown', handleSyncMenuPointerDown);
-  document.addEventListener('keydown', handleSyncMenuKeyDown);
   window.addEventListener('dragend', resetDragState);
 });
 
@@ -175,15 +38,6 @@ onUnmounted(() => {
     cleanupResizeListeners();
     cleanupResizeListeners = null;
   }
-  window.removeEventListener('nicemd-cloud-provider-changed', refreshCloudSyncState);
-  window.removeEventListener('nicemd-cloud-sync-completed', refreshCloudSyncState);
-  window.removeEventListener('nicemd-tidb-config-updated', refreshCloudSyncState);
-  window.removeEventListener('nicemd-neon-config-updated', refreshCloudSyncState);
-  window.removeEventListener('nicemd-github-config-updated', refreshCloudSyncState);
-  window.removeEventListener('nicemd-oss-sync-config-updated', refreshCloudSyncState);
-  window.removeEventListener('storage', refreshCloudSyncState);
-  document.removeEventListener('mousedown', handleSyncMenuPointerDown);
-  document.removeEventListener('keydown', handleSyncMenuKeyDown);
   window.removeEventListener('dragend', resetDragState);
 });
 
@@ -193,12 +47,6 @@ const props = defineProps({
   activeDocId: { type: String, default: null },
   currentView: { type: String, default: 'editor' },
   isCloudSyncing: { type: Boolean, default: false }
-});
-
-watch(() => props.isCloudSyncing, (syncing) => {
-  if (!syncing) {
-    refreshCloudSyncState();
-  }
 });
 
 const emit = defineEmits([
@@ -374,7 +222,14 @@ function handleCreateDoc(explicitGroupId = null) {
 }
 
 function handleCreateRootDoc() {
-  handleCreateDoc(null);
+  const activeDoc = props.activeDocId
+    ? props.documents.find(d => d.id === props.activeDocId && !d.isDeleted)
+    : null;
+  const activeGroupId =
+    activeDoc?.groupId && props.groups.some(g => g.id === activeDoc.groupId)
+      ? activeDoc.groupId
+      : null;
+  handleCreateDoc(activeGroupId);
 }
 
 function expandActiveGroup() {
@@ -870,68 +725,10 @@ function resetSidebarWidth() {
       <span>新建文档</span>
     </button>
 
-    <!-- Toolbar: 云端同步与文件夹/排序操作 -->
+    <!-- Toolbar: 文档列表与文件夹/排序操作 -->
     <div class="toolbar">
       <div class="toolbar-meta">
-        <div class="sync-menu-container" ref="syncMenuRef">
-          <button
-            type="button"
-            class="sync-trigger-btn"
-            :class="{
-              'is-active': cloudSyncInfo.enabled,
-              'is-configured': cloudSyncInfo.configured && !cloudSyncInfo.enabled,
-              'is-syncing': props.isCloudSyncing,
-              'is-menu-open': showSyncMenu
-            }"
-            :title="syncButtonTitle"
-            :aria-expanded="cloudSyncInfo.configured ? showSyncMenu : undefined"
-            :disabled="props.isCloudSyncing"
-            @click="handleSyncTriggerClick"
-          >
-            <!-- P1-2: 同步按钮统一用 RefreshCw，不再三种视觉语言混用：
-                 未配置/已配置都是同一个图标，状态靠颜色、转速和绿点区分。 -->
-            <RefreshCw size="13" class="sync-icon" :class="{ 'is-spinning': props.isCloudSyncing }" />
-            <span v-if="cloudSyncInfo.enabled && !props.isCloudSyncing" class="dot"></span>
-            <span class="sync-label">
-              {{ props.isCloudSyncing ? '同步中...' : (formattedLastSyncTime ? '同步' : (cloudSyncInfo.enabled ? '已同步' : (cloudSyncInfo.configured ? '同步' : '云同步'))) }}
-            </span>
-            <span v-if="formattedLastSyncTime && !props.isCloudSyncing" class="sync-time-sub">
-              {{ formattedLastSyncTime }}
-            </span>
-            <ChevronDown v-if="cloudSyncInfo.configured" size="12" class="sync-chevron" :class="{ 'is-open': showSyncMenu }" />
-          </button>
-
-          <Transition name="sync-dropdown">
-            <div v-if="showSyncMenu && cloudSyncInfo.configured" class="sync-dropdown-menu" role="menu">
-              <div class="sync-dropdown-header">
-                <div class="sync-channel-meta">
-                  <span class="sync-channel-name">{{ currentProviderLabel }}</span>
-                  <span v-if="formattedLastSyncTime" class="sync-channel-time">最近 {{ formattedLastSyncTime }}</span>
-                </div>
-                <button type="button" class="sync-settings-link" @click="handleOpenCloudSettings" title="打开云端同步设置">
-                  <Settings size="13" />
-                  <span>配置</span>
-                </button>
-              </div>
-              <button
-                v-for="item in syncMenuOptions"
-                :key="item.action"
-                type="button"
-                class="sync-dropdown-item"
-                role="menuitem"
-                @click="handleSelectSyncAction(item.action)"
-              >
-                <span class="sync-item-icon" :class="item.colorClass">
-                  <component :is="item.icon" size="13" />
-                </span>
-                <span class="sync-item-copy">
-                  <strong>{{ item.title }}</strong>
-                  <small>{{ item.desc }}</small>
-                </span>
-              </button>
-            </div>
-          </Transition>
-        </div>
+        <span class="sidebar-section-title">文档列表</span>
       </div>
       <div class="toolbar-actions">
         <button

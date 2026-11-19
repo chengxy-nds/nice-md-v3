@@ -326,7 +326,10 @@ const markdownContent = computed({
       // and fire an immediate cloud write. Persistence is now the 800ms
       // debounced watcher on markdownContent below; cloud sync goes
       // through dispatchRealtime's own debounce plus the 2s full auto-sync.
-      if (contentChanged) doc.updatedAt = Date.now();
+      if (contentChanged) {
+        doc.updatedAt = Date.now();
+        realtimeSyncDoc(doc);
+      }
     }
   }
 });
@@ -340,7 +343,10 @@ const customStyles = computed({
       doc.customStyles = val;
       // NOTE (item 1): see markdownContent setter — persistence is the
       // debounced watcher below, not a synchronous write per change.
-      if (stylesChanged) doc.updatedAt = Date.now();
+      if (stylesChanged) {
+        doc.updatedAt = Date.now();
+        realtimeSyncDoc(doc);
+      }
     }
   }
 });
@@ -2775,7 +2781,6 @@ onMounted(async () => {
   // BEFORE any cloud-sync init reads the configs (step 5 below). Legacy
   // plaintext configs are unaffected if unlock finds nothing to decrypt.
   try { await unlockSecureCredentials(); } catch { /* legacy path still works */ }
-  window.dispatchEvent(new CustomEvent('nicemd-cloud-provider-changed'));
 
   // 1. Load persisted state
   documents.value = loadDocuments();
@@ -2858,7 +2863,8 @@ onMounted(async () => {
   narrowDrawerQuery.addEventListener('change', updateNarrowDrawer);
   window.addEventListener(EDITOR_SETTINGS_UPDATED_EVENT, refreshGeneralSettings);
 
-  // 5. Immediate Cloud Sync on boot if enabled
+  // 5. Immediate Cloud Sync on boot if enabled (refresh NavSidebar after credential unlock)
+  window.dispatchEvent(new CustomEvent('nicemd-cloud-sync-completed'));
   if (isCloudSyncEnabled()) {
     triggerAutoSyncImmediate(
       documents.value,
@@ -3070,11 +3076,14 @@ watch(customStyles, () => {
           <NavSidebar
             :currentView="currentView"
             :docsOpen="sidebarVisible"
+            :isCloudSyncing="isSidebarSyncing"
             @go-home="currentView = 'home'"
             @open-templates="currentView = 'templates'"
             @open-materials="currentView = 'materials'"
             @open-settings="openSettings()"
             @toggle-docs="handleToggleDocs"
+            @cloud-sync-action="handleSidebarCloudSync"
+            @open-cloud-settings="openSettings('cloud')"
           />
         </div>
 
