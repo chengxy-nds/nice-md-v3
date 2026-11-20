@@ -1683,12 +1683,11 @@ const supportsSilent = (id) => {
                 :aria-current="provider.id === storageConfig.platform ? 'page' : undefined"
                 @click="setStorageProvider(provider.id)"
               >
-                <ProviderIcon :provider="provider.id" :size="17" class="storage-provider-icon" />
+                <ProviderIcon :provider="provider.id" :size="15" class="storage-provider-icon" />
                 <span class="storage-provider-copy">
                   <strong>{{ provider.name }}</strong>
-                  <small>{{ provider.subtitle }}</small>
                 </span>
-                <Check v-if="provider.id === storageConfig.platform" size="14" class="storage-provider-check" />
+                <Check v-if="provider.id === storageConfig.platform" size="13" class="storage-provider-check" />
               </button>
             </nav>
 
