@@ -2261,7 +2261,8 @@
     width: 95vw !important;
     height: 85vh !important;
     height: 85dvh !important;
-    background: #f2f4f8 !important;
+    /* iOS 26 inset grouped-list ground (systemGroupedBackground) */
+    background: #f2f2f7 !important;
   }
 
   :global(html.dark) .settings-card {
@@ -2270,10 +2271,11 @@
 
   .settings-card .modal-header {
     padding: 12px 16px;
-    background: rgba(255, 255, 255, 0.78) !important;
-    backdrop-filter: blur(24px) saturate(190%);
-    -webkit-backdrop-filter: blur(24px) saturate(190%);
-    border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+    background: var(--ios-glass-bg) !important;
+    backdrop-filter: var(--ios-glass-blur);
+    -webkit-backdrop-filter: var(--ios-glass-blur);
+    border-bottom: 1px solid var(--ios-separator);
+    box-shadow: inset 0 0 0 1px var(--ios-glass-stroke);
   }
 
   :global(html.dark) .settings-card .modal-header {
@@ -2281,19 +2283,35 @@
     border-bottom-color: rgba(255, 255, 255, 0.08);
   }
 
+  :global(html[data-color-mode="dark"]) .settings-card .modal-header {
+    background: var(--ios-glass-bg-dark) !important;
+    border-bottom-color: var(--ios-separator-dark);
+    box-shadow: inset 0 0 0 1px var(--ios-glass-stroke-dark);
+  }
+
   .title-area h2 {
-    font-size: 15.5px;
+    font-size: 17px;
     font-weight: 600;
   }
 
   .settings-card .btn-close {
     width: 34px;
     height: 34px;
-    background: rgba(15, 23, 42, 0.055);
+    /* iOS 26 icon-only glass circle: gray fill + inner stroke */
+    background: rgb(120 120 128 / 0.16);
+    border: 1px solid var(--ios-glass-stroke);
+    transition:
+      transform var(--ios-duration-press) var(--ios-ease-standard),
+      background-color var(--ios-duration-hover) var(--ios-ease-standard);
   }
 
   :global(html.dark) .settings-card .btn-close {
     background: rgba(255, 255, 255, 0.09);
+  }
+
+  :global(html[data-color-mode="dark"]) .settings-card .btn-close {
+    background: rgb(120 120 128 / 0.32);
+    border-color: var(--ios-glass-stroke-dark);
   }
   
   .settings-body-container {
@@ -2305,16 +2323,23 @@
     width: 100% !important;
     flex: none !important;
     border-right: none !important;
-    border-bottom: 1px solid rgba(15, 23, 42, 0.06) !important;
+    border-bottom: 1px solid var(--ios-separator) !important;
     padding: 8px 14px 10px !important;
-    background: rgba(255, 255, 255, 0.74) !important;
-    backdrop-filter: blur(20px) saturate(185%);
-    -webkit-backdrop-filter: blur(20px) saturate(185%);
+    background: var(--ios-glass-bg) !important;
+    backdrop-filter: var(--ios-glass-blur);
+    -webkit-backdrop-filter: var(--ios-glass-blur);
+    box-shadow: inset 0 0 0 1px var(--ios-glass-stroke);
   }
 
   :global(html.dark) .settings-sidebar {
     background: rgba(22, 26, 35, 0.74) !important;
     border-bottom-color: rgba(255, 255, 255, 0.08) !important;
+  }
+
+  :global(html[data-color-mode="dark"]) .settings-sidebar {
+    background: var(--ios-glass-bg-dark) !important;
+    border-bottom-color: var(--ios-separator-dark) !important;
+    box-shadow: inset 0 0 0 1px var(--ios-glass-stroke-dark);
   }
 
   .settings-sidebar .sidebar-title,
@@ -2324,37 +2349,54 @@
     display: none !important;
   }
   
+  /* iOS 26 segmented control: 32 tall capsule (radius 16) on tertiarySystemFill,
+     selected segment is a 28-tall white capsule inset 2px (padding 2px). */
   .platform-list {
     display: grid !important;
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-    padding: 3px !important;
-    gap: 4px !important;
+    padding: 2px !important;
+    gap: 2px !important;
     overflow: visible !important;
-    border-radius: 999px;
-    background: rgba(15, 23, 42, 0.055);
-    border: 1px solid rgba(255, 255, 255, 0.7);
-    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
+    border-radius: 16px;
+    background: rgb(118 118 128 / 0.12);
+    border: none;
+    box-shadow: none;
   }
 
   :global(html.dark) .platform-list {
     background: rgba(255, 255, 255, 0.08);
     border-color: rgba(255, 255, 255, 0.08);
   }
+
+  :global(html[data-color-mode="dark"]) .platform-list {
+    background: rgb(118 118 128 / 0.24);
+    border: none;
+  }
   
   .platform-tab-btn {
     justify-content: center !important;
-    padding: 7px 6px !important;
-    border-radius: 999px !important;
+    height: 28px;
+    padding: 0 6px !important;
+    border-radius: 14px !important;
     white-space: nowrap !important;
     min-width: 0;
+    transition:
+      background-color var(--ios-duration-hover) var(--ios-ease-standard),
+      box-shadow var(--ios-duration-hover) var(--ios-ease-standard);
+  }
+
+  .platform-tab-btn .tab-label {
+    font-size: 13px;
+    font-weight: 500;
   }
 
   .platform-tab-btn.is-active {
-    background: rgba(255, 255, 255, 0.94) !important;
-    box-shadow:
-      0 2px 8px rgba(15, 23, 42, 0.08),
-      0 0 0 0.5px rgba(15, 23, 42, 0.04),
-      inset 0 1px 0 #ffffff !important;
+    background: #ffffff !important;
+    box-shadow: var(--ios-segment-shadow) !important;
+  }
+
+  .platform-tab-btn.is-active .tab-label {
+    font-weight: 600;
   }
 
   :global(html.dark) .platform-tab-btn.is-active {
@@ -2362,6 +2404,11 @@
     box-shadow:
       0 2px 8px rgba(0, 0, 0, 0.35),
       inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+  }
+
+  :global(html[data-color-mode="dark"]) .platform-tab-btn.is-active {
+    background: rgb(99 99 102 / 0.7) !important;
+    box-shadow: var(--ios-segment-shadow) !important;
   }
 
   .publishing-platform-nav {
@@ -2416,7 +2463,8 @@
     min-height: 0 !important;
     overflow-y: auto !important;
     -webkit-overflow-scrolling: touch;
-    padding: 14px !important;
+    /* iOS inset grouped-list inset: 16px */
+    padding: 16px !important;
   }
 
   /* 手机端通用设置：去掉冗长说明，单行精简分组卡片 + 触控步进器 */
@@ -2428,10 +2476,23 @@
     gap: 6px;
   }
 
+  /* iOS inset grouped-list container: radius 24 */
+  .general-group-card {
+    border-radius: var(--ios-radius-4xl);
+  }
+
   .general-row {
-    min-height: 46px;
-    padding: 10px 13px;
+    min-height: 44px;
+    padding: 11px 16px;
     gap: 12px;
+  }
+
+  .general-row + .general-row {
+    border-top: 0.5px solid var(--ios-separator);
+  }
+
+  :global(html[data-color-mode="dark"]) .general-row + .general-row {
+    border-top-color: var(--ios-separator-dark);
   }
 
   .general-row-desc {
@@ -2459,13 +2520,14 @@
   }
 
   .general-select {
-    height: 32px;
+    height: 36px;
     padding: 0 24px 0 10px;
     border-color: transparent;
+    border-radius: var(--ios-radius-lg);
     background: var(--bg-app);
     text-align: right;
     text-align-last: right;
-    font-size: 12.5px;
+    font-size: 13px;
   }
 
   .general-select:focus {
@@ -2476,25 +2538,28 @@
     right: 6px;
   }
 
+  /* iOS stepper: 32 tall, radius 8. Width stays natural (not forced to 94px):
+     the value input (44px) + "px" unit + two 32px buttons need ~132px. */
   .general-font-size-stepper {
     height: 32px;
+    border-radius: var(--ios-radius-md);
   }
 
   .stepper-value-wrap input {
     width: 44px;
   }
 
-  /* 手机端下拉选择器（图床平台 & 云端同步渠道） */
+  /* 手机端下拉选择器（图床平台 & 云端同步渠道）：iOS inset grouped-list row */
   .mobile-provider-picker {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 8px 12px;
+    padding: 8px 16px;
     margin-bottom: 12px;
     background: var(--bg-card);
     border: 1px solid var(--border-color);
-    border-radius: 10px;
+    border-radius: var(--ios-radius-4xl);
   }
 
   .mobile-provider-picker-label {
@@ -2521,13 +2586,14 @@
     z-index: 1;
   }
 
+  /* iOS standalone text field: 36 tall, radius 10, 1px border */
   .mobile-provider-select {
     width: 100%;
     min-width: 0;
-    height: 34px;
+    height: 36px;
     padding: 0 28px 0 32px;
-    border: 1px solid transparent;
-    border-radius: 8px;
+    border: 1px solid rgba(0, 0, 0, 0.15);
+    border-radius: var(--ios-radius-lg);
     background: var(--bg-app);
     color: var(--text-main);
     font-size: 13px;
@@ -2537,6 +2603,10 @@
     appearance: none;
     -webkit-appearance: none;
     text-overflow: ellipsis;
+  }
+
+  :global(html[data-color-mode="dark"]) .mobile-provider-select {
+    border-color: rgba(255, 255, 255, 0.18);
   }
 
   .mobile-provider-select:focus {
@@ -2597,8 +2667,18 @@
 
   .cloud-switch-card,
   .cloud-config-card {
-    padding: 12px;
-    border-radius: 10px;
+    padding: 12px 16px;
+    border-radius: var(--ios-radius-4xl);
+  }
+
+  /* iOS grouped-list row separator between the two switch rows */
+  .cloud-switch-card .cloud-sync-auto-row {
+    border-top: 0.5px solid var(--ios-separator);
+    padding-top: 10px;
+  }
+
+  :global(html[data-color-mode="dark"]) .cloud-switch-card .cloud-sync-auto-row {
+    border-top-color: var(--ios-separator-dark);
   }
 
   .cloud-fields-grid {
@@ -2606,8 +2686,8 @@
   }
 
   .cloud-ops-box {
-    padding: 12px 14px;
-    border-radius: 10px;
+    padding: 12px 16px;
+    border-radius: var(--ios-radius-4xl);
     gap: 0;
   }
 
@@ -2620,7 +2700,11 @@
     flex-direction: column;
     gap: 0;
     margin-top: 10px;
-    border-top: 1px solid var(--border-color);
+    border-top: 0.5px solid var(--ios-separator);
+  }
+
+  :global(html[data-color-mode="dark"]) .ops-cards-grid {
+    border-top-color: var(--ios-separator-dark);
   }
 
   .ops-card {
@@ -2640,7 +2724,11 @@
   }
 
   .ops-card + .ops-card {
-    border-top: 1px solid var(--border-color);
+    border-top: 0.5px solid var(--ios-separator);
+  }
+
+  :global(html[data-color-mode="dark"]) .ops-card + .ops-card {
+    border-top-color: var(--ios-separator-dark);
   }
 
   .ops-card:last-child {
@@ -2670,7 +2758,7 @@
     min-width: 84px;
     height: 32px;
     padding: 0 12px;
-    border-radius: 8px;
+    border-radius: 999px;
     font-size: 12px;
     font-weight: 600;
     white-space: nowrap;
@@ -2754,6 +2842,61 @@
     font-size: 12.5px;
     font-weight: 600;
     box-shadow: none;
+  }
+
+  /* ── iOS 26 switches (mobile only) ──
+     Pure CSS: every settings toggle is already <label class="modern-switch">
+     wrapping a hidden <input type="checkbox"> + <span class="slider">, so no
+     template change was needed. Track 63×28 (radius 14), knob 37×24 white
+     oval inset 2px with --ios-thumb-shadow, travel 22px, off track =
+     tertiaryLabel, on track = brand cyan #00C8D7 (not Apple green). */
+  .modern-switch {
+    width: 63px;
+    height: 28px;
+  }
+
+  .modern-switch .slider {
+    background-color: rgba(60, 60, 67, 0.3);
+    border-radius: 14px;
+    transition: background-color var(--ios-duration-hover) var(--ios-ease-standard);
+  }
+
+  .modern-switch .slider:before {
+    width: 37px;
+    height: 24px;
+    left: 2px;
+    bottom: 2px;
+    border-radius: 12px;
+    box-shadow: var(--ios-thumb-shadow);
+    transition: transform var(--ios-duration-hover) var(--ios-ease-standard);
+  }
+
+  .modern-switch input:checked + .slider {
+    background-color: #00c8d7;
+  }
+
+  .modern-switch input:checked + .slider:before {
+    transform: translateX(22px);
+  }
+
+  /* Overrides the desktop #10b981 focus glow with the iOS focus ring (cyan). */
+  .modern-switch input:focus + .slider {
+    box-shadow: 0 0 0 4px rgba(0, 200, 215, 0.6);
+  }
+
+  :global(html[data-color-mode="dark"]) .modern-switch .slider {
+    background-color: rgba(235, 235, 245, 0.3);
+  }
+}
+
+/* Mobile reduced motion: keep fades, drop switch/segment transitions.
+   backdrop-filter is never animated anywhere in this file. */
+@media (max-width: 768px) and (prefers-reduced-motion: reduce) {
+  .modern-switch .slider,
+  .modern-switch .slider:before,
+  .platform-tab-btn,
+  .settings-card .btn-close {
+    transition: none;
   }
 }
 

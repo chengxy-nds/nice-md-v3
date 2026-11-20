@@ -3312,6 +3312,222 @@ html.dark .trash-doc-item .meta {
   }
 }
 
+/* ── iOS 26 Liquid Glass drawer interiors (mobile only, ≤960px) ──
+   Tokens: src/style.css :root (--ios-*). Brand stays CapCut cyan #00C8D7.
+   Drawer SHELL (.sidebar-container positioning/transform/backdrop) is owned
+   by App.css — nothing here touches it. backdrop-filter is used statically
+   on the close-button platter only, never animated. */
+@media (max-width: 960px) {
+  /* 1. Nav-bar row: 48px (this later rule also wins over the 42px base,
+     which the earlier ≤960 block at ~1483 could not override), 17 semibold
+     title, hairline separator, 16px leading inset aligned with the body. */
+  .toolbar {
+    height: 48px;
+    padding: 0 8px 0 16px;
+    border-bottom: 0.5px solid var(--ios-separator);
+  }
+  .sidebar-section-title {
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: rgba(0, 0, 0, 0.88);
+  }
+  .toolbar-actions-sep {
+    background: var(--ios-separator);
+  }
+  /* iOS bar-item glass platter: 34px circle. Visibility unchanged
+     (display:flex here, as before — the × also closes the resident
+     sidebar on desktop by design, see App.vue closeSidebarList). */
+  .drawer-close-btn {
+    display: flex !important;
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    background: var(--ios-glass-bg);
+    -webkit-backdrop-filter: var(--ios-glass-blur);
+    backdrop-filter: var(--ios-glass-blur);
+    box-shadow: inset 0 0 0 1px var(--ios-glass-stroke);
+    color: rgba(0, 0, 0, 0.88);
+    transition: background var(--ios-duration-press) var(--ios-ease-standard), transform var(--ios-duration-press) var(--ios-ease-standard);
+  }
+  .sidebar-toolbar-btn.drawer-close-btn.is-close:hover {
+    background: var(--ios-glass-bg);
+    color: rgba(0, 0, 0, 0.88);
+  }
+  .sidebar-toolbar-btn.drawer-close-btn:active {
+    transform: scale(0.94);
+  }
+
+  /* 2. Search: iOS standalone text field — 36 tall, radius 10,
+     1px border rgba(0,0,0,.15). Create button sized to match (36px). */
+  .search-row {
+    height: auto;
+    padding: 8px 16px;
+    border-bottom: none;
+  }
+  .search {
+    height: 36px;
+    border-radius: var(--ios-radius-lg);
+    border: 1px solid rgba(0, 0, 0, 0.15);
+    background: rgba(120, 120, 128, 0.12);
+  }
+  .sidebar-search-create-btn {
+    width: 36px;
+    height: 36px;
+    flex-basis: 36px;
+  }
+
+  /* 3. Inset grouped-list ground: 16px inset; doc-list sections become
+     radius-24 cards. Rows themselves are styled in SidebarDocItem.vue
+     (mobile .file-row) and below for trash. */
+  .sidebar-body {
+    padding: 8px 16px 10px;
+  }
+  .root-doc-list,
+  .flat-doc-list,
+  .trash-doc-list {
+    background: #ffffff;
+    border-radius: var(--ios-radius-4xl);
+  }
+
+  /* 4. Folder rows: applecn Music sidebar compact rows — 34px, 8 corners,
+     14 text, 30px icon tile. Hover:none always-visible actions untouched. */
+  .folder-row {
+    min-height: 34px;
+    border-radius: var(--ios-radius-md);
+  }
+  .folder-name {
+    font-size: 14px;
+  }
+  .folder-row .folder-lucide {
+    width: 30px;
+    height: 30px;
+    padding: 7px;
+    box-sizing: border-box;
+    flex-shrink: 0;
+    background: rgba(15, 23, 42, 0.06);
+    border-radius: var(--ios-radius-md);
+  }
+
+  /* Trash row: same compact treatment; trash docs: grouped-list rows. */
+  .trash {
+    min-height: 34px;
+    border-radius: var(--ios-radius-md);
+    font-size: 14px;
+  }
+  .trash-icon {
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+    justify-content: center;
+    background: rgba(15, 23, 42, 0.06);
+    border-radius: var(--ios-radius-md);
+  }
+  .trash-doc-item {
+    min-height: 44px;
+    padding: 11px 16px;
+    margin: 0;
+    border-radius: 0;
+    border-bottom: 0.5px solid var(--ios-separator);
+  }
+  .trash-doc-item:first-child {
+    border-top-left-radius: var(--ios-radius-4xl);
+    border-top-right-radius: var(--ios-radius-4xl);
+  }
+  .trash-doc-item:last-child {
+    border-bottom-right-radius: var(--ios-radius-4xl);
+    border-bottom-left-radius: var(--ios-radius-4xl);
+    border-bottom-color: transparent;
+  }
+  /* Selected = iOS sidebar selection (.1) + cyan indicator bar. */
+  .trash-doc-item.selected {
+    background: rgba(0, 0, 0, 0.1);
+    box-shadow: inset 2px 0 0 #00C8D7;
+  }
+
+  /* Dark variants (html[data-color-mode="dark"], per the iOS token file). */
+  html[data-color-mode="dark"] .toolbar {
+    border-bottom-color: var(--ios-separator-dark);
+  }
+  html[data-color-mode="dark"] .sidebar-section-title {
+    color: rgba(255, 255, 255, 0.92);
+  }
+  html[data-color-mode="dark"] .toolbar-actions-sep {
+    background: var(--ios-separator-dark);
+  }
+  html[data-color-mode="dark"] .drawer-close-btn {
+    background: var(--ios-glass-bg-dark);
+    box-shadow: inset 0 0 0 1px var(--ios-glass-stroke-dark);
+    color: rgba(255, 255, 255, 0.92);
+  }
+  html[data-color-mode="dark"] .sidebar-toolbar-btn.drawer-close-btn.is-close:hover {
+    background: var(--ios-glass-bg-dark);
+    color: rgba(255, 255, 255, 0.92);
+  }
+  html[data-color-mode="dark"] .search {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.15);
+  }
+  html[data-color-mode="dark"] .search input {
+    color: #f1f5f9;
+  }
+  html[data-color-mode="dark"] .search input::placeholder {
+    color: #6b778c;
+  }
+  html[data-color-mode="dark"] .root-doc-list,
+  html[data-color-mode="dark"] .flat-doc-list,
+  html[data-color-mode="dark"] .trash-doc-list {
+    background: #1e1e24;
+  }
+  html[data-color-mode="dark"] .folder-name {
+    color: #f1f5f9;
+  }
+  html[data-color-mode="dark"] .folder-row .folder-lucide {
+    background: rgba(255, 255, 255, 0.1);
+    color: #cbd5e1;
+  }
+  html[data-color-mode="dark"] .trash {
+    color: #94a3b8;
+  }
+  html[data-color-mode="dark"] .trash-icon {
+    background: rgba(255, 255, 255, 0.1);
+  }
+  html[data-color-mode="dark"] .trash-doc-item {
+    border-bottom-color: var(--ios-separator-dark);
+  }
+  html[data-color-mode="dark"] .trash-doc-item:last-child {
+    border-bottom-color: transparent;
+  }
+  html[data-color-mode="dark"] .trash-doc-item .file-name {
+    color: #f1f5f9;
+  }
+  html[data-color-mode="dark"] .trash-doc-item .meta {
+    color: #94a3b8;
+  }
+  html[data-color-mode="dark"] .trash-doc-item.selected {
+    background: rgba(255, 255, 255, 0.1);
+    box-shadow: inset 2px 0 0 #00C8D7;
+  }
+}
+
+/* Reduced motion (mobile): kill transitions on restyled elements.
+   backdrop-filter is never in a transition list anywhere here. */
+@media (max-width: 960px) and (prefers-reduced-motion: reduce) {
+  .drawer-close-btn,
+  .search,
+  .sidebar-search-create-btn,
+  .folder-row,
+  .folder-row .folder-lucide,
+  .chevron,
+  .trash,
+  .trash-doc-item {
+    transition: none !important;
+  }
+  .sidebar-toolbar-btn.drawer-close-btn:active {
+    transform: none;
+  }
+}
+
 @media (max-width: 768px) {
   .folder-name {
     font-size: 13px;

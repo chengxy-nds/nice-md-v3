@@ -2788,14 +2788,18 @@ textarea::placeholder {
 
 @media (max-width: 960px) {
   .codemirror-markdown-editor :deep(.cm-gutters) {
-    border-right: 1px solid rgba(15, 23, 42, 0.06) !important;
+    border-right: 0.5px solid var(--ios-separator) !important;
     padding-left: 4px !important;
     padding-right: 4px !important;
     min-width: 42px !important;
   }
 
   .codemirror-markdown-editor :deep(.cm-content) {
-    padding-left: 6px !important;
+    padding-left: 8px !important;
+  }
+
+  :global(html[data-color-mode="dark"]) .codemirror-markdown-editor :deep(.cm-gutters) {
+    border-right-color: var(--ios-separator-dark) !important;
   }
 }
 
@@ -2889,13 +2893,18 @@ textarea::placeholder {
     justify-content: space-between;
     height: calc(32px + env(safe-area-inset-bottom));
     padding: 0 14px env(safe-area-inset-bottom);
-    background: rgba(246, 248, 252, 0.94);
-    border-top: 1px solid rgba(15, 23, 42, 0.06);
+    /* iOS 26 Liquid Glass 工具条：半透明玻璃 + blur，悬在编辑器上方。 */
+    background: var(--ios-glass-fallback);
+    background: var(--ios-glass-bg);
+    -webkit-backdrop-filter: var(--ios-glass-blur);
+    backdrop-filter: var(--ios-glass-blur);
+    border-top: 0.5px solid var(--ios-separator);
   }
 
-  :global(html.dark) .editor-footer {
-    background: rgba(20, 24, 32, 0.94);
-    border-top-color: rgba(255, 255, 255, 0.08);
+  :global(html[data-color-mode="dark"]) .editor-footer {
+    background: var(--ios-glass-fallback-dark);
+    background: var(--ios-glass-bg-dark);
+    border-top-color: var(--ios-separator-dark);
   }
 
   .editor-footer-sync {
@@ -3055,25 +3064,47 @@ textarea::placeholder {
     right: 0.25rem;
     min-width: 0;
     padding: 0.25rem;
+    /* iOS 26：悬浮玻璃面板，popover 圆角。 */
+    background: var(--ios-glass-fallback);
+    background: var(--ios-glass-bg);
+    -webkit-backdrop-filter: var(--ios-glass-blur);
+    backdrop-filter: var(--ios-glass-blur);
+    border: 1px solid var(--ios-glass-stroke);
+    border-radius: var(--ios-radius-4xl);
+    box-shadow: var(--ios-glass-shadow);
   }
   .find-bar-row {
     gap: 0.125rem;
   }
   .find-input {
     padding: 0.125rem 2.5rem 0.125rem 1.375rem;
-    height: 1.5rem;
+    /* iOS 独立文本框：36 高、10 圆角。16px 字号防放大在下面 pointer:coarse 里，别动。 */
+    height: 36px;
+    border-radius: var(--ios-radius-lg);
     font-size: 0.6875rem;
+  }
+  .find-input:focus {
+    border-color: var(--accent-color);
+    box-shadow: 0 0 0 4px rgba(0, 200, 215, 0.18);
   }
   .find-nav-btn,
   .find-opt-btn,
   .find-close-btn {
     width: 1.5rem;
     height: 1.5rem;
+    border-radius: var(--ios-radius-lg);
   }
   .find-action-btn {
     height: 1.5rem;
     padding: 0 0.375rem;
     font-size: 0.65rem;
+    border-radius: var(--ios-radius-lg);
+  }
+  :global(html[data-color-mode="dark"]) .find-bar {
+    background: var(--ios-glass-fallback-dark);
+    background: var(--ios-glass-bg-dark);
+    border-color: var(--ios-glass-stroke-dark);
+    box-shadow: var(--ios-glass-shadow-dark);
   }
 }
 
@@ -3097,6 +3128,7 @@ textarea::placeholder {
   .float-format-bar button {
     width: 36px;
     height: 36px;
+    border-radius: 999px;
   }
 }
 
@@ -3123,6 +3155,26 @@ textarea::placeholder {
     left: 8px;
     right: 8px;
     width: auto;
+    /* iOS 26 popover：24 圆角、玻璃材质、内描边、玻璃阴影。 */
+    background: var(--ios-glass-fallback);
+    background: var(--ios-glass-bg);
+    -webkit-backdrop-filter: var(--ios-glass-blur);
+    backdrop-filter: var(--ios-glass-blur);
+    border: 1px solid var(--ios-glass-stroke);
+    border-radius: var(--ios-radius-4xl);
+    box-shadow: var(--ios-glass-shadow);
+  }
+  /* iOS 独立文本框：36 高、10 圆角。 */
+  .popover-body input {
+    height: 36px;
+    box-sizing: border-box;
+    border-radius: var(--ios-radius-lg);
+  }
+  :global(html[data-color-mode="dark"]) .url-import-popover {
+    background: var(--ios-glass-fallback-dark);
+    background: var(--ios-glass-bg-dark);
+    border-color: var(--ios-glass-stroke-dark);
+    box-shadow: var(--ios-glass-shadow-dark);
   }
 }
 
@@ -3304,7 +3356,14 @@ html.dark .btn-submit-url:hover:not(:disabled) {
 @media (max-width: 480px) {
   .float-format-bar {
     padding: 3px 4px;
-    border-radius: 8px;
+    border-radius: var(--ios-radius-3xl);
+    /* iOS 26 Liquid Glass 悬浮条。 */
+    background: var(--ios-glass-fallback);
+    background: var(--ios-glass-bg);
+    -webkit-backdrop-filter: var(--ios-glass-blur);
+    backdrop-filter: var(--ios-glass-blur);
+    border: 1px solid var(--ios-glass-stroke);
+    box-shadow: var(--ios-glass-shadow);
     /* 窄屏改成多行：常用操作在第一行，标题/列表/代码块在下面，不再横向滚动；
        36px 按钮（hover:none 的 36px 规则写在前面，这里必须再写一次，
        否则同优先级下后写的 24px 会赢）。 */
@@ -3316,10 +3375,16 @@ html.dark .btn-submit-url:hover:not(:disabled) {
     width: 36px;
     height: 36px;
     font-size: 12px;
+    border-radius: 999px;
+  }
+  .float-format-bar button:active {
+    background: rgba(0, 200, 215, 0.12);
+    color: var(--accent-color);
   }
   .float-sep {
     height: 14px;
     margin: 0 2px;
+    background: var(--ios-separator);
   }
   /* 中间的分隔线由换行点代替，第二行从 H1 开始。 */
   .float-sep-mid { display: none; }
@@ -3327,6 +3392,15 @@ html.dark .btn-submit-url:hover:not(:disabled) {
     display: block;
     flex-basis: 100%;
     height: 0;
+  }
+  :global(html[data-color-mode="dark"]) .float-format-bar {
+    background: var(--ios-glass-fallback-dark);
+    background: var(--ios-glass-bg-dark);
+    border-color: var(--ios-glass-stroke-dark);
+    box-shadow: var(--ios-glass-shadow-dark);
+  }
+  :global(html[data-color-mode="dark"]) .float-sep {
+    background: var(--ios-separator-dark);
   }
 }
 
@@ -3365,9 +3439,17 @@ html.dark .btn-submit-url:hover:not(:disabled) {
 
 @media (max-width: 640px) {
   /* 浮动回顶 / 回底按钮：视觉仍是 28px，::after 把点按热区扩到 40px；
-     触屏没有 hover，常驻 0.5 透明度不会变，点按时用 :active 回到不透明给反馈。 */
+     触屏没有 hover，常驻 0.5 透明度不会变，点按时用 :active 回到不透明给反馈。
+     iOS 26：圆形玻璃按钮。 */
   .scroll-quick-btn {
     position: relative;
+    border-radius: 50%;
+    background: var(--ios-glass-fallback);
+    background: var(--ios-glass-bg);
+    -webkit-backdrop-filter: var(--ios-glass-blur);
+    backdrop-filter: var(--ios-glass-blur);
+    border: 1px solid var(--ios-glass-stroke);
+    box-shadow: var(--ios-glass-shadow);
   }
   .scroll-quick-btn::after {
     content: '';
@@ -3376,6 +3458,12 @@ html.dark .btn-submit-url:hover:not(:disabled) {
   }
   .scroll-quick-btn:active {
     opacity: 1;
+  }
+  :global(html[data-color-mode="dark"]) .scroll-quick-btn {
+    background: var(--ios-glass-fallback-dark);
+    background: var(--ios-glass-bg-dark);
+    border-color: var(--ios-glass-stroke-dark);
+    box-shadow: var(--ios-glass-shadow-dark);
   }
 }
 
@@ -3994,6 +4082,12 @@ html.dark .btn-submit-url:hover:not(:disabled) {
     padding: 5px 6px;
     gap: 6px;
     border-radius: 999px;
+    /* iOS 26 Liquid Glass pill：灯箱恒为深色，直接用深色玻璃令牌。 */
+    background: var(--ios-glass-bg-dark);
+    -webkit-backdrop-filter: var(--ios-glass-blur);
+    backdrop-filter: var(--ios-glass-blur);
+    border: 1px solid var(--ios-glass-stroke-dark);
+    box-shadow: var(--ios-glass-shadow-dark), inset 0 1px 0 rgba(255, 255, 255, 0.2);
   }
 
   .editor-lightbox-btns {
@@ -4050,6 +4144,12 @@ html.dark .btn-submit-url:hover:not(:disabled) {
   .editor-lightbox-nav-btn {
     width: 36px;
     height: 36px;
+    /* iOS 26：36px 深色玻璃圆钮。 */
+    background: var(--ios-glass-bg-dark);
+    -webkit-backdrop-filter: var(--ios-glass-blur);
+    backdrop-filter: var(--ios-glass-blur);
+    border: 1px solid var(--ios-glass-stroke-dark);
+    box-shadow: var(--ios-glass-shadow-dark), inset 0 1px 0 rgba(255, 255, 255, 0.2);
   }
 
   .editor-lightbox-nav-prev {

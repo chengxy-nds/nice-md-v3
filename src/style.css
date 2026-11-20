@@ -224,6 +224,45 @@ html[data-color-mode="light"] {
   --brand-primary-ring: rgba(0, 200, 215, 0.35);
   --brand-primary-glow: 0 4px 14px rgba(0, 200, 215, 0.25);
 
+  /* ── iOS 26 Liquid Glass 令牌（applecn 实测值，见 /tmp/ios26-tokens.md）──
+     只供手机端（≤960px / ≤640px）样式使用；品牌主色仍是上面的 CapCut 青色。
+     玻璃 = saturate(2.2) blur(16px) + 底色 245 245 247/.55，中心保持可读/通透，
+     不用重模糊。暗色值以 -dark 结尾，在 html[data-color-mode="dark"] 下覆盖。 */
+  --ios-glass-bg: rgb(245 245 247 / 0.55);
+  --ios-glass-bg-dark: rgb(38 38 40 / 0.6);
+  --ios-glass-blur: saturate(2.2) blur(16px);
+  --ios-glass-thin-bg: rgb(246 246 246 / 0.48);
+  --ios-glass-clear-bg: rgb(255 255 255 / 0.25);
+  --ios-glass-stroke: rgba(0, 0, 0, 0.05);
+  --ios-glass-stroke-dark: rgba(255, 255, 255, 0.2);
+  --ios-glass-shadow: 0 10px 40px rgb(0 0 0 / 0.1);
+  --ios-glass-shadow-dark: 0 10px 40px rgb(0 0 0 / 0.2);
+  --ios-glass-fallback: #f2f2f2;
+  --ios-glass-fallback-dark: #0e0e0e;
+  --ios-scrim: rgba(0, 0, 0, 0.45);
+  --ios-separator: rgba(60, 60, 67, 0.29);
+  --ios-separator-dark: rgba(235, 235, 245, 0.19);
+  --ios-label-secondary: rgba(0, 0, 0, 0.56);
+  --ios-label-secondary-dark: rgba(255, 255, 255, 0.64);
+  --ios-radius-sm: 5px;
+  --ios-radius-md: 8px;
+  --ios-radius-lg: 10px;
+  --ios-radius-xl: 12px;
+  --ios-radius-2xl: 17px;
+  --ios-radius-3xl: 20px;
+  --ios-radius-4xl: 24px;
+  --ios-radius-sheet: 40px;
+  --ios-ease-sheet: cubic-bezier(0.52, 0.16, 0.24, 1);
+  --ios-ease-standard: cubic-bezier(0.04, 0.04, 0.12, 0.96);
+  --ios-ease-menu: cubic-bezier(0.215, 0.61, 0.355, 1);
+  --ios-duration-sheet: 560ms;
+  --ios-duration-press: 100ms;
+  --ios-duration-hover: 210ms;
+  --ios-duration-overlay: 300ms;
+  --ios-duration-nav: 240ms;
+  --ios-segment-shadow: 0 3px 8px rgb(0 0 0 / 0.12), 0 3px 1px rgb(0 0 0 / 0.04);
+  --ios-thumb-shadow: 0 3px 8px rgb(0 0 0 / 0.15), 0 3px 1px rgb(0 0 0 / 0.06);
+
   /* Layered Surface / Container Tokens (Craft / Linear Studio Hierarchy) */
   --bg-app: #F7F8FA;
   --bg-rail: #FFFFFF;
