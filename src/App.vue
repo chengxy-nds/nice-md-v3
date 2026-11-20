@@ -452,6 +452,13 @@ watch([activeDocId, activeDocMap], ([newId, docMap]) => {
   }
 }, { immediate: false });
 
+// 当前文档一变就立刻存下来，不依赖各处调用点记得调 saveActiveDocId：
+// 切文档、关标签、删文档、云同步回落等任何一条路改了 activeDocId，
+// 刷新后都要回到这个文档，而不是回到之前那个。
+watch(activeDocId, (newId) => {
+  saveActiveDocId(newId || '');
+}, { immediate: false });
+
 // Take snapshot before switching doc & clear transient inline rename
 let deferredSnapshotHandle = null;
 function cancelDeferredSnapshot() {
