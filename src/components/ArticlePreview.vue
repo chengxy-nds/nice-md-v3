@@ -21,6 +21,7 @@ import {
   getCompiledWeChatPreviewHtml
 } from '../utils/previewCompiler';
 import { themes } from '../utils/themePresets';
+import { resolveEffectivePreviewStyles } from '../utils/previewStyles';
 import { getCodeThemeStyles } from '../utils/codeThemes';
 import { soundEngine } from '../utils/synthAudio';
 import MaterialPopup from './MaterialPopup.vue';
@@ -483,22 +484,8 @@ function handlePopupOpenCustomizer(key) {
 }
 
 const activeCustomStyles = computed(() => {
-  if (props.themeId === 'raw-markdown') return {};
-  const docStyles = props.customStyles || {};
   const themeObj = themes.find(t => t.id === props.themeId);
-  const themeBaseStyles = themeObj?.customStyles || {};
-  const merged = { ...themeBaseStyles };
-  for (const key of Object.keys(docStyles)) {
-    if (docStyles[key] && typeof docStyles[key] === 'object' && !Array.isArray(docStyles[key]) && themeBaseStyles[key] && typeof themeBaseStyles[key] === 'object') {
-      merged[key] = { ...themeBaseStyles[key], ...docStyles[key] };
-    } else {
-      merged[key] = docStyles[key];
-    }
-  }
-  if (!merged.customCss && (themeObj?.customCss || themeBaseStyles?.customCss)) {
-    merged.customCss = themeObj.customCss || themeBaseStyles.customCss;
-  }
-  return merged;
+  return resolveEffectivePreviewStyles(props.customStyles, themeObj);
 });
 
 const customStyleVars = computed(() => {
@@ -1058,7 +1045,10 @@ function handlePreviewElementClick(e) {
   // Helper to determine if an element already has a custom material template applied
   const hasAppliedMaterial = (key) => {
     const normKey = (key === 'tables' || key === 'th' || key === 'td' || key === 'thead' || key === 'tbody' || key === 'tr') ? 'table' : key;
-    const matId = props.customStyles?.[normKey]?.materialTemplateId || props.customStyles?.[key]?.materialTemplateId;
+    const matId = activeCustomStyles.value?.[normKey]?.materialTemplateId
+      || activeCustomStyles.value?.[key]?.materialTemplateId
+      || props.customStyles?.[normKey]?.materialTemplateId
+      || props.customStyles?.[key]?.materialTemplateId;
     return Boolean(matId && matId !== 'none' && matId !== 'clean');
   };
 
@@ -1384,8 +1374,8 @@ function handlePopupClose() {
     <MaterialPopup
       :visible="materialPopupVisible"
       :elementKey="currentPopupKey"
-      :currentMaterialId="props.customStyles?.[currentPopupKey]?.materialTemplateId || 'none'"
-      :currentPrefix="props.customStyles?.[currentPopupKey]?.materialPrefix || ''"
+      :currentMaterialId="activeCustomStyles?.[currentPopupKey]?.materialTemplateId || 'none'"
+      :currentPrefix="activeCustomStyles?.[currentPopupKey]?.materialPrefix || ''"
       :position="currentPopupPos"
       @select="handlePopupSelect"
       @update-prefix="handlePopupPrefixUpdate"

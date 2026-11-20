@@ -75,6 +75,36 @@ export const SECURE_CREDENTIAL_PROVIDERS = {
     event: 'nicemd-oss-sync-config-updated',
     secret: { kind: 'oss-pair', fields: ['accessKey', 'secretKey'] },
   },
+  cos_sync: {
+    label: '腾讯云 COS 同步',
+    legacyKey: 'nicemd_cos_sync_config_v1',
+    event: 'nicemd-cloud-sync-config-updated',
+    secret: { kind: 'fields', fields: ['secretId', 'secretKey'] },
+  },
+  qiniu_sync: {
+    label: '七牛云 Kodo 同步',
+    legacyKey: 'nicemd_qiniu_sync_config_v1',
+    event: 'nicemd-cloud-sync-config-updated',
+    secret: { kind: 'fields', fields: ['accessKey', 'secretKey'] },
+  },
+  upyun_sync: {
+    label: '又拍云 USS 同步',
+    legacyKey: 'nicemd_upyun_sync_config_v1',
+    event: 'nicemd-cloud-sync-config-updated',
+    secret: { kind: 'fields', fields: ['password'] },
+  },
+  obs_sync: {
+    label: '华为云 OBS 同步',
+    legacyKey: 'nicemd_obs_sync_config_v1',
+    event: 'nicemd-cloud-sync-config-updated',
+    secret: { kind: 'fields', fields: ['accessKey', 'secretKey'] },
+  },
+  s3_sync: {
+    label: '兼容 S3 同步',
+    legacyKey: 'nicemd_s3_sync_config_v1',
+    event: 'nicemd-cloud-sync-config-updated',
+    secret: { kind: 'fields', fields: ['accessKey', 'secretKey'] },
+  },
 };
 
 export const SECURE_CREDENTIAL_PROVIDER_IDS = Object.keys(SECURE_CREDENTIAL_PROVIDERS);
@@ -303,6 +333,16 @@ export function readSecretFromConfig(id, config) {
     const sk = String(config.secretKey || config.providers?.['aliyun-oss']?.secretKey || '');
     return ak || sk ? JSON.stringify({ accessKey: ak, secretKey: sk }) : '';
   }
+  if (meta.secret.kind === 'fields' && Array.isArray(meta.secret.fields)) {
+    const obj = {};
+    let any = false;
+    for (const f of meta.secret.fields) {
+      const val = String(config[f] || '');
+      obj[f] = val;
+      if (val) any = true;
+    }
+    return any ? JSON.stringify(obj) : '';
+  }
   return '';
 }
 
@@ -332,6 +372,15 @@ export function injectCachedSecrets(config, id) {
     } catch {
       // ignore corrupt cache entry
     }
+  } else if (meta.secret.kind === 'fields' && Array.isArray(meta.secret.fields)) {
+    try {
+      const parsed = JSON.parse(cached);
+      for (const f of meta.secret.fields) {
+        config[f] = parsed[f] || '';
+      }
+    } catch {
+      // ignore corrupt cache entry
+    }
   }
   return config;
 }
@@ -354,6 +403,10 @@ export function blankSecretsForSave(config, id) {
     if (config.providers && config.providers['aliyun-oss']) {
       config.providers['aliyun-oss'].accessKey = '';
       config.providers['aliyun-oss'].secretKey = '';
+    }
+  } else if (meta.secret.kind === 'fields' && Array.isArray(meta.secret.fields)) {
+    for (const f of meta.secret.fields) {
+      config[f] = '';
     }
   }
   return config;

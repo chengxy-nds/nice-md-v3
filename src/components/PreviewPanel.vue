@@ -170,7 +170,6 @@ const customStyleVars = computed(() => {
 });
 
 const injectedCustomCss = computed(() => {
-  if (props.themeId === 'raw-markdown') return '';
   const themeObj = themes.find(t => t.id === props.themeId);
   const css = activeCustomStyles.value?.customCss || themeObj?.customCss || themeObj?.customStyles?.customCss || '';
   if (!css || typeof css !== 'string') return '';

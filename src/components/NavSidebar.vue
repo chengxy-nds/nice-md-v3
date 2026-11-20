@@ -364,6 +364,7 @@ onMounted(() => {
   window.addEventListener('nicemd-neon-config-updated', refreshCloudSyncState);
   window.addEventListener('nicemd-github-config-updated', refreshCloudSyncState);
   window.addEventListener('nicemd-oss-sync-config-updated', refreshCloudSyncState);
+  window.addEventListener('nicemd-cloud-sync-config-updated', refreshCloudSyncState);
   window.addEventListener('storage', refreshCloudSyncState);
   document.addEventListener('mousedown', handleSyncMenuPointerDown);
   document.addEventListener('keydown', handleSyncMenuKeyDown);
@@ -377,6 +378,7 @@ onUnmounted(() => {
   window.removeEventListener('nicemd-neon-config-updated', refreshCloudSyncState);
   window.removeEventListener('nicemd-github-config-updated', refreshCloudSyncState);
   window.removeEventListener('nicemd-oss-sync-config-updated', refreshCloudSyncState);
+  window.removeEventListener('nicemd-cloud-sync-config-updated', refreshCloudSyncState);
   window.removeEventListener('storage', refreshCloudSyncState);
   document.removeEventListener('mousedown', handleSyncMenuPointerDown);
   document.removeEventListener('keydown', handleSyncMenuKeyDown);

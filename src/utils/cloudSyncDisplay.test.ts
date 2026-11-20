@@ -10,6 +10,11 @@ import {
 
 test('getCloudProviderLabel maps known providers and falls back cleanly', () => {
   assert.equal(getCloudProviderLabel('oss'), 'OSS');
+  assert.equal(getCloudProviderLabel('cos'), 'COS');
+  assert.equal(getCloudProviderLabel('qiniu'), '七牛云');
+  assert.equal(getCloudProviderLabel('upyun'), '又拍云');
+  assert.equal(getCloudProviderLabel('obs'), '华为 OBS');
+  assert.equal(getCloudProviderLabel('s3'), 'S3');
   assert.equal(getCloudProviderLabel('github'), 'GitHub');
   assert.equal(getCloudProviderLabel('tidb'), 'TiDB');
   assert.equal(getCloudProviderLabel('neon'), 'Neon');

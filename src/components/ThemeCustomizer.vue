@@ -522,10 +522,13 @@ function handleResetToThemeDefault() {
   } else {
     // Built-in theme -> Reset to official preset pure styles
     localStyles.value = {};
-    const defaults = getThemeDefaultStyles(props.themeId);
-    rawCssText.value = generateCssFromStyles(defaults);
-    if (!localStyles.value) localStyles.value = {};
-    localStyles.value.customCss = rawCssText.value;
+    if (props.themeId === 'raw-markdown') {
+      rawCssText.value = '';
+    } else {
+      const defaults = getThemeDefaultStyles(props.themeId);
+      rawCssText.value = generateCssFromStyles(defaults);
+      localStyles.value.customCss = rawCssText.value;
+    }
     if (cmView) {
       cmView.dispatch({
         changes: { from: 0, to: cmView.state.doc.length, insert: rawCssText.value }

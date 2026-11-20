@@ -3,6 +3,11 @@ export const CLOUD_PROVIDER_LABELS: Record<string, string> = {
   neon: 'Neon',
   github: 'GitHub',
   oss: 'OSS',
+  cos: 'COS',
+  qiniu: '七牛云',
+  upyun: '又拍云',
+  obs: '华为 OBS',
+  s3: 'S3',
 };
 
 export interface CloudSyncInfoLike {

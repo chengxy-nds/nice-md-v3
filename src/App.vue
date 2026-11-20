@@ -2622,6 +2622,11 @@ const CLOUD_SYNC_PROVIDER_NAMES = {
   neon: 'Neon Postgres',
   github: 'GitHub 仓库',
   oss: '阿里云 OSS',
+  cos: '腾讯云 COS',
+  qiniu: '七牛云 Kodo',
+  upyun: '又拍云 USS',
+  obs: '华为云 OBS',
+  s3: '兼容 S3 存储',
 };
 
 const openSettings = (tab = '') => {
@@ -2640,10 +2645,8 @@ async function handleSidebarCloudSync(action) {
   }
 
   const provider = info.provider;
-  const isGithub = provider === 'github';
-  const isOss = provider === 'oss';
-  const targetLabel = isGithub ? 'GitHub 仓库' : (isOss ? '阿里云 OSS' : '云端数据库');
-  const providerLabel = CLOUD_SYNC_PROVIDER_NAMES[provider] || targetLabel;
+  const providerLabel = CLOUD_SYNC_PROVIDER_NAMES[provider] || '云端存储';
+  const targetLabel = (provider === 'tidb' || provider === 'neon') ? '云端数据库' : providerLabel;
 
   if (action === 'push') {
     const ok = await showConfirm({
@@ -3045,6 +3048,7 @@ onMounted(async () => {
   window.addEventListener('nicemd-neon-config-updated', handleCloudMetaRefreshEvent);
   window.addEventListener('nicemd-github-config-updated', handleCloudMetaRefreshEvent);
   window.addEventListener('nicemd-oss-sync-config-updated', handleCloudMetaRefreshEvent);
+  window.addEventListener('nicemd-cloud-sync-config-updated', handleCloudMetaRefreshEvent);
   window.addEventListener('storage', handleCloudMetaRefreshEvent);
   refreshCloudSyncMeta();
   docLocalSavedAt.value = activeDocument.value?.updatedAt || activeDocument.value?.createdAt || Date.now();
@@ -3144,6 +3148,7 @@ onUnmounted(() => {
   window.removeEventListener('nicemd-neon-config-updated', handleCloudMetaRefreshEvent);
   window.removeEventListener('nicemd-github-config-updated', handleCloudMetaRefreshEvent);
   window.removeEventListener('nicemd-oss-sync-config-updated', handleCloudMetaRefreshEvent);
+  window.removeEventListener('nicemd-cloud-sync-config-updated', handleCloudMetaRefreshEvent);
   window.removeEventListener('storage', handleCloudMetaRefreshEvent);
 });
 

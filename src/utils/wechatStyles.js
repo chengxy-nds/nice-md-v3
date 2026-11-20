@@ -141,10 +141,8 @@ export function compileToWeChatHtml(htmlContent, themeId = 'raw-markdown', codeT
   const codeStyles = (codeTheme && codeTheme.styles) ? codeTheme.styles : {};
   const theme = themes.find(t => t.id === themeId) || themes[0];
   const themeStyles = theme.styles;
-  if (theme.id === 'raw-markdown') {
-    customStyles = {};
-    customCss = '';
-  }
+  customStyles = customStyles || {};
+  customCss = typeof customCss === 'string' ? customCss : '';
 
   const bodyColor = customStyles?.body?.color || themeStyles['--text-main'] || '#3f3f3f';
   const bodyBg = customStyles?.body?.backgroundColor || themeStyles['--bg-preview'] || '#ffffff';
@@ -1413,16 +1411,29 @@ export function compileToWeChatHtml(htmlContent, themeId = 'raw-markdown', codeT
     color: ${bqCustomColor || colors.text};
     border-radius: 4px;
   `;
-  styleEl('blockquote', wechatTypo.blockquote ? wechatTypo.blockquote : defaultBqStyle);
+  let resolvedBqStyle = wechatTypo.blockquote ? wechatTypo.blockquote : defaultBqStyle;
+  if (wechatTypo.blockquote && (bqCustomBg || bqCustomBorder || bqCustomColor)) {
+    const bqOverrides = [
+      bqCustomBg ? `background-color: ${bqCustomBg};` : '',
+      bqCustomBorder ? `border-left-color: ${bqCustomBorder};` : '',
+      bqCustomColor ? `color: ${bqCustomColor};` : ''
+    ].filter(Boolean).join(' ');
+    resolvedBqStyle = `${resolvedBqStyle}; ${bqOverrides}`;
+  }
+  styleEl('blockquote', resolvedBqStyle);
 
-  styleEl('blockquote p', wechatTypo.blockquoteP || `
+  let resolvedBqPStyle = wechatTypo.blockquoteP || `
     margin-top: 0px;
     margin-bottom: 0px;
     padding-top: 0px;
     padding-bottom: 0px;
     line-height: 1.6;
     color: ${bqCustomColor || colors.text};
-  `);
+  `;
+  if (wechatTypo.blockquoteP && bqCustomColor) {
+    resolvedBqPStyle = `${resolvedBqPStyle}; color: ${bqCustomColor};`;
+  }
+  styleEl('blockquote p', resolvedBqPStyle);
 
   // 5. Lists
   styleEl('ul', `
@@ -1572,7 +1583,9 @@ export function compileToWeChatHtml(htmlContent, themeId = 'raw-markdown', codeT
   });
 
   // 8. Code Blocks (Strictly isolated: styled according to selected codeTheme, with resilient section wrapper for WeChat MP)
-  const isMacStyle = theme.id === 'raw-markdown' ? false : (customStyles?.code?.macStyle !== false);
+  const isMacStyle = theme.id === 'raw-markdown'
+    ? (customStyles?.code?.macStyle === true)
+    : (customStyles?.code?.macStyle !== false);
   const showCodeLang = customStyles?.code?.showLang === true;
   const codeFontSize = customStyles?.code?.fontSize || '13.5px';
   const codeLineHeight = customStyles?.code?.lineHeight || '1.7';

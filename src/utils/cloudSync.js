@@ -76,12 +76,28 @@ import {
 } from './ossSyncStorage';
 
 import {
+  EXTRA_OBJECT_STORAGE_PROVIDERS,
+  getObjectStorageSyncConfig,
+  saveObjectStorageSyncConfig,
+  isObjectStorageSyncEnabled,
+  hasObjectStorageSyncCredentials,
+  getObjectStorageLastSyncTime,
+  setObjectStorageLastSyncTime,
+  testObjectStorageSyncConnection,
+  pushAllToObjectStorage,
+  pullFromObjectStorage,
+  syncObjectStorageBidirectional,
+  recordObjectStorageTombstone,
+  scheduleObjectStorageRealtimeSync
+} from './objectStorageSync';
+
+import {
   recordDeletedTombstone,
   recordDeletedTombstonesBatch
 } from './syncTombstones';
 
 const CLOUD_SYNC_PROVIDER_KEY = 'nicemd_cloud_sync_provider_v1';
-const SUPPORTED_PROVIDERS = ['tidb', 'neon', 'github', 'oss'];
+const SUPPORTED_PROVIDERS = ['tidb', 'neon', 'github', 'oss', ...EXTRA_OBJECT_STORAGE_PROVIDERS];
 
 export {
   getTidbConfig,
@@ -99,7 +115,12 @@ export {
   saveOssSyncConfig,
   isOssSyncEnabled,
   hasOssSyncCredentials,
-  getOssLastSyncTime
+  getOssLastSyncTime,
+  getObjectStorageSyncConfig,
+  saveObjectStorageSyncConfig,
+  isObjectStorageSyncEnabled,
+  hasObjectStorageSyncCredentials,
+  getObjectStorageLastSyncTime
 };
 
 // Normalize credential input so TiDB/Neon accept string or config object, while GitHub/OSS use config object.
@@ -240,6 +261,69 @@ const PROVIDER_ADAPTERS = {
       scheduleOssRealtimeSync();
     },
   },
+  ...Object.fromEntries(
+    EXTRA_OBJECT_STORAGE_PROVIDERS.map((providerId) => [
+      providerId,
+      {
+        getConfig: () => getObjectStorageSyncConfig(providerId),
+        saveConfig: (cfg) => saveObjectStorageSyncConfig(providerId, cfg),
+        hasCredentials: (cfg) => hasObjectStorageSyncCredentials(providerId, cfg),
+        isEnabled: () => isObjectStorageSyncEnabled(providerId),
+        getLastSyncTime: () => getObjectStorageLastSyncTime(providerId),
+        setLastSyncTime: (ts) => setObjectStorageLastSyncTime(providerId, ts),
+        canAutoSync: (cfg) => Boolean(cfg?.autoSync && hasObjectStorageSyncCredentials(providerId, cfg)),
+        testConnection: (cfgOrConn) =>
+          testObjectStorageSyncConnection(
+            providerId,
+            cfgOrConn && typeof cfgOrConn === 'object' ? cfgOrConn : getObjectStorageSyncConfig(providerId)
+          ),
+        pushAll: (cfgOrConn, docs, groups, histories, themes) =>
+          pushAllToObjectStorage(
+            providerId,
+            cfgOrConn && typeof cfgOrConn === 'object' ? cfgOrConn : getObjectStorageSyncConfig(providerId),
+            docs,
+            groups,
+            histories,
+            themes
+          ),
+        pull: (cfgOrConn) =>
+          pullFromObjectStorage(
+            providerId,
+            cfgOrConn && typeof cfgOrConn === 'object' ? cfgOrConn : getObjectStorageSyncConfig(providerId)
+          ),
+        syncBidirectional: (cfgOrConn, docs, groups, histories, themes) =>
+          syncObjectStorageBidirectional(
+            providerId,
+            cfgOrConn && typeof cfgOrConn === 'object' ? cfgOrConn : getObjectStorageSyncConfig(providerId),
+            docs,
+            groups,
+            histories,
+            themes
+          ),
+        getSyncArg: (cfg) => cfg,
+        syncDoc: () => {},
+        syncGroup: () => {},
+        syncHistory: () => scheduleObjectStorageRealtimeSync(providerId),
+        syncTheme: () => scheduleObjectStorageRealtimeSync(providerId),
+        deleteDoc: () => {},
+        permanentDeleteDoc: (_cfg, docId) => recordObjectStorageTombstone('docs', docId),
+        permanentDeleteDocsBatch: (_cfg, docIds) => recordDeletedTombstonesBatch('docs', docIds),
+        deleteGroup: (_cfg, groupId) => recordObjectStorageTombstone('groups', groupId),
+        deleteHistory: (_cfg, historyId) => {
+          recordObjectStorageTombstone('histories', historyId);
+          scheduleObjectStorageRealtimeSync(providerId);
+        },
+        clearDocHistories: (_cfg, docId) => {
+          recordObjectStorageTombstone('clearedHistoryDocs', docId);
+          scheduleObjectStorageRealtimeSync(providerId);
+        },
+        deleteTheme: (_cfg, themeId) => {
+          recordObjectStorageTombstone('themes', themeId);
+          scheduleObjectStorageRealtimeSync(providerId);
+        },
+      },
+    ])
+  ),
 };
 
 function getAdapter(provider) {
@@ -626,6 +710,10 @@ window.addEventListener('nicemd-github-config-updated', () => {
 });
 window.addEventListener('nicemd-oss-sync-config-updated', () => {
   cloudAuthErrorProviders.delete('oss');
+});
+window.addEventListener('nicemd-cloud-sync-config-updated', (e) => {
+  const provider = e?.detail?.provider;
+  if (provider) cloudAuthErrorProviders.delete(provider);
 });
 window.addEventListener('nicemd-cloud-provider-changed', () => {
   cloudAuthErrorProviders.clear();

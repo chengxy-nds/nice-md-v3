@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch, onMounted, computed } from 'vue';
+import { ref, reactive, watch, onMounted, computed, nextTick } from 'vue';
 import {
   X,
   Settings,
@@ -14,22 +14,19 @@ import {
   Volume2,
   VolumeX,
   Type,
-  HardDrive,
   Eye,
   EyeOff,
   Wifi,
   UploadCloud,
-  Database,
   Cloud,
   RefreshCw,
   CheckCircle2,
   AlertCircle,
   FolderDown,
   FolderUp,
-  Zap,
   Check,
   ChevronDown,
-  GitBranch
+  Lock
 } from '@lucide/vue';
 import { showConfirm } from '../utils/confirmDialog';
 import { soundEngine } from '../utils/synthAudio';
@@ -59,6 +56,7 @@ import {
   checkServerDefaultOssAvailable,
   getServerDefaultOssStatus
 } from '../utils/fileStorage';
+import ProviderIcon from './ProviderIcon.vue';
 import {
   getActiveCloudProvider,
   setActiveCloudProvider,
@@ -71,8 +69,7 @@ import {
   testTidbConnection,
   pushAllToTidb,
   pullFromTidb,
-  syncTidbBidirectional,
-  getTidbLastSyncTime
+  syncTidbBidirectional
 } from '../utils/tidbStorage';
 import {
   getNeonConfig,
@@ -80,8 +77,7 @@ import {
   testNeonConnection,
   pushAllToNeon,
   pullFromNeon,
-  syncNeonBidirectional,
-  getLastSyncTime
+  syncNeonBidirectional
 } from '../utils/neonStorage';
 import {
   getGithubConfig,
@@ -90,8 +86,7 @@ import {
   testGithubConnection,
   pushAllToGithub,
   pullFromGithub,
-  syncGithubBidirectional,
-  getGithubLastSyncTime
+  syncGithubBidirectional
 } from '../utils/githubStorage';
 import {
   getOssSyncConfig,
@@ -102,6 +97,26 @@ import {
   pullFromOss,
   syncOssBidirectional
 } from '../utils/ossSyncStorage';
+import {
+  EXTRA_OBJECT_STORAGE_PROVIDERS,
+  getObjectStorageSyncConfig,
+  saveObjectStorageSyncConfig,
+  hasObjectStorageSyncCredentials,
+  testObjectStorageSyncConnection,
+  pushAllToObjectStorage,
+  pullFromObjectStorage,
+  syncObjectStorageBidirectional
+} from '../utils/objectStorageSync';
+import {
+  ALL_CLOUD_PROVIDER_IDS,
+  CLOUD_SYNC_PROVIDER_GROUPS,
+  CLOUD_SYNC_PROVIDERS,
+  validateCloudField,
+  validateCloudProviderConfig,
+  hasAnyCloudProviderInput,
+  hasReusableImageHostConfig,
+  mapImageHostToCloudConfig
+} from '../utils/cloudSyncSchema';
 import { loadDocuments, saveDocuments, loadGroups, saveGroups } from '../utils/docStorage';
 import {
   unlockSecureCredentials,
@@ -525,135 +540,245 @@ function handleToggleAutoUpload(event) {
   notifyToast(checked ? '已开启图片自动上传' : '已关闭图片自动上传', checked ? 'success' : 'warning');
 }
 
-// ── Unified Cloud Sync Provider ('tidb' | 'neon' | 'github') ──
+// ── Unified 9-Channel Cloud Sync State & Validation ──
 const cloudProvider = ref(getActiveCloudProvider());
 const activeCloudProvider = ref(getActiveCloudProvider());
 const isCloudSyncActive = ref(isCloudSyncEnabled());
 let isLoadingCloudConfigs = false;
 
-// ── TiDB Serverless MySQL Sync State ──
-const tidbConfig = ref(getTidbConfig());
-const tidbTestResult = ref(''); // '', 'testing', 'success', 'error'
-const tidbTestMsg = ref('');
-const tidbSyncResult = ref(''); // '', 'syncing', 'success', 'error'
-const tidbSyncMsg = ref('');
-const tidbDbInfo = ref(null);
+const cloudConfigs = reactive({
+  tidb: getTidbConfig(),
+  neon: getNeonConfig(),
+  github: getGithubConfig(),
+  oss: getOssSyncConfig(),
+  cos: getObjectStorageSyncConfig('cos'),
+  qiniu: getObjectStorageSyncConfig('qiniu'),
+  upyun: getObjectStorageSyncConfig('upyun'),
+  obs: getObjectStorageSyncConfig('obs'),
+  s3: getObjectStorageSyncConfig('s3'),
+});
 
-// ── Neon Serverless Postgres Sync State ──
-const neonConfig = ref(getNeonConfig());
-const neonTestResult = ref('');
-const neonTestMsg = ref('');
-const neonSyncResult = ref('');
-const neonSyncMsg = ref('');
-const neonDbInfo = ref(null);
+const cloudUiState = reactive(
+  Object.fromEntries(
+    ALL_CLOUD_PROVIDER_IDS.map((id) => [
+      id,
+      { testResult: '', testMsg: '', syncResult: '', syncMsg: '', info: null },
+    ])
+  )
+);
 
-// ── GitHub Repository Sync State ──
-const githubConfig = ref(getGithubConfig());
-const githubTestResult = ref('');
-const githubTestMsg = ref('');
-const githubSyncResult = ref('');
-const githubSyncMsg = ref('');
-const githubRepoInfo = ref(null);
+const cloudFieldErrors = ref({});
+const cloudValidationBanner = ref('');
+const cloudSecretVisible = ref({});
 
-// ── Aliyun OSS Object Storage Sync State ──
-const ossSyncConfig = ref(getOssSyncConfig());
-const ossSyncTestResult = ref('');
-const ossSyncTestMsg = ref('');
-const ossSyncResult = ref('');
-const ossSyncMsg = ref('');
-const ossBucketInfo = ref(null);
-const showOssSyncSecret = ref(false);
-
-const CLOUD_PROVIDER_UI = {
+const CLOUD_PROVIDER_OPS = {
   tidb: {
-    label: 'TiDB Cloud',
-    targetLabel: 'TiDB 云端',
-    configRef: tidbConfig,
-    saveConfig: saveTidbConfig,
-    testResult: tidbTestResult,
-    testMsg: tidbTestMsg,
-    syncResult: tidbSyncResult,
-    syncMsg: tidbSyncMsg,
-    infoRef: tidbDbInfo,
-    hasCredentials: () => Boolean(tidbConfig.value.connectionString.trim()),
-    getCredentialArg: () => tidbConfig.value.connectionString,
-    missingCredMsg: '请先填写自己的数据库连接地址。',
+    loadConfig: () => getTidbConfig(),
+    saveConfig: (cfg) => saveTidbConfig(cfg),
+    hasCredentials: (cfg) => Boolean(String(cfg?.connectionString || '').trim()),
+    getCredentialArg: (cfg) => cfg.connectionString,
     testFn: (arg) => testTidbConnection(arg),
     pushFn: pushAllToTidb,
     pullFn: pullFromTidb,
     syncFn: syncTidbBidirectional,
-    testSuccessMsg: '数据库连接正常。',
   },
   neon: {
-    label: 'Neon Postgres',
-    targetLabel: 'Neon 云端',
-    configRef: neonConfig,
-    saveConfig: saveNeonConfig,
-    testResult: neonTestResult,
-    testMsg: neonTestMsg,
-    syncResult: neonSyncResult,
-    syncMsg: neonSyncMsg,
-    infoRef: neonDbInfo,
-    hasCredentials: () => Boolean(neonConfig.value.connectionString.trim()),
-    getCredentialArg: () => neonConfig.value.connectionString,
-    missingCredMsg: '请先填写 Neon 数据库连接串。',
+    loadConfig: () => getNeonConfig(),
+    saveConfig: (cfg) => saveNeonConfig(cfg),
+    hasCredentials: (cfg) => Boolean(String(cfg?.connectionString || '').trim()),
+    getCredentialArg: (cfg) => cfg.connectionString,
     testFn: (arg) => testNeonConnection(arg),
     pushFn: pushAllToNeon,
     pullFn: pullFromNeon,
     syncFn: syncNeonBidirectional,
-    testSuccessMsg: '数据库连接正常。',
   },
   github: {
-    label: 'GitHub 仓库',
-    targetLabel: 'GitHub 仓库',
-    configRef: githubConfig,
-    saveConfig: saveGithubConfig,
-    testResult: githubTestResult,
-    testMsg: githubTestMsg,
-    syncResult: githubSyncResult,
-    syncMsg: githubSyncMsg,
-    infoRef: githubRepoInfo,
-    hasCredentials: () => hasGithubCredentials(githubConfig.value),
-    getCredentialArg: () => ({ ...githubConfig.value }),
-    missingCredMsg: '请先填写 GitHub Token、仓库拥有者与仓库名称。',
+    loadConfig: () => getGithubConfig(),
+    saveConfig: (cfg) => saveGithubConfig(cfg),
+    hasCredentials: (cfg) => hasGithubCredentials(cfg),
+    getCredentialArg: (cfg) => ({ ...cfg }),
     testFn: (arg) => testGithubConnection(arg),
     pushFn: pushAllToGithub,
     pullFn: pullFromGithub,
     syncFn: syncGithubBidirectional,
-    testSuccessMsg: 'GitHub 仓库连接正常。',
   },
   oss: {
-    label: '阿里云 OSS',
-    targetLabel: '阿里云 OSS',
-    configRef: ossSyncConfig,
-    saveConfig: saveOssSyncConfig,
-    testResult: ossSyncTestResult,
-    testMsg: ossSyncTestMsg,
-    syncResult: ossSyncResult,
-    syncMsg: ossSyncMsg,
-    infoRef: ossBucketInfo,
-    hasCredentials: () => hasOssSyncCredentials(ossSyncConfig.value),
-    getCredentialArg: () => ({ ...ossSyncConfig.value }),
-    missingCredMsg: '请先填写阿里云 OSS 的 Bucket、Endpoint、AccessKey ID 与 Secret。',
+    loadConfig: () => getOssSyncConfig(),
+    saveConfig: (cfg) => saveOssSyncConfig(cfg),
+    hasCredentials: (cfg) => hasOssSyncCredentials(cfg),
+    getCredentialArg: (cfg) => ({ ...cfg }),
     testFn: (arg) => testOssSyncConnection(arg),
     pushFn: pushAllToOss,
     pullFn: pullFromOss,
     syncFn: syncOssBidirectional,
-    testSuccessMsg: '阿里云 OSS 存储桶连接正常。',
   },
+  ...Object.fromEntries(
+    EXTRA_OBJECT_STORAGE_PROVIDERS.map((id) => [
+      id,
+      {
+        loadConfig: () => getObjectStorageSyncConfig(id),
+        saveConfig: (cfg) => saveObjectStorageSyncConfig(id, cfg),
+        hasCredentials: (cfg) => hasObjectStorageSyncCredentials(id, cfg),
+        getCredentialArg: (cfg) => ({ ...cfg }),
+        testFn: (arg) => testObjectStorageSyncConnection(id, arg),
+        pushFn: (arg, docs, groups, histories, themes) =>
+          pushAllToObjectStorage(id, arg, docs, groups, histories, themes),
+        pullFn: (arg) => pullFromObjectStorage(id, arg),
+        syncFn: (arg, docs, groups, histories, themes) =>
+          syncObjectStorageBidirectional(id, arg, docs, groups, histories, themes),
+      },
+    ])
+  ),
 };
+
+function loadAllCloudConfigs() {
+  isLoadingCloudConfigs = true;
+  try {
+    for (const id of ALL_CLOUD_PROVIDER_IDS) {
+      cloudConfigs[id] = CLOUD_PROVIDER_OPS[id].loadConfig();
+    }
+  } finally {
+    isLoadingCloudConfigs = false;
+  }
+}
+
+function resetCloudTransientUi() {
+  for (const id of ALL_CLOUD_PROVIDER_IDS) {
+    cloudUiState[id].testResult = '';
+    cloudUiState[id].testMsg = '';
+    cloudUiState[id].syncResult = '';
+    cloudUiState[id].syncMsg = '';
+    cloudUiState[id].info = null;
+  }
+  cloudFieldErrors.value = {};
+  cloudValidationBanner.value = '';
+  cloudSecretVisible.value = {};
+}
 
 function refreshCloudState() {
   activeCloudProvider.value = getActiveCloudProvider();
   isCloudSyncActive.value = isCloudSyncEnabled();
 }
 
-// ── Item 4: 凭证安全状态与迁移 ──
+function isProviderSyncActive(providerId) {
+  const cfg = cloudConfigs[providerId];
+  const ops = CLOUD_PROVIDER_OPS[providerId];
+  return Boolean(
+    isCloudSyncActive.value &&
+    activeCloudProvider.value === providerId &&
+    cfg?.enabled &&
+    ops?.hasCredentials(cfg)
+  );
+}
+
+function isProviderConfigured(providerId) {
+  return Boolean(CLOUD_PROVIDER_OPS[providerId]?.hasCredentials(cloudConfigs[providerId]));
+}
+
+const currentCloudMeta = computed(() => CLOUD_SYNC_PROVIDERS[cloudProvider.value] || CLOUD_SYNC_PROVIDERS.tidb);
+const currentCloudConfig = computed(() => cloudConfigs[cloudProvider.value]);
+const currentCloudUi = computed(() => cloudUiState[cloudProvider.value]);
+const currentCloudReuseState = computed(() => hasReusableImageHostConfig(storageConfig.value, cloudProvider.value));
+const currentCloudHasAnyInput = computed(() => hasAnyCloudProviderInput(cloudProvider.value, currentCloudConfig.value));
+
+const currentCloudPanel = computed(() => {
+  const id = cloudProvider.value;
+  const meta = currentCloudMeta.value;
+  const active = isProviderSyncActive(id);
+  const hasCred = isProviderConfigured(id);
+  return {
+    id,
+    meta,
+    active,
+    hasCred,
+    config: cloudConfigs[id],
+    ui: cloudUiState[id],
+    autoDesc: meta.autoDesc,
+    statusDesc: active
+      ? meta.activeDesc
+      : hasCred
+        ? `已填写连接信息，启用后开始同步到 ${meta.name}。`
+        : `填写下方带 * 的必填项后即可测试并启用同步。`,
+    pushDesc: meta.pushDesc,
+    pullDesc: meta.pullDesc,
+  };
+});
+
+function toggleCloudSecretVisible(providerId, fieldKey) {
+  const key = `${providerId}.${fieldKey}`;
+  cloudSecretVisible.value[key] = !cloudSecretVisible.value[key];
+}
+
+function isCloudSecretVisible(providerId, fieldKey) {
+  return Boolean(cloudSecretVisible.value[`${providerId}.${fieldKey}`]);
+}
+
+function validateCloudForm(providerId = cloudProvider.value, options = {}) {
+  const { focus = true } = options;
+  const result = validateCloudProviderConfig(providerId, cloudConfigs[providerId]);
+  if (providerId === cloudProvider.value) {
+    cloudFieldErrors.value = { ...result.errors };
+    cloudValidationBanner.value = result.valid ? '' : result.summaryMessage;
+  }
+  if (!result.valid && focus && result.firstErrorKey) {
+    nextTick(() => {
+      const el = document.getElementById(`cloud-field-${providerId}-${result.firstErrorKey}`);
+      if (el && typeof el.focus === 'function') {
+        el.focus();
+      }
+    });
+  }
+  return result;
+}
+
+function handleCloudFieldInput(providerId, field) {
+  const cfg = cloudConfigs[providerId];
+  if (cloudFieldErrors.value[field.key]) {
+    const err = validateCloudField(providerId, field, cfg?.[field.key]);
+    const nextErrors = { ...cloudFieldErrors.value };
+    if (err) {
+      nextErrors[field.key] = err;
+    } else {
+      delete nextErrors[field.key];
+    }
+    cloudFieldErrors.value = nextErrors;
+    if (Object.keys(nextErrors).length === 0) {
+      cloudValidationBanner.value = '';
+    } else {
+      const summary = validateCloudProviderConfig(providerId, cfg);
+      cloudValidationBanner.value = summary.summaryMessage;
+    }
+  }
+  const ui = cloudUiState[providerId];
+  if (ui && (ui.testResult === 'error' || ui.testResult === 'info')) {
+    ui.testResult = '';
+    ui.testMsg = '';
+  }
+}
+
+function handleCloudFieldBlur(providerId, field) {
+  const cfg = cloudConfigs[providerId];
+  const val = String(cfg?.[field.key] ?? '').trim();
+  if (!val && !cloudFieldErrors.value[field.key]) return;
+  const err = validateCloudField(providerId, field, val);
+  if (err) {
+    cloudFieldErrors.value = { ...cloudFieldErrors.value, [field.key]: err };
+  } else if (cloudFieldErrors.value[field.key]) {
+    const nextErrors = { ...cloudFieldErrors.value };
+    delete nextErrors[field.key];
+    cloudFieldErrors.value = nextErrors;
+    if (Object.keys(nextErrors).length === 0) {
+      cloudValidationBanner.value = '';
+    }
+  }
+}
+
+// ── 凭证安全状态与迁移 ──
 const credentialSecurity = ref(getCredentialSecurityStatus());
 const isMigratingCredentials = ref(false);
 const credentialMigrateMsg = ref('');
 const hasPlaintextCredentials = computed(() =>
-  credentialSecurity.value.some(item => item.legacyPlaintext)
+  credentialSecurity.value.some((item) => item.legacyPlaintext)
 );
 function refreshCredentialSecurity() {
   credentialSecurity.value = getCredentialSecurityStatus();
@@ -665,20 +790,16 @@ async function handleMigrateCredentials() {
   credentialMigrateMsg.value = '';
   try {
     const results = await migrateLegacySecrets();
-    const migrated = results.filter(r => r.migrated);
-    const failed = results.filter(r => !r.migrated && r.reason === 'encrypt-failed');
-    // Re-read configs so the form shows the (cache-injected) secrets again.
+    const migrated = results.filter((r) => r.migrated);
+    const failed = results.filter((r) => !r.migrated && r.reason === 'encrypt-failed');
     loadStorageConfig();
-    loadTidbConfig();
-    loadNeonConfig();
-    loadGithubConfig();
-    loadOssSyncConfig();
+    loadAllCloudConfigs();
     refreshCredentialSecurity();
     refreshCloudState();
     credentialMigrateMsg.value = failed.length > 0
-      ? `迁移失败：${failed.map(f => f.label).join('、')}，明文配置未动，可稍后重试。`
+      ? `迁移失败：${failed.map((f) => f.label).join('、')}，明文配置未动，可稍后重试。`
       : migrated.length > 0
-        ? `已加密迁移：${migrated.map(m => m.label).join('、')}。旧明文已清除，同步不受影响。`
+        ? `已加密迁移：${migrated.map((m) => m.label).join('、')}。`
         : '没有需要迁移的明文密钥。';
     if (migrated.length > 0) {
       soundEngine.playChime();
@@ -693,320 +814,199 @@ async function handleMigrateCredentials() {
 
 function setCloudProvider(p) {
   cloudProvider.value = p;
+  cloudFieldErrors.value = {};
+  cloudValidationBanner.value = '';
   soundEngine.playClick();
 }
 
-const isTidbActive = computed(() =>
-  Boolean(isCloudSyncActive.value && activeCloudProvider.value === 'tidb' && tidbConfig.value.enabled && tidbConfig.value.connectionString.trim())
-);
+function handleReuseImageHostConfig(p) {
+  const meta = CLOUD_SYNC_PROVIDERS[p];
+  const ui = cloudUiState[p];
+  if (!meta?.imageHostId || !ui) return;
+  soundEngine.playClick();
 
-const isNeonActive = computed(() =>
-  Boolean(isCloudSyncActive.value && activeCloudProvider.value === 'neon' && neonConfig.value.enabled && neonConfig.value.connectionString.trim())
-);
-
-const isGithubActive = computed(() =>
-  Boolean(isCloudSyncActive.value && activeCloudProvider.value === 'github' && githubConfig.value.enabled && hasGithubCredentials(githubConfig.value))
-);
-
-const isOssActive = computed(() =>
-  Boolean(isCloudSyncActive.value && activeCloudProvider.value === 'oss' && ossSyncConfig.value.enabled && hasOssSyncCredentials(ossSyncConfig.value))
-);
-
-const hasGithubConfigReady = computed(() => hasGithubCredentials(githubConfig.value));
-const hasOssConfigReady = computed(() => hasOssSyncCredentials(ossSyncConfig.value));
-
-const hasReusableImageGithub = computed(() => {
-  const imgGh = storageConfig.value?.providers?.github;
-  return Boolean(imgGh && String(imgGh.token || '').trim() && String(imgGh.owner || '').trim() && String(imgGh.repo || '').trim());
-});
-
-const hasReusableImageOss = computed(() => {
-  const cfg = storageConfig.value || {};
-  const ossPart = cfg.providers?.['aliyun-oss'] || {};
-  return Boolean(
-    String(ossPart.accessKey || cfg.accessKey || '').trim() ||
-    String(ossPart.secretKey || cfg.secretKey || '').trim() ||
-    String(ossPart.bucketName || cfg.bucketName || '').trim() ||
-    String(ossPart.endPoint || cfg.endPoint || '').trim()
+  const { patched, copiedCount, complete } = mapImageHostToCloudConfig(
+    storageConfig.value,
+    p,
+    cloudConfigs[p]
   );
-});
 
-const currentCloudPanel = computed(() => {
-  const id = cloudProvider.value;
-  if (id === 'oss') {
-    return {
-      id: 'oss',
-      active: isOssActive.value,
-      hasCred: hasOssConfigReady.value,
-      config: ossSyncConfig.value,
-      syncResult: ossSyncResult.value,
-      syncMsg: ossSyncMsg.value,
-      autoDesc: '停止编辑约 2 秒后同步到阿里云 OSS 存储桶。',
-      inactiveDesc: !hasOssConfigReady.value ? '请先填写阿里云 OSS Bucket、Endpoint 与密钥信息。' : '启用后开始同步到阿里云 OSS 存储桶。',
-      activeDesc: '文档、分组、历史版本与主题会自动同步到你的阿里云 OSS 存储桶。',
-      pushDesc: '将本地全部文档与分组完整备份到 OSS 存储桶。',
-      pullDesc: '从阿里云 OSS 存储桶拉取并还原全部文档与分组。',
-    };
-  }
-  if (id === 'github') {
-    return {
-      id: 'github',
-      active: isGithubActive.value,
-      hasCred: hasGithubConfigReady.value,
-      config: githubConfig.value,
-      syncResult: githubSyncResult.value,
-      syncMsg: githubSyncMsg.value,
-      autoDesc: '停止编辑约 2 秒后同步到 GitHub 仓库。',
-      inactiveDesc: !hasGithubConfigReady.value ? '请先填写 GitHub Token 与仓库信息。' : '启用后开始同步到 GitHub 仓库。',
-      activeDesc: '文档与分组会同步到你的 GitHub 仓库。',
-      pushDesc: '将本地全部文档与分组完整备份到仓库。',
-      pullDesc: '从 GitHub 仓库拉取并还原文档与分组。',
-    };
-  }
-  if (id === 'neon') {
-    const hasCred = Boolean(neonConfig.value.connectionString.trim());
-    return {
-      id: 'neon',
-      active: isNeonActive.value,
-      hasCred,
-      config: neonConfig.value,
-      syncResult: neonSyncResult.value,
-      syncMsg: neonSyncMsg.value,
-      autoDesc: '停止编辑约 2 秒后保存到云端。',
-      inactiveDesc: !hasCred ? '请先填写自己的数据库连接地址。' : '启用后开始同步到你的数据库。',
-      activeDesc: '内容会同步到你的数据库。',
-      pushDesc: '将此设备上的内容完整备份到云端。',
-      pullDesc: '将云端内容恢复到此设备。',
-    };
-  }
-  const hasCred = Boolean(tidbConfig.value.connectionString.trim());
-  return {
-    id: 'tidb',
-    active: isTidbActive.value,
-    hasCred,
-    config: tidbConfig.value,
-    syncResult: tidbSyncResult.value,
-    syncMsg: tidbSyncMsg.value,
-    autoDesc: '停止编辑约 2 秒后保存到云端。',
-    inactiveDesc: !hasCred ? '请先填写自己的数据库连接地址。' : '启用后开始同步到你的数据库。',
-    activeDesc: '内容会同步到你的数据库。',
-    pushDesc: '将此设备上的内容完整备份到云端。',
-    pullDesc: '将云端内容恢复到此设备。',
-  };
-});
-
-function handleReuseImageGithubConfig() {
-  const imgGh = storageConfig.value?.providers?.github || {};
-  soundEngine.playClick();
-  githubConfig.value.token = String(imgGh.token || '').trim();
-  githubConfig.value.owner = String(imgGh.owner || '').trim();
-  githubConfig.value.repo = String(imgGh.repo || '').trim();
-  githubConfig.value.branch = String(imgGh.branch || '').trim();
-  if (!githubConfig.value.basePath.trim()) {
-    githubConfig.value.basePath = 'notes';
-  }
-  githubTestResult.value = '';
-  githubTestMsg.value = '';
-  githubRepoInfo.value = null;
-  notifyToast('已复用图床 GitHub 配置', 'sync');
-}
-
-function handleReuseImageOssConfig() {
-  const cfg = storageConfig.value || {};
-  const ossPart = cfg.providers?.['aliyun-oss'] || {};
-  const accessKey = String(ossPart.accessKey || cfg.accessKey || '').trim();
-  const secretKey = String(ossPart.secretKey || cfg.secretKey || '').trim();
-  const bucketName = String(ossPart.bucketName || cfg.bucketName || '').trim();
-  const endPoint = String(ossPart.endPoint || cfg.endPoint || '').trim();
-  soundEngine.playClick();
-
-  if (!accessKey && !secretKey && !bucketName && !endPoint) {
-    ossSyncTestResult.value = 'error';
-    ossSyncTestMsg.value = '「图床设置 -> 阿里云 OSS」中暂未填写自定义配置，请先配置图床或在下方直接填写。';
+  if (copiedCount === 0) {
+    ui.testResult = 'error';
+    ui.testMsg = `「图床设置 → ${meta.name}」暂未配置，请先配置图床或直接填写。`;
     return;
   }
 
-  ossSyncConfig.value.accessKey = accessKey;
-  ossSyncConfig.value.secretKey = secretKey;
-  ossSyncConfig.value.bucketName = bucketName;
-  ossSyncConfig.value.endPoint = endPoint;
-  if (!ossSyncConfig.value.basePath || !ossSyncConfig.value.basePath.trim()) {
-    ossSyncConfig.value.basePath = 'easymd-sync';
-  }
-  ossBucketInfo.value = null;
-  if (hasOssSyncCredentials(ossSyncConfig.value)) {
-    ossSyncTestResult.value = 'info';
-    ossSyncTestMsg.value = '已自动填入图床中的阿里云 OSS 配置，请点击「测试连接」验证。';
+  Object.assign(cloudConfigs[p], patched);
+  ui.info = null;
+  if (complete) {
+    cloudFieldErrors.value = {};
+    cloudValidationBanner.value = '';
+    ui.testResult = 'info';
+    ui.testMsg = `已复用图床 ${meta.name} 配置，请点击「测试连接」验证。`;
     soundEngine.playChime();
-    notifyToast('已复用图床阿里云 OSS 配置', 'sync');
+    notifyToast(`已复用图床 ${meta.name} 配置`, 'sync');
   } else {
-    ossSyncTestResult.value = 'error';
-    ossSyncTestMsg.value = '已填入图床中的部分阿里云 OSS 字段，请补全其余必填项。';
+    validateCloudForm(p, { focus: true });
+    ui.testResult = 'info';
+    ui.testMsg = `已填入图床中的部分 ${meta.name} 字段，请补全标红必填项。`;
   }
 }
 
 function handleActivateProvider(p) {
-  const meta = CLOUD_PROVIDER_UI[p];
-  if (!meta || !meta.hasCredentials()) return;
+  const meta = CLOUD_SYNC_PROVIDERS[p];
+  const ops = CLOUD_PROVIDER_OPS[p];
+  if (!meta || !ops) return;
+  const check = validateCloudForm(p, { focus: true });
+  if (!check.valid) {
+    notifyToast('请先完善必填连接信息', 'warning');
+    return;
+  }
   soundEngine.playClick();
   isLoadingCloudConfigs = true;
   try {
-    for (const [id, entry] of Object.entries(CLOUD_PROVIDER_UI)) {
+    for (const id of ALL_CLOUD_PROVIDER_IDS) {
       const enabled = id === p;
-      entry.configRef.value.enabled = enabled;
-      entry.saveConfig({ ...entry.configRef.value, enabled });
+      cloudConfigs[id].enabled = enabled;
+      CLOUD_PROVIDER_OPS[id].saveConfig({ ...cloudConfigs[id], enabled });
     }
     setActiveCloudProvider(p, true);
     activeCloudProvider.value = p;
     isCloudSyncActive.value = isCloudSyncEnabled();
     soundEngine.playChime();
-    notifyToast(`已启用 ${meta.label} 自动同步`, 'sync');
+    notifyToast(`已启用 ${meta.name} 自动同步`, 'sync');
   } finally {
     isLoadingCloudConfigs = false;
   }
 }
 
 function handleDeactivateProvider(p) {
-  const meta = CLOUD_PROVIDER_UI[p];
-  if (!meta) return;
+  const meta = CLOUD_SYNC_PROVIDERS[p];
+  const ops = CLOUD_PROVIDER_OPS[p];
+  if (!meta || !ops) return;
   soundEngine.playClick();
   isLoadingCloudConfigs = true;
   try {
-    meta.configRef.value.enabled = false;
-    meta.saveConfig({ ...meta.configRef.value, enabled: false });
+    cloudConfigs[p].enabled = false;
+    ops.saveConfig({ ...cloudConfigs[p], enabled: false });
     disableAllCloudSync();
     isCloudSyncActive.value = false;
-    notifyToast(`已关闭 ${meta.label} 自动同步`, 'warning');
+    notifyToast(`已关闭 ${meta.name} 自动同步`, 'warning');
   } finally {
     isLoadingCloudConfigs = false;
   }
 }
 
 function handleToggleCurrentProvider(p) {
-  const activeMap = {
-    tidb: isTidbActive.value,
-    neon: isNeonActive.value,
-    github: isGithubActive.value,
-    oss: isOssActive.value,
-  };
-  if (activeMap[p]) {
+  if (isProviderSyncActive(p)) {
     handleDeactivateProvider(p);
   } else {
     handleActivateProvider(p);
   }
 }
 
-function loadTidbConfig() { tidbConfig.value = getTidbConfig(); }
-function loadNeonConfig() { neonConfig.value = getNeonConfig(); }
-function loadGithubConfig() { githubConfig.value = getGithubConfig(); }
-function loadOssSyncConfig() { ossSyncConfig.value = getOssSyncConfig(); }
-
-function setupProviderWatch(providerId) {
-  const meta = CLOUD_PROVIDER_UI[providerId];
-  watch(meta.configRef, (newVal) => {
-    if (!newVal || isLoadingCloudConfigs) return;
-    meta.saveConfig({ ...newVal });
-    if (newVal.enabled) {
-      isLoadingCloudConfigs = true;
-      try {
-        for (const [otherId, otherMeta] of Object.entries(CLOUD_PROVIDER_UI)) {
-          if (otherId !== providerId && otherMeta.configRef.value.enabled) {
-            otherMeta.configRef.value.enabled = false;
-            otherMeta.saveConfig({ ...otherMeta.configRef.value, enabled: false });
+for (const providerId of ALL_CLOUD_PROVIDER_IDS) {
+  watch(
+    () => cloudConfigs[providerId],
+    (newVal) => {
+      if (!newVal || isLoadingCloudConfigs) return;
+      CLOUD_PROVIDER_OPS[providerId].saveConfig({ ...newVal });
+      if (newVal.enabled) {
+        isLoadingCloudConfigs = true;
+        try {
+          for (const otherId of ALL_CLOUD_PROVIDER_IDS) {
+            if (otherId !== providerId && cloudConfigs[otherId].enabled) {
+              cloudConfigs[otherId].enabled = false;
+              CLOUD_PROVIDER_OPS[otherId].saveConfig({ ...cloudConfigs[otherId], enabled: false });
+            }
           }
+          setActiveCloudProvider(providerId, true);
+          activeCloudProvider.value = providerId;
+        } finally {
+          isLoadingCloudConfigs = false;
         }
-        setActiveCloudProvider(providerId, true);
-        activeCloudProvider.value = providerId;
-      } finally {
-        isLoadingCloudConfigs = false;
       }
-    }
-    isCloudSyncActive.value = isCloudSyncEnabled();
-  }, { deep: true });
+      isCloudSyncActive.value = isCloudSyncEnabled();
+    },
+    { deep: true }
+  );
 }
 
-setupProviderWatch('tidb');
-setupProviderWatch('neon');
-setupProviderWatch('github');
-setupProviderWatch('oss');
-
 async function handleTestCloudProvider(p) {
-  const meta = CLOUD_PROVIDER_UI[p];
-  if (!meta) return;
-  if (!meta.hasCredentials()) {
-    meta.testResult.value = 'error';
-    meta.testMsg.value = meta.missingCredMsg;
+  const meta = CLOUD_SYNC_PROVIDERS[p];
+  const ops = CLOUD_PROVIDER_OPS[p];
+  const ui = cloudUiState[p];
+  if (!meta || !ops || !ui) return;
+
+  const check = validateCloudForm(p, { focus: true });
+  if (!check.valid) {
+    ui.testResult = '';
+    ui.testMsg = '';
     return;
   }
-  meta.testResult.value = 'testing';
-  meta.testMsg.value = '';
+
+  ui.testResult = 'testing';
+  ui.testMsg = '';
   try {
-    const info = await meta.testFn(meta.getCredentialArg());
-    meta.infoRef.value = info;
+    const info = await ops.testFn(ops.getCredentialArg(cloudConfigs[p]));
+    ui.info = info;
     if (p === 'github' && info?.canPush === false) {
-      meta.testResult.value = 'error';
-      meta.testMsg.value = `已读取仓库 ${info.repoFullName}，但 Token 缺乏写入权限（需 Contents: Read and write）。`;
+      ui.testResult = 'error';
+      ui.testMsg = `已读取仓库 ${info.repoFullName}，但 Token 缺少写入权限（需 Contents: Read and write）。`;
       return;
     }
-    meta.testResult.value = 'success';
+    ui.testResult = 'success';
     if (p === 'github') {
-      meta.testMsg.value = `仓库 ${info.repoFullName} (${info.branch}${info.isEmptyRepo ? ' · 空仓库' : ''}) 连接成功。`;
-    } else if (p === 'oss') {
-      meta.testMsg.value = `存储桶 ${info.bucketName} (${info.endPoint}${info.isEmpty ? ' · 首次同步将自动创建快照' : ''}) 读写验证通过。`;
+      ui.testMsg = `仓库 ${info.repoFullName} (${info.branch}${info.isEmptyRepo ? ' · 空仓库' : ''}) 连接正常。`;
+    } else if (meta.category === 'storage') {
+      const target = info?.bucketName || cloudConfigs[p]?.bucketName || meta.name;
+      ui.testMsg = `存储桶 ${target}${info?.isEmpty ? '（首次同步将创建快照）' : ''} 读写验证通过。`;
     } else {
-      meta.testMsg.value = meta.testSuccessMsg;
+      ui.testMsg = '数据库连接正常。';
     }
     soundEngine.playChime();
-    notifyToast(`${meta.label} 连接正常`, 'sync');
+    notifyToast(`${meta.name} 连接正常`, 'sync');
   } catch (err) {
-    meta.testResult.value = 'error';
-    meta.testMsg.value = '连接失败: ' + (err.message || '请检查配置与网络');
-    notifyToast(`${meta.label} 连接失败`, 'error');
+    ui.testResult = 'error';
+    ui.testMsg = '连接失败：' + (err.message || '请检查配置与网络');
+    notifyToast(`${meta.name} 连接失败`, 'error');
   }
 }
 
 function handleClearCloudProvider(p) {
-  const meta = CLOUD_PROVIDER_UI[p];
-  if (!meta) return;
-  const activeMap = {
-    tidb: isTidbActive.value,
-    neon: isNeonActive.value,
-    github: isGithubActive.value,
-    oss: isOssActive.value,
-  };
-  if (activeMap[p]) handleDeactivateProvider(p);
+  const meta = CLOUD_SYNC_PROVIDERS[p];
+  const ops = CLOUD_PROVIDER_OPS[p];
+  const ui = cloudUiState[p];
+  if (!meta || !ops || !ui) return;
+  if (isProviderSyncActive(p)) handleDeactivateProvider(p);
 
   isLoadingCloudConfigs = true;
   try {
-    if (p === 'github') {
-      meta.configRef.value.token = '';
-      meta.configRef.value.owner = '';
-      meta.configRef.value.repo = '';
-      meta.configRef.value.branch = '';
-      meta.configRef.value.basePath = '';
-    } else if (p === 'oss') {
-      meta.configRef.value.accessKey = '';
-      meta.configRef.value.secretKey = '';
-      meta.configRef.value.bucketName = '';
-      meta.configRef.value.endPoint = '';
-      meta.configRef.value.basePath = 'easymd-sync';
-    } else {
-      meta.configRef.value.connectionString = '';
+    for (const field of meta.fields) {
+      if (field.key === 'basePath') {
+        cloudConfigs[p][field.key] = meta.defaultBasePath || '';
+      } else if (p === 'qiniu' && field.key === 'region') {
+        cloudConfigs[p][field.key] = 'z0';
+      } else if (p === 's3' && field.key === 'region') {
+        cloudConfigs[p][field.key] = 'us-east-1';
+      } else {
+        cloudConfigs[p][field.key] = '';
+      }
     }
-    meta.configRef.value.enabled = false;
-    // Item 4: clearing a provider also drops its encrypted envelope and
-    // the `__secured` marker, so no stale secret survives the clear.
-    meta.configRef.value.__secured = false;
-    clearSecureSecret(p === 'oss' ? 'oss_sync' : p);
-    meta.saveConfig({ ...meta.configRef.value });
+    cloudConfigs[p].enabled = false;
+    cloudConfigs[p].__secured = false;
+    clearSecureSecret(meta.secureId);
+    ops.saveConfig({ ...cloudConfigs[p] });
   } finally {
     isLoadingCloudConfigs = false;
   }
-  meta.testResult.value = '';
-  meta.testMsg.value = '';
-  meta.infoRef.value = null;
+  ui.testResult = '';
+  ui.testMsg = '';
+  ui.info = null;
+  cloudFieldErrors.value = {};
+  cloudValidationBanner.value = '';
   isCloudSyncActive.value = isCloudSyncEnabled();
-  notifyToast(`已清空 ${meta.label} 配置`, 'warning');
+  notifyToast(`已清空 ${meta.name} 配置`, 'warning');
 }
 
 function applySyncedPayload(res) {
@@ -1027,40 +1027,39 @@ function applySyncedPayload(res) {
 }
 
 async function handlePushCloudProvider(p) {
-  const meta = CLOUD_PROVIDER_UI[p];
-  if (!meta || !meta.hasCredentials()) {
-    if (meta) {
-      meta.syncResult.value = 'error';
-      meta.syncMsg.value = meta.missingCredMsg;
-    }
-    return;
-  }
+  const meta = CLOUD_SYNC_PROVIDERS[p];
+  const ops = CLOUD_PROVIDER_OPS[p];
+  const ui = cloudUiState[p];
+  if (!meta || !ops || !ui) return;
+
+  const check = validateCloudForm(p, { focus: true });
+  if (!check.valid) return;
 
   const ok = await showConfirm({
     title: `全量备份到 ${meta.targetLabel}`,
-    message: `确认将本地全部文档、分组、历史版本和自定义主题完整备份至 ${meta.label} 吗？云端已有记录将被更新。`,
+    message: `确认将本地全部文档、分组、历史版本和自定义主题完整备份至 ${meta.name} 吗？云端已有记录将被更新。`,
     confirmText: '开始备份',
   });
   if (!ok) return;
 
-  meta.syncResult.value = 'syncing';
-  meta.syncMsg.value = `正在上传数据至 ${meta.targetLabel}...`;
+  ui.syncResult = 'syncing';
+  ui.syncMsg = `正在上传数据至 ${meta.targetLabel}...`;
   try {
     const localDocs = loadDocuments();
     const localGroups = loadGroups();
     const localHistories = getAllDocSnapshots();
     const localThemes = loadCustomThemes();
-    const res = await meta.pushFn(
-      meta.getCredentialArg(),
+    const res = await ops.pushFn(
+      ops.getCredentialArg(cloudConfigs[p]),
       localDocs,
       localGroups,
       localHistories,
       localThemes
     );
-    meta.syncResult.value = 'success';
-    meta.syncMsg.value = `备份完成！成功上传 ${res.pushedDocs} 篇文档，${res.pushedGroups} 个分组，${res.pushedHistories} 个历史版本，${res.pushedThemes} 个自定义主题。`;
+    ui.syncResult = 'success';
+    ui.syncMsg = `备份完成：${res.pushedDocs} 篇文档 · ${res.pushedGroups} 个分组 · ${res.pushedHistories} 条历史 · ${res.pushedThemes} 个主题。`;
     soundEngine.playChime();
-    notifyToast(`已备份 ${res.pushedDocs} 篇文档至 ${meta.label}`, 'sync');
+    notifyToast(`已备份 ${res.pushedDocs} 篇文档至 ${meta.name}`, 'sync');
     emit('sync-complete', {
       docs: localDocs,
       groups: localGroups,
@@ -1068,79 +1067,77 @@ async function handlePushCloudProvider(p) {
       customThemes: localThemes,
     });
   } catch (err) {
-    meta.syncResult.value = 'error';
-    meta.syncMsg.value = '备份失败: ' + (err.message || '网络连接超时');
-    notifyToast(`${meta.label} 备份失败`, 'error');
+    ui.syncResult = 'error';
+    ui.syncMsg = '备份失败：' + (err.message || '网络连接超时');
+    notifyToast(`${meta.name} 备份失败`, 'error');
   }
 }
 
 async function handlePullCloudProvider(p) {
-  const meta = CLOUD_PROVIDER_UI[p];
-  if (!meta || !meta.hasCredentials()) {
-    if (meta) {
-      meta.syncResult.value = 'error';
-      meta.syncMsg.value = meta.missingCredMsg;
-    }
-    return;
-  }
+  const meta = CLOUD_SYNC_PROVIDERS[p];
+  const ops = CLOUD_PROVIDER_OPS[p];
+  const ui = cloudUiState[p];
+  if (!meta || !ops || !ui) return;
+
+  const check = validateCloudForm(p, { focus: true });
+  if (!check.valid) return;
 
   const ok = await showConfirm({
     title: `从 ${meta.targetLabel} 还原数据`,
-    message: `⚠️ 此操作将从 ${meta.label} 拉取所有云端文档、分组、历史版本及自定义主题并更新本地，确定继续吗？`,
+    message: `此操作将从 ${meta.name} 拉取所有云端文档、分组、历史版本及自定义主题并更新本地，确定继续吗？`,
     confirmText: '立即拉取',
     danger: true,
   });
   if (!ok) return;
 
-  meta.syncResult.value = 'syncing';
-  meta.syncMsg.value = `正在从 ${meta.targetLabel} 下载最新数据...`;
+  ui.syncResult = 'syncing';
+  ui.syncMsg = `正在从 ${meta.targetLabel} 下载最新数据...`;
   try {
-    const res = await meta.pullFn(meta.getCredentialArg());
+    const res = await ops.pullFn(ops.getCredentialArg(cloudConfigs[p]));
     applySyncedPayload(res);
-    meta.syncResult.value = 'success';
-    meta.syncMsg.value = `还原成功！共恢复 ${res.docs.length} 篇文档，${res.groups.length} 个分组，${res.histories.length} 个历史版本，${res.customThemes.length} 个自定义主题。`;
+    ui.syncResult = 'success';
+    ui.syncMsg = `还原完成：${res.docs.length} 篇文档 · ${res.groups.length} 个分组 · ${res.histories.length} 条历史 · ${res.customThemes.length} 个主题。`;
     soundEngine.playChime();
-    notifyToast(`已从 ${meta.label} 还原 ${res.docs.length} 篇文档`, 'sync');
+    notifyToast(`已从 ${meta.name} 还原 ${res.docs.length} 篇文档`, 'sync');
   } catch (err) {
-    meta.syncResult.value = 'error';
-    meta.syncMsg.value = '拉取失败: ' + (err.message || '网络连接超时');
-    notifyToast(`${meta.label} 拉取失败`, 'error');
+    ui.syncResult = 'error';
+    ui.syncMsg = '拉取失败：' + (err.message || '网络连接超时');
+    notifyToast(`${meta.name} 拉取失败`, 'error');
   }
 }
 
 async function handleTwoWaySyncProvider(p) {
-  const meta = CLOUD_PROVIDER_UI[p];
-  if (!meta || !meta.hasCredentials()) {
-    if (meta) {
-      meta.syncResult.value = 'error';
-      meta.syncMsg.value = meta.missingCredMsg;
-    }
-    return;
-  }
+  const meta = CLOUD_SYNC_PROVIDERS[p];
+  const ops = CLOUD_PROVIDER_OPS[p];
+  const ui = cloudUiState[p];
+  if (!meta || !ops || !ui) return;
 
-  meta.syncResult.value = 'syncing';
-  meta.syncMsg.value = `正在执行 ${meta.label} 双向增量同步...`;
+  const check = validateCloudForm(p, { focus: true });
+  if (!check.valid) return;
+
+  ui.syncResult = 'syncing';
+  ui.syncMsg = `正在执行 ${meta.name} 双向同步...`;
   try {
     const localDocs = loadDocuments();
     const localGroups = loadGroups();
     const localHistories = getAllDocSnapshots();
     const localThemes = loadCustomThemes();
-    const res = await meta.syncFn(
-      meta.getCredentialArg(),
+    const res = await ops.syncFn(
+      ops.getCredentialArg(cloudConfigs[p]),
       localDocs,
       localGroups,
       localHistories,
       localThemes
     );
     applySyncedPayload(res);
-    meta.syncResult.value = 'success';
-    meta.syncMsg.value = `同步成功！合并后文档: ${res.docs.length} 篇，分组: ${res.groups.length} 个，历史版本: ${res.histories.length} 个，自定义主题: ${res.customThemes.length} 个。`;
+    ui.syncResult = 'success';
+    ui.syncMsg = `同步完成：${res.docs.length} 篇文档 · ${res.groups.length} 个分组 · ${res.histories.length} 条历史 · ${res.customThemes.length} 个主题。`;
     soundEngine.playChime();
-    notifyToast(`${meta.label} 同步完成 · 共 ${res.docs.length} 篇文档`, 'sync');
+    notifyToast(`${meta.name} 同步完成`, 'sync');
   } catch (err) {
-    meta.syncResult.value = 'error';
-    meta.syncMsg.value = '同步失败: ' + (err.message || '网络错误');
-    notifyToast(`${meta.label} 同步失败`, 'error');
+    ui.syncResult = 'error';
+    ui.syncMsg = '同步失败：' + (err.message || '网络错误');
+    notifyToast(`${meta.name} 同步失败`, 'error');
   }
 }
 
@@ -1151,16 +1148,13 @@ const loadConfigFromExtension = () => {
 };
 
 onMounted(() => {
-  // Item 4: decrypt stored credential envelopes into the session cache,
+  // Decrypt stored credential envelopes into the session cache,
   // then re-read the configs so secured secrets are injected into the form.
-  // Legacy plaintext configs are unaffected if there is nothing to unlock.
   unlockSecureCredentials().then(() => {
     loadStorageConfig();
-    loadTidbConfig();
-    loadNeonConfig();
-    loadGithubConfig();
-    loadOssSyncConfig();
+    loadAllCloudConfigs();
     refreshCredentialSecurity();
+    refreshCloudState();
   }).catch(() => {});
 
   window.addEventListener('message', (event) => {
@@ -1292,34 +1286,10 @@ watch(() => props.isOpen, (newVal) => {
     }
     loadConfigFromExtension();
     loadStorageConfig();
-    isLoadingCloudConfigs = true;
-    try {
-      loadTidbConfig();
-      loadNeonConfig();
-      loadGithubConfig();
-      loadOssSyncConfig();
-    } finally {
-      isLoadingCloudConfigs = false;
-    }
+    loadAllCloudConfigs();
     refreshCloudState();
     cloudProvider.value = getActiveCloudProvider();
-    tidbTestResult.value = '';
-    tidbTestMsg.value = '';
-    tidbSyncResult.value = '';
-    tidbSyncMsg.value = '';
-    neonTestResult.value = '';
-    neonTestMsg.value = '';
-    neonSyncResult.value = '';
-    neonSyncMsg.value = '';
-    githubTestResult.value = '';
-    githubTestMsg.value = '';
-    githubSyncResult.value = '';
-    githubSyncMsg.value = '';
-    ossSyncTestResult.value = '';
-    ossSyncTestMsg.value = '';
-    ossSyncResult.value = '';
-    ossSyncMsg.value = '';
-    showOssSyncSecret.value = false;
+    resetCloudTransientUi();
     storageTestResult.value = '';
     storageTestMsg.value = '';
     isHydratingGeneralSettings = true;
@@ -1355,7 +1325,7 @@ function getCurrentSaveToastLabel() {
   if (activeTab.value === 'general') return '已保存通用设置';
   if (activeTab.value === 'storage') return `已保存 ${activeProviderMeta.value?.name || '图床'} 配置`;
   if (activeTab.value === 'cloud' || activeTab.value === 'neon') {
-    const providerLabel = CLOUD_PROVIDER_UI[cloudProvider.value]?.label || '云端同步';
+    const providerLabel = CLOUD_SYNC_PROVIDERS[cloudProvider.value]?.name || '云端同步';
     return `已保存 ${providerLabel} 同步配置`;
   }
   const plat = getActivePlatform();
@@ -1365,19 +1335,31 @@ function getCurrentSaveToastLabel() {
 const handleSave = async () => {
   soundEngine.playClick();
   commitFontSizeInput();
+
+  if (activeTab.value === 'cloud' || activeTab.value === 'neon') {
+    const p = cloudProvider.value;
+    const cfg = cloudConfigs[p];
+    if (cfg?.enabled || hasAnyCloudProviderInput(p, cfg)) {
+      const check = validateCloudForm(p, { focus: true });
+      if (!check.valid) {
+        notifyToast('请先完善必填连接信息', 'warning');
+        return;
+      }
+    }
+  }
+
   saveStatus.value = 'saving';
 
-  // Item 4: new credential writes go through the secure layer first —
-  // the secret is moved into the encrypted envelope and the persisted
-  // config only keeps a `__secured` marker (the storage modules blank
-  // the secret on save). Old plaintext configs stay readable as-is.
   if (storageConfig.value) {
     saveStorageConfig(await prepareSecureSave('oss', { ...storageConfig.value }));
   }
-  if (tidbConfig.value) saveTidbConfig(await prepareSecureSave('tidb', { ...tidbConfig.value }));
-  if (neonConfig.value) saveNeonConfig(await prepareSecureSave('neon', { ...neonConfig.value }));
-  if (githubConfig.value) saveGithubConfig(await prepareSecureSave('github', { ...githubConfig.value }));
-  if (ossSyncConfig.value) saveOssSyncConfig(await prepareSecureSave('oss_sync', { ...ossSyncConfig.value }));
+  for (const id of ALL_CLOUD_PROVIDER_IDS) {
+    const cfg = cloudConfigs[id];
+    if (cfg) {
+      const secured = await prepareSecureSave(CLOUD_SYNC_PROVIDERS[id].secureId, { ...cfg });
+      CLOUD_PROVIDER_OPS[id].saveConfig(secured);
+    }
+  }
   refreshCredentialSecurity();
 
   if (isExtensionConnected.value) {
@@ -1701,6 +1683,7 @@ const supportsSilent = (id) => {
                 :aria-current="provider.id === storageConfig.platform ? 'page' : undefined"
                 @click="setStorageProvider(provider.id)"
               >
+                <ProviderIcon :provider="provider.id" :size="17" class="storage-provider-icon" />
                 <span class="storage-provider-copy">
                   <strong>{{ provider.name }}</strong>
                   <small>{{ provider.subtitle }}</small>
@@ -1752,573 +1735,323 @@ const supportsSilent = (id) => {
           </div>
         </div>
 
-        <!-- Cloud Sync View (TiDB & Neon & GitHub) -->
+        <!-- Cloud Sync View (All 9 Channels: Databases, GitHub, All Object Storage Hosts) -->
         <div class="settings-main-form cloud-sync-container" v-else-if="activeTab === 'cloud' || activeTab === 'neon'">
-          
-          <!-- 1. Top Channel Segmented Navigation -->
-          <div class="cloud-header-box">
-            <div class="cloud-nav-segmented">
-              <button 
-                type="button"
-                class="cloud-nav-tab"
-                :class="{ 'is-active': cloudProvider === 'tidb' }"
-                @click="setCloudProvider('tidb')"
+          <div class="cloud-sync-layout">
+            <!-- Left Grouped Channel Rail -->
+            <nav class="cloud-channel-nav" aria-label="云端同步渠道">
+              <div
+                v-for="group in CLOUD_SYNC_PROVIDER_GROUPS"
+                :key="group.id"
+                class="cloud-channel-group"
               >
-                <div class="tab-icon-wrap tidb-color">
-                  <Zap size="15" />
+                <div class="cloud-channel-group-label">{{ group.label }}</div>
+                <div class="cloud-channel-group-list">
+                  <button
+                    v-for="pid in group.providerIds"
+                    :key="pid"
+                    type="button"
+                    class="cloud-channel-item"
+                    :class="{
+                      'is-selected': cloudProvider === pid,
+                      'is-enabled': isProviderSyncActive(pid),
+                    }"
+                    :aria-current="cloudProvider === pid ? 'page' : undefined"
+                    @click="setCloudProvider(pid)"
+                  >
+                    <ProviderIcon :provider="pid" :size="15" class="cloud-channel-icon" />
+                    <span class="cloud-channel-name">{{ CLOUD_SYNC_PROVIDERS[pid].name }}</span>
+                    <span v-if="isProviderSyncActive(pid)" class="cloud-channel-state">启用</span>
+                    <Check v-else-if="cloudProvider === pid" size="13" class="cloud-channel-check" />
+                  </button>
                 </div>
-                <div class="tab-text-wrap">
-                  <span class="tab-name">TiDB Cloud</span>
-                  <span class="tab-sub">MySQL</span>
-                </div>
-              </button>
+              </div>
+            </nav>
 
-              <button 
-                type="button"
-                class="cloud-nav-tab"
-                :class="{ 'is-active': cloudProvider === 'neon' }"
-                @click="setCloudProvider('neon')"
-              >
-                <div class="tab-icon-wrap neon-color">
-                  <Database size="15" />
+            <!-- Right Configuration Workspace -->
+            <div class="cloud-sync-main">
+              <!-- 1. Sync Status & Auto-Sync Control -->
+              <div class="cloud-switch-card">
+                <div class="cloud-sync-state-row">
+                  <div class="switch-card-info">
+                    <div class="switch-title-row">
+                      <span class="switch-title">{{ currentCloudMeta.name }}</span>
+                      <span
+                        class="sync-state-text"
+                        :class="{
+                          'is-active': currentCloudPanel.active,
+                          'is-ready': !currentCloudPanel.active && currentCloudPanel.hasCred,
+                        }"
+                      >
+                        {{ currentCloudPanel.active ? '已启用' : (currentCloudPanel.hasCred ? '已配置' : '待配置') }}
+                      </span>
+                    </div>
+                    <div class="switch-desc">{{ currentCloudPanel.statusDesc }}</div>
+                  </div>
+                  <button
+                    type="button"
+                    class="sync-state-button"
+                    :class="{ 'is-active': currentCloudPanel.active }"
+                    @click="handleToggleCurrentProvider(cloudProvider)"
+                  >
+                    {{ currentCloudPanel.active ? '停用' : '启用同步' }}
+                  </button>
                 </div>
-                <div class="tab-text-wrap">
-                  <span class="tab-name">Neon</span>
-                  <span class="tab-sub">PostgreSQL</span>
+                <div class="sync-settings-divider"></div>
+                <div class="cloud-sync-auto-row">
+                  <div class="switch-card-info">
+                    <div class="switch-title">编辑后自动同步</div>
+                    <div class="switch-desc">{{ currentCloudPanel.autoDesc }}</div>
+                  </div>
+                  <label class="modern-switch">
+                    <input
+                      type="checkbox"
+                      v-model="currentCloudConfig.autoSync"
+                      :disabled="!currentCloudPanel.active"
+                    />
+                    <span class="slider"></span>
+                  </label>
                 </div>
-              </button>
+              </div>
 
-              <button 
-                type="button"
-                class="cloud-nav-tab"
-                :class="{ 'is-active': cloudProvider === 'github' }"
-                @click="setCloudProvider('github')"
-              >
-                <div class="tab-icon-wrap github-color">
-                  <GitBranch size="15" />
+              <!-- 2. Schema-Driven Connection Form with Required & Format Validation -->
+              <div class="cloud-config-card">
+                <div class="config-card-header">
+                  <div class="header-title-wrap">
+                    <ProviderIcon :provider="cloudProvider" :size="15" />
+                    <span class="config-title">连接配置</span>
+                  </div>
+                  <div class="connection-header-actions">
+                    <button
+                      v-if="currentCloudReuseState.supported"
+                      type="button"
+                      class="btn-quick-fill"
+                      :class="{ 'is-muted': !currentCloudReuseState.available }"
+                      @click="handleReuseImageHostConfig(cloudProvider)"
+                      :title="currentCloudReuseState.available ? `从图床设置导入 ${currentCloudMeta.name} 配置` : `图床设置中尚未配置 ${currentCloudMeta.name}`"
+                    >
+                      <span>复用图床配置</span>
+                    </button>
+                    <button
+                      type="button"
+                      @click="handleTestCloudProvider(cloudProvider)"
+                      class="btn-cloud-test connection-test-btn"
+                      :class="currentCloudUi.testResult"
+                      :disabled="currentCloudUi.testResult === 'testing'"
+                    >
+                      <RefreshCw v-if="currentCloudUi.testResult === 'testing'" size="13" class="animate-spin" />
+                      <Wifi v-else size="13" />
+                      <span>{{ currentCloudUi.testResult === 'testing' ? '测试中' : currentCloudUi.testResult === 'success' ? '已连接' : currentCloudUi.testResult === 'error' ? '重试' : '测试连接' }}</span>
+                    </button>
+                    <button
+                      v-if="currentCloudHasAnyInput"
+                      type="button"
+                      class="connection-clear-btn"
+                      @click="handleClearCloudProvider(cloudProvider)"
+                    >
+                      清空
+                    </button>
+                  </div>
                 </div>
-                <div class="tab-text-wrap">
-                  <span class="tab-name">GitHub</span>
-                  <span class="tab-sub">代码仓库</span>
-                </div>
-              </button>
 
-              <button 
-                type="button"
-                class="cloud-nav-tab"
-                :class="{ 'is-active': cloudProvider === 'oss' }"
-                @click="setCloudProvider('oss')"
-              >
-                <div class="tab-icon-wrap oss-color">
-                  <HardDrive size="15" />
+                <!-- Validation Summary Alert -->
+                <div v-if="cloudValidationBanner" class="cloud-validation-alert" role="alert">
+                  <AlertCircle size="14" class="cloud-validation-icon" />
+                  <span>{{ cloudValidationBanner }}</span>
                 </div>
-                <div class="tab-text-wrap">
-                  <span class="tab-name">阿里云 OSS</span>
-                  <span class="tab-sub">对象存储</span>
-                </div>
-              </button>
-            </div>
-          </div>
 
-          <div class="cloud-body-section">
-            <!-- 2. Shared Sync Toggle & Auto-Sync Card -->
-            <div class="cloud-switch-card">
-              <div class="cloud-sync-state-row">
-                <div class="switch-card-info">
-                  <div class="switch-title">
-                    云端同步
-                    <span class="sync-state-label" :class="{ 'is-active': currentCloudPanel.active }">
-                      {{ currentCloudPanel.active ? '已启用' : (currentCloudPanel.hasCred ? '未启用' : '待配置') }}
+                <!-- Fields Grid -->
+                <div class="cloud-fields-grid">
+                  <div
+                    v-for="field in currentCloudMeta.fields"
+                    :key="`${cloudProvider}-${field.key}`"
+                    class="cloud-field-item"
+                    :class="{ 'is-full': field.fullWidth }"
+                  >
+                    <label
+                      class="cloud-field-label"
+                      :for="`cloud-field-${cloudProvider}-${field.key}`"
+                    >
+                      <span>{{ field.label }}</span>
+                      <span v-if="field.required" class="field-required-mark" aria-hidden="true">*</span>
+                      <span v-else class="field-optional-tag">可选</span>
+                    </label>
+
+                    <div
+                      class="modern-input-group"
+                      :class="{ 'is-invalid': Boolean(cloudFieldErrors[field.key]) }"
+                    >
+                      <select
+                        v-if="field.type === 'select'"
+                        :id="`cloud-field-${cloudProvider}-${field.key}`"
+                        v-model="currentCloudConfig[field.key]"
+                        class="modern-code-select"
+                        :aria-invalid="Boolean(cloudFieldErrors[field.key])"
+                        @change="handleCloudFieldInput(cloudProvider, field)"
+                      >
+                        <option v-for="opt in field.options" :key="opt.value" :value="opt.value">
+                          {{ opt.label }}
+                        </option>
+                      </select>
+
+                      <template v-else>
+                        <input
+                          :id="`cloud-field-${cloudProvider}-${field.key}`"
+                          :type="field.type === 'secret' ? (isCloudSecretVisible(cloudProvider, field.key) ? 'text' : 'password') : (field.type === 'url' ? 'url' : 'text')"
+                          v-model="currentCloudConfig[field.key]"
+                          :placeholder="field.placeholder || ''"
+                          class="modern-code-input"
+                          spellcheck="false"
+                          :autocomplete="field.type === 'secret' ? 'new-password' : 'off'"
+                          :aria-required="field.required ? 'true' : undefined"
+                          :aria-invalid="Boolean(cloudFieldErrors[field.key])"
+                          @input="handleCloudFieldInput(cloudProvider, field)"
+                          @blur="handleCloudFieldBlur(cloudProvider, field)"
+                        />
+                        <button
+                          v-if="field.type === 'secret'"
+                          type="button"
+                          class="input-suffix-action"
+                          @click="toggleCloudSecretVisible(cloudProvider, field.key)"
+                          :aria-label="isCloudSecretVisible(cloudProvider, field.key) ? '隐藏密钥' : '显示密钥'"
+                        >
+                          <Eye v-if="!isCloudSecretVisible(cloudProvider, field.key)" size="13" />
+                          <EyeOff v-else size="13" />
+                        </button>
+                      </template>
+                    </div>
+
+                    <span
+                      v-if="cloudFieldErrors[field.key]"
+                      class="cloud-field-error"
+                      role="alert"
+                    >
+                      {{ cloudFieldErrors[field.key] }}
                     </span>
                   </div>
-                  <div class="switch-desc">
-                    {{ currentCloudPanel.active ? currentCloudPanel.activeDesc : currentCloudPanel.inactiveDesc }}
+                </div>
+
+                <div class="config-helper-row">
+                  <span class="helper-syntax">{{ currentCloudMeta.helperText }}</span>
+                </div>
+
+                <div v-if="currentCloudUi.testMsg" class="connection-test-result" :class="currentCloudUi.testResult">
+                  <span>{{ currentCloudUi.testMsg }}</span>
+                  <div v-if="currentCloudUi.info" class="cloud-test-metrics">
+                    <span>{{ currentCloudUi.info.docCount }} 篇文档</span>
+                    <span>·</span>
+                    <span>{{ currentCloudUi.info.groupCount }} 个分组</span>
+                    <span>·</span>
+                    <span>{{ currentCloudUi.info.historyCount }} 条历史</span>
+                    <span>·</span>
+                    <span>{{ currentCloudUi.info.themeCount }} 个主题</span>
+                    <template v-if="currentCloudUi.info.objectKey">
+                      <span>·</span>
+                      <span class="metric-mono">{{ currentCloudUi.info.objectKey }}</span>
+                    </template>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  class="sync-state-button"
-                  :class="{ 'is-active': currentCloudPanel.active }"
-                  :disabled="!currentCloudPanel.active && !currentCloudPanel.hasCred"
-                  @click="handleToggleCurrentProvider(cloudProvider)"
-                >
-                  {{ currentCloudPanel.active ? '停用' : (currentCloudPanel.hasCred ? '启用同步' : '待配置') }}
-                </button>
-              </div>
-              <div class="sync-settings-divider"></div>
-              <div class="cloud-sync-auto-row">
-                <div class="switch-card-info">
-                  <div class="switch-title">编辑后自动同步</div>
-                  <div class="switch-desc">{{ currentCloudPanel.autoDesc }}</div>
-                </div>
-                <label class="modern-switch">
-                  <input type="checkbox" v-model="currentCloudPanel.config.autoSync" :disabled="!currentCloudPanel.active" />
-                  <span class="slider"></span>
-                </label>
-              </div>
-            </div>
-
-            <!-- 3A. TiDB Cloud Connection Card -->
-            <div v-if="cloudProvider === 'tidb'" class="cloud-config-card">
-              <div class="config-card-header">
-                <div class="header-title-wrap">
-                  <Database size="14" class="text-accent" />
-                  <span class="config-title">数据库连接</span>
-                </div>
-                <div class="connection-header-actions">
-                  <button
-                    @click="handleTestCloudProvider('tidb')"
-                    class="btn-cloud-test connection-test-btn"
-                    :class="tidbTestResult"
-                    :disabled="tidbTestResult === 'testing' || !tidbConfig.connectionString.trim()"
-                  >
-                    <RefreshCw v-if="tidbTestResult === 'testing'" size="13" class="animate-spin" />
-                    <Wifi v-else size="13" />
-                    <span>{{ tidbTestResult === 'testing' ? '测试中' : tidbTestResult === 'success' ? '已连接' : tidbTestResult === 'error' ? '重试' : '测试连接' }}</span>
-                  </button>
-                  <button v-if="tidbConfig.connectionString" type="button" class="connection-clear-btn" @click="handleClearCloudProvider('tidb')">
-                    清空
-                  </button>
-                </div>
               </div>
 
-              <div class="modern-input-group">
-                <span class="input-prefix-icon"><Database size="14" /></span>
-                <input
-                  type="text"
-                  v-model="tidbConfig.connectionString"
-                  placeholder="填写你自己的 MySQL 数据库连接地址"
-                  class="modern-code-input"
-                  spellcheck="false"
-                  autocomplete="off"
-                />
-              </div>
+              <!-- 3. Data Operations -->
+              <details class="cloud-ops-box" :open="currentCloudPanel.hasCred">
+                <summary class="ops-header">
+                  <Cloud size="14" class="text-primary" />
+                  <span class="ops-title">手动同步与恢复</span>
+                  <ChevronDown size="14" class="ops-chevron" />
+                </summary>
 
-              <div class="config-helper-row">
-                <span class="helper-syntax">
-                  <template v-if="!tidbConfig.connectionString">
-                    连接地址仅保存在此设备；请填写自己的数据库后再启用同步。
-                  </template>
-                  <template v-else>
-                    已配置个人数据库连接。
-                  </template>
-                </span>
-                <span class="helper-info" v-if="tidbConfig.connectionString">从 TiDB Cloud 控制台复制连接地址。</span>
-              </div>
-              <div v-if="tidbTestMsg" class="connection-test-result" :class="tidbTestResult">
-                <span>{{ tidbTestMsg }}</span>
-                <div v-if="tidbDbInfo" class="metrics-chips">
-                  <span class="metric-chip">{{ tidbDbInfo.docCount }} 篇文档</span>
-                  <span class="metric-chip">{{ tidbDbInfo.groupCount }} 个分组</span>
-                  <span class="metric-chip">{{ tidbDbInfo.historyCount }} 个历史版本</span>
-                  <span class="metric-chip">{{ tidbDbInfo.themeCount }} 个主题</span>
-                </div>
-              </div>
-            </div>
+                <div class="ops-cards-grid">
+                  <div class="ops-card card-sync">
+                    <div class="ops-card-top">
+                      <RefreshCw size="14" class="ops-inline-icon" />
+                      <div class="ops-card-title">双向同步</div>
+                    </div>
+                    <p class="ops-card-desc">合并本地和云端的最新内容。</p>
+                    <button
+                      type="button"
+                      @click="handleTwoWaySyncProvider(cloudProvider)"
+                      class="ops-action-btn"
+                      :disabled="currentCloudUi.syncResult === 'syncing'"
+                    >
+                      <RefreshCw size="13" :class="{ 'animate-spin': currentCloudUi.syncResult === 'syncing' }" />
+                      <span>立即同步</span>
+                    </button>
+                  </div>
 
-            <!-- 3B. Neon Postgres Connection Card -->
-            <div v-else-if="cloudProvider === 'neon'" class="cloud-config-card">
-              <div class="config-card-header">
-                <div class="header-title-wrap">
-                  <Database size="14" class="text-accent" />
-                  <span class="config-title">数据库连接</span>
-                </div>
-                <div class="connection-header-actions">
-                  <button
-                    @click="handleTestCloudProvider('neon')"
-                    class="btn-cloud-test connection-test-btn"
-                    :class="neonTestResult"
-                    :disabled="neonTestResult === 'testing' || !neonConfig.connectionString.trim()"
-                  >
-                    <RefreshCw v-if="neonTestResult === 'testing'" size="13" class="animate-spin" />
-                    <Wifi v-else size="13" />
-                    <span>{{ neonTestResult === 'testing' ? '测试中' : neonTestResult === 'success' ? '已连接' : neonTestResult === 'error' ? '重试' : '测试连接' }}</span>
-                  </button>
-                  <button v-if="neonConfig.connectionString" type="button" class="connection-clear-btn" @click="handleClearCloudProvider('neon')">
-                    清空
-                  </button>
-                </div>
-              </div>
+                  <div class="ops-card card-push">
+                    <div class="ops-card-top">
+                      <FolderUp size="14" class="ops-inline-icon" />
+                      <div class="ops-card-title">{{ cloudProvider === 'github' ? '推送到仓库' : '备份到云端' }}</div>
+                    </div>
+                    <p class="ops-card-desc">{{ currentCloudPanel.pushDesc }}</p>
+                    <button
+                      type="button"
+                      @click="handlePushCloudProvider(cloudProvider)"
+                      class="ops-action-btn"
+                      :disabled="currentCloudUi.syncResult === 'syncing'"
+                    >
+                      <FolderUp size="13" />
+                      <span>{{ cloudProvider === 'github' ? '立即推送' : '开始备份' }}</span>
+                    </button>
+                  </div>
 
-              <div class="modern-input-group">
-                <span class="input-prefix-icon"><Database size="14" /></span>
-                <input
-                  type="text"
-                  v-model="neonConfig.connectionString"
-                  placeholder="粘贴 Neon 提供的 PostgreSQL 连接地址"
-                  class="modern-code-input"
-                  spellcheck="false"
-                  autocomplete="off"
-                />
-              </div>
-
-              <div class="config-helper-row">
-                <span class="helper-syntax">连接地址仅保存在此设备。</span>
-                <span class="helper-info">可从 Neon 控制台复制数据库连接地址。</span>
-              </div>
-              <div v-if="neonTestMsg" class="connection-test-result" :class="neonTestResult">
-                <span>{{ neonTestMsg }}</span>
-                <div v-if="neonDbInfo" class="metrics-chips">
-                  <span class="metric-chip">{{ neonDbInfo.docCount }} 篇文档</span>
-                  <span class="metric-chip">{{ neonDbInfo.groupCount }} 个分组</span>
-                  <span class="metric-chip">{{ neonDbInfo.historyCount }} 个历史版本</span>
-                  <span class="metric-chip">{{ neonDbInfo.themeCount }} 个主题</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- 3C. GitHub Repository Connection Card -->
-            <div v-else-if="cloudProvider === 'github'" class="cloud-config-card">
-              <div class="config-card-header">
-                <div class="header-title-wrap">
-                  <GitBranch size="14" class="text-accent" />
-                  <span class="config-title">GitHub 仓库连接</span>
-                </div>
-                <div class="connection-header-actions">
-                  <button
-                    v-if="hasReusableImageGithub && !hasGithubConfigReady"
-                    type="button"
-                    class="btn-quick-fill"
-                    @click="handleReuseImageGithubConfig"
-                  >
-                    <span>复用图床配置</span>
-                  </button>
-                  <button
-                    @click="handleTestCloudProvider('github')"
-                    class="btn-cloud-test connection-test-btn"
-                    :class="githubTestResult"
-                    :disabled="githubTestResult === 'testing' || !hasGithubConfigReady"
-                  >
-                    <RefreshCw v-if="githubTestResult === 'testing'" size="13" class="animate-spin" />
-                    <Wifi v-else size="13" />
-                    <span>{{ githubTestResult === 'testing' ? '测试中' : githubTestResult === 'success' ? '已连接' : githubTestResult === 'error' ? '重试' : '测试连接' }}</span>
-                  </button>
-                  <button
-                    v-if="githubConfig.token || githubConfig.owner || githubConfig.repo"
-                    type="button"
-                    class="connection-clear-btn"
-                    @click="handleClearCloudProvider('github')"
-                  >
-                    清空
-                  </button>
-                </div>
-              </div>
-
-              <div class="github-config-fields">
-                <div class="github-field-item">
-                  <label class="github-field-label">GitHub Token (PAT)</label>
-                  <div class="modern-input-group">
-                    <input
-                      type="text"
-                      v-model="githubConfig.token"
-                      placeholder="填写具备仓库 Contents 读写权限的 Token (github_pat_... 或 ghp_...)"
-                      class="modern-code-input"
-                      spellcheck="false"
-                      autocomplete="off"
-                    />
+                  <div class="ops-card card-pull">
+                    <div class="ops-card-top">
+                      <FolderDown size="14" class="ops-inline-icon" />
+                      <div class="ops-card-title">{{ cloudProvider === 'github' ? '从仓库拉取' : '从云端恢复' }}</div>
+                    </div>
+                    <p class="ops-card-desc">{{ currentCloudPanel.pullDesc }}</p>
+                    <button
+                      type="button"
+                      @click="handlePullCloudProvider(cloudProvider)"
+                      class="ops-action-btn"
+                      :disabled="currentCloudUi.syncResult === 'syncing'"
+                    >
+                      <FolderDown size="13" />
+                      <span>{{ cloudProvider === 'github' ? '拉取还原' : '恢复数据' }}</span>
+                    </button>
                   </div>
                 </div>
 
-                <div class="github-fields-grid">
-                  <div class="github-field-item">
-                    <label class="github-field-label">仓库拥有者 (Owner)</label>
-                    <div class="modern-input-group">
-                      <input
-                        type="text"
-                        v-model="githubConfig.owner"
-                        placeholder="用户名或组织名，如 octocat"
-                        class="modern-code-input"
-                        spellcheck="false"
-                        autocomplete="off"
-                      />
+                <div v-if="currentCloudUi.syncMsg" class="cloud-result-banner mt-3" :class="currentCloudUi.syncResult">
+                  {{ currentCloudUi.syncMsg }}
+                </div>
+              </details>
+
+              <!-- 4. Collapsible Credential Security -->
+              <details class="cloud-security-box" :open="hasPlaintextCredentials">
+                <summary class="ops-header">
+                  <Lock size="14" class="text-primary" />
+                  <span class="ops-title">凭证加密与迁移</span>
+                  <span v-if="hasPlaintextCredentials" class="security-hint-text">发现明文密钥</span>
+                  <ChevronDown size="14" class="ops-chevron" />
+                </summary>
+                <div class="cloud-security-body">
+                  <p class="credential-security-desc">
+                    新保存的密钥将自动加密存储（桌面端使用系统密钥库，网页端使用浏览器加密）。
+                  </p>
+                  <div class="credential-security-rows">
+                    <div v-for="item in credentialSecurity" :key="item.id" class="credential-security-row">
+                      <span class="credential-security-label">{{ item.label }}</span>
+                      <span v-if="!item.configured" class="credential-security-text is-unset">未配置</span>
+                      <span v-else-if="item.secured && !item.legacyPlaintext" class="credential-security-text is-secured">已加密</span>
+                      <span v-else class="credential-security-text is-plaintext">明文 · 建议迁移</span>
                     </div>
                   </div>
-                  <div class="github-field-item">
-                    <label class="github-field-label">仓库名称 (Repo)</label>
-                    <div class="modern-input-group">
-                      <input
-                        type="text"
-                        v-model="githubConfig.repo"
-                        placeholder="如 my-markdown-notes"
-                        class="modern-code-input"
-                        spellcheck="false"
-                        autocomplete="off"
-                      />
-                    </div>
+                  <div class="credential-security-actions">
+                    <button
+                      type="button"
+                      class="credential-migrate-btn"
+                      :disabled="isMigratingCredentials || !hasPlaintextCredentials"
+                      @click="handleMigrateCredentials"
+                    >
+                      {{ isMigratingCredentials ? '迁移中…' : '一键迁移明文密钥' }}
+                    </button>
+                    <span v-if="credentialMigrateMsg" class="credential-migrate-msg">{{ credentialMigrateMsg }}</span>
                   </div>
                 </div>
-
-                <div class="github-fields-grid">
-                  <div class="github-field-item">
-                    <label class="github-field-label">分支名称 <span class="storage-optional">可选</span></label>
-                    <div class="modern-input-group">
-                      <input
-                        type="text"
-                        v-model="githubConfig.branch"
-                        placeholder="留空自动使用仓库默认分支"
-                        class="modern-code-input"
-                        spellcheck="false"
-                        autocomplete="off"
-                      />
-                    </div>
-                  </div>
-                  <div class="github-field-item">
-                    <label class="github-field-label">同步目录 <span class="storage-optional">可选</span></label>
-                    <div class="modern-input-group">
-                      <input
-                        type="text"
-                        v-model="githubConfig.basePath"
-                        placeholder="例如 notes（留空存放在根目录）"
-                        class="modern-code-input"
-                        spellcheck="false"
-                        autocomplete="off"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div class="config-helper-row">
-                <span class="helper-syntax">凭证仅保存在当前设备；文档按分组目录以可读 .md 文件直接提交到仓库。</span>
-              </div>
-              <div v-if="githubTestMsg" class="connection-test-result" :class="githubTestResult">
-                <span>{{ githubTestMsg }}</span>
-                <div v-if="githubRepoInfo" class="metrics-chips">
-                  <span class="metric-chip">{{ githubRepoInfo.docCount }} 篇文档</span>
-                  <span class="metric-chip">{{ githubRepoInfo.groupCount }} 个分组</span>
-                  <span class="metric-chip">{{ githubRepoInfo.historyCount }} 个历史版本</span>
-                  <span class="metric-chip">{{ githubRepoInfo.themeCount }} 个主题</span>
-                  <span class="metric-chip">{{ githubRepoInfo.isPrivate ? '私有仓库' : '公开仓库' }}</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- 3D. Aliyun OSS Object Storage Connection Card -->
-            <div v-else class="cloud-config-card">
-              <div class="config-card-header">
-                <div class="header-title-wrap">
-                  <HardDrive size="14" class="text-accent" />
-                  <span class="config-title">阿里云 OSS 存储桶连接</span>
-                </div>
-                <div class="connection-header-actions">
-                  <button
-                    type="button"
-                    class="btn-quick-fill"
-                    :class="{ 'is-muted': !hasReusableImageOss }"
-                    @click="handleReuseImageOssConfig"
-                    :title="hasReusableImageOss ? '' : '未配置图床 OSS'"
-                  >
-                    <span>复用图床配置</span>
-                  </button>
-                  <button
-                    @click="handleTestCloudProvider('oss')"
-                    class="btn-cloud-test connection-test-btn"
-                    :class="ossSyncTestResult"
-                    :disabled="ossSyncTestResult === 'testing' || !hasOssConfigReady"
-                  >
-                    <RefreshCw v-if="ossSyncTestResult === 'testing'" size="13" class="animate-spin" />
-                    <Wifi v-else size="13" />
-                    <span>{{ ossSyncTestResult === 'testing' ? '测试中' : ossSyncTestResult === 'success' ? '已连接' : ossSyncTestResult === 'error' ? '重试' : '测试连接' }}</span>
-                  </button>
-                  <button
-                    v-if="ossSyncConfig.accessKey || ossSyncConfig.secretKey || ossSyncConfig.bucketName || ossSyncConfig.endPoint"
-                    type="button"
-                    class="connection-clear-btn"
-                    @click="handleClearCloudProvider('oss')"
-                  >
-                    清空
-                  </button>
-                </div>
-              </div>
-
-              <div class="github-config-fields">
-                <div class="github-fields-grid">
-                  <div class="github-field-item">
-                    <label class="github-field-label">Bucket 名称</label>
-                    <div class="modern-input-group">
-                      <input
-                        type="text"
-                        v-model="ossSyncConfig.bucketName"
-                        placeholder="如 my-markdown-bucket"
-                        class="modern-code-input"
-                        spellcheck="false"
-                        autocomplete="off"
-                      />
-                    </div>
-                  </div>
-                  <div class="github-field-item">
-                    <label class="github-field-label">地域节点 (Endpoint)</label>
-                    <div class="modern-input-group">
-                      <input
-                        type="text"
-                        v-model="ossSyncConfig.endPoint"
-                        placeholder="如 oss-cn-hangzhou.aliyuncs.com"
-                        class="modern-code-input"
-                        spellcheck="false"
-                        autocomplete="off"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <div class="github-fields-grid">
-                  <div class="github-field-item">
-                    <label class="github-field-label">AccessKey ID</label>
-                    <div class="modern-input-group">
-                      <input
-                        type="text"
-                        v-model="ossSyncConfig.accessKey"
-                        placeholder="填写阿里云 AccessKey ID"
-                        class="modern-code-input"
-                        spellcheck="false"
-                        autocomplete="off"
-                      />
-                    </div>
-                  </div>
-                  <div class="github-field-item">
-                    <label class="github-field-label">AccessKey Secret</label>
-                    <div class="modern-input-group">
-                      <input
-                        :type="showOssSyncSecret ? 'text' : 'password'"
-                        v-model="ossSyncConfig.secretKey"
-                        placeholder="填写阿里云 AccessKey Secret"
-                        class="modern-code-input"
-                        spellcheck="false"
-                        autocomplete="new-password"
-                      />
-                      <button
-                        type="button"
-                        class="input-suffix-action"
-                        @click="showOssSyncSecret = !showOssSyncSecret"
-                        :aria-label="showOssSyncSecret ? '隐藏密钥' : '显示密钥'"
-                      >
-                        <Eye v-if="!showOssSyncSecret" size="13" />
-                        <EyeOff v-else size="13" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="github-field-item">
-                  <label class="github-field-label">同步目录 <span class="storage-optional">可选</span></label>
-                  <div class="modern-input-group">
-                    <input
-                      type="text"
-                      v-model="ossSyncConfig.basePath"
-                      placeholder="默认 easymd-sync（在 Bucket 下存放同步快照）"
-                      class="modern-code-input"
-                      spellcheck="false"
-                      autocomplete="off"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div class="config-helper-row">
-                <span class="helper-syntax">密钥仅加密保存在此设备；请在 OSS 控制台跨域设置中允许 GET、POST、PUT、OPTIONS 方法。</span>
-              </div>
-              <div v-if="ossSyncTestMsg" class="connection-test-result" :class="ossSyncTestResult">
-                <span>{{ ossSyncTestMsg }}</span>
-                <div v-if="ossBucketInfo" class="metrics-chips">
-                  <span class="metric-chip">{{ ossBucketInfo.docCount }} 篇文档</span>
-                  <span class="metric-chip">{{ ossBucketInfo.groupCount }} 个分组</span>
-                  <span class="metric-chip">{{ ossBucketInfo.historyCount }} 个历史版本</span>
-                  <span class="metric-chip">{{ ossBucketInfo.themeCount }} 个主题</span>
-                  <span class="metric-chip">{{ ossBucketInfo.objectKey }}</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- 4. Shared Cloud Data Operations Section -->
-            <details class="cloud-ops-box" :open="cloudProvider === 'github' || cloudProvider === 'oss'">
-              <summary class="ops-header">
-                <Cloud size="15" class="text-primary" />
-                <span class="ops-title">{{ cloudProvider === 'github' ? '仓库推送与拉取操作' : '更多数据操作' }}</span>
-                <ChevronDown size="15" class="ops-chevron" />
-              </summary>
-
-              <div class="ops-cards-grid">
-                <div class="ops-card card-sync">
-                  <div class="ops-card-top">
-                    <div class="ops-icon-wrap icon-blue">
-                      <RefreshCw size="16" />
-                    </div>
-                    <div class="ops-card-title">双向同步</div>
-                  </div>
-                  <p class="ops-card-desc">合并本地和云端的最新内容。</p>
-                  <button
-                    @click="handleTwoWaySyncProvider(cloudProvider)"
-                    class="ops-action-btn"
-                    :disabled="currentCloudPanel.syncResult === 'syncing' || !currentCloudPanel.hasCred"
-                  >
-                    <RefreshCw size="13" :class="{ 'animate-spin': currentCloudPanel.syncResult === 'syncing' }" />
-                    <span>立即同步</span>
-                  </button>
-                </div>
-
-                <div class="ops-card card-push">
-                  <div class="ops-card-top">
-                    <div class="ops-icon-wrap icon-blue">
-                      <FolderUp size="16" />
-                    </div>
-                    <div class="ops-card-title">{{ cloudProvider === 'github' ? '推送到仓库' : '备份到云端' }}</div>
-                  </div>
-                  <p class="ops-card-desc">{{ currentCloudPanel.pushDesc }}</p>
-                  <button
-                    @click="handlePushCloudProvider(cloudProvider)"
-                    class="ops-action-btn"
-                    :disabled="currentCloudPanel.syncResult === 'syncing' || !currentCloudPanel.hasCred"
-                  >
-                    <FolderUp size="13" />
-                    <span>{{ cloudProvider === 'github' ? '立即推送' : '开始备份' }}</span>
-                  </button>
-                </div>
-
-                <div class="ops-card card-pull">
-                  <div class="ops-card-top">
-                    <div class="ops-icon-wrap icon-blue">
-                      <FolderDown size="16" />
-                    </div>
-                    <div class="ops-card-title">{{ cloudProvider === 'github' ? '从仓库拉取' : '从云端恢复' }}</div>
-                  </div>
-                  <p class="ops-card-desc">{{ currentCloudPanel.pullDesc }}</p>
-                  <button
-                    @click="handlePullCloudProvider(cloudProvider)"
-                    class="ops-action-btn"
-                    :disabled="currentCloudPanel.syncResult === 'syncing' || !currentCloudPanel.hasCred"
-                  >
-                    <FolderDown size="13" />
-                    <span>{{ cloudProvider === 'github' ? '拉取还原' : '恢复数据' }}</span>
-                  </button>
-                </div>
-              </div>
-
-              <div v-if="currentCloudPanel.syncMsg" class="cloud-result-banner mt-3" :class="currentCloudPanel.syncResult">
-                {{ currentCloudPanel.syncMsg }}
-              </div>
-            </details>
-
-            <!-- 5. 凭证安全状态与迁移 -->
-            <div class="credential-security-card" style="margin: 0;">
-              <div class="credential-security-title">🔐 凭证安全</div>
-              <div class="credential-security-desc">
-                密钥不再以明文保存在浏览器中：新保存的密钥会加密存放（桌面端用系统密钥库，网页端用浏览器加密）；旧的明文密钥仍可正常使用，建议一键迁移，迁移后同步不受影响。
-              </div>
-              <div class="credential-security-rows">
-                <div v-for="item in credentialSecurity" :key="item.id" class="credential-security-row">
-                  <span class="credential-security-label">{{ item.label }}</span>
-                  <span v-if="!item.configured" class="credential-security-state is-unset">未配置</span>
-                  <span v-else-if="item.secured && !item.legacyPlaintext" class="credential-security-state is-secured">已加密保存</span>
-                  <span v-else class="credential-security-state is-plaintext">明文保存 · 建议迁移</span>
-                </div>
-              </div>
-              <div class="credential-security-actions">
-                <button type="button" class="credential-migrate-btn" :disabled="isMigratingCredentials || !hasPlaintextCredentials" @click="handleMigrateCredentials">
-                  {{ isMigratingCredentials ? '迁移中…' : '一键迁移明文密钥' }}
-                </button>
-                <span v-if="credentialMigrateMsg" class="credential-migrate-msg">{{ credentialMigrateMsg }}</span>
-              </div>
-              <div class="credential-security-warn">⚠️ Neon 是浏览器直连数据库：连接串密码会直接发往 Neon 服务器。网页端建议优先用 TiDB（走本站 /api/tidb-proxy 代理）、GitHub 或阿里云 OSS 同步；服务端默认配置（Vercel 环境变量）的密钥始终只留在服务端。</div>
+              </details>
             </div>
           </div>
         </div>

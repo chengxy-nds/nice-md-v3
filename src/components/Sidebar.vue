@@ -103,9 +103,7 @@ function onDrawerTouchEnd(e) {
 
 const expandableGroupIds = computed(() => {
   if (props.groups.length === 0) return [];
-  const ids = props.groups.map(group => group.id);
-  if (filteredUngroupedDocs.value.length > 0) ids.push('__ungrouped__');
-  return ids;
+  return props.groups.map(group => group.id);
 });
 
 const areAllGroupsExpanded = computed(() =>
@@ -270,9 +268,14 @@ const STORAGE_KEY_EXPANDED = 'nicemd_expanded_groups';
 function loadExpandedGroups() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_EXPANDED);
-    if (raw) return new Set(JSON.parse(raw));
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return new Set(parsed.filter(id => id && id !== '__ungrouped__'));
+      }
+    }
   } catch (e) {}
-  return new Set(['__ungrouped__']);
+  return new Set();
 }
 
 const expandedGroups = ref(loadExpandedGroups());
@@ -284,7 +287,7 @@ function saveExpandedGroups() {
 }
 
 function ensureGroupExpanded(groupKey) {
-  if (!groupKey) return;
+  if (!groupKey || groupKey === '__ungrouped__' || groupKey === '__root__') return;
   if (!expandedGroups.value.has(groupKey)) {
     const s = new Set(expandedGroups.value);
     s.add(groupKey);
@@ -294,8 +297,7 @@ function ensureGroupExpanded(groupKey) {
 }
 
 function expandGroupAndAncestors(groupId) {
-  if (!groupId || groupId === '__ungrouped__') {
-    ensureGroupExpanded('__ungrouped__');
+  if (!groupId || groupId === '__ungrouped__' || groupId === '__root__') {
     return;
   }
   const s = new Set(expandedGroups.value);
@@ -328,25 +330,22 @@ watch(() => props.groups.length, (newLen, oldLen) => {
 
 function handleCreateDoc(explicitGroupId = null) {
   const targetGroupId = explicitGroupId || null;
-  expandGroupAndAncestors(targetGroupId || '__ungrouped__');
+  if (targetGroupId) {
+    expandGroupAndAncestors(targetGroupId);
+  }
   emit('create-doc', targetGroupId);
 }
 
 function handleCreateRootDoc() {
-  const activeDoc = props.activeDocId
-    ? props.documents.find(d => d.id === props.activeDocId && !d.isDeleted)
-    : null;
-  const activeGroupId =
-    activeDoc?.groupId && props.groups.some(g => g.id === activeDoc.groupId)
-      ? activeDoc.groupId
-      : null;
-  handleCreateDoc(activeGroupId);
+  handleCreateDoc(null);
 }
 
 function expandActiveGroup() {
   if (!props.activeDocId) return;
   const doc = props.documents.find(d => d.id === props.activeDocId);
-  expandGroupAndAncestors(doc?.groupId || '__ungrouped__');
+  if (doc?.groupId) {
+    expandGroupAndAncestors(doc.groupId);
+  }
   nextTick(() => {
     const container = sidebarBodyRef.value;
     const activeEl = container?.querySelector('.file-row.selected');
@@ -384,7 +383,6 @@ function isGroupExpanded(groupId) {
   if (groupId === '__trash__' && deletedDocs.value.length === 0) return false;
   const q = searchQuery.value.trim();
   if (q) {
-    if (groupId === '__ungrouped__') return filteredUngroupedDocs.value.length > 0;
     if (groupId === '__trash__') return filteredDeletedDocs.value.length > 0;
     return totalDocsInGroupTree(groupId) > 0;
   }
@@ -421,8 +419,8 @@ async function handleDeleteGroup(group) {
   const ok = await showConfirm({
     title: '删除文件夹',
     message: hasChildren
-      ? `确定要删除「${group.name}」及其所有子文件夹吗？其中的文档将移至「未分组」。`
-      : `确定要删除「${group.name}」吗？文件夹内的文档将移至「未分组」。`,
+      ? `确定要删除「${group.name}」及其所有子文件夹吗？其中的文档将移至根目录。`
+      : `确定要删除「${group.name}」吗？文件夹内的文档将移至根目录。`,
     confirmText: '删除',
     danger: true
   });
@@ -451,8 +449,11 @@ function matchesSearch(doc, q) {
 }
 
 // ── Computed Filtered Lists ──
+const validGroupIds = computed(() => new Set(props.groups.map(g => g.id)));
+
 const filteredUngroupedDocs = computed(() => {
-  const all = props.documents.filter(d => !isDocDeleted(d) && (!d.groupId || d.groupId === null));
+  const groupIds = validGroupIds.value;
+  const all = props.documents.filter(d => !isDocDeleted(d) && (!d.groupId || !groupIds.has(d.groupId)));
   const q = searchQuery.value.trim().toLowerCase();
   const matched = q ? all.filter(d => matchesSearch(d, q)) : all;
   return sortDocList(matched);
@@ -631,7 +632,7 @@ function isGroupDragEvent(e) {
 }
 
 function normalizeGroupId(groupId) {
-  return (!groupId || groupId === '__ungrouped__' || groupId === '__default__') ? null : groupId;
+  return (!groupId || groupId === '__root__' || groupId === '__ungrouped__' || groupId === '__default__') ? null : groupId;
 }
 
 function getActiveDocsInContainer(targetGroupId) {
@@ -653,7 +654,7 @@ function onListDragOver(e, groupId) {
     folderDropPosition.value = null;
     return;
   }
-  dragOverGroupId.value = groupId || '__ungrouped__';
+  dragOverGroupId.value = targetNorm || '__root__';
   folderDropPosition.value = 'inside';
 }
 
@@ -671,7 +672,7 @@ function onListDrop(e, groupId) {
   e.stopPropagation();
 
   const targetGroupId = normalizeGroupId(groupId);
-  ensureGroupExpanded(targetGroupId || '__ungrouped__');
+  if (targetGroupId) ensureGroupExpanded(targetGroupId);
   const listDocs = sortDocList(getActiveDocsInContainer(targetGroupId));
   const lastDoc = listDocs[listDocs.length - 1];
   if (lastDoc && lastDoc.id !== docId) {
@@ -702,7 +703,7 @@ function onGroupHeaderDragOver(e, groupId) {
     }
     dragOverGroupId.value = groupId;
     folderDropPosition.value = 'inside';
-  } else if (groupId !== '__ungrouped__' && isGroupDragEvent(e)) {
+  } else if (isGroupDragEvent(e)) {
     if (draggingGroupId.value && isGroupOrDescendant(props.groups, draggingGroupId.value, groupId)) {
       dragOverGroupId.value = null;
       folderDropPosition.value = null;
@@ -732,7 +733,7 @@ function onGroupHeaderDrop(e, groupId) {
     e.preventDefault();
     e.stopPropagation();
     const targetGroupId = normalizeGroupId(groupId);
-    ensureGroupExpanded(targetGroupId || '__ungrouped__');
+    if (targetGroupId) ensureGroupExpanded(targetGroupId);
     emit('move-doc', { docId, groupId: targetGroupId });
     resetDragState();
     return;
@@ -740,7 +741,6 @@ function onGroupHeaderDrop(e, groupId) {
   const dropPos = folderDropPosition.value || 'before';
   const draggedGroupId = e.dataTransfer?.getData('application/nicemd-group') || draggingGroupId.value;
   resetDragState();
-  if (groupId === '__ungrouped__') return;
   if (draggedGroupId && draggedGroupId !== groupId && !isGroupOrDescendant(props.groups, draggedGroupId, groupId)) {
     e.preventDefault();
     e.stopPropagation();
@@ -1029,7 +1029,7 @@ function resetSidebarWidth() {
         </div>
       </div>
 
-      <!-- Mode B: 存在自定义分组时显示文件夹层级树与「未分组」 -->
+      <!-- Mode B: 存在自定义分组时显示文件夹层级树与根目录文档 -->
       <template v-else>
         <!-- 顶层文件夹及子文件夹树 -->
         <section
@@ -1305,50 +1305,21 @@ function resetSidebarWidth() {
           </div>
         </section>
 
-        <!-- 未分组 -->
-        <section
-          v-if="filteredUngroupedDocs.length > 0 || dragOverGroupId === '__ungrouped__' || isDraggingGroupedDoc"
-          class="folder ungrouped-folder"
+        <!-- 根目录文档（直接平铺在根下，无默认「未分组」容器） -->
+        <div
+          v-if="filteredUngroupedDocs.length > 0 || isDraggingGroupedDoc"
+          class="doc-list root-doc-list"
+          :class="{ 'is-root-drop-target': dragOverGroupId === '__root__' && isDraggingGroupedDoc }"
+          @dragover="onListDragOver($event, null)"
+          @dragleave="onGroupDragLeave"
+          @drop="onListDrop($event, null)"
         >
-          <div
-            class="folder-row"
-            :class="{ 'is-drop-inside': dragOverGroupId === '__ungrouped__' && folderDropPosition === 'inside' }"
-            @click="toggleGroup('__ungrouped__')"
-            @dragover="onGroupHeaderDragOver($event, '__ungrouped__')"
-            @dragenter="onGroupHeaderDragOver($event, '__ungrouped__')"
-            @dragleave="onGroupDragLeave"
-            @drop="onGroupHeaderDrop($event, '__ungrouped__')"
-          >
-            <span class="chevron" :class="{ 'is-open': isGroupExpanded('__ungrouped__') }">
-              <ChevronRight size="13" stroke-width="2.2" />
-            </span>
-            <FolderOpen v-if="isGroupExpanded('__ungrouped__')" size="16" stroke-width="2" class="folder-lucide gray" />
-            <Folder v-else size="16" stroke-width="2" class="folder-lucide gray" />
-            <span class="folder-name">未分组</span>
-            <div class="folder-right">
-              <span v-if="dragOverGroupId === '__ungrouped__' && folderDropPosition === 'inside'" class="folder-drop-hint">移入</span>
-              <span v-else class="count">{{ filteredUngroupedDocs.length }}</span>
-              <div class="folder-actions" @click.stop>
-                <button class="mini-btn" @click="handleCreateDoc(null)" title="新建文档" aria-label="新建文档">
-                  <Plus size="14" stroke-width="2" />
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div
-            class="children"
-            :class="{ 'is-expanded': isGroupExpanded('__ungrouped__') || (filteredUngroupedDocs.length === 0 && isDraggingGroupedDoc) }"
-            @dragover="onListDragOver($event, '__ungrouped__')"
-            @dragleave="onGroupDragLeave"
-            @drop="onListDrop($event, '__ungrouped__')"
-          >
-            <div class="children-inner">
-            <TransitionGroup name="nx-search-filter" tag="div">
+          <TransitionGroup name="nx-search-filter" tag="div">
             <SidebarDocItem
               v-for="doc in filteredUngroupedDocs"
               :key="doc.id"
-          :style="{ '--nx-i': staggerIndex(doc.id) }" class="nx-stagger-item"
+              :style="{ '--nx-i': staggerIndex(doc.id) }"
+              class="nx-stagger-item"
               :doc="doc"
               :isActive="doc.id === activeDocId"
               :searchQuery="searchQuery"
@@ -1363,13 +1334,15 @@ function resetSidebarWidth() {
               @drag-end="handleDocDragEnd"
               @drag-hover="handleDocRowDragHover"
             />
-            </TransitionGroup>
-            <div v-if="filteredUngroupedDocs.length === 0" class="empty-group-drop-hint">
-              <span>{{ searchQuery ? '无匹配文档' : '暂无文档，可拖拽至此' }}</span>
-            </div>
-            </div>
+          </TransitionGroup>
+          <div
+            v-if="isDraggingGroupedDoc"
+            class="root-drop-hint"
+            :class="{ 'is-active': dragOverGroupId === '__root__' }"
+          >
+            <span>松开移至根目录</span>
           </div>
-        </section>
+        </div>
       </template>
       </div>
 
@@ -2612,11 +2585,6 @@ html.dark .folder-name {
   padding-right: 68px;
 }
 
-.ungrouped-folder .folder-row:hover .folder-name,
-.ungrouped-folder .folder-row:focus-within .folder-name {
-  padding-right: 8px;
-}
-
 .group-rename-input {
   flex: 1;
   min-width: 0;
@@ -2714,13 +2682,8 @@ html.dark .count {
   .folder-right {
     min-width: 102px;
   }
-  .ungrouped-folder .folder-right {
-    min-width: 26px;
-  }
   .folder-row:hover:not(.is-renaming) .folder-name,
-  .folder-row:focus-within:not(.is-renaming) .folder-name,
-  .ungrouped-folder .folder-row:hover .folder-name,
-  .ungrouped-folder .folder-row:focus-within .folder-name {
+  .folder-row:focus-within:not(.is-renaming) .folder-name {
     padding-right: 0;
   }
   .folder-right .folder-actions {
@@ -2829,6 +2792,51 @@ html.dark .children {
 .flat-doc-list {
   padding: 0;
   min-height: 14px;
+}
+
+.root-doc-list {
+  padding: 0;
+  margin-top: 4px;
+  min-height: 14px;
+  border-radius: 8px;
+  transition: background-color 0.14s var(--ease-glide);
+}
+
+.root-doc-list.is-root-drop-target {
+  background: rgba(0, 169, 184, 0.05);
+}
+
+.root-drop-hint {
+  margin-top: 6px;
+  padding: 8px 10px;
+  font-size: 12px;
+  color: #64748b;
+  border: 1px dashed #cbd5e1;
+  border-radius: 8px;
+  text-align: center;
+  user-select: none;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+.root-drop-hint.is-active {
+  border-color: #00A8B8;
+  background: rgba(0, 169, 184, 0.08);
+  color: #008A97;
+}
+
+html.dark .root-doc-list.is-root-drop-target {
+  background: rgba(34, 211, 238, 0.07);
+}
+
+html.dark .root-drop-hint {
+  color: #94a3b8;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+html.dark .root-drop-hint.is-active {
+  border-color: #22D3EE;
+  background: rgba(34, 211, 238, 0.12);
+  color: #5CE1EC;
 }
 
 /* ── 5b. 搜索过滤原位过渡（nx-search-filter / TransitionGroup）──
