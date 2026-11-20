@@ -33,6 +33,7 @@ import {
   getBackgroundPatternStyle
 } from './materialTemplates';
 import { CONTAINER_CONFIGS } from './markdownExtensions';
+import { buildWeChatMathImageUrl } from './mathAndMermaid';
 import { logger } from './logger.js';
 
 function isMaterialEl(el) {
@@ -45,6 +46,29 @@ function isMaterialEl(el) {
       return true;
     }
     if (el.closest && el.closest('[data-material="true"], [data-material], .material-block, [data-heading][data-material="true"], [data-code-block="true"], .code-snippet__fix')) {
+      return true;
+    }
+  } catch (e) { }
+  return false;
+}
+
+function isFormulaOrMermaidEl(el) {
+  if (!el || el.nodeType !== 1) return false;
+  try {
+    if (el.classList && (
+      el.classList.contains('mermaid') ||
+      el.classList.contains('math-inline') ||
+      el.classList.contains('math-block') ||
+      el.classList.contains('math-inline-img') ||
+      el.classList.contains('math-block-img') ||
+      el.classList.contains('katex')
+    )) {
+      return true;
+    }
+    if (el.hasAttribute && (el.hasAttribute('data-katex') || el.hasAttribute('data-latex'))) {
+      return true;
+    }
+    if (el.closest && el.closest('.mermaid, .math-inline, .math-block, .katex, [data-katex], [data-latex]')) {
       return true;
     }
   } catch (e) { }
@@ -77,6 +101,7 @@ function buildCalloutCardElement(doc, rawType, titleText, bodyHtml) {
   const cfg = CONTAINER_CONFIGS[normType] || CONTAINER_CONFIGS.note;
   const card = doc.createElement('section');
   card.setAttribute('data-material', 'true');
+  card.setAttribute('data-tag', 'callout');
   card.setAttribute('style', `margin: 20px 0; padding: 14px 18px; background: ${cfg.bg}; border: 1px solid ${cfg.border}; border-left: 4px solid ${cfg.accent}; border-radius: 8px; display: flex; align-items: flex-start; gap: 12px; box-sizing: border-box;`);
   const safeTitle = String(titleText || cfg.label)
     .replace(/&/g, '&amp;')
@@ -1837,30 +1862,64 @@ export function compileToWeChatHtml(htmlContent, themeId = 'raw-markdown', codeT
     }
   });
 
-  // 11. Convert LaTeX Math Formulas (KaTeX) into high-resolution transparent PNG images via CodeCogs
+  // 11. Handle LaTeX Math Formulas:
+  //     - In live preview (`options?.isPreview`), preserve .math-block / .math-inline with data-latex for crisp local KaTeX vector rendering.
+  //     - In export/copy (`!options?.isPreview`), convert formulas into high-resolution transparent PNG images via CodeCogs for WeChat compatibility.
+  const isLivePreviewMode = options?.isPreview === true;
+  const mathColor = theme.id === 'raw-markdown' ? colors.text : colors.primary;
 
-  // Pass A: Process any unrendered math wrappers containing raw text ($...$ or $$...$$)
-  root.querySelectorAll('.math-block, .math-inline').forEach(el => {
-    const text = el.textContent.trim();
-    const isBlock = el.classList.contains('math-block');
-    const hasDelimiters = isBlock
-      ? text.startsWith('$$') && text.endsWith('$$')
-      : text.startsWith('$') && text.endsWith('$');
-
-    if (hasDelimiters) {
-      const rawFormula = isBlock ? text.slice(2, -2) : text.slice(1, -1);
-      const latexCode = rawFormula.trim();
+  if (isLivePreviewMode) {
+    root.querySelectorAll('.math-block, .math-inline').forEach(el => {
+      const isBlock = el.classList.contains('math-block');
+      let latexCode = (el.getAttribute('data-latex') || '').trim();
+      if (!latexCode) {
+        const text = (el.textContent || '').trim();
+        if (isBlock && text.startsWith('$$') && text.endsWith('$$')) {
+          latexCode = text.slice(2, -2).trim();
+        } else if (!isBlock && text.startsWith('$') && text.endsWith('$')) {
+          latexCode = text.slice(1, -1).trim();
+        }
+        if (latexCode) {
+          el.setAttribute('data-latex', latexCode);
+        }
+      }
+      if (isBlock) {
+        el.setAttribute('style', cleanCss(`
+          display: block;
+          margin: 1.2em 0;
+          text-align: center;
+          overflow-x: auto;
+          color: ${mathColor};
+          letter-spacing: normal;
+        `));
+      } else {
+        el.setAttribute('style', cleanCss(`
+          display: inline-block;
+          vertical-align: baseline;
+          margin: 0 3px;
+          color: ${mathColor};
+          line-height: 1.2;
+          letter-spacing: normal;
+        `));
+      }
+    });
+  } else {
+    // Pass A: Process any unrendered math wrappers containing raw text ($...$ or $$...$$) or data-latex
+    root.querySelectorAll('.math-block, .math-inline').forEach(el => {
+      const isBlock = el.classList.contains('math-block');
+      let latexCode = (el.getAttribute('data-latex') || '').trim();
+      if (!latexCode) {
+        const text = (el.textContent || '').trim();
+        const hasDelimiters = isBlock
+          ? text.startsWith('$$') && text.endsWith('$$')
+          : text.startsWith('$') && text.endsWith('$');
+        if (hasDelimiters) {
+          latexCode = (isBlock ? text.slice(2, -2) : text.slice(1, -1)).trim();
+        }
+      }
       if (!latexCode) return;
 
-      const mathColor = theme.id === 'raw-markdown' ? colors.text : colors.primary;
-      const hexColor = mathColor.replace('#', '').toUpperCase();
-      const dpi = isBlock ? '140' : '130';
-      const fullLatex = `\\dpi{${dpi}} \\bg{transparent} \\fg{${hexColor}} ${latexCode}`;
-      const encodedLatex = encodeURIComponent(fullLatex)
-        .replace(/\(/g, '%28')
-        .replace(/\)/g, '%29');
-      const imageUrl = `https://latex.codecogs.com/png.image?${encodedLatex}`;
-
+      const imageUrl = buildWeChatMathImageUrl(latexCode, { isBlock, color: mathColor });
       const img = doc.createElement('img');
       img.src = imageUrl;
       img.alt = latexCode;
@@ -1874,8 +1933,57 @@ export function compileToWeChatHtml(htmlContent, themeId = 'raw-markdown', codeT
           max-width: 100% !important;
           height: auto !important;
         `));
-        if (el.parentNode) {
-          el.parentNode.replaceChild(img, el);
+      } else {
+        img.setAttribute('style', cleanCss(`
+          display: inline-block !important;
+          vertical-align: middle !important;
+          margin: 0 3px !important;
+          height: 1.15em !important;
+          width: auto !important;
+          max-width: 100% !important;
+          border: none !important;
+          box-shadow: none !important;
+          background: transparent !important;
+        `));
+      }
+      if (el.parentNode) {
+        el.parentNode.replaceChild(img, el);
+      }
+    });
+
+    // Pass B: Process already rendered KaTeX elements
+    root.querySelectorAll('.katex').forEach(katexEl => {
+      const latexAttr = katexEl.closest('[data-latex]')?.getAttribute('data-latex');
+      const annotation = katexEl.querySelector('annotation');
+      const latexCode = (latexAttr || annotation?.textContent || '').trim();
+      if (!latexCode) return;
+
+      const isBlock = Boolean(
+        katexEl.closest('.math-block') ||
+        katexEl.classList.contains('katex-display') ||
+        katexEl.closest('.katex-display')
+      );
+
+      const imageUrl = buildWeChatMathImageUrl(latexCode, { isBlock, color: mathColor });
+      const img = doc.createElement('img');
+      img.src = imageUrl;
+      img.alt = latexCode;
+      img.setAttribute('class', isBlock ? 'math-block-img' : 'math-inline-img');
+      img.setAttribute('data-katex', isBlock ? 'block' : 'inline');
+
+      if (isBlock) {
+        img.setAttribute('style', cleanCss(`
+          display: block !important;
+          margin: 20px auto !important;
+          max-width: 100% !important;
+          height: auto !important;
+        `));
+
+        const parentMathBlock = katexEl.closest('.math-block');
+        if (parentMathBlock && parentMathBlock.parentNode) {
+          parentMathBlock.parentNode.replaceChild(img, parentMathBlock);
+        } else if (katexEl.parentNode) {
+          katexEl.parentNode.replaceChild(img, katexEl);
         }
       } else {
         img.setAttribute('style', cleanCss(`
@@ -1889,159 +1997,133 @@ export function compileToWeChatHtml(htmlContent, themeId = 'raw-markdown', codeT
           box-shadow: none !important;
           background: transparent !important;
         `));
-        if (el.parentNode) {
-          el.parentNode.replaceChild(img, el);
+        const parentMathInline = katexEl.closest('.math-inline');
+        if (parentMathInline && parentMathInline.parentNode) {
+          parentMathInline.parentNode.replaceChild(img, parentMathInline);
+        } else if (katexEl.parentNode) {
+          katexEl.parentNode.replaceChild(img, katexEl);
         }
       }
-    }
-  });
+    });
+  }
 
-  // Pass B: Process already rendered KaTeX elements
-  root.querySelectorAll('.katex').forEach(katexEl => {
-    const annotation = katexEl.querySelector('annotation');
-    if (!annotation) return;
+  // 12. Convert Mermaid Diagrams to Inline Vector SVGs for WeChat MP ONLY during export/copy (never in live preview!)
+  if (!isLivePreviewMode) {
+    const liveMermaids = typeof document !== 'undefined'
+      ? Array.from(document.querySelectorAll('.preview-body .mermaid, .wechat-body .mermaid, .mermaid'))
+      : [];
 
-    const latexCode = annotation.textContent.trim();
-    if (!latexCode) return;
-
-    const isBlock = Boolean(
-      katexEl.closest('.math-block') ||
-      katexEl.classList.contains('katex-display') ||
-      katexEl.closest('.katex-display')
-    );
-
-    const mathColor = theme.id === 'raw-markdown' ? colors.text : colors.primary;
-    const hexColor = mathColor.replace('#', '').toUpperCase();
-    const dpi = isBlock ? '140' : '130';
-    const fullLatex = `\\dpi{${dpi}} \\bg{transparent} \\fg{${hexColor}} ${latexCode}`;
-    const encodedLatex = encodeURIComponent(fullLatex)
-      .replace(/\(/g, '%28')
-      .replace(/\)/g, '%29');
-    const imageUrl = `https://latex.codecogs.com/png.image?${encodedLatex}`;
-
-    const img = doc.createElement('img');
-    img.src = imageUrl;
-    img.alt = latexCode;
-    img.setAttribute('class', isBlock ? 'math-block-img' : 'math-inline-img');
-    img.setAttribute('data-katex', isBlock ? 'block' : 'inline');
-
-    if (isBlock) {
-      img.setAttribute('style', cleanCss(`
-        display: block !important;
-        margin: 20px auto !important;
-        max-width: 100% !important;
-        height: auto !important;
-      `));
-
-      const parentMathBlock = katexEl.closest('.math-block');
-      if (parentMathBlock && parentMathBlock.parentNode) {
-        parentMathBlock.parentNode.replaceChild(img, parentMathBlock);
-      } else if (katexEl.parentNode) {
-        katexEl.parentNode.replaceChild(img, katexEl);
+    root.querySelectorAll('.mermaid').forEach((mNode, idx) => {
+      let svgEl = mNode.querySelector('svg');
+      if (!svgEl && liveMermaids.length > 0) {
+        const origCode = mNode.getAttribute('data-original-code');
+        const matchedLive = origCode
+          ? liveMermaids.find(el => el.getAttribute('data-original-code') === origCode && el.querySelector('svg'))
+          : null;
+        if (matchedLive) {
+          svgEl = matchedLive.querySelector('svg');
+        } else if (liveMermaids[idx]) {
+          svgEl = liveMermaids[idx].querySelector('svg');
+        }
       }
-    } else {
-      img.setAttribute('style', cleanCss(`
-        display: inline-block !important;
-        vertical-align: middle !important;
-        margin: 0 3px !important;
-        height: 1.15em !important;
-        width: auto !important;
-        max-width: 100% !important;
-        border: none !important;
-        box-shadow: none !important;
-        background: transparent !important;
-      `));
-      if (katexEl.parentNode) {
-        katexEl.parentNode.replaceChild(img, katexEl);
-      }
-    }
-  });
 
-  // 12. Convert Mermaid Diagrams to Inline Vector SVGs for WeChat MP (WeChat strips <img src="data:..."> but natively preserves inline <svg>)
-  root.querySelectorAll('.mermaid').forEach((mNode, idx) => {
-    let svgEl = mNode.querySelector('svg');
-    if (!svgEl && typeof document !== 'undefined') {
-      const docMermaids = document.querySelectorAll('.mermaid');
-      if (docMermaids[idx]) {
-        svgEl = docMermaids[idx].querySelector('svg');
-      }
-    }
+      if (svgEl) {
+        const clonedSvg = svgEl.cloneNode(true);
+        clonedSvg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
 
-    if (svgEl) {
-      const clonedSvg = svgEl.cloneNode(true);
-      clonedSvg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-
-      // Inline computed visual styles from the live SVG onto cloned SVG elements so WeChat preserves colors when <style> is stripped
-      const origNodes = svgEl.querySelectorAll('*');
-      const cloneNodes = clonedSvg.querySelectorAll('*');
-      const svgProps = ['fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'opacity', 'font-size', 'font-family', 'font-weight', 'text-anchor'];
-      for (let i = 0; i < origNodes.length; i++) {
-        const orig = origNodes[i];
-        const clone = cloneNodes[i];
-        if (!orig || !clone || typeof window === 'undefined' || !window.getComputedStyle) continue;
-        try {
-          const cs = window.getComputedStyle(orig);
-          const inlineParts = [];
-          for (const prop of svgProps) {
-            const val = cs.getPropertyValue(prop);
-            if (val && val !== 'none' && val !== 'normal' && val !== '0px') {
-              inlineParts.push(`${prop}: ${val}`);
-            } else if ((prop === 'fill' || prop === 'stroke') && val === 'none') {
-              inlineParts.push(`${prop}: none`);
+        // Inline computed visual styles from the live SVG onto cloned SVG elements so WeChat preserves colors when <style> is stripped
+        const origNodes = svgEl.querySelectorAll('*');
+        const cloneNodes = clonedSvg.querySelectorAll('*');
+        const svgProps = ['fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'opacity', 'font-size', 'font-family', 'font-weight', 'text-anchor'];
+        for (let i = 0; i < origNodes.length; i++) {
+          const orig = origNodes[i];
+          const clone = cloneNodes[i];
+          if (!orig || !clone || typeof window === 'undefined' || !window.getComputedStyle) continue;
+          try {
+            const cs = window.getComputedStyle(orig);
+            const inlineParts = [];
+            for (const prop of svgProps) {
+              const val = cs.getPropertyValue(prop);
+              if (val && val !== 'none' && val !== 'normal' && val !== '0px') {
+                inlineParts.push(`${prop}: ${val}`);
+              } else if ((prop === 'fill' || prop === 'stroke') && val === 'none') {
+                inlineParts.push(`${prop}: none`);
+              }
             }
-          }
-          if (inlineParts.length > 0) {
-            const existing = clone.getAttribute('style') || '';
-            clone.setAttribute('style', existing ? `${existing}; ${inlineParts.join('; ')}` : inlineParts.join('; '));
-          }
-        } catch (e) { }
-      }
-
-      // Remove <style> tags inside SVG because WeChat sanitizer strips or dumps their text
-      clonedSvg.querySelectorAll('style').forEach(s => s.remove());
-
-      // Convert any <foreignObject> labels to native SVG <text> so WeChat never drops HTML-in-SVG labels
-      clonedSvg.querySelectorAll('foreignObject').forEach(fo => {
-        const labelText = (fo.textContent || '').trim();
-        const w = parseFloat(fo.getAttribute('width') || '0') || 0;
-        const h = parseFloat(fo.getAttribute('height') || '0') || 0;
-        const x = (parseFloat(fo.getAttribute('x') || '0') || 0) + w / 2;
-        const y = (parseFloat(fo.getAttribute('y') || '0') || 0) + h / 2 + 4;
-        const textNode = doc.createElementNS('http://www.w3.org/2000/svg', 'text');
-        textNode.setAttribute('x', String(x));
-        textNode.setAttribute('y', String(y));
-        textNode.setAttribute('text-anchor', 'middle');
-        textNode.setAttribute('fill', '#1e293b');
-        textNode.setAttribute('font-size', '13px');
-        textNode.setAttribute('font-family', '-apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif');
-        textNode.textContent = labelText;
-        if (fo.parentNode) {
-          fo.parentNode.replaceChild(textNode, fo);
+            if (inlineParts.length > 0) {
+              const existing = clone.getAttribute('style') || '';
+              clone.setAttribute('style', existing ? `${existing}; ${inlineParts.join('; ')}` : inlineParts.join('; '));
+            }
+          } catch (e) { }
         }
-      });
 
-      clonedSvg.setAttribute('style', cleanCss(`
-        max-width: 100% !important;
-        height: auto !important;
-        display: inline-block !important;
-        margin: 0 auto !important;
-      `));
+        // Remove <style> tags inside SVG because WeChat sanitizer strips or dumps their text
+        clonedSvg.querySelectorAll('style').forEach(s => s.remove());
 
-      const wrapper = doc.createElement('section');
-      wrapper.setAttribute('data-material', 'true');
-      wrapper.setAttribute('style', cleanCss(`
-        margin: 18px auto;
-        padding: 12px 8px;
-        text-align: center;
-        overflow-x: auto;
-        max-width: 100%;
-        display: block;
-        box-sizing: border-box;
-      `));
-      wrapper.appendChild(clonedSvg);
-      mNode.parentNode.replaceChild(wrapper, mNode);
-    }
-  });
+        // Convert any <foreignObject> labels to native SVG <text> (preserving line breaks) so WeChat never drops HTML-in-SVG labels
+        clonedSvg.querySelectorAll('foreignObject').forEach(fo => {
+          const rawHtml = fo.innerHTML || '';
+          const normalizedLines = rawHtml
+            .replace(/<br\s*\/?>/gi, '\n')
+            .replace(/<\/(?:p|div|li|h[1-6])>/gi, '\n')
+            .replace(/<[^>]+>/g, '')
+            .split(/\r?\n/)
+            .map(l => l.trim())
+            .filter(Boolean);
+          const lines = normalizedLines.length > 0 ? normalizedLines : [(fo.textContent || '').trim()].filter(Boolean);
+          const w = parseFloat(fo.getAttribute('width') || '0') || 0;
+          const h = parseFloat(fo.getAttribute('height') || '0') || 0;
+          const x = (parseFloat(fo.getAttribute('x') || '0') || 0) + w / 2;
+          const baseY = (parseFloat(fo.getAttribute('y') || '0') || 0) + h / 2;
+          const textNode = doc.createElementNS('http://www.w3.org/2000/svg', 'text');
+          textNode.setAttribute('x', String(x));
+          textNode.setAttribute('text-anchor', 'middle');
+          textNode.setAttribute('fill', '#1e293b');
+          textNode.setAttribute('font-size', '13px');
+          textNode.setAttribute('font-family', '-apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif');
+          if (lines.length <= 1) {
+            textNode.setAttribute('y', String(baseY + 4));
+            textNode.textContent = lines[0] || '';
+          } else {
+            const lineHeight = 16;
+            const startY = baseY - ((lines.length - 1) * lineHeight) / 2 + 4;
+            textNode.setAttribute('y', String(startY));
+            lines.forEach((lineText, lineIdx) => {
+              const tspan = doc.createElementNS('http://www.w3.org/2000/svg', 'tspan');
+              tspan.setAttribute('x', String(x));
+              if (lineIdx > 0) tspan.setAttribute('dy', String(lineHeight));
+              tspan.textContent = lineText;
+              textNode.appendChild(tspan);
+            });
+          }
+          if (fo.parentNode) {
+            fo.parentNode.replaceChild(textNode, fo);
+          }
+        });
+
+        clonedSvg.setAttribute('style', cleanCss(`
+          max-width: 100% !important;
+          height: auto !important;
+          display: inline-block !important;
+          margin: 0 auto !important;
+        `));
+
+        const wrapper = doc.createElement('section');
+        wrapper.setAttribute('data-material', 'true');
+        wrapper.setAttribute('style', cleanCss(`
+          margin: 18px auto;
+          padding: 12px 8px;
+          text-align: center;
+          overflow-x: auto;
+          max-width: 100%;
+          display: block;
+          box-sizing: border-box;
+        `));
+        wrapper.appendChild(clonedSvg);
+        mNode.parentNode.replaceChild(wrapper, mNode);
+      }
+    });
+  }
 
   // 13. Images styling (Differentiate inline math images from regular images)
   root.querySelectorAll('img').forEach(img => {
@@ -2096,9 +2178,25 @@ export function compileToWeChatHtml(htmlContent, themeId = 'raw-markdown', codeT
   convertImageContainersAndMargins(root, colors);
 
   // 14. Extended Markdown elements (containers, definition lists, ruby pinyin, abbreviations, footnotes, details)
+  const calloutMatId = customStyles?.callout?.materialTemplateId || themeStyles?.callout?.materialTemplateId;
+  const calloutTemplate = calloutMatId && calloutMatId !== 'none' ? calloutTemplatesMap[calloutMatId] : null;
   root.querySelectorAll('section[data-container]').forEach(el => {
     const type = el.getAttribute('data-container');
     const titleText = el.getAttribute('data-container-title') || '';
+    if (calloutTemplate && typeof calloutTemplate.render === 'function') {
+      const matHtml = calloutTemplate.render(el.innerHTML, titleText);
+      if (matHtml) {
+        const temp = doc.createElement('div');
+        temp.innerHTML = sanitizeWeChatHtml(matHtml);
+        const cardNode = temp.firstElementChild;
+        if (cardNode) {
+          cardNode.setAttribute('data-material', 'true');
+          cardNode.setAttribute('data-tag', 'callout');
+          el.parentNode.replaceChild(cardNode, el);
+          return;
+        }
+      }
+    }
     const card = buildCalloutCardElement(doc, type, titleText, el.innerHTML);
     el.parentNode.replaceChild(card, el);
   });
@@ -2479,13 +2577,23 @@ function inlineComputedStyle(liveEl, cloneEl) {
 
   // ── img fallbacks (essential for WeChat) ──
   if (cloneEl.tagName === 'IMG') {
-    if (!props.some(p => p.startsWith('max-width'))) props.push('max-width: 100% !important');
-    if (!props.some(p => p.startsWith('display'))) props.push('display: block !important');
-    if (!props.some(p => p.startsWith('height') || p.startsWith('max-height')))
-      props.push('height: auto !important');
-    props.push('margin: 0 auto !important');
-    props.push('margin-top: 16px !important');
-    props.push('margin-bottom: 16px !important');
+    const isInlineFormulaImg =
+      cloneEl.classList?.contains('math-inline-img') ||
+      cloneEl.getAttribute('data-katex') === 'inline';
+    if (isInlineFormulaImg) {
+      props.push('display: inline-block !important');
+      props.push('vertical-align: middle !important');
+      props.push('margin: 0 2px !important');
+      props.push('max-width: 100% !important');
+    } else {
+      if (!props.some(p => p.startsWith('max-width'))) props.push('max-width: 100% !important');
+      if (!props.some(p => p.startsWith('display'))) props.push('display: block !important');
+      if (!props.some(p => p.startsWith('height') || p.startsWith('max-height')))
+        props.push('height: auto !important');
+      props.push('margin: 0 auto !important');
+      props.push('margin-top: 16px !important');
+      props.push('margin-bottom: 16px !important');
+    }
   }
 
   // Preserve existing inline style (e.g. from hljs syntax spans, mermaid diagrams)
@@ -2514,9 +2622,9 @@ function convertImageContainersAndMargins(root, colors = {}) {
     if (isMaterialEl(img)) return;
 
     // Skip inline math formula images
-    if (img.classList.contains('math-inline-img')) return;
+    if (img.classList.contains('math-inline-img') || img.getAttribute('data-katex') === 'inline') return;
 
-    const isBlockMath = img.classList.contains('math-block-img');
+    const isBlockMath = img.classList.contains('math-block-img') || img.getAttribute('data-katex') === 'block';
 
     // Ensure img itself has explicit block & margin inline styles
     const existingStyle = img.getAttribute('style') || '';
@@ -2535,14 +2643,14 @@ function convertImageContainersAndMargins(root, colors = {}) {
       margin: 0 auto !important;
       margin-top: 12px !important;
       margin-bottom: 12px !important;
-      border-radius: 8px;
+      border-radius: ${isBlockMath ? '0px' : '8px'};
       box-shadow: ${isBlockMath ? 'none' : '0 4px 12px rgba(0,0,0,0.06)'};
     `;
     img.setAttribute('style', cleanCss(cleanExisting + ';' + imgStyle));
 
-    // Get alt text for caption
+    // Get alt text for caption (NEVER emit a caption under block math formulas!)
     const altText = (img.getAttribute('alt') || '').trim();
-    const hasMeaningfulAlt = altText && !/^(image|img|photo|pic|figure|\d+|https?:\/\/)/i.test(altText);
+    const hasMeaningfulAlt = !isBlockMath && altText && !/^(image|img|photo|pic|figure|\d+|https?:\/\/)/i.test(altText);
 
     // Parent container check (<p>, <figure>, <div>, etc.)
     const parent = img.parentNode;
@@ -2783,7 +2891,7 @@ function applyCustomCssRules(root, customCss) {
 
       matchedEls.forEach(el => {
         if (!el || el.nodeType !== 1) return;
-        if (isMaterialEl(el)) return;
+        if (isMaterialEl(el) || isFormulaOrMermaidEl(el)) return;
         declarations.split(';').forEach(decl => {
           const parts = decl.split(':');
           if (parts.length >= 2) {
@@ -2987,13 +3095,10 @@ function restructureCodeBlocks(root) {
  * produces, so replacing with a self-contained <img> is safer.
  */
 function convertKatexToImages(root, primaryColor) {
-  const hexColor = (primaryColor || '#5f6caf').replace('#', '').toUpperCase();
-
   root.querySelectorAll('.katex').forEach(katexEl => {
+    const latexAttr = katexEl.closest('[data-latex]')?.getAttribute('data-latex');
     const annotation = katexEl.querySelector('annotation');
-    if (!annotation) return;
-
-    const latexCode = annotation.textContent.trim();
+    const latexCode = (latexAttr || annotation?.textContent || '').trim();
     if (!latexCode) return;
 
     // Determine block vs inline
@@ -3003,16 +3108,13 @@ function convertKatexToImages(root, primaryColor) {
       katexEl.closest('.katex-display')
     );
 
-    const dpi = isBlock ? '140' : '130';
-    const fullLatex = '\\dpi{' + dpi + '} \\bg{transparent} \\fg{' + hexColor + '} ' + latexCode;
-    const encodedLatex = encodeURIComponent(fullLatex)
-      .replace(/\(/g, '%28')
-      .replace(/\)/g, '%29');
-    const imageUrl = 'https://latex.codecogs.com/png.image?' + encodedLatex;
+    const imageUrl = buildWeChatMathImageUrl(latexCode, { isBlock, color: primaryColor });
 
     const img = document.createElement('img');
     img.src = imageUrl;
     img.alt = latexCode;
+    img.setAttribute('class', isBlock ? 'math-block-img' : 'math-inline-img');
+    img.setAttribute('data-katex', isBlock ? 'block' : 'inline');
 
     if (isBlock) {
       img.setAttribute('style', cleanCssInline(
@@ -3028,7 +3130,10 @@ function convertKatexToImages(root, primaryColor) {
       img.setAttribute('style', cleanCssInline(
         'display: inline-block; vertical-align: middle; margin: 0 4px; max-width: 100%; height: auto;'
       ));
-      if (katexEl.parentNode) {
+      const parentMathInline = katexEl.closest('.math-inline');
+      if (parentMathInline && parentMathInline.parentNode) {
+        parentMathInline.parentNode.replaceChild(img, parentMathInline);
+      } else if (katexEl.parentNode) {
         katexEl.parentNode.replaceChild(img, katexEl);
       }
     }

@@ -27,9 +27,16 @@ export interface PreviewWeChatCompileInput {
   customStyles?: Record<string, any> | null;
 }
 
-export function getCompiledWeChatPreviewHtml(input: PreviewWeChatCompileInput): string {
+function buildInputRenderKey(input: PreviewWeChatCompileInput): {
+  key: string;
+  md: string;
+  themeId: string;
+  effectiveCodeThemeId: string;
+  customCss: string;
+  effectiveStyles: Record<string, any> | null | undefined;
+} | null {
   const md = input.markdown || '';
-  if (!md) return '';
+  if (!md) return null;
   const themeId = input.themeId || 'raw-markdown';
   const themeObj: any = themes.find((t: any) => t.id === themeId) || null;
   const effectiveStyles = resolveEffectivePreviewStyles(input.customStyles, themeObj);
@@ -45,17 +52,32 @@ export function getCompiledWeChatPreviewHtml(input: PreviewWeChatCompileInput): 
     customStylesJson
   });
 
-  const cached = wechatHtmlCache.get(key);
+  return { key, md, themeId, effectiveCodeThemeId, customCss, effectiveStyles };
+}
+
+export function hasCompiledWeChatPreviewHtml(input: PreviewWeChatCompileInput): boolean {
+  const resolved = buildInputRenderKey(input);
+  if (!resolved) return true;
+  return wechatHtmlCache.get(resolved.key) !== undefined;
+}
+
+export function getCompiledWeChatPreviewHtml(input: PreviewWeChatCompileInput): string {
+  const resolved = buildInputRenderKey(input);
+  if (!resolved) return '';
+
+  const cached = wechatHtmlCache.get(resolved.key);
   if (cached !== undefined) return cached;
 
-  const baseHtml = getCompiledMarkdownHtml(md);
+  const baseHtml = getCompiledMarkdownHtml(resolved.md);
   const html = compileToWeChatHtml(
     baseHtml,
-    themeId,
-    effectiveCodeThemeId,
-    customCss,
-    effectiveStyles
+    resolved.themeId,
+    resolved.effectiveCodeThemeId,
+    resolved.customCss,
+    resolved.effectiveStyles,
+    null,
+    { isPreview: true }
   );
-  wechatHtmlCache.set(key, html);
+  wechatHtmlCache.set(resolved.key, html);
   return html;
 }

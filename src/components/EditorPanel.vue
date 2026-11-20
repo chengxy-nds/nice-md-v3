@@ -1954,7 +1954,8 @@ function initCodeMirror() {
 
   const initialDoc = editorText.value || '';
   const cached = props.docId ? editorStateCache.get(props.docId) : null;
-  const initialState = (cached && cached.state.doc.toString() === initialDoc)
+  const cacheHit = Boolean(cached && (cached.rawText !== undefined ? cached.rawText === initialDoc : cached.state.doc.toString() === initialDoc));
+  const initialState = cacheHit
     ? cached.state
     : EditorState.create({ doc: initialDoc, extensions: buildCmExtensions() });
 
@@ -1963,7 +1964,7 @@ function initCodeMirror() {
     parent: cmContainerRef.value
   });
 
-  if (cached && cached.state.doc.toString() === initialDoc && cached.scrollTop > 0 && cmView.scrollDOM) {
+  if (cacheHit && cached.scrollTop > 0 && cmView.scrollDOM) {
     requestAnimationFrame(() => {
       if (!cmView?.scrollDOM) return;
       isProgrammaticEditorScroll = true;
@@ -1999,7 +2000,8 @@ watch(isSyntaxHighlightActive, (active) => {
     if (props.docId) {
       editorStateCache.set(props.docId, {
         state: cmView.state,
-        scrollTop: cmView.scrollDOM ? cmView.scrollDOM.scrollTop : 0
+        scrollTop: cmView.scrollDOM ? cmView.scrollDOM.scrollTop : 0,
+        rawText: editorText.value ?? ''
       });
     }
     cmView.destroy();
@@ -2015,7 +2017,8 @@ watch([() => props.docId, () => props.modelValue], ([newDocId, newVal]) => {
   if (docSwitched && cmView && prevDocId) {
     editorStateCache.set(prevDocId, {
       state: cmView.state,
-      scrollTop: cmView.scrollDOM ? cmView.scrollDOM.scrollTop : 0
+      scrollTop: cmView.scrollDOM ? cmView.scrollDOM.scrollTop : 0,
+      rawText: editorText.value ?? ''
     });
   }
   lastSyncedDocId = newDocId;
@@ -2028,7 +2031,8 @@ watch([() => props.docId, () => props.modelValue], ([newDocId, newVal]) => {
   if (cmView) {
     if (docSwitched) {
       const cached = newDocId ? editorStateCache.get(newDocId) : null;
-      if (cached && cached.state.doc.toString() === val) {
+      const cacheHit = Boolean(cached && (cached.rawText !== undefined ? cached.rawText === val : cached.state.doc.toString() === val));
+      if (cacheHit) {
         cmView.setState(cached.state);
         const targetScroll = cached.scrollTop || 0;
         requestAnimationFrame(() => {

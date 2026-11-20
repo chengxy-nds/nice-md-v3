@@ -420,6 +420,7 @@ export function getThemeSavedStyles(themeId = 'raw-markdown') {
 
 export function applyTheme(themeId) {
   const root = document.documentElement;
+  if (root.getAttribute('data-article-theme') === themeId) return;
   root.setAttribute('data-article-theme', themeId);
 }
 

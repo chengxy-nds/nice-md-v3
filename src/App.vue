@@ -31,6 +31,12 @@ import { parseMarkdownWithDocToc, isDocTocToken, extractHeadingsFromTokens } fro
 import { marked } from 'marked';
 import { fireConfetti } from './utils/celebrate';
 import { defaultMarkdown } from './utils/defaultMarkdown';
+import { normalizeBackgroundTemplateId } from './utils/materialTemplates';
+import {
+  MARKDOWN_SYNTAX_GROUPS,
+  filterMarkdownSyntaxCatalog
+} from './utils/markdownSyntaxCatalog';
+import SyntaxPreviewDrawer from './components/SyntaxPreviewDrawer.vue';
 const TemplateCenter = defineAsyncComponent(() => import('./components/TemplateCenter.vue'));
 const MaterialCenter = defineAsyncComponent(() => import('./components/MaterialCenter.vue'));
 import HomeLandingView from './components/HomeLandingView.vue';
@@ -99,7 +105,7 @@ function handleInsertMaterial(htmlSnippet) {
 
 function handleApplyBackground(mat) {
   ensureActiveDoc();
-  const normId = (mat.id || '').replace(/^bg-/, '').replace(/-classic$/, '').replace(/-none$/, '');
+  const normId = normalizeBackgroundTemplateId(mat.id);
   const updatedStyles = JSON.parse(JSON.stringify(customStyles.value || {}));
   if (!updatedStyles.body) updatedStyles.body = {};
   updatedStyles.body.backgroundTexture = normId;
@@ -143,48 +149,40 @@ const openTabs = computed(() =>
     .map(doc => ({ id: doc.id, title: doc.title || '未命名文档' }))
 );
 
-function scrollActiveTabIntoView(tabId = activeDocId.value) {
-  if (!tabId) return;
-  nextTick(() => {
-    const container = tabsScrollRef.value;
-    if (!container) return;
-    const target = container.querySelector(`[data-tab-id="${tabId}"]`);
-    if (!target) return;
-    const barRect = container.getBoundingClientRect();
-    const tabRect = target.getBoundingClientRect();
-    if (tabRect.left < barRect.left || tabRect.right > barRect.right) {
-      target.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'nearest' });
-    }
-  });
-}
-
-// ── 标签激活指示滑块 ──
-// 2px 顶部高亮条在激活标签之间滑动，做法照 IconBar 液体滑块的 P0-5 经验：
-// ① 读（getBoundingClientRect）写（style）合并进同一帧 rAF；② 只写
-// transform / width，不写 left/top；③ ResizeObserver + resize 监听，
-// 侧栏开合、窗口缩放后重定位。滑块放在滚动容器内部、按内容坐标定位，
-// 所以随标签一起滚动，不需要监听 scroll。
-// 注意不要照抄 PreviewPanel 的滑块——它没有 rAF 合并也没有 ResizeObserver，
-// 在布局动画期间会追着旧坐标抖。
-const tabGliderRef = ref(null);
-let tabGliderRaf = 0;
-let tabGliderSettleTimer = null;
-let tabGliderObserver = null;
-
-function moveTabGlider({ instant = false } = {}) {
+function syncActiveTabPosition({ instant = false, ensureVisibleTabId = null } = {}) {
   cancelAnimationFrame(tabGliderRaf);
   tabGliderRaf = requestAnimationFrame(() => {
     const glider = tabGliderRef.value;
     const container = tabsScrollRef.value;
-    if (!glider || !container) return;
+    if (!container) return;
+
     const activeTab = container.querySelector('.workspace-tab-item.is-active');
+    const targetTab = ensureVisibleTabId
+      ? (activeTab?.getAttribute('data-tab-id') === ensureVisibleTabId
+          ? activeTab
+          : container.querySelector(`[data-tab-id="${ensureVisibleTabId}"]`))
+      : activeTab;
+
+    const barRect = container.getBoundingClientRect();
+
+    if (ensureVisibleTabId && targetTab) {
+      const targetRect = targetTab.getBoundingClientRect();
+      if (targetRect.left < barRect.left) {
+        container.scrollLeft -= (barRect.left - targetRect.left + 8);
+      } else if (targetRect.right > barRect.right) {
+        container.scrollLeft += (targetRect.right - barRect.right + 8);
+      }
+    }
+
+    if (!glider) return;
     if (!activeTab) {
       glider.classList.remove('is-visible');
       return;
     }
-    // 内容坐标（left 含 scrollLeft），滑块随滚动内容一起走。
-    const barRect = container.getBoundingClientRect();
-    const tabRect = activeTab.getBoundingClientRect();
+
+    const tabRect = activeTab === targetTab && ensureVisibleTabId
+      ? activeTab.getBoundingClientRect()
+      : activeTab.getBoundingClientRect();
     const left = tabRect.left - barRect.left + container.scrollLeft;
     if (instant) glider.classList.add('is-instant');
     glider.style.width = `${Math.round(tabRect.width)}px`;
@@ -194,6 +192,16 @@ function moveTabGlider({ instant = false } = {}) {
       requestAnimationFrame(() => glider.classList.remove('is-instant'));
     }
   });
+}
+
+// ── 标签激活指示滑块 ──
+const tabGliderRef = ref(null);
+let tabGliderRaf = 0;
+let tabGliderSettleTimer = null;
+let tabGliderObserver = null;
+
+function moveTabGlider({ instant = false } = {}) {
+  syncActiveTabPosition({ instant });
 }
 
 function repositionTabGlider() {
@@ -489,18 +497,22 @@ function scheduleNeighborTabPrewarm() {
     const tabs = openTabIds.value.filter(id => id !== activeId);
     if (tabs.length === 0) return;
     const docMap = activeDocMap.value;
-    const themeId = currentTheme.value || 'raw-markdown';
-    const codeThemeId = currentCodeTheme.value || 'mdnice-classic';
+    const fallbackCodeThemeId = currentCodeTheme.value || 'mdnice-classic';
     let warmed = 0;
     for (const tabId of tabs) {
       if (warmed >= 4) break;
       const doc = docMap.get(tabId);
       if (!doc || !doc.content) continue;
+      const docThemeId = (doc.themeId && doc.themeId !== 'default') ? doc.themeId : 'raw-markdown';
+      const docCustomStyles = (docThemeId !== 'raw-markdown' && !hasMeaningfulCustomStyles(doc.customStyles))
+        ? (getThemeSavedStyles(docThemeId) || null)
+        : (doc.customStyles || null);
+      const docCodeThemeId = docCustomStyles?.code?.codeThemeId || doc.codeThemeId || fallbackCodeThemeId;
       getCompiledWeChatPreviewHtml({
         markdown: doc.content,
-        themeId,
-        codeThemeId: doc.customStyles?.code?.codeThemeId || codeThemeId,
-        customStyles: doc.customStyles || null
+        themeId: docThemeId,
+        codeThemeId: docCodeThemeId,
+        customStyles: docCustomStyles
       });
       warmed++;
     }
@@ -535,8 +547,9 @@ watch(activeDocId, (newId, oldId) => {
     }
   }
   if (newId) {
-    scrollActiveTabIntoView(newId);
-    moveTabGlider();
+    nextTick(() => {
+      syncActiveTabPosition({ ensureVisibleTabId: newId });
+    });
   }
 });
 
@@ -1274,6 +1287,11 @@ const mobileCopyBtnRef = ref(null);
 const togglePreviewCopyMenu = () => {
   previewPanelRef.value?.toggleCopyMenuFrom?.(mobileCopyBtnRef.value);
 };
+const showSampleMenu = ref(false);
+const sampleMenuRef = ref(null);
+const syntaxFilterQuery = ref('');
+const syntaxPreviewOpen = ref(false);
+const activeSyntaxId = ref('headings');
 const showImageMenu = ref(false);
 const imageMenuRef = ref(null);
 const imageStorageSummary = ref(getActiveStorageSummary());
@@ -1295,6 +1313,52 @@ const importMenuRef = ref(null);
 const exportMenuRef = ref(null);
 const docThemeMenuRef = ref(null);
 const codeThemeMenuRef = ref(null);
+
+const filteredSyntaxGroups = computed(() => {
+  const matched = filterMarkdownSyntaxCatalog(syntaxFilterQuery.value);
+  return MARKDOWN_SYNTAX_GROUPS
+    .map((group) => ({
+      ...group,
+      items: matched.filter((item) => item.group === group.id)
+    }))
+    .filter((group) => group.items.length > 0);
+});
+
+function toggleSampleMenu() {
+  const next = !showSampleMenu.value;
+  closeAllToolbarMenus();
+  showSampleMenu.value = next;
+  if (next) {
+    syntaxFilterQuery.value = '';
+    nextTick(() => anchorToolbarPopout(sampleMenuRef.value?.querySelector('.btn-toolbar-sample')));
+  }
+}
+
+function openSyntaxPreview(syntaxId) {
+  showSampleMenu.value = false;
+  activeSyntaxId.value = syntaxId || 'headings';
+  syntaxPreviewOpen.value = true;
+  soundEngine.playClick();
+}
+
+function handleCopySyntaxSnippet() {
+  soundEngine.playClick();
+  triggerAppToast('已复制语法示例', 'success');
+}
+
+function handleInsertSyntaxSnippet({ markdown }) {
+  if (!markdown) return;
+  ensureActiveDoc();
+  currentView.value = 'editor';
+  if (window.innerWidth <= 960) {
+    mobileActiveView.value = 'editor';
+  }
+  nextTick(() => {
+    editorPanelRef.value?.insertTextAtCursor?.(markdown);
+  });
+  soundEngine.playChime();
+  triggerAppToast('已插入语法到编辑器', 'success');
+}
 
 /* ── 窄屏工具栏下拉菜单浮动锚定 ──
    ≤640px 时工具栏横向滚动（overflow-x:auto），滚动容器会裁掉里面
@@ -1344,6 +1408,7 @@ function anchorToolbarPopout(triggerEl, asSheet = false) {
 function closeAllToolbarMenus() {
   /* 滚轮预览中途关掉（Esc / 下滑 / 点其它触发器）要把主题还原，见 revertWheelPreview。 */
   revertWheelPreview();
+  showSampleMenu.value = false;
   showImageMenu.value = false;
   showImportMenu.value = false;
   showExportMenu.value = false;
@@ -1395,6 +1460,7 @@ function refreshImageStorageSummary() {
 function toggleImageMenu() {
   refreshImageStorageSummary();
   const next = !showImageMenu.value;
+  showSampleMenu.value = false;
   showImportMenu.value = false;
   showExportMenu.value = false;
   showDocThemeMenu.value = false;
@@ -1465,6 +1531,7 @@ const wheelReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: r
 
 function buildWheelItems(kind) {
   if (kind === 'import') return [
+    { id: 'syntax-guide', label: 'Markdown 语法速查', icon: BookOpen, run: () => openSyntaxPreview('headings') },
     { id: 'url', label: 'URL 文章导入', icon: Link, run: () => editorPanelRef.value?.toggleUrlImport() },
     { id: 'md', label: '导入 Markdown (.md)', icon: FileCode, run: () => editorPanelRef.value?.triggerFileInput('.md,.markdown') },
     { id: 'docx', label: '导入 Word (.docx)', icon: FileText, run: () => editorPanelRef.value?.triggerFileInput('.docx,.doc') },
@@ -1732,6 +1799,9 @@ function handleImageMenuPointerDown(e) {
 }
 
 function handleToolbarDropdownPointerDown(e) {
+  if (showSampleMenu.value && sampleMenuRef.value && !sampleMenuRef.value.contains(e.target)) {
+    showSampleMenu.value = false;
+  }
   if (showImportMenu.value && importMenuRef.value && !importMenuRef.value.contains(e.target)) {
     showImportMenu.value = false;
   }
@@ -3177,18 +3247,20 @@ function markActiveDocDirty() {
   }
 }
 
-function flushLocalSaveNow() {
+function flushLocalSaveNow(force = false) {
+  const hasPending = Boolean(docSaveTimer) || docLocalSaveState.value === 'saving';
   if (docSaveTimer) {
     clearTimeout(docSaveTimer);
     docSaveTimer = null;
   }
+  if (!force && !hasPending) return;
   saveDocuments(documents.value);
   docLocalSaveState.value = 'saved';
   docLocalSavedAt.value = Date.now();
 }
 
 async function handleManualSaveAndBackup() {
-  flushLocalSaveNow();
+  flushLocalSaveNow(true);
   if (activeDocument.value && markdownContent.value) {
     createSnapshot(
       activeDocument.value.id,
@@ -3545,7 +3617,80 @@ watch(customStyles, () => {
 
               <!-- Document Starter & File I/O Group -->
               <div class="toolbar-btn-group">
-                <button @click="handleFillSample()" class="btn-icon btn-toolbar-sample hide-on-narrow" aria-label="填充 Markdown 示例内容"><BookOpen size="13.5" /><span>示例</span></button>
+                <div class="export-trigger-container hide-on-narrow" ref="sampleMenuRef">
+                  <button
+                    type="button"
+                    @click="toggleSampleMenu"
+                    class="btn-icon btn-toolbar-sample"
+                    :class="{ 'is-active': showSampleMenu || syntaxPreviewOpen }"
+                    aria-label="Markdown 语法示例"
+                    aria-haspopup="menu"
+                    :aria-expanded="showSampleMenu"
+                  >
+                    <BookOpen size="13.5" />
+                    <span>示例</span>
+                    <ChevronDown size="11.5" class="dropdown-chevron" :class="{ 'is-open': showSampleMenu }" />
+                  </button>
+                  <div
+                    class="header-popout-panel align-left syntax-sample-popout"
+                    v-if="showSampleMenu"
+                    role="menu"
+                    aria-label="支持的 Markdown 语法"
+                    :class="{ 'is-floating': isNarrowToolbar }"
+                    :style="isNarrowToolbar ? toolbarPopoutStyle : null"
+                  >
+                    <div class="syntax-popout-search">
+                      <Search size="13" class="syntax-search-icon" />
+                      <input
+                        v-model="syntaxFilterQuery"
+                        type="text"
+                        class="syntax-search-input"
+                        placeholder="搜索语法或关键词…"
+                        aria-label="搜索 Markdown 语法"
+                        @keydown.stop
+                      />
+                      <button
+                        v-if="syntaxFilterQuery"
+                        type="button"
+                        class="syntax-search-clear"
+                        @click="syntaxFilterQuery = ''"
+                        aria-label="清空搜索"
+                      >
+                        <X size="12" />
+                      </button>
+                    </div>
+                    <div class="syntax-popout-list">
+                      <template v-for="(group, gIdx) in filteredSyntaxGroups" :key="group.id">
+                        <div v-if="gIdx > 0" class="popout-divider"></div>
+                        <div class="popout-section-label">{{ group.label }}</div>
+                        <button
+                          v-for="item in group.items"
+                          :key="item.id"
+                          type="button"
+                          role="menuitem"
+                          class="popout-item syntax-popout-item"
+                          :class="{ 'is-active': syntaxPreviewOpen && activeSyntaxId === item.id }"
+                          @click="openSyntaxPreview(item.id)"
+                        >
+                          <span class="syntax-item-title">{{ item.title }}</span>
+                          <code class="syntax-item-hint">{{ item.syntaxHint }}</code>
+                        </button>
+                      </template>
+                      <div v-if="filteredSyntaxGroups.length === 0" class="syntax-popout-empty">
+                        没有匹配的 Markdown 语法
+                      </div>
+                    </div>
+                    <div class="popout-divider"></div>
+                    <button
+                      type="button"
+                      class="popout-item syntax-fill-full-btn"
+                      @click="showSampleMenu = false; handleFillSample()"
+                    >
+                      <BookOpen size="13.5" />
+                      <span>填充完整示例文档</span>
+                    </button>
+                  </div>
+                </div>
                 <div class="export-trigger-container hide-on-narrow" ref="importMenuRef">
                   <button @click="toggleImportMenu" class="btn-icon" :class="{ 'is-active': showImportMenu }" title="导入"><Upload size="14.5" /></button>
                   <div class="header-popout-panel align-left" v-if="showImportMenu" @mouseleave="showImportMenu = false" :class="{ 'is-floating': isNarrowToolbar }" :style="isNarrowToolbar ? toolbarPopoutStyle : null">
@@ -4124,6 +4269,19 @@ watch(customStyles, () => {
       @close="closeCollageModal"
       @insert-image="handleInsertCollageImage"
       @toast="triggerAppToast"
+    />
+
+    <!-- Markdown Syntax Live Preview Drawer -->
+    <SyntaxPreviewDrawer
+      :visible="syntaxPreviewOpen"
+      :syntaxId="activeSyntaxId"
+      :themeId="currentTheme"
+      :codeThemeId="currentCodeTheme"
+      :customStyles="customStyles"
+      @update:syntaxId="activeSyntaxId = $event"
+      @close="syntaxPreviewOpen = false"
+      @copy="handleCopySyntaxSnippet"
+      @insert="handleInsertSyntaxSnippet"
     />
 
     <!-- Tab Close Context / Hover Menu -->

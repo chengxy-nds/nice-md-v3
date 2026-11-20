@@ -92,10 +92,13 @@ let lastCustomStylesJson = '';
 const activeCustomStyles = ref({});
 
 watch(() => props.customStyles, (newVal) => {
-  const serialized = JSON.stringify(newVal || {});
+  const obj = newVal || {};
+  const isEmpty = typeof obj === 'object' && Object.keys(obj).length === 0;
+  if (isEmpty && lastCustomStylesJson === '{}') return;
+  const serialized = isEmpty ? '{}' : JSON.stringify(obj);
   if (serialized === lastCustomStylesJson) return;
   lastCustomStylesJson = serialized;
-  activeCustomStyles.value = JSON.parse(serialized);
+  activeCustomStyles.value = isEmpty ? {} : JSON.parse(serialized);
 }, { deep: true, immediate: true });
 
 function handleLiveStyleUpdate(val) {
@@ -113,133 +116,6 @@ function handleSaveCustomStyles(val) {
   }
   emit('update:customStyles', val);
 }
-
-const customStyleVars = computed(() => {
-  const s = activeCustomStyles.value || {};
-  const vars = {};
-  if (s.body?.color) vars['--ct-body-color'] = s.body.color;
-  if (s.body?.backgroundColor) vars['--ct-body-bg'] = s.body.backgroundColor;
-
-  if (s.h1?.color) vars['--ct-h1-color'] = s.h1.color;
-  if (s.h1?.fontSize) vars['--ct-h1-size'] = s.h1.fontSize;
-  if (s.h1?.fontWeight) vars['--ct-h1-weight'] = s.h1.fontWeight;
-
-  if (s.h2?.color) vars['--ct-h2-color'] = s.h2.color;
-  if (s.h2?.fontSize) vars['--ct-h2-size'] = s.h2.fontSize;
-  if (s.h2?.fontWeight) vars['--ct-h2-weight'] = s.h2.fontWeight;
-
-  if (s.h3?.color) vars['--ct-h3-color'] = s.h3.color;
-  if (s.h3?.fontSize) vars['--ct-h3-size'] = s.h3.fontSize;
-  if (s.h3?.fontWeight) vars['--ct-h3-weight'] = s.h3.fontWeight;
-
-  if (s.h4?.color) vars['--ct-h4-color'] = s.h4.color;
-  if (s.h4?.fontSize) vars['--ct-h4-size'] = s.h4.fontSize;
-  if (s.h4?.fontWeight) vars['--ct-h4-weight'] = s.h4.fontWeight;
-
-  if (s.h5?.color) vars['--ct-h5-color'] = s.h5.color;
-  if (s.h5?.fontSize) vars['--ct-h5-size'] = s.h5.fontSize;
-  if (s.h5?.fontWeight) vars['--ct-h5-weight'] = s.h5.fontWeight;
-
-  if (s.h6?.color) vars['--ct-h6-color'] = s.h6.color;
-  if (s.h6?.fontSize) vars['--ct-h6-size'] = s.h6.fontSize;
-  if (s.h6?.fontWeight) vars['--ct-h6-weight'] = s.h6.fontWeight;
-
-  if (s.p?.color) vars['--ct-p-color'] = s.p.color;
-  if (s.p?.fontSize) vars['--ct-p-size'] = s.p.fontSize;
-  if (s.p?.lineHeight) vars['--ct-p-lineheight'] = s.p.lineHeight;
-  if (s.p?.letterSpacing) vars['--ct-p-spacing'] = s.p.letterSpacing;
-  if (s.p?.textIndent) vars['--ct-p-indent'] = s.p.textIndent;
-  if (s.p?.textAlign) vars['--ct-p-align'] = s.p.textAlign;
-  if (s.p?.marginBottom) vars['--ct-p-margin-bottom'] = s.p.marginBottom;
-
-  if (s.blockquote?.borderLeftColor) vars['--ct-bq-border'] = s.blockquote.borderLeftColor;
-  if (s.blockquote?.backgroundColor) vars['--ct-bq-bg'] = s.blockquote.backgroundColor;
-  if (s.blockquote?.textColor) vars['--ct-bq-text'] = s.blockquote.textColor;
-
-  if (s.code?.backgroundColor) vars['--ct-code-bg'] = s.code.backgroundColor;
-  if (s.code?.color) vars['--ct-code-color'] = s.code.color;
-  if (s.code?.fontSize) vars['--ct-code-size'] = s.code.fontSize;
-
-  if (s.pre?.backgroundColor) vars['--ct-pre-bg'] = s.pre.backgroundColor;
-
-  if (s.strong?.color) vars['--ct-strong-color'] = s.strong.color;
-  if (s.strong?.fontWeight) vars['--ct-strong-weight'] = s.strong.fontWeight;
-
-  if (s.img?.borderRadius) vars['--ct-img-radius'] = s.img.borderRadius;
-  return vars;
-});
-
-const injectedCustomCss = computed(() => {
-  const themeObj = themes.find(t => t.id === props.themeId);
-  const css = activeCustomStyles.value?.customCss || themeObj?.customCss || themeObj?.customStyles?.customCss || '';
-  if (!css || typeof css !== 'string') return '';
-
-  // 1. Strip all CSS comments first so comments never pollute or corrupt selectors
-  const noComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
-
-  // 2. Strip prefix aliases (#easymd, #nice, xiaofu, .markdown-body, .wechat-body)
-  const cleaned = noComments.replace(/(?:#(?:easymd|nice)|xiaofu|\.markdown-body|\.wechat-body)\s*/g, ' ').trim();
-  if (!cleaned) return '';
-
-  // Universal isolation selector: strictly exclude material blocks and ANY descendants inside them
-  const NOT_MAT = ':not([data-material="true"]):not([data-material="true"] *):not([data-material]):not([data-material] *):not(.material-block):not(.material-block *)';
-
-  // Map selectors so they ONLY apply inside preview-body or wechat-body (never leaking to the editor)
-  return cleaned.replace(/([^{}]+)\{([^}]+)\}/g, (m, selector, body) => {
-    const rawSelectors = selector.split(',');
-    const mapped = rawSelectors.map(s => {
-      const tag = s.trim();
-      if (!tag || tag === 'body' || tag === '#easymd' || tag === '#nice' || tag === '.markdown-body' || tag === ':scope') {
-        return `.preview-body${NOT_MAT}, .wechat-body${NOT_MAT}, .tc-rendered-paper${NOT_MAT}`;
-      }
-      if (tag.startsWith('.')) {
-        return `.preview-body ${tag}${NOT_MAT}, .wechat-body ${tag}${NOT_MAT}, .tc-rendered-paper ${tag}${NOT_MAT}`;
-      }
-      if (/^h[1-6]$/i.test(tag)) {
-        const h = tag.toLowerCase();
-        return `.preview-body ${h}${NOT_MAT}, .preview-body [data-heading="${h}"]${NOT_MAT}, .preview-body [data-heading="${h}"] > .content${NOT_MAT}, .wechat-body ${h}${NOT_MAT}, .wechat-body [data-heading="${h}"]${NOT_MAT}, .wechat-body [data-heading="${h}"] > .content${NOT_MAT}, .phone-screen-scroll ${h}${NOT_MAT}, .phone-screen-scroll [data-heading="${h}"]${NOT_MAT}, .tc-rendered-paper ${h}${NOT_MAT}, .tc-rendered-paper [data-heading="${h}"]${NOT_MAT}`;
-      }
-      if (tag === 'blockquote') {
-        return `.preview-body blockquote${NOT_MAT}, .wechat-body blockquote${NOT_MAT}, .phone-screen-scroll blockquote${NOT_MAT}, .tc-rendered-paper blockquote${NOT_MAT}`;
-      }
-      if (tag === 'hr') {
-        return `.preview-body hr${NOT_MAT}, .wechat-body hr${NOT_MAT}, .phone-screen-scroll hr${NOT_MAT}, .tc-rendered-paper hr${NOT_MAT}`;
-      }
-      if (tag === 'p') {
-        return `.preview-body p${NOT_MAT}, .wechat-body p${NOT_MAT}, .phone-screen-scroll p${NOT_MAT}, .tc-rendered-paper p${NOT_MAT}`;
-      }
-      if (tag === 'code') {
-        return `.preview-body code${NOT_MAT}:not([data-code-block="true"]):not(.code-snippet__fix), .preview-body span[data-tag="code"]${NOT_MAT}, .wechat-body code${NOT_MAT}:not([data-code-block="true"]):not(.code-snippet__fix)`;
-      }
-      if (tag === 'pre') {
-        return `.preview-body pre${NOT_MAT}:not([data-code-block="true"]), .wechat-body pre${NOT_MAT}:not([data-code-block="true"])`;
-      }
-      if (tag === 'table' || tag === 'th' || tag === 'td') {
-        return `.preview-body ${tag}${NOT_MAT}, .wechat-body ${tag}${NOT_MAT}, .tc-rendered-paper ${tag}${NOT_MAT}`;
-      }
-      if (tag === 'ul' || tag === 'ol' || tag === 'li') {
-        return `.preview-body ${tag}${NOT_MAT}, .wechat-body ${tag}${NOT_MAT}, .tc-rendered-paper ${tag}${NOT_MAT}`;
-      }
-      if (tag === 'img') {
-        return `.preview-body img${NOT_MAT}, .wechat-body img${NOT_MAT}, .tc-rendered-paper img${NOT_MAT}`;
-      }
-      return `.preview-body ${tag}${NOT_MAT}, .wechat-body ${tag}${NOT_MAT}, .phone-screen-scroll ${tag}${NOT_MAT}, .tc-rendered-paper ${tag}${NOT_MAT}`;
-    }).filter(Boolean);
-
-    // Append !important to declarations so custom CSS overrides base inline styles while preserving materials
-    const importantBody = body.split(';')
-      .map(line => {
-        const trimmed = line.trim();
-        if (!trimmed) return '';
-        if (trimmed.includes('!important')) return trimmed;
-        return `${trimmed} !important`;
-      })
-      .filter(Boolean)
-      .join('; ');
-
-    return `${mapped.join(', ')} {\n${importantBody}\n}`;
-  });
-});
 
 const themeCustomizerRef = ref(null);
 

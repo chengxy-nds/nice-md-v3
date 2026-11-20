@@ -418,17 +418,16 @@ export const materials = [
     tag: '橙色序号',
     styleCategory: 'fresh',
     title: '橙色大号序号标题',
-    description: '左侧超大橙色序号 01 + 右侧加粗标题，标题长了会自动换行（序号不动，换行文字跟标题对齐）；整块用的 table 布局，复制到公众号样式不乱',
-    tags: ['橙色', '大号数字', '序号', '醒目'],
-    html: `<section style="margin: 28px 0 20px; clear: both; box-sizing: border-box;" data-material="true">
-  <section style="display: table; width: 100%; border-collapse: collapse; box-sizing: border-box;">
-    <section style="display: table-row;">
-      <section style="display: table-cell; vertical-align: middle; width: 1%; white-space: nowrap; line-height: 1; padding-right: 12px; box-sizing: border-box;">
-        <span style="font-size: 36px; font-weight: 900; color: #FF6827; line-height: 1; font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Arial Black', Arial, sans-serif; letter-spacing: -1px;">01</span>
-      </section>
-      <section style="display: table-cell; vertical-align: middle; box-sizing: border-box;">
-        <span style="font-size: 19px; font-weight: 700; color: #191919; letter-spacing: 0.5px; line-height: 1.4; word-break: break-word; display: block; font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;">把 Switch 游戏移植到苹果设备上</span>
-      </section>
+    description: '上方超大橙色序号 01 + 渐变装饰线，下方独立换行加粗标题，上下结构层次清晰，复制到公众号样式不乱',
+    tags: ['橙色', '大号数字', '序号', '醒目', '上下结构'],
+    html: `<section style="margin: 30px 0 20px; clear: both; box-sizing: border-box;" data-material="true">
+  <section style="display: block; box-sizing: border-box;">
+    <section style="display: flex; align-items: center; gap: 10px; margin: 0 0 8px; line-height: 1; box-sizing: border-box;">
+      <span style="display: inline-block; font-size: 38px; font-weight: 900; color: #FF5A1F; line-height: 0.95; font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Arial Black', Arial, sans-serif; letter-spacing: -2px; text-shadow: 2px 3px 0 rgba(255, 90, 31, 0.14);">01</span>
+      <span style="display: inline-block; flex: 1; max-width: 140px; height: 3px; border-radius: 999px; background: linear-gradient(90deg, #FF5A1F 0%, #FF9F43 52%, rgba(255, 159, 67, 0.05) 100%);"></span>
+    </section>
+    <section style="display: block; box-sizing: border-box;">
+      <span style="display: block; font-size: 20px; font-weight: 800; color: #111827; letter-spacing: 0.3px; line-height: 1.45; word-break: break-word; font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;">把 Switch 游戏移植到苹果设备上</span>
     </section>
   </section>
 </section>`
@@ -1953,5 +1952,102 @@ export const materials = [
     description: "用简洁文字列出公众号、知乎、掘金与 GitHub",
     tags: ["文末", "关注", "社交矩阵", "微信", "知乎", "掘金"],
     html: buildSocialMatrixFooter()
+  },
+  {
+    id: "h-micro-badge-indigo",
+    category: "headings",
+    tag: "小标题精选",
+    styleCategory: "business",
+    title: "极简青黛序号微标牌",
+    description: "轻量级小标题标牌，自带 01/02 微型数字标签",
+    tags: ["小标题", "微标牌", "青黛", "序号", "商务"],
+    html: `<section style="margin: 18px 0 10px; text-align: left; clear: both;" data-material="true">
+  <section style="display: inline-table; vertical-align: middle; max-width: 100%;">
+    <section style="display: table-row;">
+      <section style="display: table-cell; vertical-align: middle; line-height: 1;">
+        <span style="background: #2563eb; color: #ffffff; font-size: 12px; font-weight: 700; padding: 2px 7px; border-radius: 4px; display: inline-block;">01</span>
+      </section>
+      <section style="display: table-cell; vertical-align: middle; padding-left: 8px;">
+        <span style="font-size: 15px; font-weight: 700; color: #1e293b; line-height: 1.4; display: block;">核心实现方案</span>
+      </section>
+    </section>
+  </section>
+</section>`
+  },
+  {
+    id: "h-micro-leaf",
+    category: "headings",
+    tag: "小清新",
+    styleCategory: "fresh",
+    title: "清新草木小标题",
+    description: "小巧绿叶图标修饰的清新小标题",
+    tags: ["小标题", "小清新", "绿叶", "草木"],
+    html: `<section style="margin: 18px 0 10px; text-align: left; clear: both;" data-material="true">
+  <section style="display: inline-table; vertical-align: middle; border-bottom: 2px solid #86efac; padding-bottom: 2px;">
+    <section style="display: table-row;">
+      <section style="display: table-cell; vertical-align: middle; width: 22px; font-size: 15px;">🌱</section>
+      <section style="display: table-cell; vertical-align: middle; padding-left: 4px;">
+        <span style="font-size: 15px; font-weight: 700; color: #15803d; display: block;">关键设计原则</span>
+      </section>
+    </section>
+  </section>
+</section>`
+  },
+  {
+    id: "list-badge-step",
+    category: "lists",
+    tag: "数字徽章",
+    styleCategory: "business",
+    title: "彩色徽章数字序号列表",
+    description: "将有序列表项转化为圆形彩色数字徽章卡片",
+    tags: ["列表", "数字徽章", "序号", "步骤"],
+    html: `<section style="margin: 20px 0;" data-material="true">
+  <div style="display: flex; align-items: flex-start; gap: 10px; margin-bottom: 10px;">
+    <span style="background: #2563eb; color: #ffffff; font-size: 12px; font-weight: 700; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 50%; flex-shrink: 0;">1</span>
+    <span style="font-size: 14.5px; line-height: 1.7; color: #334155;">第一步：梳理文章核心结构与视觉节奏</span>
+  </div>
+  <div style="display: flex; align-items: flex-start; gap: 10px;">
+    <span style="background: #2563eb; color: #ffffff; font-size: 12px; font-weight: 700; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 50%; flex-shrink: 0;">2</span>
+    <span style="font-size: 14.5px; line-height: 1.7; color: #334155;">第二步：选择排版主题并一键同步导出</span>
+  </div>
+</section>`
+  },
+  {
+    id: "list-leaf-bullet",
+    category: "lists",
+    tag: "小清新",
+    styleCategory: "fresh",
+    title: "清新绿叶清单列表",
+    description: "将无序列表圆点转化为清新小绿叶 🌱 图标",
+    tags: ["列表", "绿叶", "小清新", "清单"],
+    html: `<section style="margin: 20px 0;" data-material="true">
+  <div style="display: flex; align-items: flex-start; gap: 8px; margin-bottom: 8px;">
+    <span style="font-size: 15px; line-height: 1.6; flex-shrink: 0;">🌱</span>
+    <span style="font-size: 14.5px; line-height: 1.7; color: #2b2b2b;">核心要点清单一：保持段落呼吸感与合适留白</span>
+  </div>
+  <div style="display: flex; align-items: flex-start; gap: 8px;">
+    <span style="font-size: 15px; line-height: 1.6; flex-shrink: 0;">🌱</span>
+    <span style="font-size: 14.5px; line-height: 1.7; color: #2b2b2b;">核心要点清单二：善用对比与重点色突出核心结论</span>
+  </div>
+</section>`
+  },
+  {
+    id: "list-check-card",
+    category: "lists",
+    tag: "待办清单",
+    styleCategory: "fresh",
+    title: "对勾清单卡片",
+    description: "带绿色小对勾 ✅ 与微底色的 Checklist 列表",
+    tags: ["列表", "对勾", "待办", "Checklist", "卡片"],
+    html: `<section style="margin: 20px 0;" data-material="true">
+  <div style="margin-bottom: 8px; padding: 8px 12px; background: #f8fafc; border-left: 3px solid #10b981; border-radius: 0 6px 6px 0; display: flex; align-items: center; gap: 8px;">
+    <span style="font-size: 14px; line-height: 1;">✅</span>
+    <span style="font-size: 14.5px; color: #334155;">已完成标题层级与关键词高亮核验</span>
+  </div>
+  <div style="padding: 8px 12px; background: #f8fafc; border-left: 3px solid #10b981; border-radius: 0 6px 6px 0; display: flex; align-items: center; gap: 8px;">
+    <span style="font-size: 14px; line-height: 1;">✅</span>
+    <span style="font-size: 14.5px; color: #334155;">已确认配图比例与文末导流名片正常显示</span>
+  </div>
+</section>`
   }
 ];

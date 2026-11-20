@@ -1,5 +1,12 @@
 import { marked } from 'marked';
 import hljs from './highlight';
+import {
+  isMermaidCodeLang,
+  matchInlineMathPrefix,
+  matchBlockMathPrefix,
+  matchParenInlineMathPrefix,
+  matchBracketBlockMathPrefix
+} from './mathAndMermaid';
 
 export const CONTAINER_CONFIGS = {
   note: { icon: 'ℹ️', label: '核心信息提示 (Note)', bg: '#eff6ff', border: '#bfdbfe', accent: '#2563eb', titleColor: '#1e40af', textColor: '#1e3a8a' },
@@ -103,8 +110,7 @@ export function ensureMarkdownExtensions() {
           code = arg1 || '';
           lang = arg2 || '';
         }
-        const normalizedLang = String(lang || '').trim().toLowerCase().split(/\s+/)[0];
-        if (normalizedLang === 'mermaid') {
+        if (isMermaidCodeLang(lang)) {
           const escapedCode = encodeURIComponent(code);
           return `<div class="mermaid" data-original-code="${escapedCode}">${escapeHtml(code)}</div>`;
         }
@@ -245,13 +251,29 @@ export function ensureMarkdownExtensions() {
         level: 'block',
         start(src) { return src.indexOf('$$'); },
         tokenizer(src) {
-          const match = src.match(/^\$\$\n?([\s\S]+?)\n?\$\$/);
+          const match = matchBlockMathPrefix(src);
           if (match) {
-            return { type: 'blockMath', raw: match[0], text: match[1] };
+            return { type: 'blockMath', raw: match.raw, text: match.text };
           }
         },
         renderer(token) {
-          return `<div class="math-block">$$${token.text}$$</div>`;
+          const escaped = escapeHtml(token.text);
+          return `<div class="math-block" data-latex="${escaped}">$$${escaped}$$</div>`;
+        }
+      },
+      {
+        name: 'bracketBlockMath',
+        level: 'block',
+        start(src) { return src.indexOf('\\['); },
+        tokenizer(src) {
+          const match = matchBracketBlockMathPrefix(src);
+          if (match) {
+            return { type: 'bracketBlockMath', raw: match.raw, text: match.text };
+          }
+        },
+        renderer(token) {
+          const escaped = escapeHtml(token.text);
+          return `<div class="math-block" data-latex="${escaped}">$$${escaped}$$</div>`;
         }
       },
       {
@@ -302,13 +324,29 @@ export function ensureMarkdownExtensions() {
         level: 'inline',
         start(src) { return src.indexOf('$'); },
         tokenizer(src) {
-          const match = src.match(/^\$([^$\n]+?)\$/);
+          const match = matchInlineMathPrefix(src);
           if (match) {
-            return { type: 'inlineMath', raw: match[0], text: match[1] };
+            return { type: 'inlineMath', raw: match.raw, text: match.text };
           }
         },
         renderer(token) {
-          return `<span class="math-inline">$${token.text}$</span>`;
+          const escaped = escapeHtml(token.text.trim());
+          return `<span class="math-inline" data-latex="${escaped}">$${escaped}$</span>`;
+        }
+      },
+      {
+        name: 'parenInlineMath',
+        level: 'inline',
+        start(src) { return src.indexOf('\\('); },
+        tokenizer(src) {
+          const match = matchParenInlineMathPrefix(src);
+          if (match) {
+            return { type: 'parenInlineMath', raw: match.raw, text: match.text };
+          }
+        },
+        renderer(token) {
+          const escaped = escapeHtml(token.text.trim());
+          return `<span class="math-inline" data-latex="${escaped}">$${escaped}$</span>`;
         }
       },
       {
@@ -509,7 +547,7 @@ export function postprocessMarkdownDom(doc, root, { footnotes, abbreviations }) 
     let node;
     while ((node = walker.nextNode())) {
       const parentEl = node.parentElement;
-      if (!parentEl || parentEl.closest('pre, code, a, .math-inline, .math-block, [data-footnotes="true"]')) continue;
+      if (!parentEl || parentEl.closest('pre, code, a, .mermaid, .math-inline, .math-block, [data-footnotes="true"]')) continue;
       if (node.nodeValue && node.nodeValue.includes('[^')) {
         fnTextNodes.push(node);
       }
@@ -577,7 +615,7 @@ export function postprocessMarkdownDom(doc, root, { footnotes, abbreviations }) 
     let node;
     while ((node = walker.nextNode())) {
       const parentEl = node.parentElement;
-      if (!parentEl || parentEl.closest('pre, code, a, abbr, .math-inline, .math-block, [data-doc-toc="true"]')) continue;
+      if (!parentEl || parentEl.closest('pre, code, a, abbr, .mermaid, .math-inline, .math-block, [data-doc-toc="true"]')) continue;
       if (node.nodeValue && abbrRe.test(node.nodeValue)) {
         abbrNodes.push(node);
       }

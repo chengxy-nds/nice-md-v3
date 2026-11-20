@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, watch, nextTick } from 'vue';
 import { X, Check, Search, ChevronDown, Sparkles } from '@lucide/vue';
-import { getMaterialTemplatesForKey, styleCategories, styleCategoryMap } from '../utils/materialTemplates';
+import { getMaterialTemplatesForKey, normalizeBackgroundTemplateId, styleCategories, styleCategoryMap } from '../utils/materialTemplates';
 import { sanitizeWeChatHtml } from '../utils/sanitizeHtml';
 
 const props = defineProps({
@@ -59,6 +59,13 @@ const titleText = computed(() => {
   return typeLabels[props.elementKey] || '素材模版';
 });
 
+const normalizedCurrentMaterialId = computed(() => {
+  if (['body', 'background'].includes(props.elementKey)) {
+    return normalizeBackgroundTemplateId(props.currentMaterialId);
+  }
+  return props.currentMaterialId || 'none';
+});
+
 // 1. Template list for the current element key
 const rawList = computed(() => {
   return getMaterialTemplatesForKey(props.elementKey);
@@ -76,7 +83,12 @@ const displayedList = computed(() => {
   }
   if (searchQuery.value.trim()) {
     const q = searchQuery.value.toLowerCase().trim();
-    list = list.filter(t => (t.name || '').toLowerCase().includes(q) || (t.tag || '').toLowerCase().includes(q) || (t.description || '').toLowerCase().includes(q));
+    list = list.filter(t =>
+      (t.name || '').toLowerCase().includes(q)
+      || (t.tag || '').toLowerCase().includes(q)
+      || (Array.isArray(t.tags) && t.tags.some(tag => String(tag).toLowerCase().includes(q)))
+      || (t.description || '').toLowerCase().includes(q)
+    );
   }
   return list;
 });
@@ -84,7 +96,7 @@ const displayedList = computed(() => {
 function scrollToSelected(behavior = 'instant') {
   nextTick(() => {
     if (!streamContainerRef.value) return;
-    const targetId = props.currentMaterialId || 'none';
+    const targetId = normalizedCurrentMaterialId.value || 'none';
     const targetEl = streamContainerRef.value.querySelector(`[data-item-id="${targetId}"]`);
     if (targetEl) {
       targetEl.scrollIntoView({ block: 'center', inline: 'nearest', behavior });
@@ -146,6 +158,9 @@ function getRenderHtml(item) {
     }
   }
   if (item.html) return item.html;
+  if (['callout', 'callouts', 'ul', 'ol', 'li', 'table', 'tables', 'header_widget', 'footer_widget'].includes(props.elementKey) && item.previewHtml) {
+    return item.previewHtml;
+  }
   if (typeof item.render === 'function') {
     const sampleText = item.name || '捕捉秋碎片 珍藏限定小浪漫';
     const rendered = item.render(sampleText, 1, { prefix: props.currentPrefix || 'PART' });
@@ -180,7 +195,7 @@ function hasPrefixOption(id) {
           <div class="drawer-title-group">
             <span class="drawer-active-tab-title">{{ titleText }}</span>
           </div>
-          <button class="drawer-close-btn" @click="emit('close')" >
+          <button class="drawer-close-btn" aria-label="关闭素材选择" @click="emit('close')">
             <X size="15" />
           </button>
         </div>
@@ -240,7 +255,7 @@ function hasPrefixOption(id) {
         </div>
 
         <!-- 3. Inline Prefix Configuration if applicable -->
-        <div v-if="hasPrefixOption(props.currentMaterialId)" class="drawer-prefix-bar">
+        <div v-if="hasPrefixOption(normalizedCurrentMaterialId)" class="drawer-prefix-bar">
           <span class="prefix-label">标牌前缀:</span>
           <input
             type="text"
@@ -264,12 +279,12 @@ function hasPrefixOption(id) {
             v-for="item in displayedList"
             :key="item.id"
             class="stream-material-row"
-            :class="{ 'is-selected': (props.currentMaterialId || 'none') === item.id }"
+            :class="{ 'is-selected': normalizedCurrentMaterialId === item.id }"
             :data-item-id="item.id"
             @click="handleSelect(item.id)"
           >
             <!-- Selected Badge on Top Right -->
-            <span v-if="(props.currentMaterialId || 'none') === item.id" class="row-selected-pill">
+            <span v-if="normalizedCurrentMaterialId === item.id" class="row-selected-pill">
               <Check size="10" />
               <span>已选用</span>
             </span>
@@ -278,7 +293,7 @@ function hasPrefixOption(id) {
             <div class="stream-material-canvas" v-html="sanitizeWeChatHtml(getRenderHtml(item))"></div>
 
             <!-- Bottom-Right "应用此样式" Action Button on Hover (Only for non-selected items) -->
-            <div v-if="(props.currentMaterialId || 'none') !== item.id" class="stream-apply-btn-wrap">
+            <div v-if="normalizedCurrentMaterialId !== item.id" class="stream-apply-btn-wrap">
               <button class="stream-apply-btn" type="button" @click.stop="handleSelect(item.id)">
                 应用此样式
               </button>

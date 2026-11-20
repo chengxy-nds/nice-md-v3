@@ -668,6 +668,32 @@ export const headingTemplates = [
   </section>
 </section>`;
     }
+  },
+  {
+    id: 'h-orange-big-num',
+    name: '橙色大号序号标题',
+    description: '上方超大橙色序号 01 + 渐变装饰线，下方独立换行加粗标题，上下结构层次清晰，复制到公众号样式不乱',
+    tag: '橙色序号',
+    tags: ['橙色', '大号数字', '序号', '醒目', '上下结构'],
+    styleCategory: 'fresh',
+    hasAutoNumber: true,
+    hasCustomPrefix: false,
+    previewHtml: `<div style="text-align:left;"><div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;line-height:1;"><span style="display:inline-block;font-size:26px;font-weight:900;color:#FF5A1F;line-height:0.95;font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue','Arial Black',Arial,sans-serif;letter-spacing:-1px;text-shadow:1px 2px 0 rgba(255,90,31,0.14);">01</span><span style="display:inline-block;width:72px;height:2.5px;border-radius:999px;background:linear-gradient(90deg,#FF5A1F 0%,#FF9F43 58%,rgba(255,159,67,0.06) 100%);"></span></div><div style="font-size:15px;font-weight:800;color:#111827;letter-spacing:0.2px;line-height:1.4;word-break:break-word;">把 Switch 游戏移植到苹果设备上</div></div>`,
+    render: (title, index) => {
+      const indexPadded = String(index).padStart(2, '0');
+      const cleanTitle = String(title || '').trim();
+      return `<section style="margin: 30px 0 20px; clear: both; box-sizing: border-box;" data-material="true">
+  <section style="display: block; box-sizing: border-box;">
+    <section style="display: flex; align-items: center; gap: 10px; margin: 0 0 8px; line-height: 1; box-sizing: border-box;">
+      <span style="display: inline-block; font-size: 38px; font-weight: 900; color: #FF5A1F; line-height: 0.95; font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Arial Black', Arial, sans-serif; letter-spacing: -2px; text-shadow: 2px 3px 0 rgba(255, 90, 31, 0.14);">${indexPadded}</span>
+      <span style="display: inline-block; flex: 1; max-width: 140px; height: 3px; border-radius: 999px; background: linear-gradient(90deg, #FF5A1F 0%, #FF9F43 52%, rgba(255, 159, 67, 0.05) 100%);"></span>
+    </section>
+    <section style="display: block; box-sizing: border-box;">
+      <span style="display: block; font-size: 20px; font-weight: 800; color: #111827; letter-spacing: 0.3px; line-height: 1.45; word-break: break-word; font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;">${cleanTitle}</span>
+    </section>
+  </section>
+</section>`;
+    }
   }
 ];
 
@@ -820,14 +846,24 @@ export const quoteTemplates = [
 // ── 提示卡片模版（对应素材中心「提示/卡片」）──
 export const calloutTemplates = [
   {
+    id: 'none',
+    name: '默认主题提示卡片',
+    description: '使用当前主题预设的语义提示卡片样式渲染',
+    tag: '默认',
+    styleCategory: 'all',
+    previewHtml: `<div style="padding: 8px 12px; background: #eff6ff; border: 1px solid #bfdbfe; border-left: 4px solid #3b82f6; border-radius: 6px; font-size: 12px; color: #1e40af;">💡 默认提示卡片样式</div>`,
+    render: () => null
+  },
+  {
     id: 'c-135-orange-fire',
-    name: '爆款橙色热度关注框',
+    name: '暖橙热度要点框',
     description: '橙色高光底色 + 🔥 热度图标',
     tag: '暖橙提示卡',
+    tags: ['暖橙', '提示卡片', '干货'],
     styleCategory: 'business',
-    previewHtml: `<div style="padding: 8px 12px; background: #fff7ed; border-left: 4px solid #f97316; font-size: 12px; color: #c2410c;">🔥 核心干货要点...</div>`,
-    render: (content) => `<section style="margin: 20px 0; padding: 16px 20px; background: #fff7ed; border: 1px solid #ffedd5; border-left: 5px solid #f97316; border-radius: 8px; color: #c2410c; font-size: 14px; line-height: 1.75;" data-material="true">
-  <strong style="display: block; margin-bottom: 6px; font-size: 15px; color: #ea580c;">🔥 核心干货：</strong>${content}
+    previewHtml: `<div style="padding: 8px 12px; background: #fff7ed; border-left: 4px solid #f97316; border-radius: 6px; font-size: 12px; color: #c2410c;"><strong>🔥 核心热点干货：</strong> 文末附完整可导出资料与源码...</div>`,
+    render: (content, titleText) => `<section style="margin: 20px 0; padding: 16px 20px; background: #fff7ed; border: 1px solid #ffedd5; border-left: 5px solid #f97316; border-radius: 8px; color: #c2410c; font-size: 14px; line-height: 1.75; word-break: break-word;" data-material="true" data-tag="callout">
+  <strong style="display: block; margin-bottom: 6px; font-size: 15px; color: #ea580c;">🔥 ${titleText || '核心干货'}：</strong>${content}
 </section>`
   },
   {
@@ -835,24 +871,26 @@ export const calloutTemplates = [
     name: '三要点小色块组合卡片',
     description: '包含 3 个带柔和彩色底块的小干货总结，清晰有条理',
     tag: '要点组合卡',
+    tags: ['要点总结', '彩色色块', '卡片'],
     styleCategory: 'business',
-    previewHtml: `<div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 10px; font-size: 11px;"><div style="font-weight: 700; margin-bottom: 4px;">🎯 核心避坑指南</div><div style="background: #fef2f2; padding: 4px 6px; border-radius: 3px; color: #991b1b; margin-bottom: 3px;">📍 一忌：盲目微服务</div><div style="background: #ecfdf5; padding: 4px 6px; border-radius: 3px; color: #065f46;">📍 二宜：演进式拆分</div></div>`,
-    render: (content) => `<section style="margin: 22px 0; padding: 16px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px;" data-material="true">
-  <div style="font-size: 14.5px; font-weight: 800; color: #0f172a; margin-bottom: 12px; word-break: break-word;">🎯 本章核心指南</div>
-  <div style="background: #eff6ff; border-radius: 6px; padding: 10px 14px; color: #1e40af; font-size: 14px;">${content}</div>
+    previewHtml: `<div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px; font-size: 11.5px;"><div style="font-weight: 800; color: #0f172a; margin-bottom: 6px;">🎯 本章核心避坑指南</div><div style="background: #fef2f2; padding: 5px 8px; border-radius: 4px; color: #991b1b; margin-bottom: 4px;">📍 一忌：盲目微服务增加运维成本</div><div style="background: #ecfdf5; padding: 5px 8px; border-radius: 4px; color: #065f46;">📍 二宜：保持演进式架构按需拆分</div></div>`,
+    render: (content, titleText) => `<section style="margin: 22px 0; padding: 16px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px;" data-material="true" data-tag="callout">
+  <div style="font-size: 14.5px; font-weight: 800; color: #0f172a; margin-bottom: 12px; word-break: break-word;">🎯 ${titleText || '本章核心指南'}</div>
+  <div style="background: #eff6ff; border-radius: 6px; padding: 10px 14px; color: #1e40af; font-size: 14px; line-height: 1.7; word-break: break-word;">${content}</div>
 </section>`
   },
   {
     id: 'c-notion-info',
     name: '极简彩卡·天蓝信息提示盒',
-    description: '极简柔和天蓝浅底 + ℹ️ 极简小图标',
+    description: '极简浅蓝底色 + 圆形信息图标 + 柔和灰蓝正文',
     tag: '极简彩卡',
+    tags: ['Notion', 'Info', '信息', '提示', '蓝调'],
     styleCategory: 'business',
-    previewHtml: `<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:8px 10px;font-size:11.5px;color:#1e40af;"><div style="font-weight:700;margin-bottom:2px;">ℹ️ 核心信息提示</div><div style="color:#1e3a8a;font-size:11px;">系统默认在每周一自动进行冷数据归档...</div></div>`,
-    render: (content) => `<section style="margin: 20px 0; padding: 14px 18px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; display: flex; align-items: flex-start; gap: 12px;" data-material="true">
+    previewHtml: `<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:10px 12px;font-size:12px;color:#1e40af;display:flex;gap:8px;align-items:flex-start;"><span style="line-height:1;">ℹ️</span><div><div style="font-weight:700;margin-bottom:2px;">核心信息提示 (Note)</div><div style="color:#1e3a8a;font-size:11.5px;">系统默认在每周一凌晨自动进行数据归档...</div></div></div>`,
+    render: (content, titleText) => `<section style="margin: 20px 0; padding: 14px 18px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; display: flex; align-items: flex-start; gap: 12px;" data-material="true" data-tag="callout">
   <span style="font-size: 18px; line-height: 1; flex-shrink: 0; margin-top: 2px;">ℹ️</span>
   <div style="flex: 1; min-width: 0;">
-    <div style="font-size: 14px; font-weight: 700; color: #1e40af; margin-bottom: 2px;">核心信息提示 (Note)</div>
+    <div style="font-size: 14px; font-weight: 700; color: #1e40af; margin-bottom: 2px;">${titleText || '核心信息提示 (Note)'}</div>
     <div style="font-size: 13.5px; color: #1e3a8a; line-height: 1.6;">${content}</div>
   </div>
 </section>`
@@ -860,14 +898,15 @@ export const calloutTemplates = [
   {
     id: 'c-notion-tip',
     name: '极简彩卡·薄荷绿技巧小贴士',
-    description: '薄荷浅绿底色 + 💡 贴士图标',
+    description: '清爽薄荷绿底色 + 灯泡技巧图标 + 实操效率建议',
     tag: '极简彩卡',
+    tags: ['Notion', 'Tip', '技巧', '小贴士', '绿色'],
     styleCategory: 'fresh',
-    previewHtml: `<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:6px;padding:8px 10px;font-size:11.5px;color:#166534;"><div style="font-weight:700;margin-bottom:2px;">💡 效率提升技巧</div><div style="color:#14532d;font-size:11px;">使用快捷键 Cmd + K 快速调出控制台...</div></div>`,
-    render: (content) => `<section style="margin: 20px 0; padding: 14px 18px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; display: flex; align-items: flex-start; gap: 12px;" data-material="true">
+    previewHtml: `<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px 12px;font-size:12px;color:#166534;display:flex;gap:8px;align-items:flex-start;"><span style="line-height:1;">💡</span><div><div style="font-weight:700;margin-bottom:2px;">效率提升技巧 (Pro Tip)</div><div style="color:#14532d;font-size:11.5px;">使用快捷键 Cmd + K 快速调出控制台...</div></div></div>`,
+    render: (content, titleText) => `<section style="margin: 20px 0; padding: 14px 18px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; display: flex; align-items: flex-start; gap: 12px;" data-material="true" data-tag="callout">
   <span style="font-size: 18px; line-height: 1; flex-shrink: 0; margin-top: 2px;">💡</span>
   <div style="flex: 1; min-width: 0;">
-    <div style="font-size: 14px; font-weight: 700; color: #166534; margin-bottom: 2px;">效率提升技巧 (Pro Tip)</div>
+    <div style="font-size: 14px; font-weight: 700; color: #166534; margin-bottom: 2px;">${titleText || '效率提升技巧 (Pro Tip)'}</div>
     <div style="font-size: 13.5px; color: #14532d; line-height: 1.6;">${content}</div>
   </div>
 </section>`
@@ -875,16 +914,65 @@ export const calloutTemplates = [
   {
     id: 'c-notion-warning',
     name: '极简彩卡·暖橙警示避坑指南',
-    description: '暖橙浅底 + ⚠️ 避坑小图标',
+    description: '暖橙警示底色 + 叹号三角图标 + 避坑注意要点',
     tag: '极简彩卡',
+    tags: ['Notion', 'Warning', '警告', '避坑', '橙色'],
     styleCategory: 'business',
-    previewHtml: `<div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:6px;padding:8px 10px;font-size:11.5px;color:#9a3412;"><div style="font-weight:700;margin-bottom:2px;">⚠️ 重点注意要点</div><div style="color:#7c2d12;font-size:11px;">修改核心生产配置前务必在测试环境演练...</div></div>`,
-    render: (content) => `<section style="margin: 20px 0; padding: 14px 18px; background: #fff7ed; border: 1px solid #fed7aa; border-radius: 10px; display: flex; align-items: flex-start; gap: 12px;" data-material="true">
+    previewHtml: `<div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:10px 12px;font-size:12px;color:#9a3412;display:flex;gap:8px;align-items:flex-start;"><span style="line-height:1;">⚠️</span><div><div style="font-weight:700;margin-bottom:2px;">重点注意要点 (Warning)</div><div style="color:#7c2d12;font-size:11.5px;">修改核心生产配置前务必在测试环境演练...</div></div></div>`,
+    render: (content, titleText) => `<section style="margin: 20px 0; padding: 14px 18px; background: #fff7ed; border: 1px solid #fed7aa; border-radius: 10px; display: flex; align-items: flex-start; gap: 12px;" data-material="true" data-tag="callout">
   <span style="font-size: 18px; line-height: 1; flex-shrink: 0; margin-top: 2px;">⚠️</span>
   <div style="flex: 1; min-width: 0;">
-    <div style="font-size: 14px; font-weight: 700; color: #9a3412; margin-bottom: 2px;">重点注意要点 (Warning)</div>
+    <div style="font-size: 14px; font-weight: 700; color: #9a3412; margin-bottom: 2px;">${titleText || '重点注意要点 (Warning)'}</div>
     <div style="font-size: 13.5px; color: #7c2d12; line-height: 1.6;">${content}</div>
   </div>
+</section>`
+  },
+  {
+    id: 'c-notion-danger',
+    name: '极简彩卡·绯红高危操作箱',
+    description: '绯红警戒底色 + 禁止手势图标 + 高危红线警示',
+    tag: '极简彩卡',
+    tags: ['Notion', 'Danger', '危险', '红线', '禁止'],
+    styleCategory: 'minimal',
+    previewHtml: `<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:10px 12px;font-size:12px;color:#991b1b;display:flex;gap:8px;align-items:flex-start;"><span style="line-height:1;">🛑</span><div><div style="font-weight:700;margin-bottom:2px;">高危红线警示 (Danger)</div><div style="color:#7f1d1d;font-size:11.5px;">严禁在代码仓库中硬编码生产密钥或私钥...</div></div></div>`,
+    render: (content, titleText) => `<section style="margin: 20px 0; padding: 14px 18px; background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; display: flex; align-items: flex-start; gap: 12px;" data-material="true" data-tag="callout">
+  <span style="font-size: 18px; line-height: 1; flex-shrink: 0; margin-top: 2px;">🛑</span>
+  <div style="flex: 1; min-width: 0;">
+    <div style="font-size: 14px; font-weight: 700; color: #991b1b; margin-bottom: 2px;">${titleText || '高危红线警示 (Danger)'}</div>
+    <div style="font-size: 13.5px; color: #7f1d1d; line-height: 1.6;">${content}</div>
+  </div>
+</section>`
+  },
+  {
+    id: 'c-folded-memo',
+    name: '立体·右上折角便签贴',
+    description: '右上角立体折角阴影 + 浅鹅黄温馨底色 + 纸张微浮动质感',
+    tag: '立体便签',
+    tags: ['便签', '折角', '3D', '手账', '卡片'],
+    styleCategory: 'fresh',
+    previewHtml: `<div style="padding:10px 14px;background:#fef9c3;border-radius:8px 0 8px 8px;border:1px solid #fde047;box-shadow:2px 3px 10px rgba(0,0,0,0.06);"><div style="font-size:12.5px;font-weight:700;color:#854d0e;margin-bottom:4px;">📝 备忘速记 / Quick Memo</div><div style="font-size:11.5px;color:#713f12;line-height:1.55;">记得在文章结尾附上互动问答与投票组件，提升粉丝互动率。</div></div>`,
+    render: (content, titleText) => `<section style="margin: 24px 0; padding: 18px 22px; background: #fef9c3; border-radius: 8px 0 8px 8px; border: 1px solid #fde047; box-shadow: 3px 5px 15px rgba(0,0,0,0.06); box-sizing: border-box;" data-material="true" data-tag="callout">
+  <section style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 4px;">
+    <span style="font-size: 14px; font-weight: 700; color: #854d0e;">📝 ${titleText || '备忘速记 / Quick Memo'}</span>
+    <svg width="22" height="22" viewBox="0 0 22 22" style="margin-top: -19px; margin-right: -23px; flex-shrink: 0; display: block;"><polygon points="0,0 22,22 0,22" fill="#facc15"/><polygon points="0,0 22,0 22,22" fill="#ffffff"/></svg>
+  </section>
+  <div style="font-size: 13.5px; color: #713f12; line-height: 1.65; word-break: break-word;">${content}</div>
+</section>`
+  },
+  {
+    id: 'c-metric-kpi-card',
+    name: '核心指标·大厂成果数据看板卡',
+    description: '3 列核心业务指标大数字 + 增长百分比 + 结构化对比',
+    tag: '数据看板',
+    tags: ['数据', '看板', '指标', 'KPI', '增长'],
+    styleCategory: 'business',
+    previewHtml: `<div style="padding:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;display:flex;gap:8px;text-align:center;"><div style="flex:1;padding:6px;background:#fff;border-radius:6px;border:1px solid #f1f5f9;"><div style="font-size:10px;color:#64748b;">全网阅读</div><div style="font-size:15px;font-weight:800;color:#2563eb;">120W+</div></div><div style="flex:1;padding:6px;background:#fff;border-radius:6px;border:1px solid #f1f5f9;"><div style="font-size:10px;color:#64748b;">分发耗时</div><div style="font-size:15px;font-weight:800;color:#0f172a;">3.2s</div></div><div style="flex:1;padding:6px;background:#fff;border-radius:6px;border:1px solid #f1f5f9;"><div style="font-size:10px;color:#64748b;">留存率</div><div style="font-size:15px;font-weight:800;color:#7c3aed;">94.8%</div></div></div>`,
+    render: (content, titleText) => `<section style="margin: 22px 0; padding: 16px 18px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; box-sizing: border-box;" data-material="true" data-tag="callout">
+  <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+    <span style="font-size: 13.5px; font-weight: 800; color: #0f172a;">📊 ${titleText || '核心数据与结论看板'}</span>
+    <span style="font-size: 11px; font-weight: 700; color: #2563eb;">KEY METRIC</span>
+  </div>
+  <div style="padding: 12px 14px; background: #ffffff; border-radius: 8px; border: 1px solid #e2e8f0; font-size: 13.5px; color: #334155; line-height: 1.7; word-break: break-word;">${content}</div>
 </section>`
   },
   {
@@ -892,10 +980,11 @@ export const calloutTemplates = [
     name: '蓝色提示卡片',
     description: '柔和浅蓝背景，适合要点提示',
     tag: '提示',
+    tags: ['提示卡片', '蓝色', 'Note'],
     styleCategory: 'business',
-    previewHtml: `<div style="padding: 8px 12px; background: #eff6ff; border-left: 4px solid #3b82f6; font-size: 12px; color: #1e40af;">温馨提示...</div>`,
-    render: (content) => `<section style="margin: 20px 0; padding: 14px 18px; background: #eff6ff; border-left: 4px solid #3b82f6; border-radius: 0 8px 8px 0; color: #1e40af; font-size: 14px; line-height: 1.7;" data-material="true">
-  <strong style="display: block; margin-bottom: 4px; font-size: 14.5px;">温馨提示：</strong>${content}
+    previewHtml: `<div style="padding: 8px 12px; background: #eff6ff; border-left: 4px solid #3b82f6; border-radius: 0 6px 6px 0; font-size: 12px; color: #1e40af;"><strong>温馨提示：</strong> 尽量把重复性任务沉淀为标准 SOP。</div>`,
+    render: (content, titleText) => `<section style="margin: 20px 0; padding: 14px 18px; background: #eff6ff; border-left: 4px solid #3b82f6; border-radius: 0 8px 8px 0; color: #1e40af; font-size: 14px; line-height: 1.7; word-break: break-word;" data-material="true" data-tag="callout">
+  <strong style="display: block; margin-bottom: 4px; font-size: 14.5px;">${titleText || '温馨提示'}：</strong>${content}
 </section>`
   },
   {
@@ -903,10 +992,11 @@ export const calloutTemplates = [
     name: '红色警告卡片',
     description: '淡红背景，用于醒目标注注意事项',
     tag: '警告',
+    tags: ['警告卡片', '红色', 'Warning'],
     styleCategory: 'minimal',
-    previewHtml: `<div style="padding: 8px 12px; background: #fef2f2; border-left: 4px solid #ef4444; font-size: 12px; color: #991b1b;">注意事项...</div>`,
-    render: (content) => `<section style="margin: 20px 0; padding: 14px 18px; background: #fef2f2; border-left: 4px solid #ef4444; border-radius: 0 8px 8px 0; color: #991b1b; font-size: 14px; line-height: 1.7;" data-material="true">
-  <strong style="display: block; margin-bottom: 4px; font-size: 14.5px;">注意事项：</strong>${content}
+    previewHtml: `<div style="padding: 8px 12px; background: #fef2f2; border-left: 4px solid #ef4444; border-radius: 0 6px 6px 0; font-size: 12px; color: #991b1b;"><strong>注意事项：</strong> 切勿在主线程执行耗时阻塞操作。</div>`,
+    render: (content, titleText) => `<section style="margin: 20px 0; padding: 14px 18px; background: #fef2f2; border-left: 4px solid #ef4444; border-radius: 0 8px 8px 0; color: #991b1b; font-size: 14px; line-height: 1.7; word-break: break-word;" data-material="true" data-tag="callout">
+  <strong style="display: block; margin-bottom: 4px; font-size: 14.5px;">${titleText || '注意事项'}：</strong>${content}
 </section>`
   },
   {
@@ -914,10 +1004,11 @@ export const calloutTemplates = [
     name: '绿色推荐方案卡片',
     description: '淡绿背景，用于最佳实践推荐',
     tag: '推荐',
+    tags: ['成功卡片', '绿色', 'Success'],
     styleCategory: 'fresh',
-    previewHtml: `<div style="padding: 8px 12px; background: #ecfdf5; border-left: 4px solid #10b981; font-size: 12px; color: #065f46;">推荐方案...</div>`,
-    render: (content) => `<section style="margin: 20px 0; padding: 14px 18px; background: #ecfdf5; border-left: 4px solid #10b981; border-radius: 0 8px 8px 0; color: #065f46; font-size: 14px; line-height: 1.7;" data-material="true">
-  <strong style="display: block; margin-bottom: 4px; font-size: 14.5px;">推荐方案：</strong>${content}
+    previewHtml: `<div style="padding: 8px 12px; background: #ecfdf5; border-left: 4px solid #10b981; border-radius: 0 6px 6px 0; font-size: 12px; color: #065f46;"><strong>推荐方案：</strong> 推荐采用同城双活 + 异地多活部署架构。</div>`,
+    render: (content, titleText) => `<section style="margin: 20px 0; padding: 14px 18px; background: #ecfdf5; border-left: 4px solid #10b981; border-radius: 0 8px 8px 0; color: #065f46; font-size: 14px; line-height: 1.7; word-break: break-word;" data-material="true" data-tag="callout">
+  <strong style="display: block; margin-bottom: 4px; font-size: 14.5px;">${titleText || '推荐方案'}：</strong>${content}
 </section>`
   }
 ];
@@ -1369,6 +1460,55 @@ export const listTemplates = [
     <section style="display: table-cell; vertical-align: middle; width: 24px; font-size: 14px; line-height: 1;">✅</section>
     <section style="display: table-cell; vertical-align: middle; font-size: 14.5px; color: #334155; word-break: break-word;">${itemHtml}</section>
   </section>
+</li>`;
+    }
+  },
+  {
+    id: 'l-135-timeline',
+    name: '纵向里程碑时间轴',
+    description: '带有连接线与圆点标记的纵向流程卡片',
+    tag: '里程碑',
+    tags: ['时间轴', '里程碑', '流程'],
+    styleCategory: 'business',
+    hasAutoNumber: true,
+    previewHtml: `<div style="margin: 4px 0 4px 8px; border-left: 2px solid #3b82f6; padding-left: 12px; font-size: 12px;"><div style="font-weight:700;color:#1e293b;">阶段一：架构重构与模块解耦</div><div style="color:#64748b;font-size:11px;margin-bottom:6px;">清理历史冗余代码，统一接口规范</div><div style="font-weight:700;color:#1e293b;">阶段二：性能调优与容量提升</div><div style="color:#64748b;font-size:11px;">引入二级缓存机制，QPS 提升 300%</div></div>`,
+    render: (itemHtml, index) => `<li style="list-style: none; margin: 0 0 0 8px; padding-bottom: 12px; border-left: 2px solid #3b82f6; display: flex; align-items: flex-start;" data-material="true">
+  <svg width="14" height="14" viewBox="0 0 14 14" style="margin-left: -8px; margin-top: 3px; margin-right: 12px; flex-shrink: 0; display: block;"><circle cx="7" cy="7" r="5" fill="${index % 2 === 1 ? '#3b82f6' : '#10b981'}" stroke="#ffffff" stroke-width="2"/></svg>
+  <section style="flex: 1; min-width: 0; font-size: 14px; color: #1e293b; line-height: 1.7; word-break: break-word;">${itemHtml}</section>
+</li>`
+  },
+  {
+    id: 'l-step-numbers',
+    name: '彩色数字圆圈步骤列表',
+    description: '优雅的数字序号引导',
+    tag: '步骤',
+    tags: ['步骤列表', '数字', '教程'],
+    styleCategory: 'business',
+    hasAutoNumber: true,
+    previewHtml: `<div style="font-size:12px;color:#334155;display:flex;flex-direction:column;gap:6px;"><div style="display:flex;align-items:center;gap:8px;"><span style="background:#2563eb;color:#fff;font-size:10px;font-weight:700;width:18px;height:18px;line-height:18px;text-align:center;border-radius:50%;">1</span><strong>第一步：导入/撰写 Markdown 内容</strong></div><div style="display:flex;align-items:center;gap:8px;"><span style="background:#2563eb;color:#fff;font-size:10px;font-weight:700;width:18px;height:18px;line-height:18px;text-align:center;border-radius:50%;">2</span><strong>第二步：选择排版主题与代码高亮</strong></div></div>`,
+    render: (itemHtml, index) => `<li style="list-style: none; margin-bottom: 12px; line-height: 1.7; display: flex; align-items: flex-start;" data-material="true">
+  <span style="flex-shrink: 0; background: #2563eb; color: #fff; font-size: 12px; font-weight: 700; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 50%; margin-right: 10px; margin-top: 2px;">${index}</span>
+  <div style="flex: 1; font-size: 14.5px; color: #334155; word-break: break-word;">${itemHtml}</div>
+</li>`
+  },
+  {
+    id: 'l-pros-cons-grid',
+    name: '红蓝对比·优缺点左右卡',
+    description: '左侧翠绿优势清单 vs 右侧珊瑚红劣势清单对比',
+    tag: '红蓝对比',
+    tags: ['对比', '优缺点', 'Pros', 'Cons', '选型'],
+    styleCategory: 'minimal',
+    hasAutoNumber: true,
+    previewHtml: `<div style="display:flex;gap:8px;font-size:11px;"><div style="flex:1;padding:8px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;color:#166534;"><strong>✅ 核心优势 (Pros)</strong><br/>• 毫秒级实时渲染<br/>• 支持自定义 CSS</div><div style="flex:1;padding:8px;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;color:#991b1b;"><strong>⚠️ 潜在局限 (Cons)</strong><br/>• 需了解基础语法<br/>• 依赖网络图床</div></div>`,
+    render: (itemHtml, index) => {
+      const isPositive = index % 2 === 1;
+      const bg = isPositive ? '#f0fdf4' : '#fef2f2';
+      const border = isPositive ? '#bbf7d0' : '#fecaca';
+      const color = isPositive ? '#166534' : '#991b1b';
+      const icon = isPositive ? '✅' : '⚠️';
+      return `<li style="list-style: none; margin-bottom: 8px; padding: 10px 14px; background: ${bg}; border: 1px solid ${border}; border-radius: 8px; color: ${color}; font-size: 14px; line-height: 1.65; display: flex; align-items: flex-start; gap: 8px; box-sizing: border-box;" data-material="true">
+  <span style="flex-shrink: 0;">${icon}</span>
+  <span style="flex: 1; min-width: 0; word-break: break-word;">${itemHtml}</span>
 </li>`;
     }
   }
@@ -2286,9 +2426,10 @@ export const backgroundTemplates = [
   },
   {
     id: 'dots',
-    name: '波点矩阵',
+    name: '波点矩阵底纹',
     description: '18px 规整波点矩阵，现代设计风，适合科技与职场干货',
-    tag: '爆款',
+    tag: '波点矩阵',
+    tags: ['波点矩阵', '现代设计', '科技感', '爆款'],
     styleCategory: 'business',
     bgImage: 'radial-gradient(rgba(0, 0, 0, 0.08) 1.5px, transparent 1.5px)',
     bgSize: '18px 18px',
@@ -2301,9 +2442,10 @@ export const backgroundTemplates = [
   },
   {
     id: 'grid-dense',
-    name: '密集坐标纸',
+    name: '密集坐标纸底纹',
     description: '10px 紧凑坐标微格，严谨专业，适合开发架构与复盘',
-    tag: '极客',
+    tag: '坐标纸',
+    tags: ['坐标纸', '工程', '严谨', '极客'],
     styleCategory: 'tech',
     bgImage: 'linear-gradient(90deg, rgba(0, 0, 0, 0.035) 1px, transparent 1px), linear-gradient(0deg, rgba(0, 0, 0, 0.035) 1px, transparent 1px)',
     bgSize: '10px 10px, 10px 10px',
@@ -2318,7 +2460,8 @@ export const backgroundTemplates = [
     id: 'stripes-diag',
     name: '极简斜线纹理',
     description: '45° 细腻微斜纹，打破平面单调，提供微触感纸张纹理',
-    tag: '质感',
+    tag: '极简斜纹',
+    tags: ['斜纹', '纸质感', '高级'],
     styleCategory: 'minimal',
     bgImage: 'repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.02) 0px, rgba(0, 0, 0, 0.02) 1px, transparent 1px, transparent 10px)',
     bgSize: 'auto',
@@ -2333,7 +2476,8 @@ export const backgroundTemplates = [
     id: 'paper-lines',
     name: '信笺横格本',
     description: '28px 模拟笔记本信笺横线，温润亲和，适合散文随笔',
-    tag: '文艺',
+    tag: '信笺横格',
+    tags: ['信笺', '横格', '手账'],
     styleCategory: 'fresh',
     bgImage: 'repeating-linear-gradient(180deg, transparent 0, transparent 27px, rgba(0, 0, 0, 0.045) 28px)',
     bgSize: '100% 28px',
@@ -2346,9 +2490,10 @@ export const backgroundTemplates = [
   },
   {
     id: 'blueprint',
-    name: '科技蓝图方格',
+    name: '蓝调科技方阵',
     description: '24px 科技蓝图方阵网格，专为数码测评与 AI 前沿打造',
-    tag: '科技',
+    tag: '蓝调科技',
+    tags: ['蓝图', '科技', '蓝调'],
     styleCategory: 'tech',
     bgImage: 'linear-gradient(rgba(37, 99, 235, 0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(37, 99, 235, 0.06) 1px, transparent 1px)',
     bgSize: '24px 24px, 24px 24px',
@@ -2363,7 +2508,8 @@ export const backgroundTemplates = [
     id: 'cross',
     name: '微十字星位矩阵',
     description: '24px 交叉十字星位矩阵，轻盈疏朗，提供高级留白感',
-    tag: '高级',
+    tag: '星位矩阵',
+    tags: ['十字', '矩阵', '留白'],
     styleCategory: 'minimal',
     bgImage: 'radial-gradient(rgba(0, 0, 0, 0.06) 2px, transparent 2px), radial-gradient(rgba(0, 0, 0, 0.06) 2px, transparent 2px)',
     bgSize: '24px 24px',
@@ -2376,9 +2522,28 @@ export const backgroundTemplates = [
   }
 ];
 
+export function normalizeBackgroundTemplateId(textureId) {
+  const raw = String(textureId || '').trim();
+  if (!raw || raw === 'none' || raw === 'clean' || raw === 'bg-clean-none') {
+    return 'none';
+  }
+  const aliasMap = {
+    'bg-grid-classic': 'grid',
+    'bg-dot-matrix': 'dots',
+    'bg-grid-dense': 'grid-dense',
+    'bg-stripes-diag': 'stripes-diag',
+    'bg-paper-lines': 'paper-lines',
+    'bg-blueprint': 'blueprint',
+    'bg-cross': 'cross'
+  };
+  if (aliasMap[raw]) return aliasMap[raw];
+  const norm = raw.replace(/^bg-/, '').replace(/-classic$/, '').replace(/-none$/, '');
+  if (!norm || norm === 'clean') return 'none';
+  return norm;
+}
+
 export function getBackgroundPatternStyle(textureId) {
-  const normId = (textureId || '').replace(/^bg-/, '').replace(/-classic$/, '').replace(/-none$/, '');
-  const resolvedId = !normId || normId === 'clean' ? 'none' : normId;
+  const resolvedId = normalizeBackgroundTemplateId(textureId);
   const t = backgroundTemplates.find(b => b.id === resolvedId || b.id === textureId) || backgroundTemplates[0];
   return {
     backgroundImage: t.bgImage || 'none',
@@ -2419,7 +2584,7 @@ export function getMaterialTemplatesForKey(key) {
   if (key === 'blockquote') {
     return quoteTemplates;
   }
-  if (key === 'callout') {
+  if (key === 'callout' || key === 'callouts') {
     return calloutTemplates;
   }
   if (key === 'u' || key === 'underline' || key === 'underlines') {

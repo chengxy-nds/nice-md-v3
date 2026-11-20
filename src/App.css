@@ -825,12 +825,12 @@ html.dark .workspace-tabs {
   background: var(--bg-editor, #ffffff);
   border: none;
   border-radius: 10px 10px 0 0;
-  filter: drop-shadow(0 -1px 2.5px rgba(15, 23, 42, 0.038));
+  box-shadow: 0 -1px 4px rgba(15, 23, 42, 0.045);
   box-sizing: border-box;
   opacity: 0;
   pointer-events: none;
   z-index: 1;
-  transition: transform 280ms var(--ease-glide), width 280ms var(--ease-glide), opacity var(--motion-base) var(--ease-out);
+  transition: transform 190ms var(--ease-glide), width 190ms var(--ease-glide), opacity var(--motion-base) var(--ease-out);
   will-change: transform, width;
 }
 
@@ -865,7 +865,7 @@ html.dark .workspace-tabs {
 
 html.dark .workspace-tab-glider {
   background: var(--bg-editor, #1b1b1f);
-  filter: drop-shadow(0 -1px 3px rgba(0, 0, 0, 0.25));
+  box-shadow: 0 -1px 4px rgba(0, 0, 0, 0.25);
 }
 
 html.dark .workspace-tab-glider::before {
@@ -1528,6 +1528,123 @@ html.dark .header-popout-panel.is-floating {
   min-width: 186px;
   opacity: 1;
   visibility: visible;
+}
+
+/* ── Markdown 语法示例下拉面板 ── */
+.syntax-sample-popout {
+  width: 312px;
+  min-width: 288px;
+  padding: 6px;
+  gap: 3px;
+}
+
+.syntax-popout-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: var(--bg-capsule, #f1f5f9);
+  border: 1px solid var(--border-subtle, #e2e8f0);
+  margin-bottom: 2px;
+}
+
+html.dark .syntax-popout-search {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.syntax-search-icon {
+  color: var(--text-muted, #64748b);
+  flex-shrink: 0;
+}
+
+.syntax-search-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  outline: none;
+  font-size: 12px;
+  color: var(--text-main, #0f172a);
+  font-family: var(--font-sans);
+}
+
+.syntax-search-input::placeholder {
+  color: var(--text-muted, #94a3b8);
+}
+
+html.dark .syntax-search-input {
+  color: #f1f5f9;
+}
+
+.syntax-search-clear {
+  border: none;
+  background: transparent;
+  color: var(--text-muted, #64748b);
+  cursor: pointer;
+  padding: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+}
+
+.syntax-search-clear:hover {
+  background: rgba(15, 23, 42, 0.08);
+  color: var(--text-main, #0f172a);
+}
+
+.syntax-popout-list {
+  max-height: 360px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-right: 2px;
+}
+
+.syntax-popout-item {
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 8px;
+}
+
+.syntax-item-title {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.syntax-item-hint {
+  font-family: 'SF Mono', 'JetBrains Mono', Consolas, monospace;
+  font-size: 11px;
+  color: var(--text-muted, #94a3b8);
+  background: transparent;
+  flex-shrink: 0;
+}
+
+.syntax-popout-item.is-active .syntax-item-hint {
+  color: var(--brand-primary, #00a9b8);
+}
+
+.syntax-popout-empty {
+  padding: 20px 12px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-muted, #94a3b8);
+}
+
+.syntax-fill-full-btn {
+  font-weight: 600;
+  color: var(--brand-primary, #00a9b8);
+}
+
+html.dark .syntax-fill-full-btn {
+  color: #2dd4bf;
 }
 
 .popout-status {

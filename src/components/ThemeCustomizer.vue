@@ -2,7 +2,8 @@
 import { ref, watch, computed, onMounted, onBeforeUnmount, nextTick } from 'vue';
 import { Palette, FileText, X, Save, Sliders, Code2, RotateCcw, Check, Sparkles, Hash, FileType } from '@lucide/vue';
 import { getThemeDefaultStyles, getThemeSavedStyles, isBuiltInTheme } from '../utils/themePresets';
-import { allMaterialTemplatesMap, getMaterialTemplatesForKey, backgroundTemplates, underlineTemplates } from '../utils/materialTemplates';
+import { allMaterialTemplatesMap, getMaterialTemplatesForKey, backgroundTemplates, underlineTemplates, normalizeBackgroundTemplateId } from '../utils/materialTemplates';
+import { hasThemeCustomizerUnsavedChanges } from '../utils/themeCustomizerState';
 import MaterialPopup from './MaterialPopup.vue';
 import { codeThemes } from '../utils/codeThemes';
 import { EditorView, basicSetup } from 'codemirror';
@@ -36,7 +37,7 @@ const materialModalOpen = ref(false);
 const currentModalKey = ref('h1');
 
 function hasMaterialSupport(key) {
-  return ['body', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'hr', 'u', 'ul', 'ol', 'li', 'table', 'tables', 'header_widget', 'footer_widget'].includes(key);
+  return ['body', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'callout', 'hr', 'u', 'ul', 'ol', 'li', 'table', 'tables', 'header_widget', 'footer_widget'].includes(key);
 }
 
 function getMaterialTypeLabel(key) {
@@ -49,6 +50,7 @@ function getMaterialTypeLabel(key) {
     h5: 'H5 五级标题',
     h6: 'H6 六级标题',
     blockquote: '引用 / 引入',
+    callout: '提示卡片容器',
     u: '下划线文本修饰',
     hr: '分割线',
     ul: '无序列表 (UL)',
@@ -319,6 +321,7 @@ const elements = [
   { key: 'sub', label: '下标 ( H<sub>2</sub>O )', icon: 'sub' },
   { key: 'sup', label: '上标 ( X<sup>2</sup> )', icon: 'sup' },
   { key: 'blockquote', label: '引用块 ( > quote )', icon: '❝' },
+  { key: 'callout', label: '提示卡片 ( ::: tip )', icon: '💡' },
   { key: 'ul', label: '无序列表 ( - / * )', icon: '•' },
   { key: 'ol', label: '有序列表 ( 1. 2. )', icon: '1.' },
   { key: 'li', label: '列表项 ( li )', icon: '—' },
@@ -390,6 +393,39 @@ watch([() => props.modelValue, () => props.themeId, () => props.codeThemeId], ([
   }
   syncFormToCssText();
 }, { immediate: true, deep: true });
+
+const savedStylesVersion = ref(0);
+const initialCustomThemeBaselineCss = ref('');
+
+watch(
+  [() => props.themeId, () => props.open],
+  ([themeId, isOpen]) => {
+    if (!isOpen) return;
+    savedStylesVersion.value += 1;
+    if (!isBuiltInTheme(themeId)) {
+      const saved = getThemeSavedStyles(themeId) || {};
+      initialCustomThemeBaselineCss.value = saved.customCss || rawCssText.value || '';
+    } else {
+      initialCustomThemeBaselineCss.value = '';
+    }
+  },
+  { immediate: true }
+);
+
+const hasUnsavedChanges = computed(() => {
+  void savedStylesVersion.value;
+  if (!isCustomTheme.value) return false;
+  const saved = getThemeSavedStyles(props.themeId) || {};
+  return hasThemeCustomizerUnsavedChanges({
+    isCustomTheme: true,
+    currentStyles: localStyles.value,
+    savedStyles: saved,
+    currentCss: rawCssText.value,
+    savedCss: saved.customCss || '',
+    baselineCss: initialCustomThemeBaselineCss.value,
+    autoInjectedCodeThemeId: props.codeThemeId
+  });
+});
 
 watch(() => props.codeThemeId, (newCodeThemeId) => {
   if (newCodeThemeId) {
@@ -513,6 +549,7 @@ function handleResetToThemeDefault() {
         changes: { from: 0, to: cmView.state.doc.length, insert: rawCssText.value }
       });
     }
+    savedStylesVersion.value += 1;
     emitUpdate();
     resetToastMsg.value = '已恢复至保存状态';
     resetToastVisible.value = true;
@@ -562,6 +599,8 @@ function handleSaveCustomTheme() {
     styles: merged,
     css: rawCssText.value
   });
+  initialCustomThemeBaselineCss.value = merged.customCss;
+  savedStylesVersion.value += 1;
   saveToastVisible.value = true;
   setTimeout(() => {
     saveToastVisible.value = false;
@@ -702,6 +741,16 @@ function mergeIncrementalCss(existingCss, styles) {
       color: S.blockquote.textColor
     }, {
       material: S.blockquote.materialTemplateId
+    });
+  }
+
+  if (S.callout) {
+    updateRuleBlock('(?:section\\[data-container\\]|callout)', {
+      borderLeft: S.callout.borderLeftColor ? `4px solid ${S.callout.borderLeftColor}` : undefined,
+      backgroundColor: S.callout.backgroundColor,
+      color: S.callout.textColor
+    }, {
+      material: S.callout.materialTemplateId
     });
   }
 
@@ -849,6 +898,17 @@ function generateCssFromStyles(styles) {
       borderLeft: S.blockquote.borderLeftColor ? `4px solid ${S.blockquote.borderLeftColor}` : undefined,
       backgroundColor: S.blockquote.backgroundColor,
       color: S.blockquote.textColor
+    }, meta);
+  }
+
+  // Callout
+  if (S.callout) {
+    const matId = S.callout.materialTemplateId || 'none';
+    const meta = matId && matId !== 'none' ? { material: matId } : {};
+    css += addRule('section[data-container]', {
+      borderLeft: S.callout.borderLeftColor ? `4px solid ${S.callout.borderLeftColor}` : undefined,
+      backgroundColor: S.callout.backgroundColor,
+      color: S.callout.textColor
     }, meta);
   }
 
@@ -1001,9 +1061,9 @@ function handleCssTextChange(val) {
   };
 
   // 4. Update tags with material template support & CSS properties
-  const tagsWithMaterial = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'hr', 'ul', 'ol', 'li', 'table'];
+  const tagsWithMaterial = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'callout', 'hr', 'ul', 'ol', 'li', 'table'];
   tagsWithMaterial.forEach(tag => {
-    const block = extractBlock(tag);
+    const block = extractBlock(tag === 'callout' ? '(?:section\\[data-container\\]|callout)' : tag);
     if (!localStyles.value[tag]) localStyles.value[tag] = {};
     
     // Material ID: if @material is specified, apply it only if it belongs to this tag's category
@@ -1335,16 +1395,7 @@ const cssLineCount = computed(() => {
         <span class="header-title">主题编辑</span>
       </div>
       <div class="customizer-header-right">
-        <button
-          class="header-reset-btn"
-          @click="handleResetToThemeDefault"
-          :title="isCustomTheme ? '恢复为上次保存时的样式状态' : '清空自定义覆盖，恢复为当前预设主题初始样式'"
-        >
-          <RotateCcw size="12" />
-          <span>{{ isCustomTheme ? '恢复未保存' : '恢复默认' }}</span>
-          <span v-if="resetToastVisible" class="reset-toast-tip">{{ resetToastMsg }}</span>
-        </button>
-        <button class="close-btn" @click="close">
+        <button class="close-btn" @click="close" aria-label="关闭主题编辑">
           <X size="15" />
         </button>
       </div>
@@ -1573,7 +1624,6 @@ const cssLineCount = computed(() => {
                 :value="getStyle('p').textAlign || 'left'"
                 @change="updateStyle('p', 'textAlign', $event.target.value)"
                 class="style-select"
-                style="width: 6.5rem;"
               >
                 <option value="left">左对齐</option>
                 <option value="justify">两端对齐</option>
@@ -2172,9 +2222,12 @@ const cssLineCount = computed(() => {
 
     <!-- Footer -->
     <div class="customizer-footer">
+      <span v-if="resetToastVisible" class="reset-toast-tip">{{ resetToastMsg }}</span>
       <button
+        v-if="!isCustomTheme || hasUnsavedChanges"
         class="reset-all-btn"
         @click="resetAll"
+        :title="isCustomTheme ? '恢复为上次保存时的样式状态' : '清空自定义覆盖，恢复为当前预设主题初始样式'"
       >
         <RotateCcw size="13" />
         <span>{{ isCustomTheme ? '恢复未保存' : '恢复默认' }}</span>
@@ -2207,7 +2260,7 @@ const cssLineCount = computed(() => {
   <MaterialPopup
     :visible="materialModalOpen"
     :element-key="currentModalKey"
-    :current-material-id="currentModalKey === 'header_widget' ? (localStyles?.globalWidgets?.headerWidgetId || 'none') : (currentModalKey === 'footer_widget' ? (localStyles?.globalWidgets?.footerWidgetId || 'none') : (currentModalKey === 'body' ? (localStyles?.body?.materialTemplateId || localStyles?.body?.backgroundTexture || 'none') : (localStyles?.[currentModalKey]?.materialTemplateId || 'none')))"
+    :current-material-id="currentModalKey === 'header_widget' ? (localStyles?.globalWidgets?.headerWidgetId || 'none') : (currentModalKey === 'footer_widget' ? (localStyles?.globalWidgets?.footerWidgetId || 'none') : (currentModalKey === 'body' ? normalizeBackgroundTemplateId(localStyles?.body?.materialTemplateId || localStyles?.body?.backgroundTexture || 'none') : (localStyles?.[currentModalKey]?.materialTemplateId || 'none')))"
     @select="({ templateId }) => selectMaterialTemplate(templateId)"
     @close="materialModalOpen = false"
   />
