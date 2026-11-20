@@ -190,6 +190,7 @@ onUnmounted(() => {
   border: none;
   border-radius: 9px;
   background: transparent;
+  box-shadow: none;
   color: #64748b;
   font-family: inherit;
   cursor: pointer;

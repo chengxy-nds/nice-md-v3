@@ -5,6 +5,7 @@ import {
   Settings,
   Save,
   Plus,
+  Minus,
   Trash2,
   RotateCcw,
   Info,
@@ -1233,6 +1234,31 @@ const commitFontSizeInput = (event) => {
   }
 };
 
+const stepEditorFontSize = (delta) => {
+  const current = parseFloat(editorFontSizeInput.value);
+  const base = Number.isFinite(current)
+    ? current
+    : (parseFloat(editorFontSize.value) || DEFAULT_EDITOR_FONT_SIZE_NUM);
+  const next = Math.min(
+    MAX_EDITOR_FONT_SIZE,
+    Math.max(MIN_EDITOR_FONT_SIZE, Math.round((base + delta) * 2) / 2)
+  );
+  const normalized = normalizeEditorFontSize(next);
+  editorFontSize.value = normalized;
+  editorFontSizeInput.value = formatEditorFontSizeNumber(normalized);
+  soundEngine.playClick();
+};
+
+const isMinEditorFontSize = computed(() => {
+  const parsed = parseFloat(editorFontSizeInput.value);
+  return Number.isFinite(parsed) && parsed <= MIN_EDITOR_FONT_SIZE;
+});
+
+const isMaxEditorFontSize = computed(() => {
+  const parsed = parseFloat(editorFontSizeInput.value);
+  return Number.isFinite(parsed) && parsed >= MAX_EDITOR_FONT_SIZE;
+});
+
 let isHydratingGeneralSettings = false;
 
 watch(soundMuted, (val) => {
@@ -1283,6 +1309,13 @@ watch(() => props.isOpen, (newVal) => {
   if (newVal) {
     if (props.initialTab) {
       activeTab.value = props.initialTab;
+    }
+    if (
+      typeof window !== 'undefined' &&
+      window.innerWidth <= 768 &&
+      !['general', 'storage', 'cloud', 'neon'].includes(activeTab.value)
+    ) {
+      activeTab.value = 'general';
     }
     loadConfigFromExtension();
     loadStorageConfig();
@@ -1569,82 +1602,140 @@ const supportsSilent = (id) => {
         <!-- Main Form Panel -->
         <!-- General Settings View -->
         <div class="settings-main-form general-settings-form" v-if="activeTab === 'general'">
-          <div class="form-grid">
-            <!-- Typist Sound Toggle -->
-            <div class="form-group span-2">
-              <label>打字输入音效</label>
-              <div class="sound-control-wrapper">
-                <label class="checkbox-container">
-                  <input type="checkbox" v-model="soundMuted" :true-value="false" :false-value="true" />
-                  <span class="checkbox-label-text">启用机械键盘打字反馈声效</span>
+          <section class="general-section">
+            <div class="general-section-label">交互</div>
+            <div class="general-group-card">
+              <!-- Typist Sound Toggle -->
+              <div class="general-row">
+                <div class="general-row-info">
+                  <div class="general-row-title-line">
+                    <span class="general-row-title">打字音效</span>
+                    <Volume2 v-if="!soundMuted" :size="14" class="general-inline-icon is-active" aria-hidden="true" />
+                    <VolumeX v-else :size="14" class="general-inline-icon" aria-hidden="true" />
+                  </div>
+                  <p class="general-row-desc">输入文字时实时合成清脆的机械键盘敲击反馈声。</p>
+                </div>
+                <label class="modern-switch" title="切换打字输入音效">
+                  <input
+                    type="checkbox"
+                    aria-label="打字音效"
+                    v-model="soundMuted"
+                    :true-value="false"
+                    :false-value="true"
+                  />
+                  <span class="slider"></span>
                 </label>
-                <div class="sound-status-icon">
-                  <Volume2 v-if="!soundMuted" size="18" class="text-accent" />
-                  <VolumeX v-else size="18" class="text-muted" />
+              </div>
+
+              <!-- Sync Scroll Toggle -->
+              <div class="general-row">
+                <div class="general-row-info">
+                  <div class="general-row-title-line">
+                    <span class="general-row-title">同步滚动</span>
+                  </div>
+                  <p class="general-row-desc">滚动编辑区时，预览区按比例平滑同步滚动。</p>
+                </div>
+                <label class="modern-switch" title="切换同步滚动">
+                  <input
+                    type="checkbox"
+                    aria-label="同步滚动"
+                    v-model="syncScroll"
+                  />
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+          </section>
+
+          <section class="general-section">
+            <div class="general-section-label">编辑器</div>
+            <div class="general-group-card">
+              <!-- Editor Font Family -->
+              <div class="general-row general-row-control">
+                <div class="general-row-info">
+                  <label class="general-row-title" for="general-editor-font-family">编辑区字体</label>
+                  <p class="general-row-desc">正文显示字体风格，切换后即时生效。</p>
+                </div>
+                <div class="general-select-wrap">
+                  <Type class="general-select-icon" :size="14" aria-hidden="true" />
+                  <select id="general-editor-font-family" v-model="editorFontFamily" class="general-select">
+                    <option
+                      v-for="opt in EDITOR_FONT_OPTIONS"
+                      :key="opt.value"
+                      :value="opt.value"
+                    >
+                      {{ opt.label }}
+                    </option>
+                  </select>
+                  <ChevronDown class="general-select-chevron" :size="14" aria-hidden="true" />
                 </div>
               </div>
-              <small class="help-text">在编辑器中输入文字时，实时合成机械键盘敲击的清脆声响，为您提供沉浸式写作体验。</small>
-            </div>
 
-            <!-- Sync Scroll Toggle -->
-            <div class="form-group span-2">
-              <label>编辑器与预览同步滚动</label>
-              <label class="checkbox-container">
-                <input type="checkbox" v-model="syncScroll" />
-                <span class="checkbox-label-text">开启同步滚动</span>
-              </label>
-              <small class="help-text">当滚动编辑区域时，预览区域会自动按百分比进行平滑同步滚动。</small>
-            </div>
-
-            <!-- Editor Font Family -->
-            <div class="form-group">
-              <label for="general-editor-font-family">编辑区字体</label>
-              <div class="input-with-icon">
-                <Type class="input-icon" size="14" />
-                <select id="general-editor-font-family" v-model="editorFontFamily" class="format-select">
-                  <option
-                    v-for="opt in EDITOR_FONT_OPTIONS"
-                    :key="opt.value"
-                    :value="opt.value"
+              <!-- Font Size -->
+              <div class="general-row general-row-control">
+                <div class="general-row-info">
+                  <label class="general-row-title" for="general-editor-font-size">字体大小</label>
+                  <p class="general-row-desc">支持 {{ MIN_EDITOR_FONT_SIZE }} – {{ MAX_EDITOR_FONT_SIZE }} px，支持小数（默认 {{ DEFAULT_EDITOR_FONT_SIZE_NUM }}）。</p>
+                </div>
+                <div class="general-font-size-stepper">
+                  <button
+                    type="button"
+                    class="stepper-btn"
+                    :disabled="isMinEditorFontSize"
+                    @click="stepEditorFontSize(-0.5)"
+                    title="减小字号"
+                    aria-label="减小字号"
                   >
-                    {{ opt.label }}
-                  </option>
-                </select>
+                    <Minus :size="13" />
+                  </button>
+                  <div class="stepper-value-wrap">
+                    <input
+                      id="general-editor-font-size"
+                      type="number"
+                      inputmode="decimal"
+                      :value="editorFontSizeInput"
+                      :min="MIN_EDITOR_FONT_SIZE"
+                      :max="MAX_EDITOR_FONT_SIZE"
+                      step="0.5"
+                      :placeholder="String(DEFAULT_EDITOR_FONT_SIZE_NUM)"
+                      @input="handleFontSizeInput"
+                      @blur="commitFontSizeInput"
+                      @keydown.enter="commitFontSizeInput"
+                    />
+                    <span class="stepper-unit">px</span>
+                  </div>
+                  <button
+                    type="button"
+                    class="stepper-btn"
+                    :disabled="isMaxEditorFontSize"
+                    @click="stepEditorFontSize(0.5)"
+                    title="增大字号"
+                    aria-label="增大字号"
+                  >
+                    <Plus :size="13" />
+                  </button>
+                </div>
               </div>
-              <small class="help-text">选择编辑器正文显示的字体风格，修改后即时生效。</small>
-            </div>
 
-            <!-- Font Size -->
-            <div class="form-group">
-              <label for="general-editor-font-size">编辑器字体大小</label>
-              <div class="input-with-icon input-with-unit">
-                <Sliders class="input-icon" size="14" />
-                <input
-                  id="general-editor-font-size"
-                  type="number"
-                  :value="editorFontSizeInput"
-                  :min="MIN_EDITOR_FONT_SIZE"
-                  :max="MAX_EDITOR_FONT_SIZE"
-                  step="0.5"
-                  :placeholder="String(DEFAULT_EDITOR_FONT_SIZE_NUM)"
-                  @input="handleFontSizeInput"
-                  @blur="commitFontSizeInput"
-                  @keydown.enter="commitFontSizeInput"
-                />
-                <span class="input-unit-suffix">px</span>
+              <!-- Line Numbers Toggle -->
+              <div class="general-row">
+                <div class="general-row-info">
+                  <div class="general-row-title-line">
+                    <span class="general-row-title">显示行号</span>
+                  </div>
+                  <p class="general-row-desc">在编辑器左侧显示代码行号。</p>
+                </div>
+                <label class="modern-switch" title="切换显示行号">
+                  <input
+                    type="checkbox"
+                    aria-label="显示行号"
+                    v-model="lineNumbers"
+                  />
+                  <span class="slider"></span>
+                </label>
               </div>
-              <small class="help-text">支持 {{ MIN_EDITOR_FONT_SIZE }} - {{ MAX_EDITOR_FONT_SIZE }} px，可自由输入小数字号（默认 {{ DEFAULT_EDITOR_FONT_SIZE_NUM }}，如 14.5）。</small>
             </div>
-
-            <!-- Line Numbers Toggle -->
-            <div class="form-group span-2">
-              <label>显示行号</label>
-              <label class="checkbox-container">
-                <input type="checkbox" v-model="lineNumbers" />
-                <span class="checkbox-label-text">在编辑器左侧显示行号</span>
-              </label>
-            </div>
-          </div>
+          </section>
         </div>
 
         <!-- File Storage (图床) Settings -->

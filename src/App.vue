@@ -4,7 +4,7 @@ import {
   Menu, Search, Image, ImagePlus, BookOpen, Link, Upload, Trash2,
   Eye, EyeOff, Download, Undo2, Redo2, Code2, MoreHorizontal,
   ChevronDown, ChevronRight, FileCode, FileText, Globe, Settings, Check, X,
-  History, Copy, Plus, Pencil, ArrowLeftToLine, ArrowRightToLine, CircleX, ListX, Send, Palette,
+  History, Copy, Plus, Pencil, PenLine, ArrowLeftToLine, ArrowRightToLine, CircleX, ListX, Send, Palette,
   LayoutGrid, Maximize, Minimize
 } from '@lucide/vue';
 import { applyTheme, getThemeDefaultStyles, getThemeSavedStyles, groupThemesByCategory, themes as themePresets } from './utils/themePresets';
@@ -3285,28 +3285,41 @@ watch(customStyles, () => {
             <span class="wandor-wordmark">EASY MD</span>
             <span class="brand-studio-badge">STUDIO</span>
           </div>
-          <button class="btn-menu-toggle" @click="toggleMobileSidebar" title="文档列表">
-            <Menu size="18" />
+          <button type="button" class="btn-menu-toggle" @click="toggleMobileSidebar" title="文档列表" aria-label="文档列表">
+            <Menu :size="18" />
           </button>
         </div>
 
         <!-- Mobile / Tablet View Switcher -->
         <div class="header-center" :class="{ 'is-workspace-centered': sidebarVisible && currentView === 'editor' }">
           <!-- Segmented View Switcher on Mobile/Tablet -->
-          <div class="mobile-view-tabs">
-            <button 
-              class="tab-view-btn" 
-              :class="{ 'is-active': mobileActiveView === 'editor' }" 
+          <div class="mobile-view-tabs" role="tablist" aria-label="视图切换">
+            <span
+              class="mobile-view-glider"
+              :class="{ 'is-preview': mobileActiveView === 'preview' }"
+              aria-hidden="true"
+            ></span>
+            <button
+              type="button"
+              role="tab"
+              :aria-selected="mobileActiveView === 'editor'"
+              class="tab-view-btn"
+              :class="{ 'is-active': mobileActiveView === 'editor' }"
               @click="mobileActiveView = 'editor'"
             >
-              编辑
+              <PenLine :size="13" :stroke-width="2" class="tab-view-icon" aria-hidden="true" />
+              <span>编辑</span>
             </button>
-            <button 
-              class="tab-view-btn" 
-              :class="{ 'is-active': mobileActiveView === 'preview' }" 
+            <button
+              type="button"
+              role="tab"
+              :aria-selected="mobileActiveView === 'preview'"
+              class="tab-view-btn"
+              :class="{ 'is-active': mobileActiveView === 'preview' }"
               @click="mobileActiveView = 'preview'"
             >
-              预览
+              <Eye :size="13.5" :stroke-width="2" class="tab-view-icon" aria-hidden="true" />
+              <span>预览</span>
             </button>
           </div>
         </div>

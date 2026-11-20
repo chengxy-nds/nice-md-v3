@@ -2762,6 +2762,19 @@ textarea::placeholder {
   max-width: none;
 }
 
+@media (max-width: 960px) {
+  .codemirror-markdown-editor :deep(.cm-gutters) {
+    border-right: 1px solid rgba(15, 23, 42, 0.06) !important;
+    padding-left: 4px !important;
+    padding-right: 4px !important;
+    min-width: 42px !important;
+  }
+
+  .codemirror-markdown-editor :deep(.cm-content) {
+    padding-left: 6px !important;
+  }
+}
+
 /* Drag overlay styling */
 .drag-overlay {
   position: absolute;
