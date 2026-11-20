@@ -231,12 +231,17 @@ onUnmounted(() => {
   justify-content: center;
   gap: 2px;
   min-width: 40px;
-  height: 38px;
-  padding: 3px 6px;
-  border: none;
-  border-radius: 9px;
-  background: transparent;
-  box-shadow: none;
+  /* iOS 26：34 高玻璃胶囊钮，图标 + 文字保留。 */
+  height: 34px;
+  box-sizing: border-box;
+  padding: 3px 8px;
+  border: 1px solid var(--ios-glass-stroke);
+  border-radius: 999px;
+  background: var(--ios-glass-fallback);
+  background: var(--ios-glass-bg);
+  -webkit-backdrop-filter: var(--ios-glass-blur);
+  backdrop-filter: var(--ios-glass-blur);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   color: #64748b;
   font-family: inherit;
   cursor: pointer;
@@ -254,6 +259,12 @@ onUnmounted(() => {
 
 .btn-header-sync:active {
   transform: scale(0.94);
+}
+
+html[data-color-mode="dark"] .btn-header-sync {
+  background: var(--ios-glass-fallback-dark);
+  background: var(--ios-glass-bg-dark);
+  border-color: var(--ios-glass-stroke-dark);
 }
 
 .header-sync-icon {
@@ -296,10 +307,11 @@ onUnmounted(() => {
   justify-content: flex-start;
   gap: 5px;
   min-width: 0;
+  /* 底部工具条只有 32px 高，胶囊钮保持 22px 高，玻璃质感从基类继承。 */
   height: 22px;
-  padding: 0 6px;
+  padding: 0 8px;
   margin-left: -6px;
-  border-radius: 5px;
+  border-radius: 999px;
   color: #94a3b8;
 }
 
@@ -343,16 +355,17 @@ onUnmounted(() => {
   max-width: calc(100vw - 24px);
   max-height: min(68vh, 380px);
   overflow-y: auto;
-  background: rgba(255, 255, 255, 0.84);
-  backdrop-filter: blur(26px) saturate(195%);
-  -webkit-backdrop-filter: blur(26px) saturate(195%);
-  border: 1px solid rgba(255, 255, 255, 0.92);
-  border-radius: 16px;
+  /* iOS 26 popover：applecn 玻璃令牌，24 圆角、1px 内描边、玻璃阴影。 */
+  background: var(--ios-glass-fallback);
+  background: var(--ios-glass-bg);
+  -webkit-backdrop-filter: var(--ios-glass-blur);
+  backdrop-filter: var(--ios-glass-blur);
+  border: 1px solid var(--ios-glass-stroke);
+  border-radius: var(--ios-radius-4xl);
   padding: 6px;
   box-shadow:
-    0 16px 38px -8px rgba(15, 23, 42, 0.16),
-    0 2px 8px rgba(15, 23, 42, 0.05),
-    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+    var(--ios-glass-shadow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
   z-index: 220;
   display: flex;
   flex-direction: column;
@@ -372,7 +385,7 @@ onUnmounted(() => {
   justify-content: space-between;
   gap: 8px;
   padding: 5px 7px 6px;
-  border-bottom: 1px solid var(--border-color, rgba(0, 0, 0, 0.06));
+  border-bottom: 0.5px solid var(--ios-separator);
   margin-bottom: 2px;
 }
 
@@ -432,7 +445,7 @@ onUnmounted(() => {
   gap: 7px;
   padding: 6px 7px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--ios-radius-md);
   background: transparent;
   color: var(--text-main, #18181b);
   text-align: left;
@@ -503,7 +516,7 @@ onUnmounted(() => {
   gap: 8px;
   padding: 7px 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--ios-radius-md);
   background: transparent;
   color: var(--text-main, #18181b);
   text-align: left;
@@ -535,7 +548,7 @@ onUnmounted(() => {
 
 .header-sync-divider {
   height: 1px;
-  background: var(--border-color, rgba(0, 0, 0, 0.06));
+  background: var(--ios-separator);
   margin: 3px 4px;
 }
 
@@ -605,11 +618,12 @@ html.dark .btn-header-sync.is-syncing .header-sync-text {
   color: var(--brand-primary-light, #C9F2F6);
 }
 
-html.dark .header-sync-dropdown {
-  background: rgba(28, 32, 42, 0.84);
-  border-color: rgba(255, 255, 255, 0.14);
+html[data-color-mode="dark"] .header-sync-dropdown {
+  background: var(--ios-glass-fallback-dark);
+  background: var(--ios-glass-bg-dark);
+  border-color: var(--ios-glass-stroke-dark);
   box-shadow:
-    0 16px 38px -8px rgba(0, 0, 0, 0.52),
+    var(--ios-glass-shadow-dark),
     inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 

@@ -836,6 +836,60 @@ html.dark .menu-divider {
   background: rgba(255, 255, 255, 0.08);
 }
 
+/* ── iOS 26 inset grouped-list rows (mobile only, ≤960px) ──
+   Container (radius 24 card) lives in Sidebar.vue (.root-doc-list /
+   .flat-doc-list). Rows here: ≥44px, 11×16 padding, .5px separators
+   (var(--ios-separator)), first/last rows carry the card's 24px corners.
+   No leading icon element exists in this component's template, so there
+   is no icon tile to style — adding one would be a template change.
+   Selected = iOS sidebar selection (.1) + cyan indicator bar (brand
+   stays CapCut cyan #00C8D7). Click/drag behavior untouched. */
+@media (max-width: 960px) {
+  .file-row {
+    min-height: 44px;
+    padding: 11px 16px;
+    margin: 0;
+    border-radius: 0;
+    border-bottom: 0.5px solid var(--ios-separator);
+    transition: background var(--ios-duration-hover) var(--ios-ease-standard);
+  }
+  .file-row:first-child {
+    border-top-left-radius: var(--ios-radius-4xl);
+    border-top-right-radius: var(--ios-radius-4xl);
+  }
+  .file-row:last-child {
+    border-bottom-right-radius: var(--ios-radius-4xl);
+    border-bottom-left-radius: var(--ios-radius-4xl);
+    border-bottom-color: transparent;
+  }
+  .file-row.selected {
+    background: rgba(0, 0, 0, 0.1);
+    box-shadow: inset 2px 0 0 #00C8D7;
+  }
+  .file-row.selected:hover {
+    background: rgba(0, 0, 0, 0.1);
+  }
+  html[data-color-mode="dark"] .file-row {
+    border-bottom-color: var(--ios-separator-dark);
+  }
+  html[data-color-mode="dark"] .file-row:last-child {
+    border-bottom-color: transparent;
+  }
+  html[data-color-mode="dark"] .file-row.selected {
+    background: rgba(255, 255, 255, 0.1);
+    box-shadow: inset 2px 0 0 #00C8D7;
+  }
+  html[data-color-mode="dark"] .file-row.selected:hover {
+    background: rgba(255, 255, 255, 0.1);
+  }
+}
+
+@media (max-width: 960px) and (prefers-reduced-motion: reduce) {
+  .file-row {
+    transition: none !important;
+  }
+}
+
 @media (max-width: 768px) {
   .file-name {
     font-size: 12.5px;

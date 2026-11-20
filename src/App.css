@@ -1645,16 +1645,16 @@ html.dark .workspace-toolbar .btn-icon:hover {
   position: fixed;
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: rgba(255, 255, 255, 0.86);
-  backdrop-filter: blur(26px) saturate(195%);
-  -webkit-backdrop-filter: blur(26px) saturate(195%);
-  border: 1px solid rgba(255, 255, 255, 0.92);
-  border-radius: 15px;
+  background: var(--ios-glass-fallback);
+  background: var(--ios-glass-bg);
+  backdrop-filter: var(--ios-glass-blur);
+  -webkit-backdrop-filter: var(--ios-glass-blur);
+  border: 1px solid var(--ios-glass-stroke);
+  border-radius: var(--ios-radius-4xl);
   padding: 5px;
   box-shadow:
-    0 16px 38px -8px rgba(15, 23, 42, 0.16),
-    0 2px 8px rgba(15, 23, 42, 0.05),
-    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+    inset 0 0 0 1px var(--ios-glass-stroke),
+    var(--ios-glass-shadow);
 }
 
 .header-popout-panel.is-floating:not(.is-bottom-sheet) {
@@ -1668,12 +1668,14 @@ html.dark .workspace-toolbar .btn-icon:hover {
   border-radius: 10px;
 }
 
-html.dark .header-popout-panel.is-floating {
-  background: rgba(24, 28, 38, 0.86);
-  border-color: rgba(255, 255, 255, 0.14);
+html.dark .header-popout-panel.is-floating,
+html[data-color-mode="dark"] .header-popout-panel.is-floating {
+  background: var(--ios-glass-fallback-dark);
+  background: var(--ios-glass-bg-dark);
+  border-color: var(--ios-glass-stroke-dark);
   box-shadow:
-    0 16px 38px -8px rgba(0, 0, 0, 0.52),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    inset 0 0 0 1px var(--ios-glass-stroke-dark),
+    var(--ios-glass-shadow-dark);
 }
 
 .image-popout-panel {
@@ -2485,7 +2487,7 @@ html.dark .btn-header-settings:hover {
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.4);
+  background: var(--ios-scrim);
   backdrop-filter: blur(4px);
   z-index: 99;
 }
@@ -2577,91 +2579,113 @@ html.dark .btn-header-settings:hover {
     /* 刘海屏安全区：顶部 padding 吃掉刘海高度，高度跟着加回来。 */
     padding: env(safe-area-inset-top) 12px 0;
     height: calc(54px + env(safe-area-inset-top));
-    background: rgba(246, 248, 252, 0.74);
-    backdrop-filter: blur(26px) saturate(195%);
-    -webkit-backdrop-filter: blur(26px) saturate(195%);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.78);
+    /* iOS 26 Liquid Glass：applecn glass + 内描边 + 玻璃投影。 */
+    background: var(--ios-glass-fallback);
+    background: var(--ios-glass-bg);
+    backdrop-filter: var(--ios-glass-blur);
+    -webkit-backdrop-filter: var(--ios-glass-blur);
+    border-bottom: 1px solid var(--ios-glass-stroke);
     box-shadow:
-      0 1px 0 rgba(15, 23, 42, 0.05),
-      inset 0 1px 0 rgba(255, 255, 255, 0.92);
+      inset 0 0 0 1px var(--ios-glass-stroke),
+      var(--ios-glass-shadow);
     /* 注意：这里刻意不用 position:sticky。布局是 100dvh + overflow:hidden，
        编辑/预览各自在列内滚动，顶栏和工具栏都在滚动区之外、永远不会被卷走，
        正常文档流就固定在顶部；之前加的 sticky 反而害了工具栏（见下）。 */
   }
 
-  html.dark .app-header {
-    background: rgba(22, 26, 34, 0.74) !important;
-    border-bottom-color: rgba(255, 255, 255, 0.1);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  html.dark .app-header,
+  html[data-color-mode="dark"] .app-header {
+    background: var(--ios-glass-fallback-dark) !important;
+    background: var(--ios-glass-bg-dark) !important;
+    border-bottom-color: var(--ios-glass-stroke-dark);
+    box-shadow:
+      inset 0 0 0 1px var(--ios-glass-stroke-dark),
+      var(--ios-glass-shadow-dark);
   }
 
+  /* iOS 26 导航栏按钮：44pt 液态玻璃圆盘（glyph 用圆形 platter）。 */
   .btn-menu-toggle,
   .btn-header-settings {
-    width: 36px;
-    height: 36px;
+    width: 44px;
+    height: 44px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.8);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    border: 1px solid rgba(255, 255, 255, 0.94);
+    background: var(--ios-glass-fallback);
+    background: var(--ios-glass-bg);
+    backdrop-filter: var(--ios-glass-blur);
+    -webkit-backdrop-filter: var(--ios-glass-blur);
+    border: 1px solid var(--ios-glass-stroke);
     box-shadow:
-      0 2px 8px rgba(15, 23, 42, 0.07),
-      0 0 0 0.5px rgba(15, 23, 42, 0.045),
-      inset 0 1px 0 #ffffff;
+      inset 0 0 0 1px var(--ios-glass-stroke),
+      var(--ios-glass-shadow);
   }
 
   html.dark .btn-menu-toggle,
-  html.dark .btn-header-settings {
-    background: rgba(255, 255, 255, 0.1);
-    border-color: rgba(255, 255, 255, 0.16);
+  html.dark .btn-header-settings,
+  html[data-color-mode="dark"] .btn-menu-toggle,
+  html[data-color-mode="dark"] .btn-header-settings {
+    background: var(--ios-glass-fallback-dark);
+    background: var(--ios-glass-bg-dark);
+    border-color: var(--ios-glass-stroke-dark);
     box-shadow:
-      0 2px 8px rgba(0, 0, 0, 0.35),
-      inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      inset 0 0 0 1px var(--ios-glass-stroke-dark),
+      var(--ios-glass-shadow-dark);
   }
 
+  /* iOS 26 分段控件：32 高胶囊（radius 16），底座 tertiarySystemFill。 */
   .mobile-view-tabs {
-    height: 36px;
-    padding: 3px;
+    height: 32px;
+    padding: 2px;
     border-radius: 999px;
-    background: rgba(15, 23, 42, 0.055);
-    border: 1px solid rgba(255, 255, 255, 0.76);
-    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+    background: rgba(120, 120, 128, 0.12);
+    border: none;
+    box-shadow: none;
   }
 
-  html.dark .mobile-view-tabs {
-    background: rgba(255, 255, 255, 0.08);
-    border-color: rgba(255, 255, 255, 0.1);
+  html.dark .mobile-view-tabs,
+  html[data-color-mode="dark"] .mobile-view-tabs {
+    background: rgba(120, 120, 128, 0.24);
+    border-color: transparent;
   }
 
+  /* 选中段：白色胶囊，内嵌 2px（28 高）+ segment 阴影；glider 的
+     translateX 行为不动，只改视觉。 */
   .mobile-view-glider {
+    top: 2px;
+    bottom: 2px;
+    left: 2px;
+    width: calc(50% - 2px);
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.94);
-    box-shadow:
-      0 2px 8px rgba(15, 23, 42, 0.1),
-      0 0 0 0.5px rgba(15, 23, 42, 0.045),
-      inset 0 1px 0 #ffffff;
+    background: #ffffff;
+    box-shadow: var(--ios-segment-shadow);
   }
 
-  html.dark .mobile-view-glider {
-    background: rgba(255, 255, 255, 0.18);
-    box-shadow:
-      0 2px 8px rgba(0, 0, 0, 0.35),
-      inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  html.dark .mobile-view-glider,
+  html[data-color-mode="dark"] .mobile-view-glider {
+    background: #2b303c;
+    box-shadow: var(--ios-segment-shadow);
   }
 
   .tab-view-btn {
     border-radius: 999px;
     height: 28px;
+    font-size: 13px;
+    font-weight: 500;
   }
 
   .workspace-toolbar {
-    background: rgba(247, 249, 253, 0.94);
-    border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+    /* iOS 26 液态玻璃工具栏。 */
+    background: var(--ios-glass-fallback);
+    background: var(--ios-glass-bg);
+    backdrop-filter: var(--ios-glass-blur);
+    -webkit-backdrop-filter: var(--ios-glass-blur);
+    border-bottom: 1px solid var(--ios-separator);
   }
 
-  html.dark .workspace-toolbar {
-    background: rgba(20, 24, 32, 0.94);
-    border-bottom-color: rgba(255, 255, 255, 0.08);
+  html.dark .workspace-toolbar,
+  html[data-color-mode="dark"] .workspace-toolbar {
+    background: var(--ios-glass-fallback-dark);
+    background: var(--ios-glass-bg-dark);
+    border-bottom-color: var(--ios-separator-dark);
   }
 
   /* 工具栏不在此 sticky：之前写的是 top:calc(4rem + safe-area)，以为是相对
@@ -2723,18 +2747,28 @@ html.dark .btn-header-settings:hover {
     /* 顶部刘海安全区：灵动岛机型上抽屉顶行不顶到刘海区。 */
     padding-top: calc(10px + env(safe-area-inset-top, 0px)) !important;
     z-index: 100 !important;
-    background: rgba(248, 250, 253, 0.88) !important;
-    backdrop-filter: blur(28px) saturate(195%);
-    -webkit-backdrop-filter: blur(28px) saturate(195%);
-    border-right: 1px solid rgba(255, 255, 255, 0.8);
-    box-shadow: var(--shadow-lg) !important;
+    /* iOS 26 浮动玻璃面板：applecn glass + 内描边 + 玻璃投影。
+       定位 / transform / transition / z-index 不动。 */
+    background: var(--ios-glass-fallback) !important;
+    background: var(--ios-glass-bg) !important;
+    backdrop-filter: var(--ios-glass-blur);
+    -webkit-backdrop-filter: var(--ios-glass-blur);
+    border-right: 1px solid var(--ios-glass-stroke);
+    box-shadow:
+      inset 0 0 0 1px var(--ios-glass-stroke),
+      var(--ios-glass-shadow) !important;
     transform: translateX(-100%);
     transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
 
-  html.dark .sidebar-container {
-    background: rgba(20, 23, 31, 0.88) !important;
-    border-right-color: rgba(255, 255, 255, 0.1);
+  html.dark .sidebar-container,
+  html[data-color-mode="dark"] .sidebar-container {
+    background: var(--ios-glass-fallback-dark) !important;
+    background: var(--ios-glass-bg-dark) !important;
+    border-right-color: var(--ios-glass-stroke-dark);
+    box-shadow:
+      inset 0 0 0 1px var(--ios-glass-stroke-dark),
+      var(--ios-glass-shadow-dark) !important;
   }
   
   .sidebar-container.mobile-drawer-open {
@@ -2924,9 +2958,11 @@ html.dark .btn-header-settings:hover {
   .workspace-toolbar .btn-icon {
     width: 32px;
     height: 32px;
+    border-radius: var(--ios-radius-lg);
   }
   .workspace-toolbar .btn-toolbar-dropdown {
     height: 32px;
+    border-radius: 999px;
   }
   .workspace-toolbar .btn-icon,
   .workspace-toolbar .btn-toolbar-dropdown,
@@ -2953,23 +2989,26 @@ html.dark .btn-header-settings:hover {
     max-height: 75vh;
     max-height: 75dvh;
     margin: 0;
-    border-radius: 22px 22px 0 0;
+    border-radius: var(--ios-radius-sheet) var(--ios-radius-sheet) 0 0;
     padding: 0 8px calc(10px + env(safe-area-inset-bottom));
-    background: rgba(255, 255, 255, 0.86);
-    backdrop-filter: blur(28px) saturate(195%);
-    -webkit-backdrop-filter: blur(28px) saturate(195%);
-    border: 1px solid rgba(255, 255, 255, 0.92);
+    background: var(--ios-glass-fallback);
+    background: var(--ios-glass-bg);
+    backdrop-filter: var(--ios-glass-blur);
+    -webkit-backdrop-filter: var(--ios-glass-blur);
+    border: 1px solid var(--ios-glass-stroke);
     border-bottom: none;
     box-shadow:
-      0 -10px 36px rgba(15, 23, 42, 0.16),
-      inset 0 1px 0 rgba(255, 255, 255, 0.95);
+      0 -10px 36px rgb(0 0 0 / 0.16),
+      inset 0 0 0 1px var(--ios-glass-stroke);
   }
-  html.dark .header-popout-panel.is-bottom-sheet {
-    background: rgba(24, 28, 38, 0.86);
-    border-color: rgba(255, 255, 255, 0.14);
+  html.dark .header-popout-panel.is-bottom-sheet,
+  html[data-color-mode="dark"] .header-popout-panel.is-bottom-sheet {
+    background: var(--ios-glass-fallback-dark);
+    background: var(--ios-glass-bg-dark);
+    border-color: var(--ios-glass-stroke-dark);
     box-shadow:
-      0 -12px 38px rgba(0, 0, 0, 0.5),
-      inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      0 -12px 38px rgb(0 0 0 / 0.5),
+      inset 0 0 0 1px var(--ios-glass-stroke-dark);
   }
   /* 下滑拖动时 transition:none，避免面板滞后于手指；松手弹回靠 base 的
      transition: all .18s。 */
@@ -2982,7 +3021,7 @@ html.dark .btn-header-settings:hover {
   .bottom-sheet-backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(15, 23, 42, 0.45);
+    background: var(--ios-scrim);
     z-index: 150;
   }
   /* 拖动条 + 标题行：sticky 在面板顶部，列表再长也不会被卷走；背景跟面板
@@ -2995,16 +3034,18 @@ html.dark .btn-header-settings:hover {
     margin: 0 -8px;
     padding: 8px 12px 4px;
     background: inherit;
-    border-bottom: 1px solid var(--border-subtle, #EDF1F7);
+    border-bottom: 1px solid var(--ios-separator);
   }
-  html.dark .bottom-sheet-head {
-    border-bottom-color: rgba(255, 255, 255, 0.08);
+  html.dark .bottom-sheet-head,
+  html[data-color-mode="dark"] .bottom-sheet-head {
+    border-bottom-color: var(--ios-separator-dark);
   }
+  /* iOS 26 抓手：36×5 胶囊。 */
   .bottom-sheet-handle {
     width: 36px;
-    height: 4px;
+    height: 5px;
     margin: 0 auto 8px;
-    border-radius: 2px;
+    border-radius: 999px;
     background: var(--border-color, #E2E8F0);
   }
   .bottom-sheet-title-row {
@@ -3025,7 +3066,7 @@ html.dark .btn-header-settings:hover {
     width: 32px;
     height: 32px;
     border: none;
-    border-radius: 8px;
+    border-radius: var(--ios-radius-lg);
     background: transparent;
     color: var(--text-muted, #64748B);
     cursor: pointer;
@@ -3053,10 +3094,10 @@ html.dark .btn-header-settings:hover {
     to { opacity: 0; }
   }
   .sheet-panel-enter-active {
-    animation: sheet-slide-up 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    animation: sheet-slide-up var(--ios-duration-sheet) var(--ios-ease-sheet);
   }
   .sheet-panel-leave-active {
-    animation: sheet-slide-down 0.22s ease-in;
+    animation: sheet-slide-down var(--ios-duration-sheet) var(--ios-ease-sheet);
   }
   .sheet-backdrop-enter-active {
     animation: sheet-fade-in 0.2s ease;
@@ -3088,22 +3129,25 @@ html.dark .btn-header-settings:hover {
   .wheel-picker:active {
     cursor: grabbing;
   }
+  /* iOS 26 选中段外观：白色胶囊（radius 16）+ segment 阴影。 */
   .wheel-highlight {
     position: absolute;
     left: 8px;
     right: 8px;
     top: 88px;
     height: 44px;
-    border-radius: 10px;
-    background: rgba(100, 116, 139, 0.16);
+    border-radius: 16px;
+    background: #ffffff;
+    box-shadow: var(--ios-segment-shadow);
     pointer-events: none;
   }
-  /* 深色模式：0.16 的灰带在深色底上几乎看不见，提到 0.28 再加一条细描边，
-     居中行不只靠加粗区分。 */
+  /* 深色模式：白色胶囊不适用，沿用深灰带 + segment 阴影。 */
   html.dark .wheel-highlight,
   [data-color-mode="dark"] .wheel-highlight {
     background: rgba(148, 163, 184, 0.28);
-    box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.25);
+    box-shadow:
+      var(--ios-segment-shadow),
+      inset 0 0 0 1px rgba(148, 163, 184, 0.25);
   }
   .wheel-list {
     padding: 88px 0;
@@ -3122,7 +3166,7 @@ html.dark .btn-header-settings:hover {
     overflow: hidden;
   }
   .wheel-item.is-centre {
-    font-weight: 700;
+    font-weight: 600;
   }
   .wheel-item .wheel-item-label {
     overflow: hidden;
@@ -3192,7 +3236,7 @@ html.dark .btn-header-settings:hover {
     background: var(--brand-primary-tint, rgba(0, 200, 215, 0.15));
   }
   .btn-menu-toggle:hover {
-    background: rgba(255, 255, 255, 0.8);
+    background: var(--ios-glass-bg);
   }
   .btn-menu-toggle:active {
     background: rgba(255, 255, 255, 0.96);
@@ -3200,15 +3244,17 @@ html.dark .btn-header-settings:hover {
   }
   /* 设置齿轮同款处理：触屏上 hover 会粘住，打开态的蓝底要留住。 */
   .btn-header-settings:not(.is-active):hover {
-    background: rgba(255, 255, 255, 0.8);
+    background: var(--ios-glass-bg);
   }
   .btn-header-settings:active {
     background: rgba(255, 255, 255, 0.96);
     transform: scale(0.93);
   }
   html.dark .btn-menu-toggle:hover,
-  html.dark .btn-header-settings:not(.is-active):hover {
-    background: rgba(255, 255, 255, 0.1);
+  html.dark .btn-header-settings:not(.is-active):hover,
+  html[data-color-mode="dark"] .btn-menu-toggle:hover,
+  html[data-color-mode="dark"] .btn-header-settings:not(.is-active):hover {
+    background: var(--ios-glass-bg-dark);
   }
   html.dark .btn-menu-toggle:active,
   html.dark .btn-header-settings:active {
@@ -3293,15 +3339,15 @@ html.dark .btn-header-settings:hover {
     max-width: calc(100vw - 28px);
     font-size: 12.5px;
     font-weight: 500;
-    background: rgba(255, 255, 255, 0.84);
-    backdrop-filter: blur(26px) saturate(200%);
-    -webkit-backdrop-filter: blur(26px) saturate(200%);
+    background: var(--ios-glass-fallback);
+    background: var(--ios-glass-bg);
+    backdrop-filter: var(--ios-glass-blur);
+    -webkit-backdrop-filter: var(--ios-glass-blur);
     color: #0f172a;
-    border: 1px solid rgba(255, 255, 255, 0.94);
+    border: 1px solid var(--ios-glass-stroke);
     box-shadow:
-      0 12px 30px -6px rgba(15, 23, 42, 0.16),
-      0 0 0 0.5px rgba(15, 23, 42, 0.06),
-      inset 0 1px 0 #ffffff;
+      inset 0 0 0 1px var(--ios-glass-stroke),
+      var(--ios-glass-shadow);
   }
 
   .app-floating-toast .toast-hud-text {
@@ -3309,16 +3355,19 @@ html.dark .btn-header-settings:hover {
     text-shadow: none;
   }
 
-  html.dark .app-floating-toast {
-    background: rgba(26, 30, 40, 0.84);
+  html.dark .app-floating-toast,
+  html[data-color-mode="dark"] .app-floating-toast {
+    background: var(--ios-glass-fallback-dark);
+    background: var(--ios-glass-bg-dark);
     color: #f8fafc;
-    border-color: rgba(255, 255, 255, 0.16);
+    border-color: var(--ios-glass-stroke-dark);
     box-shadow:
-      0 12px 30px -6px rgba(0, 0, 0, 0.45),
-      inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      inset 0 0 0 1px var(--ios-glass-stroke-dark),
+      var(--ios-glass-shadow-dark);
   }
 
-  html.dark .app-floating-toast .toast-hud-text {
+  html.dark .app-floating-toast .toast-hud-text,
+  html[data-color-mode="dark"] .app-floating-toast .toast-hud-text {
     color: #f8fafc;
   }
 

@@ -959,6 +959,11 @@ html.dark .preview-right-bar {
   .preview-right-bar {
     display: none;
   }
+
+  /* iOS：手机阅读边距 16px（桌面保持 24px）。只改面板留白，不动文章排版。 */
+  .markdown-body {
+    padding: 0 16px;
+  }
 }
 
 /* ── 触屏：液体滑块是 hover/focus 驱动，触屏上点之前不会动，只会
