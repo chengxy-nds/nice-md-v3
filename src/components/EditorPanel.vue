@@ -157,13 +157,13 @@ const editorFontFamily = ref(initialEditorPrefs.fontFamily);
 const editorLineHeightRatio = ref(initialEditorPrefs.lineHeight);
 const editorLetterSpacing = ref(initialEditorPrefs.letterSpacing);
 const editorFontFeatureSettings = ref(initialEditorPrefs.fontFeatureSettings);
-// 触屏（粗指针）上 iOS 聚焦 <16px 的输入区会自动放大页面：只在触屏上把
-// 生效字号钳到 ≥16px，桌面端完全不动用户自己的设置；设置里改字号后也一样生效。
+// 字体大小直接用用户在设置里选的值，不再钳到 ≥16px：
+// 之前触屏上把字号钳到 ≥16px 是为了防 iOS 聚焦时自动放大页面，
+// 但代价是设置里的 10–16px 在手机上全都不生效（默认 14px 改成
+// 15px、12px 都看不出变化），设置看起来像坏了。iOS 在 <16px
+// 时点进编辑器仍可能自动放大一次，真觉得碍事就把字号设到 16px+。
 const isCoarsePointer = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
-const effectiveEditorFontSize = computed(() => {
-  if (!isCoarsePointer) return editorFontSize.value;
-  return `${Math.max(16, parseEditorFontSizeNumber(editorFontSize.value))}px`;
-});
+const effectiveEditorFontSize = computed(() => editorFontSize.value);
 // 手机窄屏默认不显示行号（42px 占 375px 屏的 11%）；设置里的行号开关
 // 仍可重新打开（loadPreferences 按存的值来，不再二次拦截）。
 const showLineNumbers = ref(localStorage.getItem('nicemd_line_numbers') !== 'false' && !(isCoarsePointer && window.innerWidth <= 480));
