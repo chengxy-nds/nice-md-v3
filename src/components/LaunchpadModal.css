@@ -1703,9 +1703,9 @@ html.dark .orange-ring-radio.is-checked .ring-inner {
 .cover-lightbox-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(10, 15, 29, 0.86);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  background: radial-gradient(circle at 50% 42%, rgba(22, 30, 48, 0.68) 0%, rgba(10, 14, 24, 0.84) 100%);
+  backdrop-filter: blur(28px) saturate(165%);
+  -webkit-backdrop-filter: blur(28px) saturate(165%);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1725,12 +1725,15 @@ html.dark .orange-ring-radio.is-checked .ring-inner {
   align-items: center;
   gap: 1.25rem;
   padding: 0.4375rem 0.625rem 0.4375rem 1.125rem;
-  background: rgba(255, 255, 255, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: linear-gradient(180deg, rgba(40, 49, 68, 0.56) 0%, rgba(18, 24, 38, 0.48) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.24);
   border-radius: 9999px;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  box-shadow:
+    0 14px 36px -6px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06);
   z-index: 10;
   cursor: default;
 }
@@ -1752,8 +1755,9 @@ html.dark .orange-ring-radio.is-checked .ring-inner {
   display: flex;
   align-items: center;
   gap: 0.375rem;
-  background: rgba(255, 255, 255, 0.16);
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.08) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
   color: #ffffff;
   font-size: 0.75rem;
   font-weight: 600;
@@ -1764,16 +1768,17 @@ html.dark .orange-ring-radio.is-checked .ring-inner {
 }
 
 .lightbox-tool-btn:hover {
-  background: #ff5e36;
-  border-color: #ff5e36;
-  box-shadow: 0 4px 14px rgba(255, 94, 54, 0.45);
+  background: linear-gradient(180deg, rgba(0, 217, 227, 0.92) 0%, rgba(0, 188, 208, 0.92) 100%);
+  border-color: rgba(255, 255, 255, 0.42);
+  box-shadow: 0 4px 14px rgba(0, 200, 215, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.38);
   transform: translateY(-1px);
 }
 
 .lightbox-close-circle {
-  background: rgba(255, 255, 255, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: rgba(255, 255, 255, 0.85);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.08) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  color: rgba(255, 255, 255, 0.92);
   width: 1.75rem;
   height: 1.75rem;
   border-radius: 50%;
@@ -1785,7 +1790,7 @@ html.dark .orange-ring-radio.is-checked .ring-inner {
 }
 
 .lightbox-close-circle:hover {
-  background: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.28);
   color: #ffffff;
   transform: rotate(90deg);
 }
@@ -1801,16 +1806,20 @@ html.dark .orange-ring-radio.is-checked .ring-inner {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(255, 255, 255, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  color: rgba(255, 255, 255, 0.9);
+  background: linear-gradient(180deg, rgba(40, 49, 68, 0.56) 0%, rgba(18, 24, 38, 0.46) 100%);
+  backdrop-filter: blur(24px) saturate(185%);
+  -webkit-backdrop-filter: blur(24px) saturate(185%);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+  color: rgba(255, 255, 255, 0.94);
   cursor: pointer;
   z-index: 10;
-  transition: background 0.18s ease, transform 0.18s ease;
+  transition: background 0.18s ease, transform 0.18s ease, border-color 0.18s ease;
 }
 
 .lightbox-nav-btn:hover {
-  background: rgba(255, 255, 255, 0.3);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.14) 100%);
+  border-color: rgba(255, 255, 255, 0.42);
   color: #ffffff;
 }
 

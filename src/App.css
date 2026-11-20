@@ -278,7 +278,7 @@ html.dark .wandor-wordmark {
   background: linear-gradient(90deg, transparent 0%, var(--toast-accent) 45%, #ffffff 100%);
   opacity: 0.85;
   transform-origin: left center;
-  animation: toast-progress-shrink 2.55s linear forwards;
+  animation: toast-progress-shrink 1.25s linear forwards;
 }
 
 @keyframes toast-sheen-sweep {
@@ -310,16 +310,16 @@ html.dark .wandor-wordmark {
 
 .toast-hud-enter-active {
   transition:
-    opacity 0.26s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 0.34s cubic-bezier(0.175, 0.885, 0.32, 1.24),
-    filter 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+    opacity 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.24s cubic-bezier(0.175, 0.885, 0.32, 1.2),
+    filter 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .toast-hud-leave-active {
   transition:
-    opacity 0.18s cubic-bezier(0.4, 0, 1, 1),
-    transform 0.2s cubic-bezier(0.4, 0, 1, 1),
-    filter 0.18s cubic-bezier(0.4, 0, 1, 1);
+    opacity 0.14s cubic-bezier(0.4, 0, 1, 1),
+    transform 0.15s cubic-bezier(0.4, 0, 1, 1),
+    filter 0.14s cubic-bezier(0.4, 0, 1, 1);
 }
 
 .toast-hud-enter-from {
@@ -1493,6 +1493,35 @@ html.dark .workspace-toolbar .btn-icon:hover {
   position: fixed;
   overflow-y: auto;
   overscroll-behavior: contain;
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(26px) saturate(195%);
+  -webkit-backdrop-filter: blur(26px) saturate(195%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  border-radius: 15px;
+  padding: 5px;
+  box-shadow:
+    0 16px 38px -8px rgba(15, 23, 42, 0.16),
+    0 2px 8px rgba(15, 23, 42, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}
+
+.header-popout-panel.is-floating:not(.is-bottom-sheet) {
+  right: auto;
+  width: 172px;
+  min-width: 160px;
+  max-width: calc(100vw - 16px);
+}
+
+.header-popout-panel.is-floating:not(.is-bottom-sheet) .popout-item {
+  border-radius: 10px;
+}
+
+html.dark .header-popout-panel.is-floating {
+  background: rgba(24, 28, 38, 0.86);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 16px 38px -8px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
 .image-popout-panel {
@@ -2261,14 +2290,109 @@ html.dark .btn-header-settings:hover {
     display: none !important;
   }
 
+  .app-container {
+    background:
+      radial-gradient(circle at 14% 0%, rgba(0, 200, 215, 0.075), transparent 48%),
+      radial-gradient(circle at 86% 6%, rgba(56, 189, 248, 0.065), transparent 45%),
+      #f1f4f9;
+  }
+
+  html.dark .app-container {
+    background:
+      radial-gradient(circle at 14% 0%, rgba(0, 200, 215, 0.09), transparent 48%),
+      #0d1016;
+  }
+
   .app-header {
     display: flex;
     /* 刘海屏安全区：顶部 padding 吃掉刘海高度，高度跟着加回来。 */
     padding: env(safe-area-inset-top) 12px 0;
     height: calc(54px + env(safe-area-inset-top));
+    background: rgba(246, 248, 252, 0.74);
+    backdrop-filter: blur(26px) saturate(195%);
+    -webkit-backdrop-filter: blur(26px) saturate(195%);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.78);
+    box-shadow:
+      0 1px 0 rgba(15, 23, 42, 0.05),
+      inset 0 1px 0 rgba(255, 255, 255, 0.92);
     /* 注意：这里刻意不用 position:sticky。布局是 100dvh + overflow:hidden，
        编辑/预览各自在列内滚动，顶栏和工具栏都在滚动区之外、永远不会被卷走，
        正常文档流就固定在顶部；之前加的 sticky 反而害了工具栏（见下）。 */
+  }
+
+  html.dark .app-header {
+    background: rgba(22, 26, 34, 0.74) !important;
+    border-bottom-color: rgba(255, 255, 255, 0.1);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+
+  .btn-menu-toggle,
+  .btn-header-settings {
+    width: 36px;
+    height: 36px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.8);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.94);
+    box-shadow:
+      0 2px 8px rgba(15, 23, 42, 0.07),
+      0 0 0 0.5px rgba(15, 23, 42, 0.045),
+      inset 0 1px 0 #ffffff;
+  }
+
+  html.dark .btn-menu-toggle,
+  html.dark .btn-header-settings {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.16);
+    box-shadow:
+      0 2px 8px rgba(0, 0, 0, 0.35),
+      inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+
+  .mobile-view-tabs {
+    height: 36px;
+    padding: 3px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.055);
+    border: 1px solid rgba(255, 255, 255, 0.76);
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+  }
+
+  html.dark .mobile-view-tabs {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.1);
+  }
+
+  .mobile-view-glider {
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.94);
+    box-shadow:
+      0 2px 8px rgba(15, 23, 42, 0.1),
+      0 0 0 0.5px rgba(15, 23, 42, 0.045),
+      inset 0 1px 0 #ffffff;
+  }
+
+  html.dark .mobile-view-glider {
+    background: rgba(255, 255, 255, 0.18);
+    box-shadow:
+      0 2px 8px rgba(0, 0, 0, 0.35),
+      inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  }
+
+  .tab-view-btn {
+    border-radius: 999px;
+    height: 28px;
+  }
+
+  .workspace-toolbar {
+    background: rgba(247, 249, 253, 0.94);
+    border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+  }
+
+  html.dark .workspace-toolbar {
+    background: rgba(20, 24, 32, 0.94);
+    border-bottom-color: rgba(255, 255, 255, 0.08);
   }
 
   /* 工具栏不在此 sticky：之前写的是 top:calc(4rem + safe-area)，以为是相对
@@ -2330,10 +2454,18 @@ html.dark .btn-header-settings:hover {
     /* 顶部刘海安全区：灵动岛机型上抽屉顶行不顶到刘海区。 */
     padding-top: calc(10px + env(safe-area-inset-top, 0px)) !important;
     z-index: 100 !important;
-    background: var(--bg-editor) !important;
+    background: rgba(248, 250, 253, 0.88) !important;
+    backdrop-filter: blur(28px) saturate(195%);
+    -webkit-backdrop-filter: blur(28px) saturate(195%);
+    border-right: 1px solid rgba(255, 255, 255, 0.8);
     box-shadow: var(--shadow-lg) !important;
     transform: translateX(-100%);
     transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  }
+
+  html.dark .sidebar-container {
+    background: rgba(20, 23, 31, 0.88) !important;
+    border-right-color: rgba(255, 255, 255, 0.1);
   }
   
   .sidebar-container.mobile-drawer-open {
@@ -2437,7 +2569,7 @@ html.dark .btn-header-settings:hover {
   /* 按钮组拍平：.toolbar-btn-group 只剩布局壳，display:contents 让里面的
      按钮/触发器直接参与 .header-actions 的 space-between 分配，8 个图标
      /触发器间距相等。hide-on-narrow 的元素仍是 display:none !important，
-     不受影响。
+     不受影响。 */
   .workspace-toolbar .toolbar-btn-group {
     display: contents;
   }
@@ -2554,9 +2686,23 @@ html.dark .btn-header-settings:hover {
     max-height: 75vh;
     max-height: 75dvh;
     margin: 0;
-    border-radius: 16px 16px 0 0;
+    border-radius: 22px 22px 0 0;
     padding: 0 8px calc(10px + env(safe-area-inset-bottom));
-    box-shadow: 0 -8px 32px rgba(15, 23, 42, 0.18);
+    background: rgba(255, 255, 255, 0.86);
+    backdrop-filter: blur(28px) saturate(195%);
+    -webkit-backdrop-filter: blur(28px) saturate(195%);
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    border-bottom: none;
+    box-shadow:
+      0 -10px 36px rgba(15, 23, 42, 0.16),
+      inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  }
+  html.dark .header-popout-panel.is-bottom-sheet {
+    background: rgba(24, 28, 38, 0.86);
+    border-color: rgba(255, 255, 255, 0.14);
+    box-shadow:
+      0 -12px 38px rgba(0, 0, 0, 0.5),
+      inset 0 1px 0 rgba(255, 255, 255, 0.14);
   }
   /* 下滑拖动时 transition:none，避免面板滞后于手指；松手弹回靠 base 的
      transition: all .18s。 */
@@ -2779,17 +2925,27 @@ html.dark .btn-header-settings:hover {
     background: var(--brand-primary-tint, rgba(0, 200, 215, 0.15));
   }
   .btn-menu-toggle:hover {
-    background: transparent;
+    background: rgba(255, 255, 255, 0.8);
   }
   .btn-menu-toggle:active {
-    background: var(--border-color);
+    background: rgba(255, 255, 255, 0.96);
+    transform: scale(0.93);
   }
   /* 设置齿轮同款处理：触屏上 hover 会粘住，打开态的蓝底要留住。 */
   .btn-header-settings:not(.is-active):hover {
-    background: transparent;
+    background: rgba(255, 255, 255, 0.8);
   }
   .btn-header-settings:active {
-    background: var(--border-color);
+    background: rgba(255, 255, 255, 0.96);
+    transform: scale(0.93);
+  }
+  html.dark .btn-menu-toggle:hover,
+  html.dark .btn-header-settings:not(.is-active):hover {
+    background: rgba(255, 255, 255, 0.1);
+  }
+  html.dark .btn-menu-toggle:active,
+  html.dark .btn-header-settings:active {
+    background: rgba(255, 255, 255, 0.18);
   }
   .tab-view-btn:active {
     transform: scale(.96);
@@ -2856,13 +3012,65 @@ html.dark .btn-header-settings:hover {
   }
 }
 
-/* ── 手机 Toast 改到底部 ──
-   原来钉在顶部（72px + 安全区），正好压在工具栏 / 编辑区顶部；
-   ≤640px 改到底部、安全区上方。 */
+/* ── 手机 Toast：iOS 26 顶部安全区液态玻璃胶囊 ──
+   放到底部会遮挡配置弹窗吸底保存栏和底部统计条；≤640px 锚在顶部安全区
+   上方居中亮/暗自适应液态玻璃胶囊，轻薄通透不挡操作区。 */
 @media (max-width: 640px) {
   .app-floating-toast {
-    top: auto;
-    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    bottom: auto;
+    height: 36px;
+    padding: 4px 14px 4px 6px;
+    gap: 8px;
+    border-radius: 999px;
+    max-width: calc(100vw - 28px);
+    font-size: 12.5px;
+    font-weight: 500;
+    background: rgba(255, 255, 255, 0.84);
+    backdrop-filter: blur(26px) saturate(200%);
+    -webkit-backdrop-filter: blur(26px) saturate(200%);
+    color: #0f172a;
+    border: 1px solid rgba(255, 255, 255, 0.94);
+    box-shadow:
+      0 12px 30px -6px rgba(15, 23, 42, 0.16),
+      0 0 0 0.5px rgba(15, 23, 42, 0.06),
+      inset 0 1px 0 #ffffff;
+  }
+
+  .app-floating-toast .toast-hud-text {
+    color: #0f172a;
+    text-shadow: none;
+  }
+
+  html.dark .app-floating-toast {
+    background: rgba(26, 30, 40, 0.84);
+    color: #f8fafc;
+    border-color: rgba(255, 255, 255, 0.16);
+    box-shadow:
+      0 12px 30px -6px rgba(0, 0, 0, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  }
+
+  html.dark .app-floating-toast .toast-hud-text {
+    color: #f8fafc;
+  }
+
+  .toast-hud-badge {
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+  }
+
+  .toast-hud-pulse {
+    border-radius: 999px;
+  }
+
+  .toast-hud-progress {
+    left: 14px;
+    right: 14px;
+    width: auto;
+    height: 1.5px;
+    border-radius: 999px;
   }
 }
 

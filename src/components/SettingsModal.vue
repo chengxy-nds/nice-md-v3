@@ -21,7 +21,6 @@ import {
   UploadCloud,
   Cloud,
   RefreshCw,
-  CheckCircle2,
   AlertCircle,
   FolderDown,
   FolderUp,
@@ -51,7 +50,6 @@ import {
 import {
   getStorageConfig,
   saveStorageConfig,
-  isStorageEnabled,
   hasCustomStorageConfig,
   hasStorageProviderConfig,
   checkServerDefaultOssAvailable,
@@ -62,7 +60,10 @@ import {
   getActiveCloudProvider,
   setActiveCloudProvider,
   isCloudSyncEnabled,
-  disableAllCloudSync
+  disableAllCloudSync,
+  recordCloudConnectionVerified,
+  markCloudConnectionFailed,
+  clearCloudConnectionVerified
 } from '../utils/cloudSync';
 import {
   getTidbConfig,
@@ -485,10 +486,6 @@ const activeProviderNote = computed(() => ({
   'custom-s3': '请填写 S3 API Endpoint 和 Region，并在桶上配置允许 PUT 的跨域规则及图片公开读取。',
 }[storageConfig.value.platform] || '请填写当前平台的上传配置信息。'));
 const autoUploadEnabled = computed(() => canAutoUpload.value && storageConfig.value.enableStorage !== false);
-const autoUploadStatusLabel = computed(() => {
-  if (!canAutoUpload.value) return '待配置图床';
-  return autoUploadEnabled.value ? '已启用' : '已关闭';
-});
 const storageTestResult = ref(''); // '', 'testing', 'success', 'error'
 const storageTestMsg = ref('');
 const showSecretKey = ref(false);
@@ -954,9 +951,13 @@ async function handleTestCloudProvider(p) {
     if (p === 'github' && info?.canPush === false) {
       ui.testResult = 'error';
       ui.testMsg = `已读取仓库 ${info.repoFullName}，但 Token 缺少写入权限（需 Contents: Read and write）。`;
+      markCloudConnectionFailed(p, cloudConfigs[p]);
+      window.dispatchEvent(new CustomEvent('nicemd-cloud-sync-config-updated', { detail: { provider: p } }));
       return;
     }
     ui.testResult = 'success';
+    recordCloudConnectionVerified(p, cloudConfigs[p]);
+    window.dispatchEvent(new CustomEvent('nicemd-cloud-sync-config-updated', { detail: { provider: p } }));
     if (p === 'github') {
       ui.testMsg = `仓库 ${info.repoFullName} (${info.branch}${info.isEmptyRepo ? ' · 空仓库' : ''}) 连接正常。`;
     } else if (meta.category === 'storage') {
@@ -968,6 +969,8 @@ async function handleTestCloudProvider(p) {
     soundEngine.playChime();
     notifyToast(`${meta.name} 连接正常`, 'sync');
   } catch (err) {
+    markCloudConnectionFailed(p, cloudConfigs[p]);
+    window.dispatchEvent(new CustomEvent('nicemd-cloud-sync-config-updated', { detail: { provider: p } }));
     ui.testResult = 'error';
     ui.testMsg = '连接失败：' + (err.message || '请检查配置与网络');
     notifyToast(`${meta.name} 连接失败`, 'error');
@@ -1006,6 +1009,8 @@ function handleClearCloudProvider(p) {
   ui.info = null;
   cloudFieldErrors.value = {};
   cloudValidationBanner.value = '';
+  clearCloudConnectionVerified(p);
+  window.dispatchEvent(new CustomEvent('nicemd-cloud-sync-config-updated', { detail: { provider: p } }));
   isCloudSyncActive.value = isCloudSyncEnabled();
   notifyToast(`已清空 ${meta.name} 配置`, 'warning');
 }
@@ -1059,6 +1064,8 @@ async function handlePushCloudProvider(p) {
     );
     ui.syncResult = 'success';
     ui.syncMsg = `备份完成：${res.pushedDocs} 篇文档 · ${res.pushedGroups} 个分组 · ${res.pushedHistories} 条历史 · ${res.pushedThemes} 个主题。`;
+    recordCloudConnectionVerified(p, cloudConfigs[p]);
+    window.dispatchEvent(new CustomEvent('nicemd-cloud-sync-config-updated', { detail: { provider: p } }));
     soundEngine.playChime();
     notifyToast(`已备份 ${res.pushedDocs} 篇文档至 ${meta.name}`, 'sync');
     emit('sync-complete', {
@@ -1098,6 +1105,8 @@ async function handlePullCloudProvider(p) {
     applySyncedPayload(res);
     ui.syncResult = 'success';
     ui.syncMsg = `还原完成：${res.docs.length} 篇文档 · ${res.groups.length} 个分组 · ${res.histories.length} 条历史 · ${res.customThemes.length} 个主题。`;
+    recordCloudConnectionVerified(p, cloudConfigs[p]);
+    window.dispatchEvent(new CustomEvent('nicemd-cloud-sync-config-updated', { detail: { provider: p } }));
     soundEngine.playChime();
     notifyToast(`已从 ${meta.name} 还原 ${res.docs.length} 篇文档`, 'sync');
   } catch (err) {
@@ -1133,6 +1142,8 @@ async function handleTwoWaySyncProvider(p) {
     applySyncedPayload(res);
     ui.syncResult = 'success';
     ui.syncMsg = `同步完成：${res.docs.length} 篇文档 · ${res.groups.length} 个分组 · ${res.histories.length} 条历史 · ${res.customThemes.length} 个主题。`;
+    recordCloudConnectionVerified(p, cloudConfigs[p]);
+    window.dispatchEvent(new CustomEvent('nicemd-cloud-sync-config-updated', { detail: { provider: p } }));
     soundEngine.playChime();
     notifyToast(`${meta.name} 同步完成`, 'sync');
   } catch (err) {
@@ -1432,6 +1443,10 @@ const handleReset = async () => {
         editorFontSize.value = DEFAULT_EDITOR_FONT_SIZE;
         editorFontSizeInput.value = String(DEFAULT_EDITOR_FONT_SIZE_NUM);
         lineNumbers.value = true;
+        if (storageConfig.value.enableStorage === false) {
+          storageConfig.value.enableStorage = true;
+          saveStorageConfig({ ...storageConfig.value });
+        }
       } finally {
         setTimeout(() => {
           isHydratingGeneralSettings = false;
@@ -1644,6 +1659,42 @@ const supportsSilent = (id) => {
                   <span class="slider"></span>
                 </label>
               </div>
+
+              <!-- Clipboard Image Auto Upload Toggle -->
+              <div class="general-row">
+                <div class="general-row-info">
+                  <div class="general-row-title-line">
+                    <span class="general-row-title">剪贴板图片自动上传</span>
+                    <button
+                      v-if="!canAutoUpload"
+                      type="button"
+                      class="general-inline-action"
+                      @click="selectPlatform('storage')"
+                    >
+                      去配置图床
+                    </button>
+                  </div>
+                  <p class="general-row-desc">
+                    {{ canAutoUpload
+                      ? '粘贴图片时自动上传图床并插入 Markdown 链接。'
+                      : '需先在「图床设置」完成配置后开启。' }}
+                  </p>
+                </div>
+                <label
+                  class="modern-switch"
+                  :class="{ 'is-disabled': !canAutoUpload }"
+                  :title="canAutoUpload ? '切换剪贴板图片自动上传' : '请先完成图床配置'"
+                >
+                  <input
+                    type="checkbox"
+                    aria-label="剪贴板图片自动上传"
+                    :checked="autoUploadEnabled"
+                    :disabled="!canAutoUpload"
+                    @change="handleToggleAutoUpload"
+                  />
+                  <span class="slider"></span>
+                </label>
+              </div>
             </div>
           </section>
 
@@ -1740,25 +1791,23 @@ const supportsSilent = (id) => {
 
         <!-- File Storage (图床) Settings -->
         <div class="settings-main-form storage-main-form" v-else-if="activeTab === 'storage'">
-          <!-- 全局自动上传控制 -->
-          <div class="storage-global-banner">
-            <div class="storage-global-info">
-              <div class="storage-global-title-row">
-                <span class="storage-global-title">剪贴板图片自动上传</span>
-                <span class="storage-global-badge" :class="autoUploadEnabled ? 'is-active' : ''">
-                  {{ autoUploadStatusLabel }}
-                </span>
-              </div>
-              <div class="storage-global-desc">
-                {{ canAutoUpload
-                  ? (autoUploadEnabled ? '全局设置：在编辑器粘贴图片时自动上传并插入 Markdown 图片链接' : '全局设置：关闭后，粘贴的图片不会自动上传')
-                  : '全局开关，与下方存储平台无关。填写完整配置后即可开启' }}
-              </div>
+          <!-- Mobile Storage Platform Dropdown -->
+          <div class="mobile-provider-picker storage-mobile-picker">
+            <label class="mobile-provider-picker-label" for="storage-mobile-platform-select">存储平台</label>
+            <div class="mobile-provider-select-wrap">
+              <ProviderIcon :provider="storageConfig.platform" :size="15" class="mobile-provider-select-icon" />
+              <select
+                id="storage-mobile-platform-select"
+                class="mobile-provider-select"
+                :value="storageConfig.platform"
+                @change="setStorageProvider($event.target.value)"
+              >
+                <option v-for="provider in storageProviders" :key="provider.id" :value="provider.id">
+                  {{ provider.name }}
+                </option>
+              </select>
+              <ChevronDown :size="14" class="mobile-provider-select-chevron" aria-hidden="true" />
             </div>
-            <label class="modern-switch" :class="{ 'is-disabled': !canAutoUpload }" :title="canAutoUpload ? '切换剪贴板自动上传' : '请先完成图床配置'">
-              <input type="checkbox" :checked="autoUploadEnabled" :disabled="!canAutoUpload" @change="handleToggleAutoUpload" />
-              <span class="slider"></span>
-            </label>
           </div>
 
           <div class="storage-layout">
@@ -1827,6 +1876,35 @@ const supportsSilent = (id) => {
 
         <!-- Cloud Sync View (All 9 Channels: Databases, GitHub, All Object Storage Hosts) -->
         <div class="settings-main-form cloud-sync-container" v-else-if="activeTab === 'cloud' || activeTab === 'neon'">
+          <!-- Mobile Cloud Sync Channel Dropdown -->
+          <div class="mobile-provider-picker cloud-mobile-picker">
+            <label class="mobile-provider-picker-label" for="cloud-mobile-channel-select">同步渠道</label>
+            <div class="mobile-provider-select-wrap">
+              <ProviderIcon :provider="cloudProvider" :size="15" class="mobile-provider-select-icon" />
+              <select
+                id="cloud-mobile-channel-select"
+                class="mobile-provider-select"
+                :value="cloudProvider"
+                @change="setCloudProvider($event.target.value)"
+              >
+                <optgroup
+                  v-for="group in CLOUD_SYNC_PROVIDER_GROUPS"
+                  :key="group.id"
+                  :label="group.label"
+                >
+                  <option
+                    v-for="pid in group.providerIds"
+                    :key="pid"
+                    :value="pid"
+                  >
+                    {{ CLOUD_SYNC_PROVIDERS[pid].name }}{{ isProviderSyncActive(pid) ? ' (已启用)' : '' }}
+                  </option>
+                </optgroup>
+              </select>
+              <ChevronDown :size="14" class="mobile-provider-select-chevron" aria-hidden="true" />
+            </div>
+          </div>
+
           <div class="cloud-sync-layout">
             <!-- Left Grouped Channel Rail -->
             <nav class="cloud-channel-nav" aria-label="云端同步渠道">

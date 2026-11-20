@@ -2197,7 +2197,7 @@ html.dark .sidebar-search-create-btn:hover {
 
 @media (max-width: 960px) {
   .sidebar-search-create-btn {
-    display: none;
+    display: inline-flex;
   }
 }
 
@@ -2369,10 +2369,14 @@ html.dark .create-group-input {
 
 @media (max-width: 960px) {
   .sidebar-fab-create {
-    display: inline-flex;
+    display: none !important;
   }
   .sidebar-body {
-    padding-bottom: 76px;
+    padding-bottom: 10px;
+    scrollbar-width: thin;
+  }
+  .sidebar-body::-webkit-scrollbar {
+    width: 3px;
   }
 }
 

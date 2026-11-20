@@ -117,6 +117,32 @@
               </span>
               <span v-if="formattedLastSyncTime" class="nav-sync-time">{{ formattedLastSyncTime }}</span>
             </div>
+
+            <div v-if="availableChannels.length > 0" class="nav-sync-channels-section">
+              <div class="nav-sync-section-label">同步渠道</div>
+              <div class="nav-sync-channels" role="group" aria-label="切换同步渠道">
+                <button
+                  v-for="ch in availableChannels"
+                  :key="ch.id"
+                  type="button"
+                  class="nav-sync-channel"
+                  :class="{ 'is-active': ch.active }"
+                  :aria-pressed="ch.active"
+                  @click="handleSelectChannel(ch.id)"
+                >
+                  <ProviderIcon :provider="ch.id" :size="13" class="nav-sync-channel-icon" />
+                  <span class="nav-sync-channel-name">{{ ch.label }}</span>
+                  <span class="nav-sync-channel-meta">
+                    <span class="nav-sync-channel-state" :class="ch.verified ? 'is-verified' : 'is-pending'">
+                      {{ ch.verified ? '已连通' : '未测试' }}
+                    </span>
+                    <Check v-if="ch.active" size="12" stroke-width="2.4" class="nav-sync-channel-check" aria-hidden="true" />
+                  </span>
+                </button>
+              </div>
+              <div class="nav-sync-divider"></div>
+            </div>
+
             <button
               v-for="item in syncMenuOptions"
               :key="item.action"
@@ -165,10 +191,21 @@ import {
   Settings,
   RefreshCw,
   Upload,
-  Download
+  Download,
+  Check
 } from '@lucide/vue';
 import BrandLogo from './BrandLogo.vue';
-import { getConfiguredCloudSyncInfo } from '../utils/cloudSync';
+import ProviderIcon from './ProviderIcon.vue';
+import {
+  getConfiguredCloudSyncInfo,
+  getAvailableCloudSyncChannels,
+  setActiveCloudProvider
+} from '../utils/cloudSync';
+import {
+  formatCompactSyncTime,
+  formatSyncHHMM,
+  getCloudProviderLabel
+} from '../utils/cloudSyncDisplay';
 
 const props = defineProps({
   currentView: { type: String, default: 'editor' },
@@ -182,45 +219,14 @@ const emit = defineEmits([
   'cloud-sync-action', 'open-cloud-settings'
 ]);
 
-const CLOUD_PROVIDER_LABELS = {
-  tidb: 'TiDB',
-  neon: 'Neon',
-  github: 'GitHub',
-  oss: 'OSS',
-};
-
 const cloudSyncInfo = ref(getConfiguredCloudSyncInfo());
+const availableChannels = ref(getAvailableCloudSyncChannels());
 const showSyncMenu = ref(false);
 const syncMenuRef = ref(null);
 
 const currentProviderLabel = computed(() =>
-  CLOUD_PROVIDER_LABELS[cloudSyncInfo.value.provider] || '云同步'
+  getCloudProviderLabel(cloudSyncInfo.value.provider)
 );
-
-function formatHHMM(ts) {
-  const num = Number(ts);
-  if (!num || !Number.isFinite(num) || num <= 0) return '';
-  const d = new Date(num);
-  if (Number.isNaN(d.getTime())) return '';
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-function formatCompactSyncTime(ts) {
-  const num = Number(ts);
-  if (!num || !Number.isFinite(num) || num <= 0) return '';
-  const d = new Date(num);
-  if (Number.isNaN(d.getTime())) return '';
-  const now = new Date();
-  const pad = (n) => String(n).padStart(2, '0');
-  const hhmm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  const isToday =
-    d.getFullYear() === now.getFullYear() &&
-    d.getMonth() === now.getMonth() &&
-    d.getDate() === now.getDate();
-  if (isToday) return hhmm;
-  return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${hhmm}`;
-}
 
 const formattedLastSyncTime = computed(() =>
   cloudSyncInfo.value.configured ? formatCompactSyncTime(cloudSyncInfo.value.lastSyncTime) : ''
@@ -229,7 +235,7 @@ const formattedLastSyncTime = computed(() =>
 const railSyncShortText = computed(() => {
   if (props.isCloudSyncing) return '同步中';
   if (!cloudSyncInfo.value.configured) return '未配置';
-  const hhmm = formatHHMM(cloudSyncInfo.value.lastSyncTime);
+  const hhmm = formatSyncHHMM(cloudSyncInfo.value.lastSyncTime);
   return hhmm || '已就绪';
 });
 
@@ -265,6 +271,7 @@ const syncMenuOptions = [
 
 function refreshCloudSyncState() {
   cloudSyncInfo.value = getConfiguredCloudSyncInfo();
+  availableChannels.value = getAvailableCloudSyncChannels();
 }
 
 function handleSyncTriggerClick() {
@@ -276,6 +283,12 @@ function handleSyncTriggerClick() {
     return;
   }
   showSyncMenu.value = !showSyncMenu.value;
+}
+
+function handleSelectChannel(providerId) {
+  if (!providerId || providerId === cloudSyncInfo.value.provider) return;
+  setActiveCloudProvider(providerId, true);
+  refreshCloudSyncState();
 }
 
 function handleSelectSyncAction(action) {
@@ -661,7 +674,7 @@ html.dark .nav-sync-btn.is-syncing .nav-sync-caption-text {
   position: absolute;
   left: calc(100% + 12px);
   bottom: 0;
-  width: 158px;
+  width: 196px;
   background: var(--bg-card, #ffffff);
   border: 1px solid var(--border-color, rgba(0, 0, 0, 0.08));
   border-radius: 10px;
@@ -703,6 +716,86 @@ html.dark .nav-sync-btn.is-syncing .nav-sync-caption-text {
   color: #94a3b8;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
+}
+.nav-sync-channels-section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.nav-sync-section-label {
+  padding: 2px 7px 1px;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: #94a3b8;
+  line-height: 1.2;
+}
+.nav-sync-channels {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: 146px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.nav-sync-channel {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-main, #18181b);
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.14s var(--ease-out), color 0.14s var(--ease-out);
+}
+.nav-sync-channel:hover {
+  background: var(--bg-capsule, #f4f4f5);
+}
+.nav-sync-channel.is-active {
+  background: rgba(16, 185, 129, 0.09);
+}
+.nav-sync-channel-icon {
+  flex-shrink: 0;
+  color: #64748b;
+}
+.nav-sync-channel-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nav-sync-channel.is-active .nav-sync-channel-name {
+  font-weight: 600;
+  color: #047857;
+}
+.nav-sync-channel-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.nav-sync-channel-state {
+  font-size: 10.5px;
+  line-height: 1;
+  font-weight: 500;
+}
+.nav-sync-channel-state.is-verified {
+  color: #059669;
+}
+.nav-sync-channel-state.is-pending {
+  color: #94a3b8;
+}
+.nav-sync-channel-check {
+  color: #059669;
+  flex-shrink: 0;
 }
 .nav-sync-item {
   width: 100%;
@@ -769,8 +862,26 @@ html.dark .nav-sync-divider {
   background: rgba(255, 255, 255, 0.08);
 }
 html.dark .nav-sync-provider,
-html.dark .nav-sync-item-title {
+html.dark .nav-sync-item-title,
+html.dark .nav-sync-channel-name {
   color: #f3f4f6;
+}
+html.dark .nav-sync-channel:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+html.dark .nav-sync-channel.is-active {
+  background: rgba(52, 211, 153, 0.14);
+}
+html.dark .nav-sync-channel.is-active .nav-sync-channel-name {
+  color: #6ee7b7;
+}
+html.dark .nav-sync-channel-state.is-verified,
+html.dark .nav-sync-channel-check {
+  color: #34d399;
+}
+html.dark .nav-sync-channel-state.is-pending,
+html.dark .nav-sync-section-label {
+  color: #9ca3af;
 }
 html.dark .nav-sync-item-svg {
   color: #9ca3af;

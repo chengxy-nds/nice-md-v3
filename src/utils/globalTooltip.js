@@ -153,7 +153,33 @@ function calculatePosition(targetEl) {
   return { top, left, placement };
 }
 
+function isTooltipDisabledViewport() {
+  if (typeof window === 'undefined') return false;
+  if (window.innerWidth <= 960) return true;
+  if (typeof window.matchMedia === 'function') {
+    return window.matchMedia('(hover: none), (pointer: coarse)').matches;
+  }
+  return false;
+}
+
+function stripNativeTitle(node) {
+  let el = node;
+  while (el && el !== document.body && el !== document.documentElement) {
+    if (el.nodeType === 1 && el.hasAttribute('title')) {
+      const text = el.getAttribute('title');
+      el.removeAttribute('title');
+      if (text) {
+        el.setAttribute('data-nice-title', text);
+      } else {
+        el.removeAttribute('data-nice-title');
+      }
+    }
+    el = el.parentElement;
+  }
+}
+
 function showTooltip(el) {
+  if (isTooltipDisabledViewport()) return;
   const text = getTooltipText(el);
   if (!text || !text.trim()) return;
 
@@ -195,7 +221,18 @@ function hideTooltip() {
 export function initGlobalTooltip() {
   if (typeof window === 'undefined') return;
 
+  document.addEventListener('touchstart', (e) => {
+    stripNativeTitle(e.target);
+    hideTooltip();
+  }, { capture: true, passive: true });
+
   document.addEventListener('mouseover', (e) => {
+    if (isTooltipDisabledViewport()) {
+      stripNativeTitle(e.target);
+      if (currentTarget) hideTooltip();
+      return;
+    }
+
     const target = getTooltipTarget(e.target);
     if (!target) {
       if (currentTarget) hideTooltip();
@@ -210,7 +247,7 @@ export function initGlobalTooltip() {
 
     // Fast response delay (100ms)
     showTimer = setTimeout(() => {
-      if (currentTarget === target) {
+      if (currentTarget === target && !isTooltipDisabledViewport()) {
         showTooltip(target);
       }
     }, 100);
@@ -229,5 +266,9 @@ export function initGlobalTooltip() {
 
   window.addEventListener('scroll', () => {
     if (currentTarget) hideTooltip();
+  }, { passive: true });
+
+  window.addEventListener('resize', () => {
+    if (currentTarget && isTooltipDisabledViewport()) hideTooltip();
   }, { passive: true });
 }

@@ -24,6 +24,38 @@ export function getOrientedDimensions(width, height, rotation = 0) {
 }
 
 /**
+ * Compute initial normalized crop box (0..1) for a target aspect ratio.
+ * Free mode (no targetRatio) covers 100% of the entire oriented image.
+ */
+export function getInitialCropBox(targetRatio, imageWidth, imageHeight) {
+  if (!targetRatio || !imageWidth || !imageHeight) {
+    return { x: 0, y: 0, width: 1, height: 1 };
+  }
+
+  const imageAspect = imageWidth / imageHeight;
+  let w;
+  let h;
+
+  if (targetRatio > imageAspect) {
+    w = 0.92;
+    h = (w * imageWidth) / (targetRatio * imageHeight);
+  } else {
+    h = 0.92;
+    w = (h * imageHeight * targetRatio) / imageWidth;
+  }
+
+  w = Math.min(1, Math.max(0.08, w));
+  h = Math.min(1, Math.max(0.08, h));
+
+  return {
+    x: (1 - w) / 2,
+    y: (1 - h) / 2,
+    width: w,
+    height: h
+  };
+}
+
+/**
  * Crop image to high-resolution Canvas
  * @param {HTMLImageElement} image
  * @param {Object} cropBox { x, y, width, height } in oriented image coordinates

@@ -668,6 +668,12 @@ html.dark .nav-tooltip-shortcut {
   color: #9CA3AF;
 }
 
+@media (hover: none), (pointer: coarse), (max-width: 960px) {
+  .nav-tooltip {
+    display: none !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .nav-glider {
     transition: opacity 0.01ms !important;

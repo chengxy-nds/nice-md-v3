@@ -96,6 +96,13 @@ import {
   recordDeletedTombstonesBatch
 } from './syncTombstones';
 
+import {
+  buildAvailableCloudChannels,
+  recordCloudConnectionVerified,
+  markCloudConnectionFailed,
+  clearCloudConnectionVerified
+} from './cloudSyncChannels';
+
 const CLOUD_SYNC_PROVIDER_KEY = 'nicemd_cloud_sync_provider_v1';
 const SUPPORTED_PROVIDERS = ['tidb', 'neon', 'github', 'oss', ...EXTRA_OBJECT_STORAGE_PROVIDERS];
 
@@ -120,7 +127,10 @@ export {
   saveObjectStorageSyncConfig,
   isObjectStorageSyncEnabled,
   hasObjectStorageSyncCredentials,
-  getObjectStorageLastSyncTime
+  getObjectStorageLastSyncTime,
+  recordCloudConnectionVerified,
+  markCloudConnectionFailed,
+  clearCloudConnectionVerified
 };
 
 // Normalize credential input so TiDB/Neon accept string or config object, while GitHub/OSS use config object.
@@ -535,10 +545,58 @@ export function getConfiguredCloudSyncInfo() {
 }
 
 /**
+ * List all configured & connection-verified cloud sync channels for quick switching.
+ */
+export function getAvailableCloudSyncChannels() {
+  const activeInfo = getConfiguredCloudSyncInfo();
+  const providers = SUPPORTED_PROVIDERS.map((id) => {
+    const adapter = getAdapter(id);
+    const cfg = adapter.getConfig();
+    return {
+      id,
+      config: cfg,
+      hasCredentials: Boolean(adapter.hasCredentials(cfg)),
+      enabled: Boolean(adapter.isEnabled()),
+      lastSyncTime: adapter.getLastSyncTime ? adapter.getLastSyncTime() : 0,
+    };
+  });
+  return buildAvailableCloudChannels({
+    activeProvider: activeInfo.configured ? activeInfo.provider : '',
+    providers,
+  });
+}
+
+function resolveProviderConfigForVerification(provider, credentialsOrConn) {
+  const adapter = getAdapter(provider);
+  const savedCfg = adapter.getConfig();
+  if (credentialsOrConn && typeof credentialsOrConn === 'object') {
+    return credentialsOrConn;
+  }
+  if (typeof credentialsOrConn === 'string' && (provider === 'tidb' || provider === 'neon')) {
+    return { ...savedCfg, connectionString: credentialsOrConn };
+  }
+  return savedCfg;
+}
+
+/**
  * Test Connection for a provider
  */
 export async function testCloudConnection(provider, credentialsOrConn) {
-  return await getAdapter(provider).testConnection(credentialsOrConn);
+  const cfg = resolveProviderConfigForVerification(provider, credentialsOrConn);
+  try {
+    const info = await getAdapter(provider).testConnection(credentialsOrConn);
+    if (provider === 'github' && info?.canPush === false) {
+      markCloudConnectionFailed(provider, cfg);
+    } else {
+      recordCloudConnectionVerified(provider, cfg);
+    }
+    window.dispatchEvent(new CustomEvent('nicemd-cloud-sync-config-updated', { detail: { provider } }));
+    return info;
+  } catch (err) {
+    markCloudConnectionFailed(provider, cfg);
+    window.dispatchEvent(new CustomEvent('nicemd-cloud-sync-config-updated', { detail: { provider } }));
+    throw err;
+  }
 }
 
 /**
@@ -548,7 +606,10 @@ export async function pushAllToCloud(credentialsOrConn, docs, groups, histories,
   cancelPendingAutoSync();
   await waitForPendingMutations();
   const targetProvider = provider || getActiveCloudProvider();
-  return await getAdapter(targetProvider).pushAll(credentialsOrConn, docs, groups, histories, customThemes);
+  const res = await getAdapter(targetProvider).pushAll(credentialsOrConn, docs, groups, histories, customThemes);
+  recordCloudConnectionVerified(targetProvider, resolveProviderConfigForVerification(targetProvider, credentialsOrConn));
+  window.dispatchEvent(new CustomEvent('nicemd-cloud-sync-config-updated', { detail: { provider: targetProvider } }));
+  return res;
 }
 
 /**
@@ -558,7 +619,10 @@ export async function pullFromCloud(credentialsOrConn, provider = null) {
   cancelPendingAutoSync();
   await waitForPendingMutations();
   const targetProvider = provider || getActiveCloudProvider();
-  return await getAdapter(targetProvider).pull(credentialsOrConn);
+  const res = await getAdapter(targetProvider).pull(credentialsOrConn);
+  recordCloudConnectionVerified(targetProvider, resolveProviderConfigForVerification(targetProvider, credentialsOrConn));
+  window.dispatchEvent(new CustomEvent('nicemd-cloud-sync-config-updated', { detail: { provider: targetProvider } }));
+  return res;
 }
 
 /**
@@ -568,7 +632,10 @@ export async function syncCloudBidirectional(credentialsOrConn, localDocs, local
   cancelPendingAutoSync();
   await waitForPendingMutations();
   const targetProvider = provider || getActiveCloudProvider();
-  return await getAdapter(targetProvider).syncBidirectional(credentialsOrConn, localDocs, localGroups, localHistories, localThemes);
+  const res = await getAdapter(targetProvider).syncBidirectional(credentialsOrConn, localDocs, localGroups, localHistories, localThemes);
+  recordCloudConnectionVerified(targetProvider, resolveProviderConfigForVerification(targetProvider, credentialsOrConn));
+  window.dispatchEvent(new CustomEvent('nicemd-cloud-sync-config-updated', { detail: { provider: targetProvider } }));
+  return res;
 }
 
 // ── Realtime sync: debounce high-frequency writes (item 1) ──────────────
@@ -598,7 +665,10 @@ function flushRealtimeEntry(key) {
     return Promise.resolve();
   }
   const adapter = getAdapter(getActiveCloudProvider());
-  const promise = trackMutationPromise(adapter[entry.action](adapter.getConfig(), entry.payload));
+  const rawResult = adapter[entry.action](adapter.getConfig(), entry.payload);
+  const promise = trackMutationPromise(
+    rawResult && typeof rawResult.then === 'function' ? rawResult : Promise.resolve(rawResult)
+  );
   promise.then(
     (v) => {
       if (v !== false && adapter.setLastSyncTime) {

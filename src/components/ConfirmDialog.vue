@@ -185,4 +185,90 @@ html.dark .btn-cancel {
 html.dark .btn-cancel:hover {
   background: #475569;
 }
+
+@media (max-width: 640px) {
+  .dialog-overlay {
+    padding: 16px;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    background: rgba(15, 23, 42, 0.36);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  .dialog-card {
+    width: 100%;
+    max-width: 344px;
+    padding: 20px 18px 18px;
+    border-radius: 22px;
+    gap: 10px;
+    background: rgba(255, 255, 255, 0.86);
+    backdrop-filter: blur(28px) saturate(195%);
+    -webkit-backdrop-filter: blur(28px) saturate(195%);
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    box-shadow:
+      0 24px 54px -10px rgba(15, 23, 42, 0.22),
+      0 0 0 0.5px rgba(15, 23, 42, 0.06),
+      inset 0 1px 0 rgba(255, 255, 255, 0.98);
+  }
+
+  html.dark .dialog-card {
+    background: rgba(28, 33, 44, 0.86);
+    border-color: rgba(255, 255, 255, 0.14);
+    box-shadow:
+      0 24px 54px -10px rgba(0, 0, 0, 0.55),
+      inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+
+  .danger-icon-box {
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+  }
+
+  .dialog-title {
+    font-size: 16px;
+    line-height: 1.35;
+  }
+
+  .dialog-message {
+    font-size: 13px;
+    line-height: 1.55;
+  }
+
+  .dialog-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 8px;
+  }
+
+  .btn-cancel,
+  .btn-confirm {
+    width: 100%;
+    height: 42px;
+    padding: 0 12px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: none;
+  }
+
+  .btn-cancel {
+    background: rgba(15, 23, 42, 0.055);
+    border-color: rgba(15, 23, 42, 0.06);
+  }
+
+  html.dark .btn-cancel {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.12);
+  }
+
+  .btn-confirm:hover,
+  .btn-confirm.is-danger:hover {
+    box-shadow: none;
+  }
+}
 </style>

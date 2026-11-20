@@ -58,6 +58,7 @@ const cellStates = ref([]);
 const selectedCellIndex = ref(0);
 
 const activeSourceTab = ref('doc'); // 'doc' | 'upload'
+const mobilePanelTab = ref('source'); // 'source' | 'config' (used on ≤720px)
 const docImages = ref([]);
 const uploadedImages = ref([]);
 
@@ -424,6 +425,10 @@ function handleCanvasPointerDown(e) {
   if (clickedIndex !== -1) {
     soundEngine.playClick();
     selectedCellIndex.value = clickedIndex;
+    const clickedState = cellStates.value[clickedIndex];
+    if (!clickedState?.url) {
+      mobilePanelTab.value = 'source';
+    }
     isDragging = true;
     dragMode = null;
     downPointerId = e.pointerId;
@@ -691,10 +696,36 @@ onUnmounted(() => {
             </button>
           </div>
 
-          <!-- ── Body: 3-column workspace ── -->
+          <!-- ── Body: 3-column workspace (mobile: pinned stage + tabbed source/config) ── -->
           <div class="collage-body">
+            <!-- Mobile-only tab bar placed between pinned stage and scrollable drawer -->
+            <div class="mobile-panel-tabs" role="tablist" aria-label="拼图工具切换">
+              <button
+                type="button"
+                role="tab"
+                class="mobile-panel-tab"
+                :class="{ 'is-active': mobilePanelTab === 'source' }"
+                :aria-selected="mobilePanelTab === 'source'"
+                @click="mobilePanelTab = 'source'"
+              >
+                <ImageIcon size="13.5" />
+                <span>选图素材</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                class="mobile-panel-tab"
+                :class="{ 'is-active': mobilePanelTab === 'config' }"
+                :aria-selected="mobilePanelTab === 'config'"
+                @click="mobilePanelTab = 'config'"
+              >
+                <LayoutGrid size="13.5" />
+                <span>布局与样式</span>
+              </button>
+            </div>
+
             <!-- Column 1: Image Source Picker -->
-            <div class="source-panel">
+            <div class="source-panel" :class="{ 'is-mobile-hidden': mobilePanelTab !== 'source' }">
               <div class="source-tabs">
                 <button
                   class="source-tab-btn"
@@ -824,7 +855,7 @@ onUnmounted(() => {
             </div>
 
             <!-- Column 3: Customization Panel -->
-            <div class="config-panel">
+            <div class="config-panel" :class="{ 'is-mobile-hidden': mobilePanelTab !== 'config' }">
               <!-- Ratio Selection -->
               <div class="config-section">
                 <label class="section-title" for="collage-ratio-select">输出尺寸</label>
@@ -991,13 +1022,16 @@ onUnmounted(() => {
 <style scoped>
 .card-crop-btn {
   position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 22px;
-  height: 22px;
-  border-radius: 5px;
-  border: none;
-  background: rgba(15, 23, 42, 0.75);
+  top: 5px;
+  right: 5px;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(18, 24, 38, 0.56);
+  backdrop-filter: blur(12px) saturate(180%);
+  -webkit-backdrop-filter: blur(12px) saturate(180%);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.24);
   color: #FFFFFF;
   display: flex;
   align-items: center;
@@ -1013,17 +1047,17 @@ onUnmounted(() => {
 }
 
 .card-crop-btn:hover {
-  background: var(--brand-primary, #00C8D7);
-  transform: scale(1.1);
+  background: rgba(0, 200, 215, 0.88);
+  transform: scale(1.08);
 }
 
 .collage-backdrop {
   position: fixed;
   inset: 0;
   z-index: 9999;
-  background: rgba(15, 23, 42, 0.34);
-  backdrop-filter: blur(14px) saturate(115%);
-  -webkit-backdrop-filter: blur(14px) saturate(115%);
+  background: rgba(15, 23, 42, 0.28);
+  backdrop-filter: blur(20px) saturate(145%);
+  -webkit-backdrop-filter: blur(20px) saturate(145%);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1036,12 +1070,15 @@ onUnmounted(() => {
   height: min(900px, calc(100dvh - 32px));
   min-width: 0;
   min-height: 0;
-  background: rgba(246, 249, 253, 0.76);
-  -webkit-backdrop-filter: blur(28px) saturate(145%);
-  backdrop-filter: blur(28px) saturate(145%);
-  border-radius: 16px;
-  box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.3);
-  border: 1px solid rgba(255, 255, 255, 0.72);
+  background: linear-gradient(180deg, rgba(252, 254, 255, 0.82) 0%, rgba(242, 246, 252, 0.74) 100%);
+  -webkit-backdrop-filter: blur(36px) saturate(190%);
+  backdrop-filter: blur(36px) saturate(190%);
+  border-radius: 22px;
+  box-shadow:
+    0 28px 64px -16px rgba(15, 23, 42, 0.34),
+    0 4px 16px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.88);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1049,13 +1086,16 @@ onUnmounted(() => {
 
 /* ── Header ── */
 .collage-header {
-  min-height: 64px;
+  min-height: 62px;
   padding: 10px 20px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid rgba(203, 213, 225, 0.52);
-  background: rgba(255, 255, 255, 0.34);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+  background: rgba(255, 255, 255, 0.46);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.55);
   flex-shrink: 0;
 }
 
@@ -1111,23 +1151,24 @@ onUnmounted(() => {
   text-overflow: ellipsis;
 }
 
-/* 关闭按钮：无背景，hover 时给浅底 */
+/* 关闭按钮：iOS 26 轻透玻璃圆钮 */
 .btn-close {
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
-  border: none;
-  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  background: rgba(15, 23, 42, 0.055);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
   color: var(--modal-close-fg, #64748b);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all 0.16s ease;
 }
 
 .btn-close:hover {
-  background: var(--modal-close-bg-hover, #f1f5f9);
+  background: rgba(15, 23, 42, 0.1);
   color: var(--modal-close-fg-hover, #0f172a);
 }
 
@@ -1147,44 +1188,55 @@ onUnmounted(() => {
   height: 0;
 }
 
+/* ── Mobile-only panel tabs (hidden on desktop/tablet) ── */
+.mobile-panel-tabs {
+  display: none;
+}
+
 /* ── Col 1: Source Panel ── */
 .source-panel {
   min-width: 0;
-  border-right: 1px solid var(--border-subtle, #EDF1F7);
+  border-right: 1px solid rgba(15, 23, 42, 0.06);
   display: flex;
   flex-direction: column;
-  background: rgba(235, 242, 250, 0.46);
+  background: rgba(242, 246, 253, 0.54);
   flex-shrink: 0;
 }
 
 .source-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  padding: 10px;
-  gap: 6px;
-  border-bottom: 1px solid var(--border-subtle, #EDF1F7);
+  margin: 10px 10px 4px;
+  padding: 3px;
+  gap: 3px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 .source-tab-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  height: 32px;
-  border-radius: 7px;
-  font-size: 12px;
+  gap: 5px;
+  height: 29px;
+  border-radius: 999px;
+  font-size: 11.5px;
   font-weight: 600;
   border: none;
   background: transparent;
   color: var(--text-muted, #64748B);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all 0.16s ease;
 }
 
 .source-tab-btn.is-active {
-  background: rgba(255, 255, 255, 0.7);
-  color: var(--brand-primary, #00C8D7);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--brand-primary-hover, #00A9B8);
+  box-shadow:
+    0 2px 7px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98);
 }
 
 .source-list-scroll {
@@ -1283,15 +1335,16 @@ onUnmounted(() => {
 .upload-dropzone {
   width: 100%;
   min-height: 84px;
-  border: 1px dashed rgba(148, 163, 184, 0.72);
-  border-radius: 10px;
+  border: 1px dashed rgba(148, 163, 184, 0.65);
+  border-radius: 13px;
   padding: 10px;
   display: grid;
   grid-template-columns: 34px minmax(0, 1fr) auto;
   align-items: center;
   gap: 9px;
   text-align: left;
-  background: rgba(255, 255, 255, 0.38);
+  background: rgba(255, 255, 255, 0.56);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
   cursor: pointer;
   transition: border-color 0.15s ease, background 0.15s ease;
 }
@@ -1309,7 +1362,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 8px;
+  border-radius: 9px;
   color: var(--brand-primary, #00C8D7);
   background: var(--brand-subtle, var(--brand-subtle, #E6F7F9));
 }
@@ -1340,11 +1393,12 @@ onUnmounted(() => {
 
 .upload-select-btn {
   height: 30px;
-  padding: 0 9px;
-  border: 1px solid var(--border-color, #D8E1EC);
-  border-radius: 7px;
-  background: rgba(255, 255, 255, 0.62);
-  color: var(--brand-primary, #00C8D7);
+  padding: 0 11px;
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), inset 0 1px 0 #ffffff;
+  color: var(--brand-primary-hover, #00A9B8);
   font-size: 11px;
   font-weight: 600;
   white-space: nowrap;
@@ -1352,17 +1406,18 @@ onUnmounted(() => {
 }
 
 .upload-select-btn:hover {
-  border-color: var(--brand-primary, #00C8D7);
+  border-color: rgba(0, 200, 215, 0.5);
 }
 
 .ratio-select {
   width: 100%;
   min-width: 0;
   height: 38px;
-  padding: 0 10px;
-  border: 1px solid var(--border-color, #D8E1EC);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.58);
+  padding: 0 11px;
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.94);
   color: var(--text-main, #0F172A);
   font: inherit;
   font-size: 12px;
@@ -1371,7 +1426,7 @@ onUnmounted(() => {
 
 .ratio-select:focus {
   border-color: var(--brand-primary, #00C8D7);
-  box-shadow: 0 0 0 2px rgba(0, 200, 215, 0.12);
+  box-shadow: 0 0 0 2px rgba(0, 200, 215, 0.14);
 }
 
 .dimension-fields {
@@ -1396,10 +1451,11 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 5px;
-  padding: 0 8px;
-  border: 1px solid var(--border-color, #D8E1EC);
-  border-radius: 7px;
-  background: rgba(255, 255, 255, 0.58);
+  padding: 0 9px;
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.94);
   color: var(--text-muted, #64748B);
   font-size: 10px;
   font-weight: 500;
@@ -1485,13 +1541,15 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
   padding: 6px 12px;
-  background: rgba(15, 23, 42, 0.9);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: linear-gradient(180deg, rgba(40, 49, 68, 0.6) 0%, rgba(18, 24, 38, 0.52) 100%);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.24);
   border-radius: 999px;
   color: #FFFFFF;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
   z-index: 10;
 }
 
@@ -1503,7 +1561,7 @@ onUnmounted(() => {
 
 .cell-empty-hint {
   font-size: 11.5px;
-  color: #94A3B8;
+  color: #cbd5e1;
 }
 
 .cell-bar-sep {
@@ -1526,11 +1584,12 @@ onUnmounted(() => {
 }
 
 .btn-tool {
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
-  border: none;
-  background: rgba(255, 255, 255, 0.08);
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.07) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
   color: #FFFFFF;
   display: inline-flex;
   align-items: center;
@@ -1540,28 +1599,30 @@ onUnmounted(() => {
 }
 
 .btn-tool:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.24);
+  border-color: rgba(255, 255, 255, 0.3);
 }
 
 .btn-tool.is-text {
   width: auto;
-  padding: 0 8px;
+  padding: 0 9px;
   font-size: 11.5px;
   gap: 4px;
 }
 
 .btn-tool.is-danger:hover {
-  background: rgba(239, 68, 68, 0.3);
-  color: #FCA5A5;
+  background: rgba(239, 68, 68, 0.35);
+  border-color: rgba(248, 113, 113, 0.5);
+  color: #FECACA;
 }
 
 /* ── Col 3: Config Panel ── */
 .config-panel {
   min-width: 0;
-  border-left: 1px solid var(--border-subtle, #EDF1F7);
+  border-left: 1px solid rgba(15, 23, 42, 0.06);
   display: flex;
   flex-direction: column;
-  background: rgba(255, 255, 255, 0.36);
+  background: rgba(255, 255, 255, 0.42);
   overflow-y: auto;
   padding: 16px;
   gap: 16px;
@@ -1666,14 +1727,16 @@ onUnmounted(() => {
   grid-template-columns: repeat(9, minmax(0, 1fr));
   gap: 3px;
   padding: 3px;
-  border-radius: 8px;
-  background: rgba(220, 230, 242, 0.42);
+  border-radius: 11px;
+  background: rgba(15, 23, 42, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 .layout-count-tab {
   height: 27px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 8px;
   background: transparent;
   color: var(--text-muted, #64748B);
   font-size: 12px;
@@ -1687,9 +1750,11 @@ onUnmounted(() => {
 }
 
 .layout-count-tab.is-selected {
-  background: rgba(255, 255, 255, 0.78);
-  color: var(--brand-primary, #00C8D7);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--brand-primary-hover, #00A9B8);
+  box-shadow:
+    0 2px 6px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98);
 }
 
 .layout-btn {
@@ -1701,21 +1766,25 @@ onUnmounted(() => {
   justify-content: center;
   gap: 0;
   padding: 6px;
-  border-radius: 7px;
-  border: 1px solid var(--border-color, #E2E8F0);
-  background: rgba(255, 255, 255, 0.32);
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.86);
+  background: rgba(255, 255, 255, 0.56);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.92);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all 0.16s ease;
 }
 
 .layout-btn:not(.is-selected):hover {
-  border-color: #A9B8CA;
-  background: rgba(255, 255, 255, 0.64);
+  border-color: rgba(0, 200, 215, 0.35);
+  background: rgba(255, 255, 255, 0.82);
 }
 
 .layout-btn.is-selected {
-  border-color: var(--brand-primary, #00C8D7);
-  background: rgba(219, 234, 254, 0.48);
+  border-color: rgba(0, 200, 215, 0.65);
+  background: rgba(230, 247, 249, 0.72);
+  box-shadow:
+    0 2px 10px rgba(0, 200, 215, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
 .layout-preview-box {
@@ -1804,8 +1873,11 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-top: 1px solid rgba(203, 213, 225, 0.52);
-  background: rgba(255, 255, 255, 0.38);
+  border-top: 1px solid rgba(15, 23, 42, 0.06);
+  background: rgba(255, 255, 255, 0.58);
+  backdrop-filter: blur(24px) saturate(185%);
+  -webkit-backdrop-filter: blur(24px) saturate(185%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.84);
   flex-shrink: 0;
 }
 
@@ -1834,39 +1906,48 @@ onUnmounted(() => {
 }
 
 .btn-footer-action {
-  height: 38px;
+  height: 36px;
   padding: 0 16px;
-  border-radius: 9px;
+  border-radius: 999px;
   font-size: 13px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all 0.16s ease;
 }
 
 .btn-footer-action.is-secondary {
-  border: 1px solid var(--border-color, #CBD5E1);
-  background: rgba(255, 255, 255, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow:
+    0 2px 6px rgba(15, 23, 42, 0.05),
+    0 0 0 1px rgba(15, 23, 42, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98);
   color: var(--text-main, #0F172A);
 }
 
 .btn-footer-action.is-secondary:hover {
-  background: var(--bg-sidebar, #F8FAFC);
-  border-color: var(--text-muted, #94A3B8);
+  background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(0, 200, 215, 0.4);
 }
 
 .btn-footer-action.is-primary {
-  border: none;
-  background: var(--brand-primary, #00C8D7);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  background: linear-gradient(180deg, rgba(0, 217, 227, 0.96) 0%, rgba(0, 188, 208, 0.96) 100%);
   color: #FFFFFF;
-  box-shadow: 0 2px 8px rgba(0, 200, 215, 0.28);
+  box-shadow:
+    0 6px 18px -4px rgba(0, 200, 215, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42);
 }
 
 .btn-footer-action.is-primary:hover {
-  opacity: 0.92;
+  opacity: 0.95;
   transform: translateY(-1px);
+  box-shadow:
+    0 8px 22px -4px rgba(0, 200, 215, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.48);
 }
 
 .btn-footer-action:disabled {
@@ -1988,8 +2069,8 @@ onUnmounted(() => {
   }
 
   .collage-header {
-    min-height: 58px;
-    padding: 9px 12px;
+    min-height: 50px;
+    padding: calc(6px + env(safe-area-inset-top)) 12px 6px;
     gap: 8px;
   }
 
@@ -1998,15 +2079,15 @@ onUnmounted(() => {
   }
 
   .header-icon-box {
-    width: 32px;
-    height: 32px;
-    flex: 0 0 32px;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    flex: 0 0 30px;
   }
 
   .header-title {
-    flex-wrap: wrap;
-    gap: 4px 7px;
-    font-size: 14px;
+    gap: 6px;
+    font-size: 14.5px;
   }
 
   .header-badge {
@@ -2014,60 +2095,172 @@ onUnmounted(() => {
   }
 
   .header-subtitle {
-    max-width: calc(100vw - 92px);
-    font-size: 10.5px;
+    display: none;
   }
 
   .collage-body {
     display: flex;
     flex-direction: column;
-    overflow-x: hidden;
-    overflow-y: auto;
-    overscroll-behavior: contain;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
   }
 
-  .source-panel {
-    width: 100%;
+  /* Pinned live preview canvas on top so users always see changes while picking images or tuning layout */
+  .stage-panel {
+    order: 1;
     flex: 0 0 auto;
-    border-bottom: 1px solid var(--border-subtle, #EDF1F7);
+    width: 100%;
+    height: clamp(190px, 31dvh, 250px);
+    min-height: 185px;
+    padding: 10px 12px 46px;
+  }
+
+  .stage-canvas-wrapper {
+    max-height: 100%;
+  }
+
+  .collage-main-canvas {
+    max-width: 100%;
+    max-height: 100%;
+  }
+
+  .cell-action-bar {
+    bottom: 8px;
+    max-width: calc(100% - 16px);
+    overflow-x: auto;
+    scrollbar-width: none;
+    white-space: nowrap;
+    gap: 4px;
+    padding: 4px 8px;
+  }
+
+  .cell-action-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .cell-label-pill,
+  .cell-empty-hint,
+  .zoom-val,
+  .btn-tool {
+    flex-shrink: 0;
+  }
+
+  .btn-tool.is-text {
+    padding: 0 6px;
+    font-size: 11px;
+  }
+
+  .mobile-panel-tabs {
+    order: 2;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    margin: 8px 12px 2px;
+    padding: 3px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.055);
+    border: 1px solid rgba(255, 255, 255, 0.72);
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
+    flex-shrink: 0;
+  }
+
+  .mobile-panel-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 31px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-muted, #64748B);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+  }
+
+  .mobile-panel-tab.is-active {
+    background: rgba(255, 255, 255, 0.94);
+    color: var(--brand-primary-hover, #00A9B8);
+    box-shadow:
+      0 2px 8px rgba(15, 23, 42, 0.08),
+      inset 0 1px 0 rgba(255, 255, 255, 0.98);
+  }
+
+  .source-panel,
+  .config-panel {
+    order: 3;
+    width: 100%;
+    flex: 1 1 0;
+    min-height: 0;
+    border-right: 0;
+    border-left: 0;
+    border-top: 0;
+  }
+
+  .source-panel.is-mobile-hidden,
+  .config-panel.is-mobile-hidden {
+    display: none !important;
   }
 
   .source-tabs {
-    padding: 6px 10px;
+    padding: 8px 12px;
+    flex-shrink: 0;
   }
 
   .source-list-scroll {
-    flex: 0 0 auto;
-    min-height: 94px;
-    max-height: 154px;
-    padding: 8px 10px;
-    overflow-x: auto;
-    overflow-y: hidden;
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: none;
+    padding: 8px 12px 14px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
   }
 
   .image-grid-flow {
-    display: flex;
-    width: max-content;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
     gap: 8px;
   }
 
   .source-image-card {
-    width: 104px;
-    flex: 0 0 104px;
+    width: 100%;
+    flex: none;
     aspect-ratio: 4 / 3;
   }
 
+  /* Show crop button directly on touch screens instead of hover-only */
+  .card-crop-btn {
+    opacity: 0.9;
+    width: 24px;
+    height: 24px;
+  }
+
   .source-empty-state {
-    min-height: 76px;
-    padding: 8px 4px;
+    min-height: 110px;
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+    gap: 4px;
+    padding: 16px 8px;
+  }
+
+  .source-empty-state .empty-icon {
+    width: 24px;
+    margin-bottom: 4px;
   }
 
   .source-empty-state p {
-    font-size: 12px;
+    font-size: 12.5px;
   }
 
   .source-empty-state small {
-    display: none;
+    display: block;
+    margin: 2px 0 0;
   }
 
   .upload-dropzone {
@@ -2078,43 +2271,11 @@ onUnmounted(() => {
     padding: 9px;
   }
 
-  .stage-panel {
-    flex: 0 0 auto;
-    width: 100%;
-    height: clamp(240px, 42vh, 390px);
-    min-height: 240px;
-    padding: 12px;
-  }
-
-  .stage-canvas-wrapper {
-    max-height: calc(100% - 42px);
-  }
-
-  .collage-main-canvas {
-    max-width: 100%;
-    max-height: 100%;
-  }
-
-  .cell-action-bar {
-    bottom: 7px;
-    max-width: calc(100% - 18px);
-    gap: 5px;
-    padding: 5px 8px;
-  }
-
-  .cell-empty-hint {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   .config-panel {
-    width: 100%;
-    flex: 0 0 auto;
-    overflow: visible;
-    padding: 14px 12px 18px;
-    border-left: 0;
-    border-top: 1px solid var(--border-subtle, #EDF1F7);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 12px 12px 16px;
+    gap: 14px;
   }
 
   .ratio-select-grid {
@@ -2137,8 +2298,8 @@ onUnmounted(() => {
     min-height: auto;
     align-items: stretch;
     flex-direction: column;
-    gap: 8px;
-    padding: 9px 12px max(10px, env(safe-area-inset-bottom));
+    gap: 6px;
+    padding: 7px 12px max(9px, env(safe-area-inset-bottom));
   }
 
   .footer-meta {
@@ -2151,7 +2312,8 @@ onUnmounted(() => {
 
   .footer-actions {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1.35fr);
+    gap: 6px;
     width: 100%;
   }
 
@@ -2160,22 +2322,22 @@ onUnmounted(() => {
     height: 36px;
     justify-content: center;
     padding: 0 8px;
-    font-size: 11.5px;
+    font-size: 12px;
+    white-space: nowrap;
   }
 
   .btn-footer-action.is-primary {
-    grid-column: 1 / -1;
+    grid-column: auto;
   }
 }
 
 @media (max-width: 420px) {
-  .header-subtitle,
   .header-badge {
     display: none;
   }
 
   .layout-grid-select {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .layout-count-tabs {
@@ -2188,7 +2350,7 @@ onUnmounted(() => {
   }
 
   .layout-btn {
-    min-height: 58px;
+    min-height: 54px;
   }
 }
 
@@ -2216,19 +2378,43 @@ onUnmounted(() => {
 /* B. 弹窗过渡改走 style.css 的共享 nx-modal-lg。 */
 
 html.dark .collage-modal-container {
-  background: rgba(15, 23, 42, 0.78);
-  border-color: rgba(148, 163, 184, 0.22);
+  background: linear-gradient(180deg, rgba(24, 30, 44, 0.84) 0%, rgba(15, 20, 32, 0.8) 100%);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 28px 64px -16px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
 html.dark .source-panel,
 html.dark .config-panel,
 html.dark .collage-header,
 html.dark .collage-footer {
-  background: rgba(15, 23, 42, 0.4);
-  border-color: rgba(148, 163, 184, 0.15);
+  background: rgba(20, 25, 38, 0.58);
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: none;
+}
+
+html.dark .btn-close {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+html.dark .source-tabs,
+html.dark .mobile-panel-tabs,
+html.dark .layout-count-tabs {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.1);
 }
 
 html.dark .source-tab-btn.is-active,
+html.dark .mobile-panel-tab.is-active,
+html.dark .layout-count-tab.is-selected {
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--brand-primary-light, #C9F2F6);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
 html.dark .ratio-card,
 html.dark .layout-btn,
 html.dark .upload-dropzone,
@@ -2236,8 +2422,9 @@ html.dark .ratio-select,
 html.dark .dimension-input-wrap,
 html.dark .upload-select-btn,
 html.dark .btn-footer-action.is-secondary {
-  background: rgba(30, 41, 59, 0.58);
-  border-color: rgba(148, 163, 184, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
   color: #F9FAFB;
 }
 
@@ -2248,17 +2435,8 @@ html.dark .layout-btn.is-selected {
 }
 
 html.dark .layout-btn:not(.is-selected):hover {
-  border-color: #64748B;
-  background: rgba(51, 65, 85, 0.52);
-}
-
-html.dark .layout-count-tabs {
-  background: rgba(15, 23, 42, 0.38);
-}
-
-html.dark .layout-count-tab.is-selected {
-  background: rgba(51, 65, 85, 0.82);
-  color: var(--brand-primary-light, #C9F2F6);
+  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.14);
 }
 
 html.dark .layout-preview-box {

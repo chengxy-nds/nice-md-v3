@@ -33,6 +33,7 @@ import {
   Crop
 } from '@lucide/vue';
 import ImageCropperModal from './ImageCropperModal.vue';
+import MobileHeaderSync from './MobileHeaderSync.vue';
 import { soundEngine } from '../utils/synthAudio';
 import {
   EDITOR_SETTINGS_UPDATED_EVENT,
@@ -80,6 +81,7 @@ import { closeBrackets, autocompletion, closeBracketsKeymap, completionKeymap } 
 import { markdown } from '@codemirror/lang-markdown';
 import { logger } from '../utils/logger.js';
 import { createLruCache } from '../utils/previewCache';
+import { createLightboxTouchController } from '../utils/lightboxPinchZoom';
 
 const props = defineProps({
   modelValue: {
@@ -125,10 +127,14 @@ const props = defineProps({
   codeThemes: {
     type: Array,
     default: () => []
+  },
+  isCloudSyncing: {
+    type: Boolean,
+    default: false
   }
 });
 
-const emit = defineEmits(['update:modelValue', 'update:currentTheme', 'update:currentCodeTheme', 'import', 'scroll', 'focusActive', 'editor-click', 'togglePreview', 'toast', 'export-md', 'export-html', 'export-word', 'export-pdf', 'export-pdf-raw', 'export-png']);
+const emit = defineEmits(['update:modelValue', 'update:currentTheme', 'update:currentCodeTheme', 'import', 'scroll', 'focusActive', 'editor-click', 'togglePreview', 'cloud-sync-action', 'open-cloud-settings', 'toast', 'export-md', 'export-html', 'export-word', 'export-pdf', 'export-pdf-raw', 'export-png']);
 
 const showDocThemeMenu = ref(false);
 const showCodeThemeMenu = ref(false);
@@ -852,6 +858,7 @@ function openUrlLightbox(url, name = '', explicitIndex = -1) {
   } else {
     lightboxActiveIndex.value = editorImages.value.findIndex((it) => it.url === url);
   }
+  lightboxTouchCtrl.reset();
   lightboxZoom.value = 1;
   lightboxPan.value = { x: 0, y: 0 };
   if (!sameDisplayUrl) {
@@ -873,6 +880,7 @@ function openFirstDocImageLightbox() {
 
 function closeUrlLightbox() {
   cleanupLightboxPanListeners();
+  lightboxTouchCtrl.reset();
   lightboxImageUrl.value = '';
   lightboxRawUrl.value = '';
   lightboxImageName.value = '';
@@ -931,26 +939,18 @@ function showNextLightboxImage() {
   selectLightboxImageAt(nextIdx);
 }
 
-// 手机上左右滑动切换：没放大时才算，放大了横滑是拖图；横滑超过 50px 才算，竖滑不触发。
-let lightboxTouchX = null;
-let lightboxTouchY = null;
-function onLightboxTouchStart(e) {
-  if (lightboxZoom.value > 1) { lightboxTouchX = null; return; }
-  const t = e.changedTouches[0];
-  lightboxTouchX = t?.clientX ?? null;
-  lightboxTouchY = t?.clientY ?? null;
-}
-function onLightboxTouchEnd(e) {
-  if (lightboxTouchX == null) return;
-  const t = e.changedTouches[0];
-  const dx = (t?.clientX ?? lightboxTouchX) - lightboxTouchX;
-  const dy = (t?.clientY ?? lightboxTouchY ?? 0) - (lightboxTouchY ?? 0);
-  lightboxTouchX = null;
-  lightboxTouchY = null;
-  if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy)) return;
-  if (dx < 0) showNextLightboxImage();
-  else showPrevLightboxImage();
-}
+// 手机双指捏合缩放 + 放大后单指拖移 + 未放大时左右滑动切图
+const lightboxTouchCtrl = createLightboxTouchController({
+  getZoom: () => lightboxZoom.value,
+  getPan: () => lightboxPan.value,
+  setZoom: (z) => { lightboxZoom.value = z; },
+  setPan: (p) => { lightboxPan.value = p; },
+  setInteracting: (active) => { isLightboxPanning.value = active; },
+  onSwipePrev: showPrevLightboxImage,
+  onSwipeNext: showNextLightboxImage,
+  minZoom: 0.75,
+  maxZoom: 5
+});
 
 function stepLightboxZoom(delta) {
   const next = Math.max(0.25, Math.min(5, Math.round((lightboxZoom.value + delta) * 100) / 100));
@@ -1018,6 +1018,7 @@ function handleLightboxPanEnd() {
 }
 
 function startLightboxPan(e) {
+  if (e.pointerType === 'touch') return;
   lightboxDidDrag = false;
   if (lightboxZoom.value <= 1) return;
   e.preventDefault();
@@ -1029,6 +1030,7 @@ function startLightboxPan(e) {
 }
 
 function handleLightboxImgClick() {
+  if (lightboxTouchCtrl.shouldSuppressClick()) return;
   if (lightboxDidDrag) {
     lightboxDidDrag = false;
     return;
@@ -2348,7 +2350,7 @@ defineExpose({ handleUndo, handleRedo, openFindReplace, closeFindReplace, handle
           <div class="editor-lightbox-topbar" @click.stop>
             <div class="editor-lightbox-btns">
               <button
-                class="editor-lightbox-btn is-icon"
+                class="editor-lightbox-btn is-icon is-zoom-control"
                 title="缩小"
                 data-action="zoom-out"
                 @click="stepLightboxZoom(-0.25)"
@@ -2356,14 +2358,14 @@ defineExpose({ handleUndo, handleRedo, openFindReplace, closeFindReplace, handle
                 <ZoomOut size="15" />
               </button>
               <button
-                class="editor-lightbox-zoom-badge"
+                class="editor-lightbox-zoom-badge is-zoom-control"
                 title="重置缩放"
                 @click="resetLightboxView"
               >
                 {{ Math.round(lightboxZoom * 100) }}%
               </button>
               <button
-                class="editor-lightbox-btn is-icon"
+                class="editor-lightbox-btn is-icon is-zoom-control"
                 title="放大"
                 data-action="zoom-in"
                 @click="stepLightboxZoom(0.25)"
@@ -2371,7 +2373,7 @@ defineExpose({ handleUndo, handleRedo, openFindReplace, closeFindReplace, handle
                 <ZoomIn size="15" />
               </button>
               <button
-                class="editor-lightbox-btn is-icon"
+                class="editor-lightbox-btn is-icon is-reset-icon is-zoom-control"
                 title="适应窗口"
                 @click="resetLightboxView"
               >
@@ -2379,7 +2381,7 @@ defineExpose({ handleUndo, handleRedo, openFindReplace, closeFindReplace, handle
               </button>
               <button
                 v-if="lightboxHasTransform"
-                class="editor-lightbox-btn"
+                class="editor-lightbox-btn is-zoom-control"
                 :class="{ 'is-active': lightboxUseRaw }"
                 :title="lightboxUseRaw ? '切回加速图' : '查看原图'"
                 @click="toggleLightboxOriginal"
@@ -2388,41 +2390,49 @@ defineExpose({ handleUndo, handleRedo, openFindReplace, closeFindReplace, handle
               </button>
               <span class="editor-lightbox-sep"></span>
               <button
-                class="editor-lightbox-btn"
+                class="editor-lightbox-btn is-action-icon"
+                title="在新窗口打开"
+                aria-label="在新窗口打开"
                 @click="openHoveredUrl(lightboxRawUrl || lightboxImageUrl)"
               >
                 <ExternalLink size="15" />
-                <span>打开</span>
+                <span class="editor-lightbox-btn-label">打开</span>
               </button>
               <button
-                class="editor-lightbox-btn"
+                class="editor-lightbox-btn is-action-icon"
+                title="裁剪图片"
+                aria-label="裁剪图片"
                 @click="handleStartCropFromLightbox"
               >
                 <Crop size="15" />
-                <span>裁剪</span>
+                <span class="editor-lightbox-btn-label">裁剪</span>
               </button>
               <button
-                class="editor-lightbox-btn"
+                class="editor-lightbox-btn is-action-icon"
+                title="下载图片"
+                aria-label="下载图片"
                 @click="handleDownloadHoveredUrl(lightboxRawUrl || lightboxImageUrl, lightboxImageName)"
               >
                 <Download size="15" />
-                <span>下载</span>
-              </button>
-              <button
-                class="editor-lightbox-close"
-                aria-label="关闭预览 (Esc)"
-                @click="closeUrlLightbox"
-              >
-                <X size="16" />
+                <span class="editor-lightbox-btn-label">下载</span>
               </button>
             </div>
+            <button
+              class="editor-lightbox-close"
+              aria-label="关闭预览 (Esc)"
+              @click="closeUrlLightbox"
+            >
+              <X size="16" />
+            </button>
           </div>
           <div
             class="editor-lightbox-stage"
             @click.self="closeUrlLightbox"
             @wheel.prevent="handleLightboxWheel"
-            @touchstart.passive="onLightboxTouchStart"
-            @touchend.passive="onLightboxTouchEnd"
+            @touchstart="lightboxTouchCtrl.onTouchStart"
+            @touchmove="lightboxTouchCtrl.onTouchMove"
+            @touchend="lightboxTouchCtrl.onTouchEnd"
+            @touchcancel="lightboxTouchCtrl.onTouchEnd"
           >
             <img
               ref="lightboxImgRef"
@@ -2624,19 +2634,29 @@ defineExpose({ handleUndo, handleRedo, openFindReplace, closeFindReplace, handle
     </div>
 
         <div class="editor-footer">
-          <span>{{ displayStats.words }} 词</span>
-          <span>{{ displayStats.zi }} 字</span>
-          <span>{{ displayStats.lines }} 行</span>
-          <button
-            v-if="displayStats.images > 0"
-            type="button"
-            class="editor-footer-img-btn"
-            title="预览文中图片"
-            aria-label="预览文中图片"
-            @click="openFirstDocImageLightbox"
-          >
-            {{ displayStats.images }}图
-          </button>
+          <div class="editor-footer-sync">
+            <MobileHeaderSync
+              placement="footer"
+              :isCloudSyncing="isCloudSyncing"
+              @cloud-sync-action="(action, provider) => emit('cloud-sync-action', action, provider)"
+              @open-cloud-settings="emit('open-cloud-settings')"
+            />
+          </div>
+          <div class="editor-footer-stats">
+            <span>{{ displayStats.words }} 词</span>
+            <span>{{ displayStats.zi }} 字</span>
+            <span>{{ displayStats.lines }} 行</span>
+            <button
+              v-if="displayStats.images > 0"
+              type="button"
+              class="editor-footer-img-btn"
+              title="预览文中图片"
+              aria-label="预览文中图片"
+              @click="openFirstDocImageLightbox"
+            >
+              {{ displayStats.images }}图
+            </button>
+          </div>
         </div>
 
     <!-- In-place Image Cropper Modal -->
@@ -2844,6 +2864,43 @@ textarea::placeholder {
   font-variant-numeric: tabular-nums;
   color: #94A3B8;
   flex-shrink: 0;
+}
+
+.editor-footer-sync {
+  display: none;
+  align-items: center;
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.editor-footer-stats {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+@media (max-width: 960px) {
+  .editor-footer {
+    justify-content: space-between;
+    height: calc(32px + env(safe-area-inset-bottom));
+    padding: 0 14px env(safe-area-inset-bottom);
+    background: rgba(246, 248, 252, 0.94);
+    border-top: 1px solid rgba(15, 23, 42, 0.06);
+  }
+
+  :global(html.dark) .editor-footer {
+    background: rgba(20, 24, 32, 0.94);
+    border-top-color: rgba(255, 255, 255, 0.08);
+  }
+
+  .editor-footer-sync {
+    display: inline-flex;
+  }
+
+  .editor-footer-stats {
+    gap: 10px;
+  }
 }
 
 :global(html.dark) .editor-footer {
@@ -3623,8 +3680,9 @@ html.dark .btn-submit-url:hover:not(:disabled) {
   position: fixed;
   inset: 0;
   z-index: 10050;
-  background: rgba(15, 23, 42, 0.82);
-  backdrop-filter: blur(4px);
+  background: radial-gradient(circle at 50% 42%, rgba(22, 30, 48, 0.68) 0%, rgba(10, 14, 24, 0.84) 100%);
+  backdrop-filter: blur(28px) saturate(165%);
+  -webkit-backdrop-filter: blur(28px) saturate(165%);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -3641,13 +3699,20 @@ html.dark .btn-submit-url:hover:not(:disabled) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 6px;
   max-width: min(94vw, 880px);
   width: max-content;
-  padding: 6px 10px;
+  padding: 6px 8px 6px 10px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.88);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: linear-gradient(180deg, rgba(40, 49, 68, 0.56) 0%, rgba(18, 24, 38, 0.48) 100%);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow:
+    0 14px 36px -6px rgba(0, 0, 0, 0.42),
+    0 2px 8px rgba(0, 0, 0, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06);
   color: #f8fafc;
 }
 
@@ -3655,6 +3720,7 @@ html.dark .btn-submit-url:hover:not(:disabled) {
   display: flex;
   align-items: center;
   gap: 5px;
+  min-width: 0;
 }
 
 .editor-lightbox-btn,
@@ -3664,52 +3730,66 @@ html.dark .btn-submit-url:hover:not(:disabled) {
   align-items: center;
   justify-content: center;
   gap: 4px;
-  height: 28px;
-  padding: 0 10px;
+  height: 29px;
+  padding: 0 11px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.07) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
   color: #f8fafc;
   font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
 }
 
 .editor-lightbox-btn.is-icon {
-  padding: 0 7px;
+  padding: 0 8px;
 }
 
 .editor-lightbox-zoom-badge {
   min-width: 48px;
-  padding: 0 8px;
+  padding: 0 9px;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
 
 .editor-lightbox-btn.is-active {
-  background: var(--brand-primary, #00C8D7);
-  border-color: var(--brand-primary-light, #C9F2F6);
+  background: linear-gradient(180deg, rgba(0, 217, 227, 0.92) 0%, rgba(0, 188, 208, 0.92) 100%);
+  border-color: rgba(255, 255, 255, 0.45);
+  box-shadow: 0 4px 14px rgba(0, 200, 215, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.4);
   color: #ffffff;
 }
 
 .editor-lightbox-sep {
   width: 1px;
   height: 16px;
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.2);
   margin: 0 2px;
+  flex-shrink: 0;
 }
 
 .editor-lightbox-close {
-  padding: 0 7px;
+  width: 29px;
+  padding: 0;
 }
 
 .editor-lightbox-btn:hover,
 .editor-lightbox-close:hover,
 .editor-lightbox-zoom-badge:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.14) 100%);
+  border-color: rgba(255, 255, 255, 0.32);
+}
+
+.editor-lightbox-btn:active,
+.editor-lightbox-close:active {
+  transform: scale(0.95);
 }
 
 .editor-lightbox-btn.is-active:hover {
-  background: var(--brand-primary, #00C8D7);
+  background: linear-gradient(180deg, rgba(0, 224, 234, 0.98) 0%, rgba(0, 198, 218, 0.98) 100%);
 }
 
 .editor-lightbox-stage {
@@ -3723,13 +3803,16 @@ html.dark .btn-submit-url:hover:not(:disabled) {
   justify-content: center;
   overflow: hidden;
   user-select: none;
+  touch-action: none;
 }
 
 .editor-lightbox-img {
   max-width: 86vw;
   max-height: calc(100vh - 188px);
-  border-radius: 8px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+  border-radius: 12px;
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.52),
+    0 0 0 1px rgba(255, 255, 255, 0.14);
   object-fit: contain;
   cursor: zoom-in;
   transition: transform 0.16s ease;
@@ -3752,9 +3835,12 @@ html.dark .btn-submit-url:hover:not(:disabled) {
   transform: translateX(-50%);
   padding: 6px 14px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  color: #e2e8f0;
+  background: linear-gradient(180deg, rgba(40, 49, 68, 0.58) 0%, rgba(18, 24, 38, 0.5) 100%);
+  backdrop-filter: blur(22px) saturate(185%);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  color: #f1f5f9;
   font-size: 12px;
   z-index: 4;
 }
@@ -3770,16 +3856,22 @@ html.dark .btn-submit-url:hover:not(:disabled) {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(15, 23, 42, 0.88);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: linear-gradient(180deg, rgba(40, 49, 68, 0.56) 0%, rgba(18, 24, 38, 0.46) 100%);
+  backdrop-filter: blur(24px) saturate(185%);
+  -webkit-backdrop-filter: blur(24px) saturate(185%);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.34);
   color: #f8fafc;
   cursor: pointer;
   z-index: 3;
-  transition: background 0.18s ease, transform 0.18s ease;
+  transition: background 0.18s ease, transform 0.18s ease, border-color 0.18s ease;
 }
 
 .editor-lightbox-nav-btn:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.14) 100%);
+  border-color: rgba(255, 255, 255, 0.42);
 }
 
 .editor-lightbox-nav-btn:active {
@@ -3810,10 +3902,14 @@ html.dark .btn-submit-url:hover:not(:disabled) {
 .editor-lightbox-counter {
   padding: 3px 12px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.82);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: #e2e8f0;
+  background: linear-gradient(180deg, rgba(40, 49, 68, 0.54) 0%, rgba(18, 24, 38, 0.46) 100%);
+  backdrop-filter: blur(22px) saturate(185%);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  color: #f1f5f9;
   font-size: 11.5px;
+  font-weight: 500;
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
 }
@@ -3822,11 +3918,15 @@ html.dark .btn-submit-url:hover:not(:disabled) {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 8px;
-  border-radius: 12px;
-  background: rgba(15, 23, 42, 0.84);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  backdrop-filter: blur(10px);
+  padding: 7px 9px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(40, 49, 68, 0.56) 0%, rgba(18, 24, 38, 0.48) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  box-shadow:
+    0 14px 36px -6px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
   max-width: 100%;
   overflow-x: auto;
   scrollbar-width: thin;
@@ -3837,7 +3937,7 @@ html.dark .btn-submit-url:hover:not(:disabled) {
 }
 
 .editor-lightbox-thumbs::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.24);
   border-radius: 999px;
 }
 
@@ -3846,25 +3946,25 @@ html.dark .btn-submit-url:hover:not(:disabled) {
   width: 58px;
   height: 42px;
   padding: 0;
-  border-radius: 7px;
+  border-radius: 9px;
   border: 2px solid transparent;
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.08);
   overflow: hidden;
   flex-shrink: 0;
   cursor: pointer;
-  opacity: 0.56;
+  opacity: 0.6;
   transition: opacity 0.18s ease, transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .editor-lightbox-thumb-btn:hover {
-  opacity: 0.9;
+  opacity: 0.92;
   transform: translateY(-1px);
 }
 
 .editor-lightbox-thumb-btn.is-active {
   opacity: 1;
   border-color: var(--brand-primary, #00C8D7);
-  box-shadow: 0 0 0 2px rgba(0, 200, 215, 0.28);
+  box-shadow: 0 0 0 2px rgba(0, 200, 215, 0.3);
   transform: translateY(-1px) scale(1.04);
 }
 
@@ -3876,6 +3976,78 @@ html.dark .btn-submit-url:hover:not(:disabled) {
 }
 
 @media (max-width: 640px) {
+  .editor-lightbox-backdrop {
+    padding: 0;
+  }
+
+  .editor-lightbox-topbar {
+    top: calc(12px + env(safe-area-inset-top));
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: calc(100vw - 24px);
+    padding: 5px 6px;
+    gap: 6px;
+    border-radius: 999px;
+  }
+
+  .editor-lightbox-btns {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    gap: 6px;
+    padding-right: 0;
+  }
+
+  .editor-lightbox-btns::-webkit-scrollbar {
+    display: none;
+  }
+
+  .editor-lightbox-btn.is-zoom-control,
+  .editor-lightbox-zoom-badge.is-zoom-control,
+  .editor-lightbox-sep,
+  .editor-lightbox-btn-label,
+  .editor-lightbox-btn-prefix {
+    display: none;
+  }
+
+  .editor-lightbox-btn {
+    height: 32px;
+    padding: 0 10px;
+    gap: 4px;
+    font-size: 11.5px;
+  }
+
+  .editor-lightbox-btn.is-action-icon {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+  }
+
+  .editor-lightbox-close {
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.1) 100%);
+  }
+
+  .editor-lightbox-stage {
+    padding: calc(58px + env(safe-area-inset-top)) 10px calc(104px + env(safe-area-inset-bottom));
+  }
+
+  .editor-lightbox-img {
+    max-width: calc(100vw - 20px);
+    max-height: calc(100dvh - 172px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+
+  .editor-lightbox-nav-btn {
+    width: 36px;
+    height: 36px;
+  }
+
   .editor-lightbox-nav-prev {
     left: 8px;
   }
@@ -3884,9 +4056,27 @@ html.dark .btn-submit-url:hover:not(:disabled) {
     right: 8px;
   }
 
+  .editor-lightbox-bottom-dock {
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    max-width: calc(100vw - 20px);
+    gap: 6px;
+  }
+
+  .editor-lightbox-thumbs {
+    padding: 5px 6px;
+    gap: 6px;
+    border-radius: 15px;
+    scrollbar-width: none;
+  }
+
+  .editor-lightbox-thumbs::-webkit-scrollbar {
+    display: none;
+  }
+
   .editor-lightbox-thumb-btn {
     width: 48px;
     height: 36px;
+    border-radius: 8px;
   }
 }
 </style>

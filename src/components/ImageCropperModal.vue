@@ -15,6 +15,7 @@ import {
 import {
   CROP_RATIO_PRESETS,
   getOrientedDimensions,
+  getInitialCropBox,
   cropImageToCanvas,
   canvasToBlob,
   downloadCanvas
@@ -48,7 +49,7 @@ const flipH = ref(false);
 const selectedRatio = ref('free'); // 'free' | '1:1' | '2.35:1' | ...
 
 // ── Crop Box (Normalized 0..1 relative to oriented image) ──
-const cropBox = ref({ x: 0.05, y: 0.05, width: 0.9, height: 0.9 });
+const cropBox = ref(getInitialCropBox(null));
 
 // ── DOM References ──
 const previewCanvasRef = ref(null);
@@ -133,36 +134,9 @@ function renderPreviewCanvas() {
 // ── Reset Crop Box based on Ratio ──
 function resetCropBox() {
   const targetRatio = activeRatioObj.value.ratio;
-  if (!targetRatio) {
-    // Free aspect ratio: initial 90% centered box
-    cropBox.value = { x: 0.05, y: 0.05, width: 0.9, height: 0.9 };
-    return;
-  }
-
   const ow = orientedDimensions.value.width;
   const oh = orientedDimensions.value.height;
-  if (!ow || !oh) return;
-
-  const imageAspect = ow / oh;
-  let w, h;
-
-  if (targetRatio > imageAspect) {
-    w = 0.92;
-    h = (w * ow) / (targetRatio * oh);
-  } else {
-    h = 0.92;
-    w = (h * oh * targetRatio) / ow;
-  }
-
-  w = Math.min(1, Math.max(0.08, w));
-  h = Math.min(1, Math.max(0.08, h));
-
-  cropBox.value = {
-    x: (1 - w) / 2,
-    y: (1 - h) / 2,
-    width: w,
-    height: h
-  };
+  cropBox.value = getInitialCropBox(targetRatio, ow, oh);
 }
 
 // ── Rotate & Flip ──
@@ -614,9 +588,9 @@ onUnmounted(() => {
   position: fixed;
   inset: 0;
   z-index: 10000;
-  background: rgba(15, 23, 42, 0.34);
-  backdrop-filter: blur(14px) saturate(115%);
-  -webkit-backdrop-filter: blur(14px) saturate(115%);
+  background: rgba(15, 23, 42, 0.28);
+  backdrop-filter: blur(20px) saturate(145%);
+  -webkit-backdrop-filter: blur(20px) saturate(145%);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -629,12 +603,15 @@ onUnmounted(() => {
   height: min(820px, calc(100dvh - 32px));
   min-width: 0;
   min-height: 0;
-  background: rgba(246, 249, 253, 0.76);
-  -webkit-backdrop-filter: blur(28px) saturate(145%);
-  backdrop-filter: blur(28px) saturate(145%);
-  border-radius: 16px;
-  box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.35);
-  border: 1px solid rgba(255, 255, 255, 0.72);
+  background: linear-gradient(180deg, rgba(252, 254, 255, 0.82) 0%, rgba(242, 246, 252, 0.74) 100%);
+  -webkit-backdrop-filter: blur(36px) saturate(190%);
+  backdrop-filter: blur(36px) saturate(190%);
+  border-radius: 22px;
+  box-shadow:
+    0 28px 64px -16px rgba(15, 23, 42, 0.34),
+    0 4px 16px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.88);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -642,13 +619,16 @@ onUnmounted(() => {
 
 /* ── Header ── */
 .cropper-header {
-  min-height: 64px;
+  min-height: 62px;
   padding: 10px 20px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid rgba(203, 213, 225, 0.52);
-  background: rgba(255, 255, 255, 0.34);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+  background: rgba(255, 255, 255, 0.46);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.55);
   flex-shrink: 0;
 }
 
@@ -704,35 +684,38 @@ onUnmounted(() => {
   text-overflow: ellipsis;
 }
 
-/* 关闭按钮：无背景，hover 时给浅底 */
+/* 关闭按钮：iOS 26 轻透玻璃圆钮 */
 .btn-close {
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
-  border: none;
-  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  background: rgba(15, 23, 42, 0.055);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
   color: var(--modal-close-fg, #64748b);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all 0.16s ease;
 }
 
 .btn-close:hover {
-  background: var(--modal-close-bg-hover, #f1f5f9);
+  background: rgba(15, 23, 42, 0.1);
   color: var(--modal-close-fg-hover, #0f172a);
 }
 
 /* ── Toolbar ── */
 .cropper-toolbar {
   min-height: 48px;
-  padding: 6px 20px;
+  padding: 7px 20px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid rgba(203, 213, 225, 0.5);
-  background: rgba(235, 242, 250, 0.46);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+  background: rgba(241, 246, 253, 0.52);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
   flex-shrink: 0;
 }
 
@@ -751,9 +734,9 @@ onUnmounted(() => {
 }
 
 .ratio-pill-btn {
-  height: 28px;
-  padding: 0 10px;
-  border-radius: 6px;
+  height: 29px;
+  padding: 0 11px;
+  border-radius: 999px;
   font-size: 12px;
   font-weight: 500;
   border: 1px solid transparent;
@@ -761,27 +744,30 @@ onUnmounted(() => {
   color: var(--text-muted, #64748B);
   cursor: pointer;
   white-space: nowrap;
-  transition: all 0.15s ease;
+  transition: all 0.16s ease;
 }
 
 .ratio-pill-btn:hover {
-  background: rgba(15, 23, 42, 0.05);
+  background: rgba(255, 255, 255, 0.54);
   color: var(--text-main, #0F172A);
 }
 
 .ratio-pill-btn.is-active {
-  background: rgba(255, 255, 255, 0.78);
-  border-color: var(--brand-primary, #00C8D7);
-  color: var(--brand-primary, #00C8D7);
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(0, 200, 215, 0.45);
+  color: var(--brand-primary-hover, #00A9B8);
   font-weight: 600;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  box-shadow:
+    0 2px 8px rgba(0, 200, 215, 0.14),
+    0 1px 2px rgba(15, 23, 42, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98);
 }
 
 .toolbar-sep {
   width: 1px;
   height: 20px;
-  background: var(--border-color, #E2E8F0);
-  margin: 0 8px;
+  background: rgba(15, 23, 42, 0.09);
+  margin: 0 10px;
 }
 
 .transform-actions {
@@ -792,11 +778,14 @@ onUnmounted(() => {
 }
 
 .btn-transform {
-  height: 28px;
-  padding: 0 9px;
-  border-radius: 6px;
-  border: 1px solid var(--border-color, #E2E8F0);
-  background: rgba(255, 255, 255, 0.58);
+  height: 29px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  background: rgba(255, 255, 255, 0.68);
+  box-shadow:
+    0 1px 3px rgba(15, 23, 42, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.94);
   color: var(--text-main, #0F172A);
   font-size: 11.5px;
   font-weight: 500;
@@ -804,18 +793,19 @@ onUnmounted(() => {
   align-items: center;
   gap: 5px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all 0.16s ease;
 }
 
 .btn-transform:hover {
-  border-color: var(--brand-primary, #00C8D7);
-  color: var(--brand-primary, #00C8D7);
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(0, 200, 215, 0.48);
+  color: var(--brand-primary-hover, #00A9B8);
 }
 
 .btn-transform.is-active {
-  background: var(--brand-subtle, var(--brand-subtle, #E6F7F9));
-  border-color: var(--brand-primary, #00C8D7);
-  color: var(--brand-primary, #00C8D7);
+  background: rgba(230, 247, 249, 0.9);
+  border-color: rgba(0, 200, 215, 0.55);
+  color: var(--brand-primary-hover, #00A9B8);
 }
 
 /* ── Cropper Stage ── */
@@ -862,7 +852,7 @@ onUnmounted(() => {
 .crop-overlay-layer {
   position: absolute;
   inset: 0;
-  overflow: hidden;
+  overflow: visible;
   pointer-events: none;
 }
 
@@ -908,6 +898,12 @@ onUnmounted(() => {
   touch-action: none;
 }
 
+.crop-handle::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+}
+
 .handle-nw { top: -6px; left: -6px; width: 12px; height: 12px; cursor: nwse-resize; }
 .handle-ne { top: -6px; right: -6px; width: 12px; height: 12px; cursor: nesw-resize; }
 .handle-se { bottom: -6px; right: -6px; width: 12px; height: 12px; cursor: nwse-resize; }
@@ -922,16 +918,18 @@ onUnmounted(() => {
   position: absolute;
   bottom: 8px;
   right: 8px;
-  background: rgba(15, 23, 42, 0.85);
+  background: linear-gradient(180deg, rgba(36, 44, 62, 0.64) 0%, rgba(15, 23, 42, 0.58) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.28);
   color: #FFFFFF;
   font-size: 10.5px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  padding: 2px 6px;
-  border-radius: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
   pointer-events: none;
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(18px) saturate(185%);
+  -webkit-backdrop-filter: blur(18px) saturate(185%);
 }
 
 .cropper-loading, .cropper-error {
@@ -956,13 +954,16 @@ onUnmounted(() => {
 
 /* ── Footer ── */
 .cropper-footer {
-  height: 56px;
-  padding: 0 20px;
+  min-height: 58px;
+  padding: 8px 20px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-top: 1px solid var(--border-subtle, #EDF1F7);
-  background: var(--bg-card, #FFFFFF);
+  border-top: 1px solid rgba(15, 23, 42, 0.06);
+  background: rgba(255, 255, 255, 0.58);
+  backdrop-filter: blur(24px) saturate(185%);
+  -webkit-backdrop-filter: blur(24px) saturate(185%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.84);
   flex-shrink: 0;
 }
 
@@ -978,8 +979,8 @@ onUnmounted(() => {
   font-variant-numeric: tabular-nums;
   color: var(--text-main, #0F172A);
 }
-.meta-val.is-highlight { color: var(--brand-primary, #00C8D7); }
-.meta-sep { color: var(--border-color, #CBD5E1); margin: 0 2px; }
+.meta-val.is-highlight { color: var(--brand-primary-hover, #00A9B8); }
+.meta-sep { color: rgba(15, 23, 42, 0.16); margin: 0 2px; }
 
 .footer-actions {
   display: flex;
@@ -988,46 +989,55 @@ onUnmounted(() => {
 }
 
 .btn-footer-secondary {
-  height: 36px;
-  padding: 0 13px;
-  border-radius: 8px;
+  height: 35px;
+  padding: 0 14px;
+  border-radius: 999px;
   font-size: 12.5px;
   font-weight: 500;
-  border: 1px solid var(--border-color, #CBD5E1);
-  background: var(--bg-card, #FFFFFF);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow:
+    0 2px 6px rgba(15, 23, 42, 0.05),
+    0 0 0 1px rgba(15, 23, 42, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98);
   color: var(--text-main, #0F172A);
   display: inline-flex;
   align-items: center;
   gap: 6px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all 0.16s ease;
 }
 
 .btn-footer-secondary:hover {
-  background: var(--bg-sidebar, #F8FAFC);
-  border-color: var(--text-muted, #94A3B8);
+  background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(0, 200, 215, 0.4);
 }
 
 .btn-footer-primary {
-  height: 36px;
-  padding: 0 16px;
-  border-radius: 8px;
+  height: 35px;
+  padding: 0 17px;
+  border-radius: 999px;
   font-size: 13px;
   font-weight: 600;
-  border: none;
-  background: var(--brand-primary, #00C8D7);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  background: linear-gradient(180deg, rgba(0, 217, 227, 0.96) 0%, rgba(0, 188, 208, 0.96) 100%);
   color: #FFFFFF;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  box-shadow: 0 2px 8px rgba(0, 200, 215, 0.28);
+  box-shadow:
+    0 6px 18px -4px rgba(0, 200, 215, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all 0.16s ease;
 }
 
 .btn-footer-primary:hover {
-  opacity: 0.92;
+  opacity: 0.95;
   transform: translateY(-1px);
+  box-shadow:
+    0 8px 22px -4px rgba(0, 200, 215, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.48);
 }
 
 .btn-footer-primary:disabled, .btn-footer-secondary:disabled {
@@ -1050,8 +1060,8 @@ onUnmounted(() => {
   }
 
   .cropper-header {
-    min-height: 56px;
-    padding: 8px 12px;
+    min-height: 54px;
+    padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
   }
 
   .header-icon-box {
@@ -1106,16 +1116,17 @@ onUnmounted(() => {
   }
 
   .cropper-stage {
-    min-height: clamp(120px, 28vh, 220px);
-    padding: 10px;
+    min-height: clamp(120px, 26vh, 200px);
+    padding: 12px;
   }
 
   .stage-preview-canvas {
-    max-width: calc(100vw - 20px);
-    max-height: calc(100dvh - 300px);
+    max-width: calc(100vw - 24px);
+    max-height: calc(100dvh - 340px);
   }
 
   .cropper-footer {
+    height: auto;
     min-height: 0;
     padding: 9px 12px max(10px, env(safe-area-inset-bottom));
     align-items: stretch;
@@ -1179,7 +1190,7 @@ onUnmounted(() => {
   }
 
   .cropper-stage {
-    padding: 10px 16px;
+    padding: 12px 16px;
   }
 
   .stage-preview-canvas {
@@ -1190,22 +1201,48 @@ onUnmounted(() => {
 /* B. 弹窗过渡改走 style.css 的共享 nx-modal-lg。 */
 
 html.dark .cropper-modal-container {
-  background: rgba(15, 23, 42, 0.78);
-  border-color: rgba(148, 163, 184, 0.22);
+  background: linear-gradient(180deg, rgba(24, 30, 44, 0.84) 0%, rgba(15, 20, 32, 0.8) 100%);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 28px 64px -16px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
 html.dark .cropper-header,
 html.dark .cropper-toolbar,
 html.dark .cropper-footer {
-  background: rgba(15, 23, 42, 0.4);
-  border-color: rgba(148, 163, 184, 0.15);
+  background: rgba(20, 25, 38, 0.58);
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: none;
+}
+
+html.dark .btn-close {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+html.dark .ratio-pill-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #F8FAFC;
 }
 
 html.dark .ratio-pill-btn.is-active,
 html.dark .btn-transform,
 html.dark .btn-footer-secondary {
-  background: rgba(30, 41, 59, 0.58);
-  border-color: rgba(148, 163, 184, 0.2);
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
   color: #F9FAFB;
+}
+
+html.dark .btn-transform:hover,
+html.dark .btn-footer-secondary:hover {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(0, 200, 215, 0.55);
+}
+
+html.dark .meta-sep {
+  color: rgba(255, 255, 255, 0.18);
 }
 </style>

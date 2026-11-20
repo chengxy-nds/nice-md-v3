@@ -20,7 +20,6 @@ import ConfirmDialog from './components/ConfirmDialog.vue';
 const CoverCollageModal = defineAsyncComponent(() => import('./components/CoverCollageModal.vue'));
 import Sidebar from './components/Sidebar.vue';
 import NavSidebar from './components/NavSidebar.vue';
-import MobileHeaderSync from './components/MobileHeaderSync.vue';
 import DocSaveStatus from './components/DocSaveStatus.vue';
 const DocHistoryModal = defineAsyncComponent(() => import('./components/DocHistoryModal.vue'));
 import { compileToWeChatHtml, cleanEmptyListItems, stripOssProcessFromMarkdown } from './utils/wechatStyles';
@@ -1333,7 +1332,7 @@ function anchorToolbarPopout(triggerEl, asSheet = false) {
     return;
   }
   const r = triggerEl.getBoundingClientRect();
-  const panelW = 220;
+  const panelW = 172;
   const left = Math.max(8, Math.min(r.left, window.innerWidth - Math.min(panelW, window.innerWidth - 16) - 8));
   const top = Math.min(r.bottom + 6, Math.max(8, window.innerHeight - 140));
   toolbarPopoutStyle.value = {
@@ -2747,7 +2746,7 @@ const triggerAppToast = (msg, explicitType = '') => {
   clearTimeout(appToastTimer);
   appToastTimer = setTimeout(() => {
     appToastText.value = '';
-  }, 2600);
+  }, 1300);
 };
 
 // Renders html content helper for Launchpad
@@ -3324,13 +3323,8 @@ watch(customStyles, () => {
           </div>
         </div>
 
-        <!-- 手机端右侧操作区：同步状态在设置按钮左侧 -->
+        <!-- 手机端右侧操作区：仅保留设置按钮（同步状态移至底部统计栏左侧） -->
         <div class="header-right-mobile">
-          <MobileHeaderSync
-            :isCloudSyncing="isSidebarSyncing"
-            @cloud-sync-action="handleSidebarCloudSync"
-            @open-cloud-settings="openSettings('cloud')"
-          />
           <button
             class="btn-header-settings"
             :class="{ 'is-active': isSettingsOpen }"
@@ -4037,11 +4031,14 @@ watch(customStyles, () => {
                 :activePane="activeScrollPane"
                 :syncScrollEnabled="syncScrollEnabled"
                 :previewVisible="previewVisible"
+                :isCloudSyncing="isSidebarSyncing"
                 @import="handleImport"
                 @scroll="handleScroll"
                 @focusActive="handleFocusActive"
                 @editor-click="handleEditorClick"
                 @togglePreview="togglePreview"
+                @cloud-sync-action="handleSidebarCloudSync"
+                @open-cloud-settings="openSettings('cloud')"
                 @toast="triggerAppToast"
               />
             </div>
@@ -4161,40 +4158,42 @@ watch(customStyles, () => {
     <ConfirmDialog />
 
     <!-- Global App Floating Toast (Dynamic Glass HUD) -->
-    <Transition name="toast-hud">
-      <div
-        v-if="appToastText"
-        :key="appToastKey"
-        class="app-floating-toast"
-        :class="`is-${appToastType}`"
-        role="status"
-        aria-live="polite"
-      >
-        <span class="toast-hud-sheen" aria-hidden="true"></span>
-        <span class="toast-hud-badge" aria-hidden="true">
-          <span class="toast-hud-pulse"></span>
-          <!-- Success Checkmark -->
-          <svg v-if="appToastType === 'success'" class="toast-hud-svg" viewBox="0 0 20 20" fill="none">
-            <path class="toast-svg-path" d="M5 10.5L8.5 14L15.2 6.8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-          <!-- Cloud / Sync Orbit -->
-          <svg v-else-if="appToastType === 'sync'" class="toast-hud-svg" viewBox="0 0 20 20" fill="none">
-            <path class="toast-svg-path" d="M4.5 12.8A4.2 4.2 0 0 1 8.5 5.5a4.8 4.8 0 0 1 9 2.2 3.3 3.3 0 0 1-.8 6.5H6a3.2 3.2 0 0 1-1.5-1.4Z" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
-            <path class="toast-svg-path-sub" d="M10 9v4.5M8.2 10.8L10 9l1.8 1.8" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-          <!-- Warning -->
-          <svg v-else-if="appToastType === 'warning'" class="toast-hud-svg" viewBox="0 0 20 20" fill="none">
-            <path class="toast-svg-path" d="M10 6.2v4.6M10 13.8h.01" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
-          </svg>
-          <!-- Error -->
-          <svg v-else class="toast-hud-svg" viewBox="0 0 20 20" fill="none">
-            <path class="toast-svg-path" d="M6.8 6.8l6.4 6.4M13.2 6.8l-6.4 6.4" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" />
-          </svg>
-        </span>
-        <span class="toast-hud-text">{{ appToastText }}</span>
-        <span class="toast-hud-progress" aria-hidden="true"></span>
-      </div>
-    </Transition>
+    <Teleport to="body">
+      <Transition name="toast-hud">
+        <div
+          v-if="appToastText"
+          :key="appToastKey"
+          class="app-floating-toast"
+          :class="`is-${appToastType}`"
+          role="status"
+          aria-live="polite"
+        >
+          <span class="toast-hud-sheen" aria-hidden="true"></span>
+          <span class="toast-hud-badge" aria-hidden="true">
+            <span class="toast-hud-pulse"></span>
+            <!-- Success Checkmark -->
+            <svg v-if="appToastType === 'success'" class="toast-hud-svg" viewBox="0 0 20 20" fill="none">
+              <path class="toast-svg-path" d="M5 10.5L8.5 14L15.2 6.8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <!-- Cloud / Sync Orbit -->
+            <svg v-else-if="appToastType === 'sync'" class="toast-hud-svg" viewBox="0 0 20 20" fill="none">
+              <path class="toast-svg-path" d="M4.5 12.8A4.2 4.2 0 0 1 8.5 5.5a4.8 4.8 0 0 1 9 2.2 3.3 3.3 0 0 1-.8 6.5H6a3.2 3.2 0 0 1-1.5-1.4Z" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+              <path class="toast-svg-path-sub" d="M10 9v4.5M8.2 10.8L10 9l1.8 1.8" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <!-- Warning -->
+            <svg v-else-if="appToastType === 'warning'" class="toast-hud-svg" viewBox="0 0 20 20" fill="none">
+              <path class="toast-svg-path" d="M10 6.2v4.6M10 13.8h.01" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+            </svg>
+            <!-- Error -->
+            <svg v-else class="toast-hud-svg" viewBox="0 0 20 20" fill="none">
+              <path class="toast-svg-path" d="M6.8 6.8l6.4 6.4M13.2 6.8l-6.4 6.4" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" />
+            </svg>
+          </span>
+          <span class="toast-hud-text">{{ appToastText }}</span>
+          <span class="toast-hud-progress" aria-hidden="true"></span>
+        </div>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 

@@ -11,6 +11,9 @@ const pos = ref({ top: 0, left: 0 });
 
 function onEnter() {
   if (!wrapper.value) return;
+  if (typeof window !== 'undefined' && (window.innerWidth <= 960 || window.matchMedia('(hover: none), (pointer: coarse)').matches)) {
+    return;
+  }
   const rect = wrapper.value.getBoundingClientRect();
   pos.value = {
     top: rect.top - 6,
@@ -65,5 +68,11 @@ function onLeave() {
   transform: translateX(-50%);
   border: 4px solid transparent;
   border-top-color: #1a1a1a;
+}
+
+@media (hover: none), (pointer: coarse), (max-width: 960px) {
+  .tooltip-text {
+    display: none !important;
+  }
 }
 </style>

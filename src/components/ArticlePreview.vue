@@ -31,6 +31,7 @@ import {
   rewriteCachedMermaidSvgIds,
   hasLikelyLatexMath
 } from '../utils/previewCache';
+import { createLightboxTouchController } from '../utils/lightboxPinchZoom';
 
 const props = defineProps({
   docId: {
@@ -262,10 +263,23 @@ function handlePreviewMouseLeave() {
   hoveredMermaidPos.value.visible = false;
 }
 
+const mermaidTouchCtrl = createLightboxTouchController({
+  getZoom: () => mermaidZoom.value,
+  getPan: () => mermaidPan.value,
+  setZoom: (z) => { mermaidZoom.value = z; },
+  setPan: (p) => { mermaidPan.value = p; },
+  setInteracting: (active) => { isMermaidPanning.value = active; },
+  onSwipePrev: showPrevMermaid,
+  onSwipeNext: showNextMermaid,
+  minZoom: 0.75,
+  maxZoom: 6
+});
+
 function openMermaidLightboxFromEl(mermaidEl) {
   const { list, targetIdx } = collectAllRenderedMermaids(mermaidEl);
   if (!list.length) return;
   soundEngine.playClick();
+  mermaidTouchCtrl.reset();
   mermaidItems.value = list;
   activeMermaidIndex.value = targetIdx;
   mermaidZoom.value = 1;
@@ -277,6 +291,7 @@ function openMermaidLightboxFromEl(mermaidEl) {
 
 function closeMermaidLightbox() {
   cleanupMermaidPanListeners();
+  mermaidTouchCtrl.reset();
   mermaidLightboxOpen.value = false;
   mermaidZoom.value = 1;
   mermaidPan.value = { x: 0, y: 0 };
@@ -285,6 +300,7 @@ function closeMermaidLightbox() {
 function selectMermaidAt(idx) {
   if (idx < 0 || idx >= mermaidItems.value.length) return;
   soundEngine.playClick();
+  mermaidTouchCtrl.reset();
   activeMermaidIndex.value = idx;
   mermaidZoom.value = 1;
   mermaidPan.value = { x: 0, y: 0 };
@@ -349,6 +365,7 @@ function cleanupMermaidPanListeners() {
 }
 
 function startMermaidPan(e) {
+  if (e.pointerType === 'touch') return;
   if (e.button !== 0) return;
   mermaidDidDrag = false;
   isMermaidPanning.value = true;
@@ -360,6 +377,7 @@ function startMermaidPan(e) {
 }
 
 function handleMermaidImgClick() {
+  if (mermaidTouchCtrl.shouldSuppressClick()) return;
   if (mermaidDidDrag) {
     mermaidDidDrag = false;
     return;
@@ -1394,7 +1412,7 @@ function handlePopupClose() {
           <div class="editor-lightbox-btns">
             <button
               type="button"
-              class="editor-lightbox-btn is-icon"
+              class="editor-lightbox-btn is-icon is-zoom-control"
               title="缩小"
               aria-label="缩小"
               @click="stepMermaidZoom(-0.25)"
@@ -1403,7 +1421,7 @@ function handlePopupClose() {
             </button>
             <button
               type="button"
-              class="editor-lightbox-zoom-badge"
+              class="editor-lightbox-zoom-badge is-zoom-control"
               title="重置缩放"
               @click="resetMermaidView"
             >
@@ -1411,7 +1429,7 @@ function handlePopupClose() {
             </button>
             <button
               type="button"
-              class="editor-lightbox-btn is-icon"
+              class="editor-lightbox-btn is-icon is-zoom-control"
               title="放大"
               aria-label="放大"
               @click="stepMermaidZoom(0.25)"
@@ -1420,7 +1438,7 @@ function handlePopupClose() {
             </button>
             <button
               type="button"
-              class="editor-lightbox-btn is-icon"
+              class="editor-lightbox-btn is-icon is-reset-icon is-zoom-control"
               title="适应窗口"
               aria-label="重置适应窗口"
               @click="resetMermaidView"
@@ -1431,34 +1449,42 @@ function handlePopupClose() {
             <button
               type="button"
               class="editor-lightbox-btn"
+              title="下载 PNG"
+              aria-label="下载 PNG"
               @click="downloadMermaidPng()"
             >
               <Download size="15" />
-              <span>下载 PNG</span>
+              <span><span class="editor-lightbox-btn-prefix">下载 </span>PNG</span>
             </button>
             <button
               type="button"
               class="editor-lightbox-btn"
+              title="下载 SVG"
+              aria-label="下载 SVG"
               @click="downloadMermaidSvg()"
             >
               <FileCode size="15" />
-              <span>下载 SVG</span>
-            </button>
-            <button
-              type="button"
-              class="editor-lightbox-close"
-              aria-label="关闭预览 (Esc)"
-              @click="closeMermaidLightbox"
-            >
-              <X size="16" />
+              <span><span class="editor-lightbox-btn-prefix">下载 </span>SVG</span>
             </button>
           </div>
+          <button
+            type="button"
+            class="editor-lightbox-close"
+            aria-label="关闭预览 (Esc)"
+            @click="closeMermaidLightbox"
+          >
+            <X size="16" />
+          </button>
         </div>
 
         <div
           class="editor-lightbox-stage"
           @click.self="closeMermaidLightbox"
           @wheel.prevent="handleMermaidWheel"
+          @touchstart="mermaidTouchCtrl.onTouchStart"
+          @touchmove="mermaidTouchCtrl.onTouchMove"
+          @touchend="mermaidTouchCtrl.onTouchEnd"
+          @touchcancel="mermaidTouchCtrl.onTouchEnd"
         >
           <div
             class="mermaid-lightbox-card"

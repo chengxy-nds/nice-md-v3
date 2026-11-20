@@ -272,7 +272,7 @@ html[data-color-mode="light"] {
 
   /* ── 统一核心主按钮设计变量 (CapCut 青色主按钮) ── */
   --btn-radius: 8px;
-  --btn-shadow: 0 0 12px #04040405;
+  --btn-shadow: none;
   --btn-primary-bg: linear-gradient(180deg, #00D9E3 0%, #00C8D7 100%);
   --btn-primary-hover: linear-gradient(180deg, #00C8D7 0%, #00A9B8 100%);
   --btn-primary-active: #008A99;
@@ -1385,6 +1385,12 @@ html[data-color-mode="dark"] .markdown-body blockquote:not([data-material="true"
   border-color: transparent transparent #242424 transparent;
 }
 
+@media (hover: none), (pointer: coarse), (max-width: 960px) {
+  .nice-global-tooltip {
+    display: none !important;
+  }
+}
+
 /* ── 移动端 Web 兼容（feature-mobile-compat）──
    只在触屏/小屏上起作用，桌面端不受影响。 */
 /* 微信下拉刷新会重载页面丢草稿：禁掉视口级的越界滚动链。 */
@@ -1400,7 +1406,7 @@ button {
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
   border-radius: var(--btn-radius, 8px);
-  box-shadow: var(--btn-shadow, 0 0 12px #04040405);
+  box-shadow: var(--btn-shadow, none);
 }
 .workspace-tab-item {
   touch-action: manipulation;
