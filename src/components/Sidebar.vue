@@ -835,18 +835,7 @@ function resetSidebarWidth() {
       @mousedown.prevent="startResizing"
       @dblclick="resetSidebarWidth"
     ></div>
-    <!-- CapCut 式主操作按钮：「+ 新建文档」青蓝渐变通栏按钮 -->
-    <button
-      type="button"
-      class="sidebar-create-btn"
-      @click="handleCreateRootDoc"
-      aria-label="新建文档"
-    >
-      <Plus size="18" stroke-width="2.3" />
-      <span>新建文档</span>
-    </button>
-
-    <!-- Toolbar: 文档列表与文件夹/排序操作 -->
+    <!-- Header Band 1 (42px): aligns with Brand Logo & Tab Bar -->
     <div class="toolbar">
       <div class="toolbar-meta">
         <span class="sidebar-section-title">文档列表</span>
@@ -855,7 +844,6 @@ function resetSidebarWidth() {
         <button
           v-if="groups.length > 0"
           class="sidebar-toolbar-btn"
-          :class="{ 'is-active': areAllGroupsExpanded }"
           @click="toggleAllGroups"
           :title="areAllGroupsExpanded ? '折叠全部' : '展开全部'"
           :aria-label="areAllGroupsExpanded ? '折叠全部' : '展开全部'"
@@ -863,10 +851,8 @@ function resetSidebarWidth() {
           :disabled="Boolean(searchQuery.trim())"
         >
           <Transition name="toggle-icon-swap" mode="out-in">
-            <!-- P1-2: 展开/折叠全部改用 FoldVertical/UnfoldVertical，
-                 原来两个 Chevrons 方向几乎一样，分不清哪个是展开。 -->
-            <FoldVertical v-if="areAllGroupsExpanded" key="collapse" size="15" stroke-width="2" />
-            <UnfoldVertical v-else key="expand" size="15" stroke-width="2" />
+            <FoldVertical v-if="areAllGroupsExpanded" key="collapse" size="14" stroke-width="1.85" />
+            <UnfoldVertical v-else key="expand" size="14" stroke-width="1.85" />
           </Transition>
         </button>
         <button
@@ -877,41 +863,51 @@ function resetSidebarWidth() {
           :aria-label="sortBy === 'manual' ? '按时间排序' : '手动排序'"
           :aria-pressed="sortBy !== 'manual'"
         >
-          <!-- P1-2: 图标按当前模式切换。手动模式用 GripVertical 表示
-               可拖拽顺序；已排序时用 ArrowDownWideNarrow 表示按时间
-               从新到旧。原来 ArrowUpDown 不表达当前模式。 -->
-          <component :is="sortBy === 'manual' ? GripVertical : ArrowDownWideNarrow" size="15" stroke-width="2" />
+          <component :is="sortBy === 'manual' ? GripVertical : ArrowDownWideNarrow" size="14" stroke-width="1.85" />
         </button>
         <button class="sidebar-toolbar-btn" @click="handleCreateGroupClick" title="新建文件夹" aria-label="新建文件夹">
-          <FolderPlus size="16" stroke-width="2" />
+          <FolderPlus size="14" stroke-width="1.85" />
         </button>
+        <span class="toolbar-actions-sep" aria-hidden="true"></span>
         <button
           class="sidebar-toolbar-btn drawer-close-btn is-close"
           @click="emit('close-drawer')"
+          title="收起文档列表"
           aria-label="关闭文档列表"
         >
-          <X size="16" stroke-width="2.2" />
+          <X size="14" stroke-width="2" />
         </button>
       </div>
     </div>
 
-    <!-- Search Bar -->
-    <label class="search">
-      <Search size="15" class="search-icon-inside" />
-      <input
-        v-model="searchQuery"
-        type="text"
-        placeholder="搜索文档..."
-      />
-      <button 
-        v-if="searchQuery" 
-        class="search-clear-btn" 
-        @click="searchQuery = ''"
-        aria-label="清空搜索"
+    <!-- Header Band 2 (46px): aligns with Workspace Toolbar & continuous 88px hairline -->
+    <div class="search-row">
+      <label class="search">
+        <Search size="13.5" stroke-width="2" class="search-icon-inside" />
+        <input
+          v-model="searchQuery"
+          type="text"
+          placeholder="搜索文档..."
+        />
+        <button 
+          v-if="searchQuery" 
+          class="search-clear-btn" 
+          @click="searchQuery = ''"
+          aria-label="清空搜索"
+        >
+          <X size="11.5" />
+        </button>
+      </label>
+      <button
+        type="button"
+        class="sidebar-search-create-btn"
+        @click="handleCreateRootDoc"
+        title="新建文档"
+        aria-label="新建文档"
       >
-        <X size="12" />
+        <Plus size="15" stroke-width="2.3" class="sidebar-search-create-icon" />
       </button>
-    </label>
+    </div>
 
     <!-- Sidebar Body / Document Tree -->
     <div class="sidebar-body-wrap">
@@ -1394,7 +1390,7 @@ function resetSidebarWidth() {
   background: #F6F8FB;
   border-right: none;
   box-shadow: 4px 0 14px -4px rgba(15, 23, 42, 0.08), 1px 0 3px rgba(15, 23, 42, 0.04);
-  padding: 12px 12px 10px 8px;
+  padding: 0;
   overflow: hidden;
   z-index: 4;
   box-sizing: border-box;
@@ -1437,17 +1433,14 @@ function resetSidebarWidth() {
   .sidebar-resizer {
     display: none !important;
   }
-  .sidebar-create-btn {
-    display: none !important;
+  .toolbar {
+    height: 48px;
+    padding: 0 10px 0 14px;
   }
-  /* 关闭 ×：移动端放大到 36px 好点。桌面端它是 30px 的普通工具栏按钮，
-     点一下收起侧边栏（见 App.vue 的 closeSidebarList）。之前这里写着
-     “桌面端不显示”，但 .sidebar-toolbar-btn 的 display:flex 在后面把
-     它的 display:none 盖掉了，× 在桌面露出来、点了又没反应。 */
   .drawer-close-btn {
     display: flex !important;
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
   }
 }
 
@@ -1606,30 +1599,60 @@ html.dark .sidebar-fab-create {
   flex-shrink: 0;
 }
 
-/* ── 2. Toolbar (.toolbar) ── */
+/* ── 2. Toolbar (.toolbar — 42px Band 1 aligned with Tab Bar) ── */
 .toolbar {
   position: relative;
   z-index: 20;
+  height: 42px;
+  padding: 0 10px 0 14px;
+  margin: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 2px 2px 10px;
+  justify-content: space-between;
+  gap: 6px;
   flex-shrink: 0;
+  box-sizing: border-box;
 }
 
 .toolbar-meta {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   min-width: 0;
+}
+
+.sidebar-section-title {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  color: #0F172A;
+  white-space: nowrap;
+  user-select: none;
+}
+
+html.dark .sidebar-section-title {
+  color: #F1F5F9;
 }
 
 .toolbar-actions {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
   margin-left: auto;
   flex: 0 0 auto;
+}
+
+.toolbar-actions-sep {
+  width: 1px;
+  height: 12px;
+  margin: 0 3px;
+  background: rgba(15, 23, 42, 0.10);
+  flex-shrink: 0;
+}
+
+html.dark .toolbar-actions-sep {
+  background: rgba(255, 255, 255, 0.12);
 }
 
 .sync-menu-container {
@@ -1955,44 +1978,33 @@ html.dark .sync-channel-name {
 
 .sidebar-toolbar-btn,
 .icon-btn {
-  width: 30px;
-  height: 30px;
+  width: 26px;
+  height: 26px;
   border: 0;
   background: transparent;
-  color: #71839d;
-  border-radius: 8px;
+  color: #7C8B9E;
+  border-radius: 6px;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: background 0.2s var(--ease-glide), color 0.2s var(--ease-glide), transform 0.12s var(--ease-glide);
+  transition: background 0.14s ease, color 0.14s ease;
 }
 
 .sidebar-toolbar-btn:hover,
 .icon-btn:hover {
-  background: #f0f5fb;
-  color: #00A9B8;
-  /* 中等力度：轻微放大，图标跟着亮起来。 */
-  transform: scale(1.06);
+  background: rgba(15, 23, 42, 0.055);
+  color: #0F172A;
 }
 
-/* 新建文档（+号）是主操作，滑过最明显：青色底 + 深青字 + 放大。 */
-.sidebar-toolbar-btn.is-create:hover {
-  background: rgba(0, 200, 215, 0.12);
-  color: #008A99;
-  transform: scale(1.1);
-}
-
-/* 关闭 × 是收起操作，滑过最轻：中性灰底 + 深灰字，不变色、不放大。 */
 .sidebar-toolbar-btn.is-close:hover {
-  background: #f1f5f9;
-  color: #475569;
-  transform: none;
+  background: rgba(15, 23, 42, 0.055);
+  color: #334155;
 }
 
 .sidebar-toolbar-btn:active,
 .icon-btn:active {
-  transform: scale(0.93);
+  background: rgba(15, 23, 42, 0.09);
 }
 
 .toggle-icon-swap-enter-active,
@@ -2012,59 +2024,144 @@ html.dark .sync-channel-name {
 
 .sidebar-toolbar-btn.is-active,
 .icon-btn.is-active {
-  background: #E6F7F9;
-  color: #00A9B8;
+  background: rgba(0, 172, 193, 0.11);
+  color: #0095A4;
 }
 
 .sidebar-toolbar-btn:disabled,
 .icon-btn:disabled {
-  opacity: 0.45;
+  opacity: 0.4;
   cursor: not-allowed;
 }
 
 .sidebar-toolbar-btn:disabled:hover,
 .icon-btn:disabled:hover {
   background: transparent;
-  color: #71839d;
+  color: #7C8B9E;
+}
+
+html.dark .sidebar-toolbar-btn,
+html.dark .icon-btn {
+  color: #8E9BAE;
 }
 
 html.dark .sidebar-toolbar-btn:hover,
 html.dark .icon-btn:hover {
   background: rgba(255, 255, 255, 0.08);
-  color: var(--brand-primary-light, #C9F2F6);
+  color: #F1F5F9;
 }
 
 html.dark .sidebar-toolbar-btn.is-active,
 html.dark .icon-btn.is-active {
-  background: var(--brand-primary-tint, rgba(0, 200, 215, 0.15));
-  color: var(--brand-primary-light, #C9F2F6);
+  background: rgba(0, 200, 215, 0.16);
+  color: #5CE1EC;
 }
 
-/* ── 3. Search Bar (.search) ── */
-.search {
-  height: 35px;
+/* ── 3. Search Bar Row (.search-row — 46px Band 2 aligned with Workspace Toolbar) ── */
+.search-row {
+  height: 46px;
+  padding: 0 12px;
+  margin: 0;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 11px;
-  border: 1px solid #E6EBF2;
-  border-radius: 9px;
-  background: #FFFFFF;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02);
-  margin-bottom: 10px;
   flex-shrink: 0;
+  border-bottom: 1px solid #EAEFF5;
   box-sizing: border-box;
-  transition: background 0.15s var(--ease-glide), border-color 0.15s var(--ease-glide), box-shadow 0.15s var(--ease-glide);
+}
+
+html.dark .search-row {
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+.search {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 11px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.048);
+  box-shadow: none;
+  margin-bottom: 0;
+  box-sizing: border-box;
+  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.sidebar-search-create-btn {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border-radius: 999px;
+  border: none;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #00A8B8;
+  color: #FFFFFF;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s ease, box-shadow 0.15s ease, transform 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.sidebar-search-create-icon {
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.sidebar-search-create-btn:hover {
+  background: #0095A4;
+  box-shadow: 0 2px 6px rgba(0, 168, 184, 0.22);
+}
+
+.sidebar-search-create-btn:hover .sidebar-search-create-icon {
+  transform: rotate(90deg);
+}
+
+.sidebar-search-create-btn:active {
+  background: #008492;
+  transform: scale(0.93);
+  box-shadow: none;
+}
+
+.sidebar-search-create-btn:focus-visible {
+  outline: 2px solid #00A8B8;
+  outline-offset: 2px;
+}
+
+html.dark .sidebar-search-create-btn {
+  background: #00A8B8;
+  color: #FFFFFF;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+html.dark .sidebar-search-create-btn:hover {
+  background: #00B9CB;
+  box-shadow: 0 2px 8px rgba(0, 185, 203, 0.25);
+}
+
+@media (max-width: 960px) {
+  .sidebar-search-create-btn {
+    display: none;
+  }
 }
 
 .search:hover {
-  border-color: #D4DCE8;
+  background: rgba(15, 23, 42, 0.07);
 }
 
 .search:focus-within {
-  background: #ffffff;
-  border-color: #00B4C5;
-  box-shadow: 0 0 0 3px rgba(0, 200, 215, 0.12);
+  background: #FFFFFF;
+  border-color: rgba(0, 172, 193, 0.55);
+  box-shadow: 0 0 0 3px rgba(0, 190, 208, 0.11);
+}
+
+.search:focus-within .search-icon-inside {
+  color: #009FB0;
 }
 
 html.dark .search {
@@ -2073,14 +2170,20 @@ html.dark .search {
   box-shadow: none;
 }
 
+html.dark .search:hover {
+  background: rgba(255, 255, 255, 0.09);
+}
+
 html.dark .search:focus-within {
-  background: #1e1e24;
-  border-color: #00C8D7;
+  background: #1F222A;
+  border-color: rgba(0, 200, 215, 0.55);
+  box-shadow: 0 0 0 3px rgba(0, 200, 215, 0.14);
 }
 
 .search-icon-inside {
-  color: #8A94A6;
+  color: #8C98A9;
   flex: none;
+  transition: color 0.15s ease;
 }
 
 .search input {
@@ -2090,17 +2193,21 @@ html.dark .search:focus-within {
   border: 0;
   outline: 0;
   background: transparent;
-  font-size: 0.8125rem;
-  color: #111827;
+  font-size: 12.5px;
+  color: #0F172A;
   font-family: inherit;
 }
 
-html.dark .search input {
-  color: #f1f5f9;
+.search input::placeholder {
+  color: #8C98A9;
 }
 
-.search input::placeholder {
-  color: #9CA3AF;
+html.dark .search input {
+  color: #F1F5F9;
+}
+
+html.dark .search input::placeholder {
+  color: #6B778C;
 }
 
 .search-clear-btn {
@@ -2204,7 +2311,7 @@ html.dark .create-group-input {
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding-right: 2px;
+  padding: 8px 10px 8px 10px;
   display: flex;
   flex-direction: column;
 }
@@ -2602,9 +2709,9 @@ html.dark .empty-group-drop-hint {
 
 /* ── 6. Bottom / Recycle Bin (.bottom / .trash) ── */
 .bottom {
-  border-top: 1px solid #eef2f7;
-  padding-top: 8px;
-  margin-top: 8px;
+  border-top: 1px solid #EAEFF5;
+  padding: 8px 10px 10px 10px;
+  margin-top: 0;
   flex-shrink: 0;
   transition: border-color 0.12s var(--ease-glide);
 }
@@ -2940,39 +3047,33 @@ html.dark .trash-doc-item .meta {
   background: rgba(239, 68, 68, 0.1) !important;
 }
 
-@container docs-sidebar (max-width: 280px) {
+@container docs-sidebar (max-width: 215px) {
   .toolbar {
-    flex-wrap: nowrap;
+    padding: 0 8px 0 10px;
     gap: 4px;
-    margin: 12px 0 8px;
-  }
-
-  .toolbar-meta {
-    min-height: 28px;
-  }
-
-  .sync-trigger-btn {
-    height: 28px;
-    padding: 0 5px;
-    gap: 3.5px;
-    font-size: 0.75rem;
   }
 
   .toolbar-actions {
-    margin-left: auto;
     gap: 1px;
+  }
+
+  .toolbar-actions-sep {
+    margin: 0 2px;
   }
 
   .sidebar-toolbar-btn,
   .icon-btn {
-    width: 26px;
-    height: 26px;
+    width: 24px;
+    height: 24px;
   }
 
-  .search {
-    height: 36px;
-    margin-bottom: 8px;
+  .search-row {
+    padding: 0 10px;
+    gap: 6px;
   }
+}
+
+@container docs-sidebar (max-width: 280px) {
 
   .folder-row {
     min-height: 38px;

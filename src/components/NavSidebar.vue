@@ -392,7 +392,7 @@ onUnmounted(() => {
   width: 54px;
   min-width: 54px;
   height: 100%;
-  padding: 12px 0 14px;
+  padding: 2px 0 14px;
   background: var(--bg-rail, #FFFFFF);
   border-right: 1px solid transparent;
   box-shadow: none;

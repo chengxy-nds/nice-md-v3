@@ -1,0 +1,276 @@
+<template>
+  <div class="doc-save-status-wrap hide-on-narrow">
+    <button
+      type="button"
+      class="doc-save-status-btn"
+      :class="`is-${status.kind}`"
+      :aria-label="status.ariaLabel"
+      :disabled="status.kind === 'syncing'"
+      @click="$emit('save-now')"
+    >
+      <span class="doc-save-icon" :class="{ 'is-spinning': status.kind === 'saving' || status.kind === 'syncing' }">
+        <Loader2 v-if="status.kind === 'saving'" size="13.5" stroke-width="2.1" />
+        <RefreshCw v-else-if="status.kind === 'syncing'" size="13.5" stroke-width="2" />
+        <CloudCheck v-else-if="status.kind === 'backed-up'" size="14.5" stroke-width="1.95" />
+        <CloudUpload v-else-if="status.kind === 'pending-backup'" size="14.5" stroke-width="1.95" />
+        <AlertCircle v-else-if="status.kind === 'error'" size="14" stroke-width="2" />
+        <CheckCircle2 v-else size="13.5" stroke-width="2" />
+      </span>
+      <span class="doc-save-label">{{ status.shortLabel }}</span>
+    </button>
+
+    <div class="doc-save-popover" role="tooltip">
+      <div class="doc-save-row">
+        <span class="doc-save-row-key">本地</span>
+        <span class="doc-save-row-val">{{ status.localDetail }}</span>
+      </div>
+      <div class="doc-save-row">
+        <span class="doc-save-row-key">云端</span>
+        <span class="doc-save-row-val" :class="{ 'is-error': status.kind === 'error', 'is-ok': status.kind === 'backed-up' }">
+          {{ status.cloudDetail }}
+        </span>
+      </div>
+      <div class="doc-save-hint">{{ status.actionHint }}</div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { computed } from 'vue';
+import {
+  CheckCircle2,
+  CloudCheck,
+  CloudUpload,
+  Loader2,
+  RefreshCw,
+  AlertCircle
+} from '@lucide/vue';
+import { resolveDocSaveStatus } from '../utils/docSaveStatus';
+
+const props = defineProps({
+  localState: { type: String, default: 'saved' },
+  localSavedAt: { type: Number, default: null },
+  cloudConfigured: { type: Boolean, default: false },
+  cloudEnabled: { type: Boolean, default: false },
+  cloudAutoSync: { type: Boolean, default: false },
+  cloudProvider: { type: String, default: '' },
+  cloudState: { type: String, default: 'idle' },
+  cloudSyncedAt: { type: Number, default: null },
+  docUpdatedAt: { type: Number, default: null },
+  cloudError: { type: String, default: '' }
+});
+
+defineEmits(['save-now']);
+
+const status = computed(() => resolveDocSaveStatus({
+  localState: props.localState,
+  localSavedAt: props.localSavedAt,
+  cloudConfigured: props.cloudConfigured,
+  cloudEnabled: props.cloudEnabled,
+  cloudAutoSync: props.cloudAutoSync,
+  cloudProvider: props.cloudProvider,
+  cloudState: props.cloudState,
+  cloudSyncedAt: props.cloudSyncedAt,
+  docUpdatedAt: props.docUpdatedAt,
+  cloudError: props.cloudError
+}));
+</script>
+
+<style scoped>
+.doc-save-status-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.doc-save-status-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 7px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 500;
+  font-family: var(--font-sans, inherit);
+  white-space: nowrap;
+  cursor: pointer;
+  outline: none;
+  transition: background 0.14s ease, color 0.14s ease, transform 0.12s ease;
+}
+
+.doc-save-status-btn:hover:not(:disabled) {
+  background: #F3F5F8;
+  color: #0F172A;
+}
+
+.doc-save-status-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.doc-save-status-btn:disabled {
+  cursor: wait;
+}
+
+.doc-save-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: color 0.16s ease;
+}
+
+.doc-save-status-btn.is-saved-local .doc-save-icon,
+.doc-save-status-btn.is-backed-up .doc-save-icon {
+  color: #10b981;
+}
+
+.doc-save-status-btn.is-saving .doc-save-icon,
+.doc-save-status-btn.is-pending-backup .doc-save-icon,
+.doc-save-status-btn.is-syncing .doc-save-icon {
+  color: #00A9B8;
+}
+
+.doc-save-status-btn.is-syncing {
+  color: #0095A6;
+}
+
+.doc-save-status-btn.is-error {
+  color: #dc2626;
+}
+
+.doc-save-status-btn.is-error .doc-save-icon {
+  color: #ef4444;
+}
+
+.doc-save-label {
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes docSaveSpin {
+  to { transform: rotate(360deg); }
+}
+
+.doc-save-icon.is-spinning {
+  animation: docSaveSpin 0.9s linear infinite;
+}
+
+.doc-save-popover {
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 0;
+  min-width: 196px;
+  padding: 9px 11px 8px;
+  border-radius: 10px;
+  background: var(--bg-popover, #ffffff);
+  border: 1px solid var(--border-color, #e5e7eb);
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.1), 0 2px 6px rgba(15, 23, 42, 0.04);
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-4px) scale(0.97);
+  transform-origin: top left;
+  transition: opacity 0.14s ease, transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.14s ease;
+}
+
+.doc-save-status-wrap:hover .doc-save-popover,
+.doc-save-status-wrap:focus-within .doc-save-popover {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0) scale(1);
+}
+
+.doc-save-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.doc-save-row-key {
+  color: #94a3b8;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+.doc-save-row-val {
+  color: #1e293b;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.doc-save-row-val.is-ok {
+  color: #059669;
+}
+
+.doc-save-row-val.is-error {
+  color: #dc2626;
+}
+
+.doc-save-hint {
+  margin-top: 2px;
+  padding-top: 5px;
+  border-top: 1px solid #eef2f6;
+  font-size: 11px;
+  color: #94a3b8;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+html.dark .doc-save-status-btn {
+  color: #94a3b8;
+}
+
+html.dark .doc-save-status-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f1f5f9;
+}
+
+html.dark .doc-save-status-btn.is-saved-local .doc-save-icon,
+html.dark .doc-save-status-btn.is-backed-up .doc-save-icon {
+  color: #34d399;
+}
+
+html.dark .doc-save-status-btn.is-syncing {
+  color: #67e8f9;
+}
+
+html.dark .doc-save-status-btn.is-error {
+  color: #f87171;
+}
+
+html.dark .doc-save-popover {
+  background: #242429;
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.48);
+}
+
+html.dark .doc-save-row-val {
+  color: #f1f5f9;
+}
+
+html.dark .doc-save-row-val.is-ok {
+  color: #34d399;
+}
+
+html.dark .doc-save-row-val.is-error {
+  color: #f87171;
+}
+
+html.dark .doc-save-hint {
+  border-top-color: rgba(255, 255, 255, 0.08);
+  color: #94a3b8;
+}
+</style>

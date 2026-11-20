@@ -657,40 +657,34 @@ html.dark .wandor-wordmark {
     transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  /* 有趣的微错峰落位：展开时顶部按钮 -> 工具栏 -> 搜索框 -> 文档区 -> 回收站依次滑入 */
-  .sidebar-slot.is-motion-opening:not(.is-motion-active) .sidebar-container > .sidebar-create-btn,
+  /* 有趣的微错峰落位：展开时工具栏 -> 搜索行 -> 文档区 -> 回收站依次滑入 */
   .sidebar-slot.is-motion-opening:not(.is-motion-active) .sidebar-container > .toolbar,
-  .sidebar-slot.is-motion-opening:not(.is-motion-active) .sidebar-container > .search,
+  .sidebar-slot.is-motion-opening:not(.is-motion-active) .sidebar-container > .search-row,
   .sidebar-slot.is-motion-opening:not(.is-motion-active) .sidebar-container > .sidebar-body-wrap,
   .sidebar-slot.is-motion-opening:not(.is-motion-active) .sidebar-container > .bottom {
     opacity: 0;
     transform: translate3d(-14px, 0, 0);
   }
 
-  .sidebar-slot.is-motion-opening.is-motion-active .sidebar-container > .sidebar-create-btn {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-    transition: opacity 200ms var(--ease-out) 20ms, transform 260ms cubic-bezier(0.22, 1.14, 0.36, 1) 20ms;
-  }
   .sidebar-slot.is-motion-opening.is-motion-active .sidebar-container > .toolbar {
     opacity: 1;
     transform: translate3d(0, 0, 0);
-    transition: opacity 200ms var(--ease-out) 45ms, transform 260ms cubic-bezier(0.22, 1.12, 0.36, 1) 45ms;
+    transition: opacity 200ms var(--ease-out) 25ms, transform 260ms cubic-bezier(0.22, 1.12, 0.36, 1) 25ms;
   }
-  .sidebar-slot.is-motion-opening.is-motion-active .sidebar-container > .search {
+  .sidebar-slot.is-motion-opening.is-motion-active .sidebar-container > .search-row {
     opacity: 1;
     transform: translate3d(0, 0, 0);
-    transition: opacity 200ms var(--ease-out) 65ms, transform 260ms cubic-bezier(0.22, 1.1, 0.36, 1) 65ms;
+    transition: opacity 200ms var(--ease-out) 50ms, transform 260ms cubic-bezier(0.22, 1.1, 0.36, 1) 50ms;
   }
   .sidebar-slot.is-motion-opening.is-motion-active .sidebar-container > .sidebar-body-wrap {
     opacity: 1;
     transform: translate3d(0, 0, 0);
-    transition: opacity 210ms var(--ease-out) 85ms, transform 270ms cubic-bezier(0.22, 1.08, 0.36, 1) 85ms;
+    transition: opacity 210ms var(--ease-out) 75ms, transform 270ms cubic-bezier(0.22, 1.08, 0.36, 1) 75ms;
   }
   .sidebar-slot.is-motion-opening.is-motion-active .sidebar-container > .bottom {
     opacity: 1;
     transform: translate3d(0, 0, 0);
-    transition: opacity 210ms var(--ease-out) 95ms, transform 270ms cubic-bezier(0.22, 1.08, 0.36, 1) 95ms;
+    transition: opacity 210ms var(--ease-out) 90ms, transform 270ms cubic-bezier(0.22, 1.08, 0.36, 1) 90ms;
   }
 
   .sidebar-slot.is-motion-closing:not(.is-motion-active) {

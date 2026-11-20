@@ -92,32 +92,28 @@ const shadowId = `easymd-paper-${uid}`;
   height: 100%;
   border-radius: 25%;
   box-shadow:
-    0 2px 5px -1px rgba(15, 23, 42, 0.14),
-    0 5px 12px -3px rgba(0, 147, 163, 0.34),
-    0 0 13px 1px rgba(0, 200, 215, 0.20);
+    0 1px 3px rgba(15, 23, 42, 0.14),
+    0 3px 8px -2px rgba(0, 147, 163, 0.24);
   transition: transform 0.18s ease, box-shadow 0.22s ease;
 }
 
 .easymd-brand-logo-container:hover .logo-svg {
   transform: scale(1.04);
   box-shadow:
-    0 3px 7px -1px rgba(15, 23, 42, 0.18),
-    0 7px 16px -3px rgba(0, 147, 163, 0.42),
-    0 0 18px 2px rgba(0, 200, 215, 0.28);
+    0 2px 5px rgba(15, 23, 42, 0.16),
+    0 5px 12px -2px rgba(0, 147, 163, 0.30);
 }
 
 :global(html.dark) .logo-svg {
   box-shadow:
-    0 3px 8px rgba(0, 0, 0, 0.55),
-    0 6px 16px -2px rgba(0, 147, 163, 0.34),
-    0 0 20px 3px rgba(0, 200, 215, 0.26);
+    0 2px 6px rgba(0, 0, 0, 0.50),
+    0 4px 10px -2px rgba(0, 147, 163, 0.24);
 }
 
 :global(html.dark) .easymd-brand-logo-container:hover .logo-svg {
   box-shadow:
-    0 4px 10px rgba(0, 0, 0, 0.65),
-    0 8px 20px -2px rgba(0, 147, 163, 0.42),
-    0 0 26px 5px rgba(0, 200, 215, 0.34);
+    0 3px 8px rgba(0, 0, 0, 0.60),
+    0 6px 14px -2px rgba(0, 147, 163, 0.30);
 }
 
 @media (prefers-reduced-motion: reduce) {

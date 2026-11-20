@@ -21,6 +21,7 @@ const CoverCollageModal = defineAsyncComponent(() => import('./components/CoverC
 import Sidebar from './components/Sidebar.vue';
 import NavSidebar from './components/NavSidebar.vue';
 import MobileHeaderSync from './components/MobileHeaderSync.vue';
+import DocSaveStatus from './components/DocSaveStatus.vue';
 const DocHistoryModal = defineAsyncComponent(() => import('./components/DocHistoryModal.vue'));
 import { compileToWeChatHtml, cleanEmptyListItems, stripOssProcessFromMarkdown } from './utils/wechatStyles';
 import { getCompiledWeChatPreviewHtml } from './utils/previewCompiler';
@@ -302,6 +303,14 @@ function handleTabClick(tabId) {
   handleSelectDoc(tabId);
 }
 
+// ── Document auto-save & cloud backup status tracking ──
+const docLocalSaveState = ref('saved');
+const docLocalSavedAt = ref(null);
+const docCloudSyncState = ref('idle');
+const docCloudSyncError = ref('');
+const cloudSyncMeta = ref(getConfiguredCloudSyncInfo());
+let docSaveTimer = null;
+
 const markdownContent = computed({
   get: () => activeDocument.value?.content ?? '',
   set: (val) => {
@@ -329,6 +338,7 @@ const markdownContent = computed({
       // through dispatchRealtime's own debounce plus the 2s full auto-sync.
       if (contentChanged) {
         doc.updatedAt = Date.now();
+        markActiveDocDirty();
         realtimeSyncDoc(doc);
       }
     }
@@ -346,6 +356,7 @@ const customStyles = computed({
       // debounced watcher below, not a synchronous write per change.
       if (stylesChanged) {
         doc.updatedAt = Date.now();
+        markActiveDocDirty();
         realtimeSyncDoc(doc);
       }
     }
@@ -507,6 +518,14 @@ watch(activeDocId, (newId, oldId) => {
   }
   if (newId !== oldId) {
     scrollPercentage.value = 0;
+    flushLocalSaveNow();
+    const nextDoc = documents.value.find(d => d.id === newId);
+    docLocalSavedAt.value = nextDoc?.updatedAt || nextDoc?.createdAt || null;
+    refreshCloudSyncMeta();
+    if (docCloudSyncState.value !== 'syncing') {
+      docCloudSyncState.value = 'idle';
+      docCloudSyncError.value = '';
+    }
   }
   if (oldId) {
     const prevDoc = documents.value.find(d => d.id === oldId);
@@ -1178,7 +1197,12 @@ function handleSyncComplete(payload) {
 // Watch documents and groups changes for background debounced auto-sync to Cloud
 function triggerFullAutoSync() {
   if (isApplyingSync) return;
+  refreshCloudSyncMeta();
   if (isCloudSyncEnabled()) {
+    if (cloudSyncMeta.value?.config?.autoSync && docCloudSyncState.value !== 'syncing') {
+      docCloudSyncState.value = 'pending';
+      docCloudSyncError.value = '';
+    }
     triggerAutoSyncDebounced(
       documents.value,
       groups.value,
@@ -1186,11 +1210,21 @@ function triggerFullAutoSync() {
       loadCustomThemes(),
       () => {
         isSidebarSyncing.value = true;
+        docCloudSyncState.value = 'syncing';
+        docCloudSyncError.value = '';
       },
       (err, res) => {
         isSidebarSyncing.value = false;
-        if (!err && res) {
-          handleSyncComplete(res);
+        refreshCloudSyncMeta();
+        if (err) {
+          docCloudSyncState.value = 'error';
+          docCloudSyncError.value = err?.message || '备份失败';
+        } else {
+          docCloudSyncState.value = 'synced';
+          docCloudSyncError.value = '';
+          if (res) {
+            handleSyncComplete(res);
+          }
         }
       }
     );
@@ -2632,6 +2666,8 @@ async function handleSidebarCloudSync(action) {
   }
 
   isSidebarSyncing.value = true;
+  docCloudSyncState.value = 'syncing';
+  docCloudSyncError.value = '';
   try {
     const localDocs = documents.value;
     const localGroups = groups.value;
@@ -2647,6 +2683,8 @@ async function handleSidebarCloudSync(action) {
         localThemes,
         provider
       );
+      docCloudSyncState.value = 'synced';
+      refreshCloudSyncMeta();
       soundEngine.playChime();
       triggerAppToast(`已推送 ${res.pushedDocs} 篇文档、${res.pushedGroups} 个分组到 ${providerLabel}`);
       return;
@@ -2655,6 +2693,8 @@ async function handleSidebarCloudSync(action) {
     if (action === 'pull') {
       const res = await pullFromCloud(info.syncArg, provider);
       handleSyncComplete(res);
+      docCloudSyncState.value = 'synced';
+      refreshCloudSyncMeta();
       soundEngine.playChime();
       triggerAppToast(`已从 ${providerLabel} 拉取 ${(res.docs || []).length} 篇文档、${(res.groups || []).length} 个分组`);
       return;
@@ -2669,9 +2709,13 @@ async function handleSidebarCloudSync(action) {
       provider
     );
     handleSyncComplete(res);
+    docCloudSyncState.value = 'synced';
+    refreshCloudSyncMeta();
     soundEngine.playChime();
     triggerAppToast(`双向同步完成：共 ${(res.docs || []).length} 篇文档、${(res.groups || []).length} 个分组`);
   } catch (err) {
+    docCloudSyncState.value = 'error';
+    docCloudSyncError.value = err?.message || '同步失败';
     triggerAppToast('同步失败：' + (err?.message || '请检查网络与云端配置'));
   } finally {
     isSidebarSyncing.value = false;
@@ -2996,6 +3040,15 @@ onMounted(async () => {
   updateNarrowDrawer();
   narrowDrawerQuery.addEventListener('change', updateNarrowDrawer);
   window.addEventListener(EDITOR_SETTINGS_UPDATED_EVENT, refreshGeneralSettings);
+  window.addEventListener('nicemd-cloud-provider-changed', handleCloudMetaRefreshEvent);
+  window.addEventListener('nicemd-cloud-sync-completed', handleCloudSyncCompletedEvent);
+  window.addEventListener('nicemd-tidb-config-updated', handleCloudMetaRefreshEvent);
+  window.addEventListener('nicemd-neon-config-updated', handleCloudMetaRefreshEvent);
+  window.addEventListener('nicemd-github-config-updated', handleCloudMetaRefreshEvent);
+  window.addEventListener('nicemd-oss-sync-config-updated', handleCloudMetaRefreshEvent);
+  window.addEventListener('storage', handleCloudMetaRefreshEvent);
+  refreshCloudSyncMeta();
+  docLocalSavedAt.value = activeDocument.value?.updatedAt || activeDocument.value?.createdAt || Date.now();
 
   // 5. Immediate Cloud Sync on boot if enabled (refresh NavSidebar after credential unlock)
   window.dispatchEvent(new CustomEvent('nicemd-cloud-sync-completed'));
@@ -3007,11 +3060,21 @@ onMounted(async () => {
       loadCustomThemes(),
       () => {
         isSidebarSyncing.value = true;
+        docCloudSyncState.value = 'syncing';
+        docCloudSyncError.value = '';
       },
       (err, res) => {
         isSidebarSyncing.value = false;
-        if (!err && res) {
-          handleSyncComplete(res);
+        refreshCloudSyncMeta();
+        if (err) {
+          docCloudSyncState.value = 'error';
+          docCloudSyncError.value = err?.message || '同步失败';
+        } else {
+          docCloudSyncState.value = 'synced';
+          docCloudSyncError.value = '';
+          if (res) {
+            handleSyncComplete(res);
+          }
         }
       }
     );
@@ -3076,18 +3139,84 @@ onUnmounted(() => {
   document.removeEventListener('scroll', closeToolbarPopoutsOnScroll, { capture: true });
   narrowToolbarQuery?.removeEventListener('change', updateNarrowToolbar);
   window.removeEventListener(EDITOR_SETTINGS_UPDATED_EVENT, refreshGeneralSettings);
+  window.removeEventListener('nicemd-cloud-provider-changed', handleCloudMetaRefreshEvent);
+  window.removeEventListener('nicemd-cloud-sync-completed', handleCloudSyncCompletedEvent);
+  window.removeEventListener('nicemd-tidb-config-updated', handleCloudMetaRefreshEvent);
+  window.removeEventListener('nicemd-neon-config-updated', handleCloudMetaRefreshEvent);
+  window.removeEventListener('nicemd-github-config-updated', handleCloudMetaRefreshEvent);
+  window.removeEventListener('nicemd-oss-sync-config-updated', handleCloudMetaRefreshEvent);
+  window.removeEventListener('storage', handleCloudMetaRefreshEvent);
 });
+
+function refreshCloudSyncMeta() {
+  cloudSyncMeta.value = getConfiguredCloudSyncInfo();
+}
+
+function handleCloudMetaRefreshEvent() {
+  refreshCloudSyncMeta();
+}
+
+function handleCloudSyncCompletedEvent() {
+  refreshCloudSyncMeta();
+  if (docCloudSyncState.value !== 'syncing') {
+    docCloudSyncState.value = 'synced';
+    docCloudSyncError.value = '';
+  }
+}
+
+function markActiveDocDirty() {
+  docLocalSaveState.value = 'saving';
+  if (cloudSyncMeta.value?.configured && cloudSyncMeta.value?.enabled && cloudSyncMeta.value?.config?.autoSync) {
+    if (docCloudSyncState.value !== 'syncing') {
+      docCloudSyncState.value = 'pending';
+      docCloudSyncError.value = '';
+    }
+  }
+}
+
+function flushLocalSaveNow() {
+  if (docSaveTimer) {
+    clearTimeout(docSaveTimer);
+    docSaveTimer = null;
+  }
+  saveDocuments(documents.value);
+  docLocalSaveState.value = 'saved';
+  docLocalSavedAt.value = Date.now();
+}
+
+async function handleManualSaveAndBackup() {
+  flushLocalSaveNow();
+  if (activeDocument.value && markdownContent.value) {
+    createSnapshot(
+      activeDocument.value.id,
+      activeDocument.value.title,
+      markdownContent.value,
+      customStyles.value,
+      'manual'
+    );
+  }
+  refreshCloudSyncMeta();
+  if (cloudSyncMeta.value?.configured && cloudSyncMeta.value?.enabled) {
+    await handleSidebarCloudSync('bidirectional');
+    return;
+  }
+  soundEngine.playChime();
+  triggerAppToast('已保存至本地', 'success');
+}
 
 // ── auto-save watchers ──
 // Single debounced persistence path (item 1): the markdownContent /
 // customStyles computed setters only mutate memory now. This 800ms
 // debounce is the only local save for typing; beforeunload below is
 // the crash/close safety net that flushes it synchronously.
-let docSaveTimer = null;
 watch(markdownContent, () => {
+  if (docLocalSaveState.value !== 'saving') return;
   clearTimeout(docSaveTimer);
   docSaveTimer = setTimeout(() => {
+    docSaveTimer = null;
     saveDocuments(documents.value);
+    docLocalSaveState.value = 'saved';
+    docLocalSavedAt.value = Date.now();
   }, 800);
 });
 
@@ -3104,9 +3233,13 @@ watch(sidebarVisible, (val) => {
 });
 
 watch(customStyles, () => {
+  if (docLocalSaveState.value !== 'saving') return;
   clearTimeout(docSaveTimer);
   docSaveTimer = setTimeout(() => {
+    docSaveTimer = null;
     saveDocuments(documents.value);
+    docLocalSaveState.value = 'saved';
+    docLocalSavedAt.value = Date.now();
   }, 800);
 }, { deep: true });
 </script>
@@ -3383,6 +3516,22 @@ watch(customStyles, () => {
           <!-- Top Toolbar: editor-header spanning 100% width across the top of both columns -->
           <div class="editor-header workspace-toolbar">
             <div class="header-actions">
+              <!-- Document Save & Cloud Backup Status -->
+              <DocSaveStatus
+                :localState="docLocalSaveState"
+                :localSavedAt="docLocalSavedAt"
+                :cloudConfigured="Boolean(cloudSyncMeta?.configured)"
+                :cloudEnabled="Boolean(cloudSyncMeta?.enabled)"
+                :cloudAutoSync="Boolean(cloudSyncMeta?.config?.autoSync)"
+                :cloudProvider="cloudSyncMeta?.provider || ''"
+                :cloudState="docCloudSyncState"
+                :cloudSyncedAt="cloudSyncMeta?.lastSyncTime || null"
+                :docUpdatedAt="activeDocument?.updatedAt || null"
+                :cloudError="docCloudSyncError"
+                @save-now="handleManualSaveAndBackup"
+              />
+              <span class="toolbar-sep hide-on-narrow"></span>
+
               <!-- Document Starter & File I/O Group -->
               <div class="toolbar-btn-group">
                 <button @click="handleFillSample()" class="btn-icon btn-toolbar-sample hide-on-narrow" aria-label="填充 Markdown 示例内容"><BookOpen size="13.5" /><span>示例</span></button>
