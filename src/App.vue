@@ -1330,7 +1330,7 @@ function toggleSampleMenu() {
   showSampleMenu.value = next;
   if (next) {
     syntaxFilterQuery.value = '';
-    nextTick(() => anchorToolbarPopout(sampleMenuRef.value?.querySelector('.btn-toolbar-sample')));
+    nextTick(() => anchorToolbarPopout(sampleMenuRef.value?.querySelector('[aria-label="Markdown 语法示例"]')));
   }
 }
 
@@ -3621,15 +3621,14 @@ watch(customStyles, () => {
                   <button
                     type="button"
                     @click="toggleSampleMenu"
-                    class="btn-icon btn-toolbar-sample"
+                    class="btn-icon"
                     :class="{ 'is-active': showSampleMenu || syntaxPreviewOpen }"
                     aria-label="Markdown 语法示例"
+                    title="示例"
                     aria-haspopup="menu"
                     :aria-expanded="showSampleMenu"
                   >
-                    <BookOpen size="13.5" />
-                    <span>示例</span>
-                    <ChevronDown size="11.5" class="dropdown-chevron" :class="{ 'is-open': showSampleMenu }" />
+                    <BookOpen size="14.5" />
                   </button>
                   <div
                     class="header-popout-panel align-left syntax-sample-popout"
