@@ -6,6 +6,7 @@ let closeActiveDocMenu = null;
 import { ref, computed, nextTick, watch, onUnmounted } from 'vue';
 import { Pencil, Trash2, History, Copy, Pin, MoreHorizontal } from '@lucide/vue';
 import { showConfirm } from '../utils/confirmDialog';
+import { attachCompactDragGhost } from '../utils/dragGhost';
 
 const props = defineProps({
   doc: { type: Object, required: true },
@@ -13,12 +14,13 @@ const props = defineProps({
   searchQuery: { type: String, default: '' }
 });
 
-const emit = defineEmits(['select', 'rename', 'delete', 'move-doc', 'history', 'duplicate', 'toggle-pin', 'drag-start', 'drag-end']);
+const emit = defineEmits(['select', 'rename', 'delete', 'move-doc', 'history', 'duplicate', 'toggle-pin', 'drag-start', 'drag-end', 'drag-hover']);
 
 const isRenaming = ref(false);
 const renameValue = ref('');
 const renameInputRef = ref(null);
 const isDragOver = ref(false);
+const isDraggingSelf = ref(false);
 const dragPosition = ref('before'); // 'before' | 'after'
 const elRef = ref(null);
 
@@ -273,13 +275,16 @@ function isDraggingDocTransfer(e) {
 
 function onDragStart(e) {
   closeMenu();
+  isDraggingSelf.value = true;
   e.dataTransfer.effectAllowed = 'move';
   e.dataTransfer.setData('application/nicemd-doc', props.doc.id);
   e.dataTransfer.setData('text/plain', props.doc.id);
+  attachCompactDragGhost(e, props.doc.title || '未命名文档', 'doc');
   emit('drag-start', props.doc);
 }
 
 function onDragEnd() {
+  isDraggingSelf.value = false;
   isDragOver.value = false;
   emit('drag-end');
 }
@@ -287,7 +292,13 @@ function onDragEnd() {
 function onDragOver(e) {
   if (!isDraggingDocTransfer(e)) return;
   e.preventDefault();
+  e.stopPropagation();
   e.dataTransfer.dropEffect = 'move';
+  emit('drag-hover');
+  if (isDraggingSelf.value) {
+    isDragOver.value = false;
+    return;
+  }
   isDragOver.value = true;
   if (elRef.value) {
     const rect = elRef.value.getBoundingClientRect();
@@ -299,6 +310,12 @@ function onDragOver(e) {
 function onDragEnter(e) {
   if (!isDraggingDocTransfer(e)) return;
   e.preventDefault();
+  e.stopPropagation();
+  emit('drag-hover');
+  if (isDraggingSelf.value) {
+    isDragOver.value = false;
+    return;
+  }
   isDragOver.value = true;
 }
 
@@ -333,8 +350,9 @@ onUnmounted(() => {
     :class="{ 
       'selected': isActive,
       'is-menu-open': isMenuOpen,
-      'is-dragging-before': isDragOver && dragPosition === 'before',
-      'is-dragging-after': isDragOver && dragPosition === 'after'
+      'is-drag-source': isDraggingSelf,
+      'is-drop-before': isDragOver && dragPosition === 'before',
+      'is-drop-after': isDragOver && dragPosition === 'after'
     }"
     :draggable="!isRenaming"
     @click="$emit('select', props.doc.id)"
@@ -480,14 +498,69 @@ html.dark .file-row.selected:hover {
   background: rgba(0, 200, 215, 0.18);
 }
 
-.file-row.is-dragging-before {
-  background: #E6F7F9;
-  box-shadow: inset 0 2px 0 #00A9B8;
+.file-row.is-drag-source {
+  opacity: 0.36;
 }
 
-.file-row.is-dragging-after {
-  background: #E6F7F9;
-  box-shadow: inset 0 -2px 0 #00A9B8;
+.file-row.is-drag-source .more {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+
+/* Crisp Linear/Notion-style insertion rail with left anchor ring dot */
+.file-row.is-drop-before::before,
+.file-row.is-drop-after::before {
+  content: '';
+  position: absolute;
+  left: 14px;
+  right: 8px;
+  height: 2px;
+  border-radius: 1px;
+  background: #00A8B8;
+  pointer-events: none;
+  z-index: 12;
+}
+
+.file-row.is-drop-before::after,
+.file-row.is-drop-after::after {
+  content: '';
+  position: absolute;
+  left: 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 2px solid #00A8B8;
+  box-sizing: border-box;
+  pointer-events: none;
+  z-index: 13;
+}
+
+.file-row.is-drop-before::before {
+  top: -2px;
+}
+
+.file-row.is-drop-before::after {
+  top: -4.5px;
+}
+
+.file-row.is-drop-after::before {
+  bottom: -2px;
+}
+
+.file-row.is-drop-after::after {
+  bottom: -4.5px;
+}
+
+html.dark .file-row.is-drop-before::before,
+html.dark .file-row.is-drop-after::before {
+  background: #22D3EE;
+}
+
+html.dark .file-row.is-drop-before::after,
+html.dark .file-row.is-drop-after::after {
+  background: #18191f;
+  border-color: #22D3EE;
 }
 
 .file-copy {

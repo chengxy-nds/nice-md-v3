@@ -26,6 +26,8 @@ import {
   UnfoldVertical
 } from '@lucide/vue';
 import { showConfirm } from '../utils/confirmDialog';
+import { attachCompactDragGhost } from '../utils/dragGhost';
+import { isGroupOrDescendant, resolveFolderDropPosition } from '../utils/groupTreeOrder';
 import SidebarDocItem from './SidebarDocItem.vue';
 
 onMounted(() => {
@@ -590,18 +592,23 @@ async function handleEmptyTrashClick() {
 
 // ── Drag & Drop ──
 const dragOverGroupId = ref(null);
+const folderDropPosition = ref(null); // 'before' | 'inside' | 'after' | null
 const dragOverTrash = ref(false);
 const draggingDoc = ref(null);
+const draggingGroupId = ref(null);
 
 const isDraggingGroupedDoc = computed(() => Boolean(draggingDoc.value?.groupId));
 
 function resetDragState() {
   dragOverGroupId.value = null;
+  folderDropPosition.value = null;
   dragOverTrash.value = false;
   draggingDoc.value = null;
+  draggingGroupId.value = null;
 }
 
 function handleDocDragStart(doc) {
+  draggingGroupId.value = null;
   draggingDoc.value = doc || null;
 }
 
@@ -609,8 +616,18 @@ function handleDocDragEnd() {
   resetDragState();
 }
 
+function handleDocRowDragHover() {
+  // Keep a single clean indicator: hide folder highlight while positioning between doc items
+  dragOverGroupId.value = null;
+  folderDropPosition.value = null;
+}
+
 function isDocDragEvent(e) {
-  return Boolean(e.dataTransfer?.types?.includes('application/nicemd-doc'));
+  return Boolean(draggingDoc.value || e.dataTransfer?.types?.includes('application/nicemd-doc'));
+}
+
+function isGroupDragEvent(e) {
+  return Boolean(draggingGroupId.value || e.dataTransfer?.types?.includes('application/nicemd-group'));
 }
 
 function normalizeGroupId(groupId) {
@@ -629,7 +646,15 @@ function onListDragOver(e, groupId) {
   e.stopPropagation();
   e.dataTransfer.dropEffect = 'move';
   dragOverTrash.value = false;
+  const targetNorm = normalizeGroupId(groupId);
+  const currentNorm = normalizeGroupId(draggingDoc.value?.groupId);
+  if (draggingDoc.value && targetNorm === currentNorm) {
+    dragOverGroupId.value = null;
+    folderDropPosition.value = null;
+    return;
+  }
   dragOverGroupId.value = groupId || '__ungrouped__';
+  folderDropPosition.value = 'inside';
 }
 
 function onListDrop(e, groupId) {
@@ -668,16 +693,36 @@ function onGroupHeaderDragOver(e, groupId) {
     e.stopPropagation();
     e.dataTransfer.dropEffect = 'move';
     dragOverTrash.value = false;
+    const targetNorm = normalizeGroupId(groupId);
+    const currentNorm = normalizeGroupId(draggingDoc.value?.groupId);
+    if (draggingDoc.value && targetNorm === currentNorm) {
+      dragOverGroupId.value = null;
+      folderDropPosition.value = null;
+      return;
+    }
     dragOverGroupId.value = groupId;
-  } else if (groupId !== '__ungrouped__' && e.dataTransfer?.types?.includes('application/nicemd-group')) {
+    folderDropPosition.value = 'inside';
+  } else if (groupId !== '__ungrouped__' && isGroupDragEvent(e)) {
+    if (draggingGroupId.value && isGroupOrDescendant(props.groups, draggingGroupId.value, groupId)) {
+      dragOverGroupId.value = null;
+      folderDropPosition.value = null;
+      return;
+    }
     e.preventDefault();
+    e.stopPropagation();
     e.dataTransfer.dropEffect = 'move';
+    dragOverTrash.value = false;
+    const rect = e.currentTarget?.getBoundingClientRect();
+    const pos = rect ? resolveFolderDropPosition(e.clientY - rect.top, rect.height) : 'inside';
+    dragOverGroupId.value = groupId;
+    folderDropPosition.value = pos;
   }
 }
 
 function onGroupDragLeave(e) {
   if (!e.relatedTarget || !e.currentTarget?.contains(e.relatedTarget)) {
     dragOverGroupId.value = null;
+    folderDropPosition.value = null;
   }
 }
 
@@ -692,19 +737,31 @@ function onGroupHeaderDrop(e, groupId) {
     resetDragState();
     return;
   }
+  const dropPos = folderDropPosition.value || 'before';
+  const draggedGroupId = e.dataTransfer?.getData('application/nicemd-group') || draggingGroupId.value;
   resetDragState();
   if (groupId === '__ungrouped__') return;
-  const draggedGroupId = e.dataTransfer?.getData('application/nicemd-group');
-  if (draggedGroupId && draggedGroupId !== groupId) {
+  if (draggedGroupId && draggedGroupId !== groupId && !isGroupOrDescendant(props.groups, draggedGroupId, groupId)) {
     e.preventDefault();
     e.stopPropagation();
-    emit('reorder-groups', { groupId: draggedGroupId, targetGroupId: groupId });
+    if (dropPos === 'inside') {
+      ensureGroupExpanded(groupId);
+    }
+    emit('reorder-groups', { groupId: draggedGroupId, targetGroupId: groupId, position: dropPos });
   }
 }
 
 function onGroupDragStart(e, groupId) {
+  draggingDoc.value = null;
+  draggingGroupId.value = groupId;
   e.dataTransfer.effectAllowed = 'move';
   e.dataTransfer.setData('application/nicemd-group', groupId);
+  const grp = groupById.value.get(groupId);
+  attachCompactDragGhost(e, grp?.name || '新建分组', 'folder');
+}
+
+function onGroupDragEnd() {
+  resetDragState();
 }
 
 function onTrashDragOver(e) {
@@ -983,12 +1040,16 @@ function resetSidebarWidth() {
           <div
             class="folder-row"
             :class="{ 
-              'is-drop-target': dragOverGroupId === group.id,
+              'is-drag-source': draggingGroupId === group.id,
+              'is-drop-inside': dragOverGroupId === group.id && folderDropPosition === 'inside',
+              'is-drop-before': dragOverGroupId === group.id && folderDropPosition === 'before',
+              'is-drop-after': dragOverGroupId === group.id && folderDropPosition === 'after',
               'is-renaming': renamingGroupId === group.id
             }"
             :draggable="renamingGroupId !== group.id"
             @click="renamingGroupId === group.id ? null : toggleGroup(group.id)"
             @dragstart="onGroupDragStart($event, group.id)"
+            @dragend="onGroupDragEnd"
             @dragover="onGroupHeaderDragOver($event, group.id)"
             @dragenter="onGroupHeaderDragOver($event, group.id)"
             @dragleave="onGroupDragLeave"
@@ -1025,7 +1086,10 @@ function resetSidebarWidth() {
             />
 
             <div v-show="renamingGroupId !== group.id" class="folder-right">
-              <span class="count">{{ totalDocsInGroupTree(group.id) }}</span>
+              <span v-if="dragOverGroupId === group.id && folderDropPosition === 'inside'" class="folder-drop-hint">
+                {{ draggingGroupId ? '设为子目录' : '移入' }}
+              </span>
+              <span v-else class="count">{{ totalDocsInGroupTree(group.id) }}</span>
               <div class="folder-actions" @click.stop>
                 <button class="mini-btn" @click="handleCreateDoc(group.id)" title="新建文档" aria-label="新建文档">
                   <Plus size="13.5" stroke-width="2" />
@@ -1084,12 +1148,16 @@ function resetSidebarWidth() {
                 <div
                   class="folder-row is-subfolder-row"
                   :class="{
-                    'is-drop-target': dragOverGroupId === subNode.group.id,
+                    'is-drag-source': draggingGroupId === subNode.group.id,
+                    'is-drop-inside': dragOverGroupId === subNode.group.id && folderDropPosition === 'inside',
+                    'is-drop-before': dragOverGroupId === subNode.group.id && folderDropPosition === 'before',
+                    'is-drop-after': dragOverGroupId === subNode.group.id && folderDropPosition === 'after',
                     'is-renaming': renamingGroupId === subNode.group.id
                   }"
                   :draggable="renamingGroupId !== subNode.group.id"
                   @click="renamingGroupId === subNode.group.id ? null : toggleGroup(subNode.group.id)"
                   @dragstart="onGroupDragStart($event, subNode.group.id)"
+                  @dragend="onGroupDragEnd"
                   @dragover="onGroupHeaderDragOver($event, subNode.group.id)"
                   @dragenter="onGroupHeaderDragOver($event, subNode.group.id)"
                   @dragleave="onGroupDragLeave"
@@ -1124,7 +1192,10 @@ function resetSidebarWidth() {
                   />
 
                   <div v-show="renamingGroupId !== subNode.group.id" class="folder-right">
-                    <span class="count">{{ totalDocsInGroupTree(subNode.group.id) }}</span>
+                    <span v-if="dragOverGroupId === subNode.group.id && folderDropPosition === 'inside'" class="folder-drop-hint">
+                      {{ draggingGroupId ? '设为子目录' : '移入' }}
+                    </span>
+                    <span v-else class="count">{{ totalDocsInGroupTree(subNode.group.id) }}</span>
                     <div class="folder-actions" @click.stop>
                       <button class="mini-btn" @click="handleCreateDoc(subNode.group.id)" title="新建文档" aria-label="新建文档">
                         <Plus size="13.5" stroke-width="2" />
@@ -1190,6 +1261,7 @@ function resetSidebarWidth() {
                         @toggle-pin="doc => $emit('toggle-pin', doc)"
                         @drag-start="handleDocDragStart"
                         @drag-end="handleDocDragEnd"
+                        @drag-hover="handleDocRowDragHover"
                       />
                     </TransitionGroup>
                     <div
@@ -1220,6 +1292,7 @@ function resetSidebarWidth() {
                   @toggle-pin="doc => $emit('toggle-pin', doc)"
                   @drag-start="handleDocDragStart"
                   @drag-end="handleDocDragEnd"
+                  @drag-hover="handleDocRowDragHover"
                 />
               </TransitionGroup>
               <div
@@ -1239,7 +1312,7 @@ function resetSidebarWidth() {
         >
           <div
             class="folder-row"
-            :class="{ 'is-drop-target': dragOverGroupId === '__ungrouped__' }"
+            :class="{ 'is-drop-inside': dragOverGroupId === '__ungrouped__' && folderDropPosition === 'inside' }"
             @click="toggleGroup('__ungrouped__')"
             @dragover="onGroupHeaderDragOver($event, '__ungrouped__')"
             @dragenter="onGroupHeaderDragOver($event, '__ungrouped__')"
@@ -1253,7 +1326,8 @@ function resetSidebarWidth() {
             <Folder v-else size="16" stroke-width="2" class="folder-lucide gray" />
             <span class="folder-name">未分组</span>
             <div class="folder-right">
-              <span class="count">{{ filteredUngroupedDocs.length }}</span>
+              <span v-if="dragOverGroupId === '__ungrouped__' && folderDropPosition === 'inside'" class="folder-drop-hint">移入</span>
+              <span v-else class="count">{{ filteredUngroupedDocs.length }}</span>
               <div class="folder-actions" @click.stop>
                 <button class="mini-btn" @click="handleCreateDoc(null)" title="新建文档" aria-label="新建文档">
                   <Plus size="14" stroke-width="2" />
@@ -1287,6 +1361,7 @@ function resetSidebarWidth() {
               @toggle-pin="doc => $emit('toggle-pin', doc)"
               @drag-start="handleDocDragStart"
               @drag-end="handleDocDragEnd"
+              @drag-hover="handleDocRowDragHover"
             />
             </TransitionGroup>
             <div v-if="filteredUngroupedDocs.length === 0" class="empty-group-drop-hint">
@@ -2355,7 +2430,7 @@ html.dark .create-group-input {
   color: #1e293b;
   border-radius: var(--sidebar-radius, 10px);
   cursor: pointer;
-  transition: background 0.2s var(--ease-glide), transform 0.2s var(--ease-glide);
+  transition: background 0.16s var(--ease-glide), box-shadow 0.16s var(--ease-glide), opacity 0.16s ease;
   background: transparent;
   user-select: none;
   box-sizing: border-box;
@@ -2375,9 +2450,81 @@ html.dark .create-group-input {
   outline-offset: 1px;
 }
 
-.folder-row.is-drop-target {
-  background: #eaf3ff;
-  box-shadow: inset 0 0 0 1.5px #00A9B8;
+.folder-row.is-drag-source {
+  opacity: 0.36;
+}
+
+.folder-row.is-drag-source .folder-actions {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+
+.folder-row.is-drop-inside {
+  background: rgba(0, 168, 184, 0.09);
+  box-shadow: inset 0 0 0 1px rgba(0, 168, 184, 0.42);
+}
+
+.folder-row.is-drop-inside .folder-lucide {
+  color: #0095A4;
+}
+
+.folder-row.is-drop-inside .folder-actions {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+
+.folder-drop-hint {
+  font-size: 11px;
+  font-weight: 500;
+  color: #008B99;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Crisp Linear/Notion-style insertion rail with left anchor ring dot (matches SidebarDocItem) */
+.folder-row.is-drop-before::before,
+.folder-row.is-drop-after::before {
+  content: '';
+  position: absolute;
+  left: 14px;
+  right: 8px;
+  height: 2px;
+  border-radius: 1px;
+  background: #00A8B8;
+  pointer-events: none;
+  z-index: 12;
+}
+
+.folder-row.is-drop-before::after,
+.folder-row.is-drop-after::after {
+  content: '';
+  position: absolute;
+  left: 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 2px solid #00A8B8;
+  box-sizing: border-box;
+  pointer-events: none;
+  z-index: 13;
+}
+
+.folder-row.is-drop-before::before {
+  top: -1px;
+}
+
+.folder-row.is-drop-before::after {
+  top: -3.5px;
+}
+
+.folder-row.is-drop-after::before {
+  bottom: -1px;
+}
+
+.folder-row.is-drop-after::after {
+  bottom: -3.5px;
 }
 
 html.dark .folder-row {
@@ -2386,6 +2533,27 @@ html.dark .folder-row {
 
 html.dark .folder-row:hover {
   background: rgba(255, 255, 255, 0.05);
+}
+
+html.dark .folder-row.is-drop-inside {
+  background: rgba(0, 200, 215, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(34, 211, 238, 0.45);
+}
+
+html.dark .folder-row.is-drop-inside .folder-lucide,
+html.dark .folder-drop-hint {
+  color: #5CE1EC;
+}
+
+html.dark .folder-row.is-drop-before::before,
+html.dark .folder-row.is-drop-after::before {
+  background: #22D3EE;
+}
+
+html.dark .folder-row.is-drop-before::after,
+html.dark .folder-row.is-drop-after::after {
+  background: #18191f;
+  border-color: #22D3EE;
 }
 
 .chevron {
@@ -2622,13 +2790,14 @@ html.dark .children {
 .children.is-expanded {
   grid-template-rows: 1fr;
   visibility: visible;
-  padding-bottom: 4px;
+  padding-bottom: 1px;
   transition: grid-template-rows 0.36s var(--ease-glide), visibility 0s;
 }
 
 .children-inner {
   overflow: hidden;
   min-height: 0;
+  padding: 3px 0;
 }
 
 /* 子文件夹层级样式 */

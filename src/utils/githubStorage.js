@@ -15,6 +15,11 @@ import {
 } from './syncTombstones.js';
 import { injectCachedSecrets, blankSecretsForSave } from './secureCredentials.js';
 import { logger } from './logger.js';
+import {
+  buildDocFilePathMap,
+  ensureNestedGroupsForPath,
+  needsHierarchyOrPathMigration,
+} from './githubHierarchy';
 
 export { recordGithubTombstone };
 
@@ -367,72 +372,8 @@ async function fetchBlobText(ctx, blobSha) {
   return text;
 }
 
-// ── Path Mapping Helpers (Group Folder / Readable Markdown Filename) ──
-
-function sanitizePathSegment(rawName, fallback) {
-  let cleaned = String(rawName || '')
-    // Intentional: strip control characters (incl. NUL) from file/folder names.
-    // eslint-disable-next-line no-control-regex
-    .replace(/[/\\:*?"<>|\x00-\x1F]/g, '-')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/^\.+/, '')
-    .replace(/\.+$/, '')
-    .trim();
-
-  if (!cleaned || cleaned === META_DIR || cleaned === '_trash') {
-    cleaned = fallback;
-  }
-  if (cleaned.length > 80) {
-    cleaned = cleaned.slice(0, 80).trim();
-  }
-  return cleaned || fallback;
-}
-
-function buildGroupFolderMap(groups = []) {
-  const map = new Map();
-  const usedFolders = new Set();
-  const sorted = [...groups].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0) || String(a.id).localeCompare(String(b.id)));
-
-  for (const g of sorted) {
-    const base = sanitizePathSegment(g.name, '新建分组');
-    let candidate = base;
-    if (usedFolders.has(candidate.toLowerCase())) {
-      candidate = `${base}-${String(g.id).slice(-4)}`;
-    }
-    usedFolders.add(candidate.toLowerCase());
-    map.set(g.id, candidate);
-  }
-  return map;
-}
-
-function buildDocFilePathMap(docs = [], groups = [], basePath = '') {
-  const groupFolderMap = buildGroupFolderMap(groups);
-  const pathMap = new Map();
-  const usedPaths = new Set();
-
-  // Deterministic order ensures any two devices compute identical paths for duplicate titles.
-  const activeDocs = [...docs]
-    .filter(d => d && !d.isDeleted && !d.is_deleted)
-    .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0) || String(a.id).localeCompare(String(b.id)));
-
-  for (const doc of activeDocs) {
-    const folderName = doc.groupId && groupFolderMap.has(doc.groupId) ? groupFolderMap.get(doc.groupId) : '';
-    const titlePart = sanitizePathSegment(doc.title, '无标题文档');
-    const dirPrefix = [basePath, folderName].filter(Boolean).join('/');
-
-    let filename = `${titlePart}.md`;
-    let fullPath = dirPrefix ? `${dirPrefix}/${filename}` : filename;
-    if (usedPaths.has(fullPath.toLowerCase())) {
-      filename = `${titlePart}-${String(doc.id).slice(-5)}.md`;
-      fullPath = dirPrefix ? `${dirPrefix}/${filename}` : filename;
-    }
-    usedPaths.add(fullPath.toLowerCase());
-    pathMap.set(doc.id, fullPath);
-  }
-
-  return pathMap;
-}
+// ── Path Mapping Helpers (Nested Group Folders / Readable Markdown Filenames) ──
+// Delegated to ./githubHierarchy for cycle-safe parentId traversal and unit-testability.
 
 function isManagedMarkdownPath(filePath, basePath) {
   if (!filePath || !filePath.toLowerCase().endsWith('.md')) return false;
@@ -533,6 +474,7 @@ async function readRemoteState(ctx) {
   const groups = Array.isArray(manifest?.groups) ? manifest.groups.map(g => ({
     id: g.id,
     name: g.name || '新建分组',
+    parentId: g.parentId || null,
     collapsed: Boolean(g.collapsed),
     sortOrder: Number(g.sortOrder) || 0,
     createdAt: Number(g.createdAt) || Date.now(),
@@ -601,6 +543,7 @@ async function readRemoteState(ctx) {
       fontSize: meta.fontSize || '16px',
       customStyles: meta.customStyles || {},
       isFavorite: Boolean(meta.isFavorite),
+      isPinned: Boolean(meta.isPinned),
       isDeleted: false,
       sortOrder: Number(meta.sortOrder) || 0,
       createdAt: Number(meta.createdAt) || Date.now(),
@@ -624,6 +567,7 @@ async function readRemoteState(ctx) {
       fontSize: meta.fontSize || '16px',
       customStyles: meta.customStyles || {},
       isFavorite: Boolean(meta.isFavorite),
+      isPinned: Boolean(meta.isPinned),
       isDeleted: true,
       sortOrder: Number(meta.sortOrder) || 0,
       createdAt: Number(meta.createdAt) || Date.now(),
@@ -631,38 +575,15 @@ async function readRemoteState(ctx) {
     });
   }
 
-  // Import externally created .md files (e.g. added via GitHub web UI or git push)
-  const groupNameToId = new Map(groups.map(g => [sanitizePathSegment(g.name, '新建分组').toLowerCase(), g.id]));
+  // Import externally created .md files (e.g. added via GitHub web UI or git push), preserving nested folders
   for (const ext of fetchedExternal) {
     const rel = ctx.basePath ? ext.path.slice(ctx.basePath.length + 1) : ext.path;
     const parts = rel.split('/');
     const filename = parts.pop() || '未命名文档.md';
     const rawTitle = filename.replace(/\.md$/i, '') || '未命名文档';
-    const folderName = parts.join(' / ').trim();
-
-    let groupId = null;
-    if (folderName) {
-      const folderKey = sanitizePathSegment(parts[0], '新建分组').toLowerCase();
-      if (groupNameToId.has(folderKey)) {
-        groupId = groupNameToId.get(folderKey);
-      } else {
-        const newGroupId = `gh-grp-${deterministicExternalDocId(parts[0])}`;
-        const nowTs = headState.committedAt || Date.now();
-        const newGroup = {
-          id: newGroupId,
-          name: parts[0],
-          collapsed: false,
-          sortOrder: groups.length,
-          createdAt: nowTs,
-          updatedAt: nowTs,
-        };
-        groups.push(newGroup);
-        groupNameToId.set(folderKey, newGroupId);
-        groupId = newGroupId;
-      }
-    }
-
     const nowTs = headState.committedAt || Date.now();
+    const groupId = ensureNestedGroupsForPath(parts, groups, nowTs, deterministicExternalDocId);
+
     docs.push({
       id: deterministicExternalDocId(rel),
       title: rawTitle,
@@ -724,6 +645,7 @@ async function buildDesiredRepoFiles(ctx, docs = [], groups = [], histories = []
         fontSize: d.fontSize || '16px',
         customStyles: d.customStyles || {},
         isFavorite: Boolean(d.isFavorite),
+        isPinned: Boolean(d.isPinned),
         isDeleted: true,
         sortOrder: Number(d.sortOrder) || 0,
         createdAt: Number(d.createdAt) || Date.now(),
@@ -746,6 +668,7 @@ async function buildDesiredRepoFiles(ctx, docs = [], groups = [], histories = []
         fontSize: d.fontSize || '16px',
         customStyles: d.customStyles || {},
         isFavorite: Boolean(d.isFavorite),
+        isPinned: Boolean(d.isPinned),
         isDeleted: false,
         sortOrder: Number(d.sortOrder) || 0,
         createdAt: Number(d.createdAt) || Date.now(),
@@ -760,6 +683,7 @@ async function buildDesiredRepoFiles(ctx, docs = [], groups = [], histories = []
   const normalizedGroups = (groups || []).filter(Boolean).map((g, idx) => ({
     id: g.id,
     name: g.name || '新建分组',
+    parentId: g.parentId || null,
     collapsed: Boolean(g.collapsed),
     sortOrder: Number(g.sortOrder ?? idx),
     createdAt: Number(g.createdAt) || Date.now(),
@@ -800,7 +724,7 @@ async function buildDesiredRepoFiles(ctx, docs = [], groups = [], histories = []
   }));
 
   const manifestObj = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     groups: normalizedGroups,
     documents: manifestDocs,
     tombstones: pruneTombstones(tombstones),
@@ -1183,10 +1107,26 @@ export function syncGithubBidirectional(
       );
       const themeRes = reconcileEntities(validLocalThemes, remoteState.customThemes, localTombstones.themes, remoteState.tombstones.themes);
 
-      const mergedGroups = groupRes.merged;
+      // Preserve local parentId if remote is still a legacy schemaVersion 1 manifest that lacked parentId fields
+      const isLegacyV1Manifest = Boolean(remoteState.manifest && (Number(remoteState.manifest.schemaVersion) || 1) < 2);
+      const localGroupParentMap = new Map((localGroups || []).filter(Boolean).map(g => [g.id, g.parentId || null]));
+      const mergedGroups = groupRes.merged.map(g => {
+        if (isLegacyV1Manifest && !g.parentId && localGroupParentMap.get(g.id)) {
+          return { ...g, parentId: localGroupParentMap.get(g.id) };
+        }
+        return g;
+      });
       const mergedDocs = docRes.merged;
       const mergedHistories = historyRes.merged;
       const mergedThemes = themeRes.merged;
+
+      const needsLayoutMigration = needsHierarchyOrPathMigration(
+        mergedGroups,
+        mergedDocs,
+        remoteState.groups,
+        Array.isArray(remoteState.manifest?.documents) ? remoteState.manifest.documents : [],
+        ctx.basePath
+      );
 
       const needsCommit =
         remoteState.isEmpty ||
@@ -1194,7 +1134,8 @@ export function syncGithubBidirectional(
         groupRes.hasUploadNeed ||
         docRes.hasUploadNeed ||
         historyRes.hasUploadNeed ||
-        themeRes.hasUploadNeed;
+        themeRes.hasUploadNeed ||
+        needsLayoutMigration;
 
       if (needsCommit) {
         const { desiredFiles, pathsToDelete } = await buildDesiredRepoFiles(

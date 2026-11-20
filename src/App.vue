@@ -46,6 +46,7 @@ import {
   loadSidebarVisible, saveSidebarVisible,
   generateId
 } from './utils/docStorage';
+import { applyFolderDrop } from './utils/groupTreeOrder';
 import {
   triggerAutoSyncDebounced,
   triggerAutoSyncImmediate,
@@ -1140,14 +1141,12 @@ function handleReorderDocs({ docId, targetDocId, position }) {
   }
 }
 
-function handleReorderGroups({ groupId, targetGroupId }) {
-  const srcIdx = groups.value.findIndex(g => g.id === groupId);
-  const tgtIdx = groups.value.findIndex(g => g.id === targetGroupId);
-  if (srcIdx === -1 || tgtIdx === -1 || srcIdx === tgtIdx) return;
-  const [moved] = groups.value.splice(srcIdx, 1);
-  const insertIdx = srcIdx < tgtIdx ? tgtIdx - 1 : tgtIdx;
-  groups.value.splice(insertIdx, 0, moved);
+function handleReorderGroups({ groupId, targetGroupId, position = 'before' }) {
+  const result = applyFolderDrop(groups.value, groupId, targetGroupId, position);
+  if (!result) return;
+  groups.value = result.groups;
   saveGroups(groups.value);
+  realtimeSyncGroup(result.movedGroup);
 }
 
 let isApplyingSync = false;
