@@ -1012,8 +1012,9 @@ function handleApplyBackground(mat) {
   align-items: center;
   justify-content: center;
   padding: 1.5rem;
-  background: rgba(15, 23, 42, 0.46);
-  backdrop-filter: blur(2px);
+  background: rgba(15, 23, 42, 0.48);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
 .mc-preview-modal {
