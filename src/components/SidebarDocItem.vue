@@ -569,7 +569,7 @@ html.dark .file-row.is-drop-after::after {
 }
 
 .file-name {
-  font-size: 0.8125rem;
+  font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
@@ -626,12 +626,12 @@ html.dark .pin-badge {
 .meta {
   margin-top: 3px;
   color: #718198;
-  font-size: 0.6875rem;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  line-height: 1.2;
+  line-height: 1.25;
 }
 
 .file-row.selected .meta {
@@ -691,7 +691,7 @@ html.dark .more {
 
 /* Search match snippet */
 .doc-search-snippet {
-  font-size: 0.6875rem;
+  font-size: 11px;
   color: #00A9B8;
   background: rgba(38, 120, 232, 0.08);
   padding: 1px 5px;
@@ -710,7 +710,7 @@ html.dark .more {
   height: 22px;
   min-width: 0;
   font: inherit;
-  font-size: 0.78125rem;
+  font-size: 13px;
   font-weight: 600;
   line-height: 20px;
   padding: 0 6px;
@@ -834,5 +834,15 @@ html.dark .menu-item:hover {
 
 html.dark .menu-divider {
   background: rgba(255, 255, 255, 0.08);
+}
+
+@media (max-width: 768px) {
+  .file-name {
+    font-size: 12.5px;
+  }
+
+  .meta {
+    font-size: 10.5px;
+  }
 }
 </style>

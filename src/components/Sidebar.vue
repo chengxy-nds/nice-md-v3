@@ -1309,7 +1309,10 @@ function resetSidebarWidth() {
         <div
           v-if="filteredUngroupedDocs.length > 0 || isDraggingGroupedDoc"
           class="doc-list root-doc-list"
-          :class="{ 'is-root-drop-target': dragOverGroupId === '__root__' && isDraggingGroupedDoc }"
+          :class="{
+            'has-root-folders': rootGroups.length > 0,
+            'is-root-drop-target': dragOverGroupId === '__root__' && isDraggingGroupedDoc
+          }"
           @dragover="onListDragOver($event, null)"
           @dragleave="onGroupDragLeave"
           @drop="onListDrop($event, null)"
@@ -2796,10 +2799,16 @@ html.dark .children {
 
 .root-doc-list {
   padding: 0;
-  margin-top: 4px;
+  margin-top: 5px;
   min-height: 14px;
-  border-radius: 8px;
+  border-radius: 10px;
   transition: background-color 0.14s var(--ease-glide);
+}
+
+/* 当根目录下存在文件夹时，根目录文档文字左边缘与根文件夹图标（8px padding + 14px chevron + 8px gap = 30px）精准对齐 */
+.root-doc-list.has-root-folders :deep(.file-row) {
+  padding-left: 30px;
+  border-radius: var(--sidebar-radius, 10px);
 }
 
 .root-doc-list.is-root-drop-target {
@@ -2906,7 +2915,7 @@ html.dark .bottom {
   border: 1px solid transparent;
   border-radius: 9px;
   color: #52647d;
-  font-size: 0.8125rem;
+  font-size: 13px;
   font-weight: 500;
   cursor: pointer;
   transition: background 0.12s var(--ease-glide), border-color 0.12s var(--ease-glide), box-shadow 0.12s var(--ease-glide), color 0.12s var(--ease-glide);
@@ -3125,7 +3134,7 @@ html.dark .trash-doc-item.selected {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: inherit;
-  font-size: 0.8125rem;
+  font-size: 13px;
   line-height: 1.35;
   color: #1e293b;
 }
@@ -3147,9 +3156,9 @@ html.dark .trash-doc-item .file-name {
 .trash-doc-item .meta {
   margin-top: 3px;
   color: #718198;
-  font-size: 0.6875rem;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
-  line-height: 1.2;
+  line-height: 1.25;
 }
 
 html.dark .trash-doc-item .meta {
@@ -3296,6 +3305,24 @@ html.dark .trash-doc-item .meta {
     height: 24px;
     justify-content: center;
     padding: 3px 4px;
+  }
+}
+
+@media (max-width: 768px) {
+  .folder-name {
+    font-size: 13px;
+  }
+
+  .folder-row.is-subfolder-row .folder-name {
+    font-size: 12.5px;
+  }
+
+  .trash-doc-item .file-name {
+    font-size: 12.5px;
+  }
+
+  .trash-doc-item .meta {
+    font-size: 10.5px;
   }
 }
 </style>
