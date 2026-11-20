@@ -1608,16 +1608,6 @@ html.dark .workspace-toolbar .btn-icon:hover {
   color: #dc2626;
 }
 
-.btn-toolbar-sample {
-  width: auto;
-  padding: 0 7px;
-  gap: 4px;
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-  font-family: var(--font-sans);
-}
-
 .export-trigger-container {
   position: relative;
 }
@@ -2931,12 +2921,10 @@ html.dark .btn-header-settings:hover {
   .workspace-toolbar .btn-icon.toolbar-more-btn {
     display: inline-flex;
   }
-  /* 带文字的“示例”按钮宽自适应，只定高不定宽，别把它压成 32px 截掉文字。 */
-  .workspace-toolbar .btn-icon:not(.btn-toolbar-sample) {
+  .workspace-toolbar .btn-icon {
     width: 32px;
     height: 32px;
   }
-  .workspace-toolbar .btn-toolbar-sample,
   .workspace-toolbar .btn-toolbar-dropdown {
     height: 32px;
   }
@@ -3175,7 +3163,7 @@ html.dark .btn-header-settings:hover {
     width: 44px;
   }
   /* 工具栏图标：视觉图标不变，只把按钮盒子扩到 36px。 */
-  .workspace-toolbar .btn-icon:not(.btn-toolbar-sample) {
+  .workspace-toolbar .btn-icon {
     width: 36px;
     height: 36px;
   }
