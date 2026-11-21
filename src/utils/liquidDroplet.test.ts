@@ -4,6 +4,7 @@ import {
   computeDropletRipple,
   getDropletGlideDirection,
   resolveDropletSurfaceKind,
+  shouldApplyDropletRebound,
 } from './liquidDroplet';
 
 test('computeDropletRipple calculates clamped pointer origin and full-coverage caustic diameter', () => {
@@ -40,4 +41,11 @@ test('resolveDropletSurfaceKind distinguishes compact orbs from wide list rows',
   assert.equal(resolveDropletSurfaceKind(92, 34), 'orb');
   assert.equal(resolveDropletSurfaceKind(260, 48), 'row');
   assert.equal(resolveDropletSurfaceKind(184, 38), 'row');
+});
+
+test('shouldApplyDropletRebound exempts transform-anchored controls from rebound override', () => {
+  assert.equal(shouldApplyDropletRebound(['tab-view-btn', 'is-active']), false);
+  assert.equal(shouldApplyDropletRebound(['editor-lightbox-nav-btn', 'editor-lightbox-nav-prev']), false);
+  assert.equal(shouldApplyDropletRebound(['btn-save-settings']), true);
+  assert.equal(shouldApplyDropletRebound([]), true);
 });

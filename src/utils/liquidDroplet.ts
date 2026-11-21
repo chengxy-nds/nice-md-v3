@@ -77,6 +77,23 @@ export function resolveDropletSurfaceKind(width: number, height: number): Drople
   return 'orb';
 }
 
+const REBOUND_EXEMPT_CLASSES = new Set([
+  'tab-view-btn',
+  'editor-lightbox-nav-btn',
+]);
+
+/**
+ * Determines whether a tapped control should receive the elastic scale rebound class.
+ * Elements with layout-critical transforms (like vertically centered nav arrows) or
+ * segmented tabs driven by an external glider still receive the droplet ripple without rebound.
+ */
+export function shouldApplyDropletRebound(classNames: Iterable<string>): boolean {
+  for (const name of classNames) {
+    if (REBOUND_EXEMPT_CLASSES.has(name)) return false;
+  }
+  return true;
+}
+
 const LIQUID_RIPPLE_SELECTOR = [
   '.btn-menu-toggle',
   '.btn-header-settings',
@@ -87,6 +104,8 @@ const LIQUID_RIPPLE_SELECTOR = [
   '.mobile-focus-exit-pill',
   '.scroll-quick-btn',
   '.btn-header-sync',
+  '.header-sync-channel',
+  '.header-sync-item',
   '.editor-footer-images-btn',
   '.bottom-sheet-close',
   '.wheel-item',
@@ -96,6 +115,38 @@ const LIQUID_RIPPLE_SELECTOR = [
   '.file-row',
   '.folder-row',
   '.trash',
+  '.settings-card .btn-close',
+  '.platform-tab-btn',
+  '.stepper-btn',
+  '.btn-save-settings',
+  '.btn-secondary-action',
+  '.ops-action-btn',
+  '.sync-state-button',
+  '.btn-cloud-test',
+  '.btn-cloud-save',
+  '.btn-test-connection',
+  '.btn-quick-fill',
+  '.credential-migrate-btn',
+  '.connection-clear-btn',
+  '.editor-lightbox-btn',
+  '.editor-lightbox-close',
+  '.editor-lightbox-nav-btn',
+  '.editor-lightbox-thumb-btn',
+  '.collage-modal-container .btn-close',
+  '.mobile-panel-tab',
+  '.source-tab-btn',
+  '.layout-count-tab',
+  '.layout-btn',
+  '.ratio-card',
+  '.btn-tool',
+  '.btn-footer-action',
+  '.upload-select-btn',
+  '.card-crop-btn',
+  '.cropper-modal-container .btn-close',
+  '.ratio-pill-btn',
+  '.btn-transform',
+  '.btn-footer-secondary',
+  '.btn-footer-primary',
   '.btn-primary',
   '.btn-slate-primary',
   'button.is-primary',
@@ -149,9 +200,15 @@ export function attachMobileLiquidRipples(root: HTMLElement | Document = documen
 
     const geom = computeDropletRipple(rect, pe.clientX, pe.clientY);
 
-    const computedPos = window.getComputedStyle(host).position;
-    if (computedPos === 'static') {
+    const computedStyle = window.getComputedStyle(host);
+    if (computedStyle.position === 'static') {
       host.style.position = 'relative';
+    }
+    if (
+      (computedStyle.overflow === 'visible' || computedStyle.overflowX === 'visible') &&
+      !host.classList.contains('btn-header-sync')
+    ) {
+      host.style.overflow = 'hidden';
     }
     host.classList.add('has-liquid-ripple');
 
@@ -180,8 +237,7 @@ export function attachMobileLiquidRipples(root: HTMLElement | Document = documen
     if (window.innerWidth > 960) return;
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
     if (!host.isConnected) return;
-    // Skip segmented tab buttons whose glider handles the primary liquid deformation
-    if (host.classList.contains('tab-view-btn')) return;
+    if (!shouldApplyDropletRebound(host.classList)) return;
     triggerRebound(host, kind);
   };
 

@@ -2865,7 +2865,7 @@ const showThemePanel = ref(false);
 
 // Mobile layout views state
 const mobileActiveView = ref('editor'); // 'editor' or 'preview'
-const mobileGliderMotion = ref(''); // '' | 'to-preview' | 'to-editor'
+const mobileGliderRef = ref(null);
 let mobileGliderTimer = 0;
 let detachLiquidRipples = null;
 const mobileSidebarOpen = ref(false);
@@ -2873,15 +2873,16 @@ const mobileSidebarOpen = ref(false);
 watch(mobileActiveView, (nextView, prevView) => {
   const dir = getDropletGlideDirection(prevView, nextView);
   if (!dir) return;
-  mobileGliderMotion.value = '';
+  const glider = mobileGliderRef.value;
+  if (!glider) return;
   clearTimeout(mobileGliderTimer);
-  requestAnimationFrame(() => {
-    mobileGliderMotion.value = dir;
-    mobileGliderTimer = window.setTimeout(() => {
-      mobileGliderMotion.value = '';
-    }, 520);
-  });
-});
+  glider.classList.remove('is-droplet-to-preview', 'is-droplet-to-editor');
+  void glider.offsetWidth;
+  glider.classList.add(dir === 'to-preview' ? 'is-droplet-to-preview' : 'is-droplet-to-editor');
+  mobileGliderTimer = window.setTimeout(() => {
+    glider.classList.remove('is-droplet-to-preview', 'is-droplet-to-editor');
+  }, 440);
+}, { flush: 'post' });
 
 const previewVisible = ref(localStorage.getItem('nicemd_preview_visible') !== 'false');
 const editorVisible = ref(localStorage.getItem('nicemd_editor_visible') !== 'false');
@@ -3406,11 +3407,10 @@ watch(customStyles, () => {
           <!-- Segmented View Switcher on Mobile/Tablet -->
           <div class="mobile-view-tabs" role="tablist" aria-label="视图切换">
             <span
+              ref="mobileGliderRef"
               class="mobile-view-glider"
               :class="{
                 'is-preview': mobileActiveView === 'preview',
-                'is-droplet-to-preview': mobileGliderMotion === 'to-preview',
-                'is-droplet-to-editor': mobileGliderMotion === 'to-editor',
               }"
               aria-hidden="true"
             ></span>
@@ -3571,8 +3571,6 @@ watch(customStyles, () => {
             :class="[
               `active-view-${mobileActiveView}`,
               {
-                'is-view-to-preview': mobileGliderMotion === 'to-preview',
-                'is-view-to-editor': mobileGliderMotion === 'to-editor',
                 'preview-hidden': !previewVisible,
                 'editor-hidden': !editorVisible,
                 'theme-panel-open': showThemePanel,

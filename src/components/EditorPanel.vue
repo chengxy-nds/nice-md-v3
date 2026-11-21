@@ -4159,9 +4159,45 @@ html.dark .btn-submit-url:hover:not(:disabled) {
   display: block;
 }
 
-@media (max-width: 640px) {
+@keyframes lightbox-bar-drop {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, -12px, 0) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(-50%, 0, 0) scale(1);
+  }
+}
+
+@keyframes lightbox-dock-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, 14px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(-50%, 0, 0) scale(1);
+  }
+}
+
+@keyframes lightbox-img-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (max-width: 768px) {
   .editor-lightbox-backdrop {
     padding: 0;
+    background: radial-gradient(circle at 50% 42%, rgba(22, 22, 26, 0.9) 0%, rgba(10, 10, 13, 0.97) 100%);
+    backdrop-filter: blur(30px) saturate(140%);
+    -webkit-backdrop-filter: blur(30px) saturate(140%);
   }
 
   .editor-lightbox-topbar {
@@ -4174,12 +4210,15 @@ html.dark .btn-submit-url:hover:not(:disabled) {
     padding: 5px 6px;
     gap: 6px;
     border-radius: 999px;
-    /* iOS 26 Liquid Glass pill：灯箱恒为深色，直接用深色玻璃令牌。 */
-    background: var(--ios-glass-bg-dark);
-    -webkit-backdrop-filter: var(--ios-glass-blur);
-    backdrop-filter: var(--ios-glass-blur);
-    border: 1px solid var(--ios-glass-stroke-dark);
-    box-shadow: var(--ios-glass-shadow-dark), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    background: linear-gradient(160deg, rgba(44, 44, 50, 0.84) 0%, rgba(20, 20, 24, 0.78) 100%);
+    -webkit-backdrop-filter: blur(28px) saturate(165%);
+    backdrop-filter: blur(28px) saturate(165%);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    box-shadow:
+      0 16px 38px -8px rgba(0, 0, 0, 0.58),
+      inset 0 1px 0 rgba(255, 255, 255, 0.24),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+    animation: lightbox-bar-drop 320ms var(--ios-ease-liquid, cubic-bezier(0.22, 1.15, 0.36, 1)) both;
   }
 
   .editor-lightbox-btns {
@@ -4206,9 +4245,24 @@ html.dark .btn-submit-url:hover:not(:disabled) {
 
   .editor-lightbox-btn {
     height: 32px;
-    padding: 0 10px;
+    padding: 0 11px;
     gap: 4px;
     font-size: 11.5px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.06) 100%);
+    border-color: rgba(255, 255, 255, 0.14);
+    color: #f4f4f5;
+    transition: transform 0.22s var(--ios-ease-liquid, cubic-bezier(0.22, 1.15, 0.36, 1)), background 0.18s ease, border-color 0.18s ease;
+  }
+
+  .editor-lightbox-btn.is-active {
+    background: linear-gradient(180deg, #ffffff 0%, #e4e4e7 100%);
+    border-color: rgba(255, 255, 255, 0.9);
+    box-shadow: 0 4px 16px rgba(255, 255, 255, 0.24), inset 0 1px 0 #ffffff;
+    color: #141417;
+  }
+
+  .editor-lightbox-btn.is-active:hover {
+    background: linear-gradient(180deg, #ffffff 0%, #f4f4f5 100%);
   }
 
   .editor-lightbox-btn.is-action-icon {
@@ -4221,7 +4275,15 @@ html.dark .btn-submit-url:hover:not(:disabled) {
     width: 32px;
     height: 32px;
     flex-shrink: 0;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.1) 100%);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.1) 100%);
+    border-color: rgba(255, 255, 255, 0.18);
+    color: #f4f4f5;
+    transition: transform 0.22s var(--ios-ease-liquid, cubic-bezier(0.22, 1.15, 0.36, 1)), background 0.18s ease;
+  }
+
+  .editor-lightbox-btn:active,
+  .editor-lightbox-close:active {
+    transform: scale(0.92);
   }
 
   .editor-lightbox-stage {
@@ -4231,37 +4293,68 @@ html.dark .btn-submit-url:hover:not(:disabled) {
   .editor-lightbox-img {
     max-width: calc(100vw - 20px);
     max-height: calc(100dvh - 172px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    border-radius: 14px;
+    box-shadow:
+      0 26px 64px rgba(0, 0, 0, 0.62),
+      0 0 0 1px rgba(255, 255, 255, 0.12);
+    animation: lightbox-img-pop 280ms var(--ios-ease-liquid-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+  }
+
+  .editor-lightbox-loading {
+    background: linear-gradient(160deg, rgba(44, 44, 50, 0.86) 0%, rgba(20, 20, 24, 0.8) 100%);
+    border-color: rgba(255, 255, 255, 0.18);
+    color: #f4f4f5;
   }
 
   .editor-lightbox-nav-btn {
-    width: 36px;
-    height: 36px;
-    /* iOS 26：36px 深色玻璃圆钮。 */
-    background: var(--ios-glass-bg-dark);
-    -webkit-backdrop-filter: var(--ios-glass-blur);
-    backdrop-filter: var(--ios-glass-blur);
-    border: 1px solid var(--ios-glass-stroke-dark);
-    box-shadow: var(--ios-glass-shadow-dark), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    width: 38px;
+    height: 38px;
+    background: linear-gradient(160deg, rgba(44, 44, 50, 0.84) 0%, rgba(20, 20, 24, 0.78) 100%);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    backdrop-filter: blur(24px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    box-shadow:
+      0 12px 28px rgba(0, 0, 0, 0.48),
+      inset 0 1px 0 rgba(255, 255, 255, 0.24);
+    color: #f4f4f5;
+    transition: transform 0.22s var(--ios-ease-liquid, cubic-bezier(0.22, 1.15, 0.36, 1)), background 0.18s ease;
+  }
+
+  .editor-lightbox-nav-btn:active {
+    transform: translateY(-50%) scale(0.91);
   }
 
   .editor-lightbox-nav-prev {
-    left: 8px;
+    left: 10px;
   }
 
   .editor-lightbox-nav-next {
-    right: 8px;
+    right: 10px;
   }
 
   .editor-lightbox-bottom-dock {
-    bottom: calc(10px + env(safe-area-inset-bottom));
+    bottom: calc(12px + env(safe-area-inset-bottom));
     max-width: calc(100vw - 20px);
-    gap: 6px;
+    gap: 7px;
+    animation: lightbox-dock-rise 340ms var(--ios-ease-liquid, cubic-bezier(0.22, 1.15, 0.36, 1)) both;
+  }
+
+  .editor-lightbox-counter {
+    background: linear-gradient(160deg, rgba(44, 44, 50, 0.84) 0%, rgba(20, 20, 24, 0.78) 100%);
+    border-color: rgba(255, 255, 255, 0.18);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    color: #f4f4f5;
   }
 
   .editor-lightbox-thumbs {
-    padding: 5px 6px;
-    gap: 6px;
-    border-radius: 15px;
+    padding: 6px 7px;
+    gap: 7px;
+    border-radius: 18px;
+    background: linear-gradient(160deg, rgba(44, 44, 50, 0.84) 0%, rgba(20, 20, 24, 0.78) 100%);
+    border-color: rgba(255, 255, 255, 0.18);
+    box-shadow:
+      0 14px 36px -6px rgba(0, 0, 0, 0.56),
+      inset 0 1px 0 rgba(255, 255, 255, 0.22);
     scrollbar-width: none;
   }
 
@@ -4272,7 +4365,33 @@ html.dark .btn-submit-url:hover:not(:disabled) {
   .editor-lightbox-thumb-btn {
     width: 48px;
     height: 36px;
-    border-radius: 8px;
+    border-radius: 10px;
+    transition: opacity 0.2s ease, transform 0.24s var(--ios-ease-liquid, cubic-bezier(0.22, 1.15, 0.36, 1)), border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .editor-lightbox-thumb-btn:active {
+    transform: scale(0.93);
+  }
+
+  .editor-lightbox-thumb-btn.is-active {
+    opacity: 1;
+    border-color: #ffffff;
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.28), 0 4px 12px rgba(0, 0, 0, 0.4);
+    transform: translateY(-1px) scale(1.05);
+  }
+}
+
+@media (max-width: 768px) and (prefers-reduced-motion: reduce) {
+  .editor-lightbox-topbar,
+  .editor-lightbox-bottom-dock,
+  .editor-lightbox-img {
+    animation: none;
+  }
+  .editor-lightbox-btn,
+  .editor-lightbox-close,
+  .editor-lightbox-nav-btn,
+  .editor-lightbox-thumb-btn {
+    transition: none;
   }
 }
 </style>

@@ -2845,50 +2845,46 @@ html.dark .btn-header-settings:hover {
   }
 
   .mobile-view-glider.is-droplet-to-preview {
-    animation: droplet-glide-right 520ms cubic-bezier(0.24, 1.28, 0.32, 1) both;
+    animation: droplet-glide-right 420ms cubic-bezier(0.24, 1.24, 0.32, 1) both;
   }
 
   .mobile-view-glider.is-droplet-to-editor {
-    animation: droplet-glide-left 520ms cubic-bezier(0.24, 1.28, 0.32, 1) both;
+    animation: droplet-glide-left 420ms cubic-bezier(0.24, 1.24, 0.32, 1) both;
   }
 
   @keyframes droplet-glide-right {
     0% {
-      transform: translateX(0%) scaleX(1) scaleY(1);
+      transform: translate3d(0%, 0, 0) scaleX(1) scaleY(1);
     }
-    28% {
-      transform: translateX(52%) scaleX(1.26) scaleY(0.82);
-      filter: brightness(1.04);
+    30% {
+      transform: translate3d(52%, 0, 0) scaleX(1.22) scaleY(0.84);
     }
-    66% {
-      transform: translateX(104.5%) scaleX(0.92) scaleY(1.08);
+    68% {
+      transform: translate3d(103.5%, 0, 0) scaleX(0.94) scaleY(1.06);
     }
-    85% {
-      transform: translateX(99%) scaleX(1.03) scaleY(0.98);
+    88% {
+      transform: translate3d(99.2%, 0, 0) scaleX(1.02) scaleY(0.985);
     }
     100% {
-      transform: translateX(100%) scaleX(1) scaleY(1);
-      filter: brightness(1);
+      transform: translate3d(100%, 0, 0) scaleX(1) scaleY(1);
     }
   }
 
   @keyframes droplet-glide-left {
     0% {
-      transform: translateX(100%) scaleX(1) scaleY(1);
+      transform: translate3d(100%, 0, 0) scaleX(1) scaleY(1);
     }
-    28% {
-      transform: translateX(48%) scaleX(1.26) scaleY(0.82);
-      filter: brightness(1.04);
+    30% {
+      transform: translate3d(48%, 0, 0) scaleX(1.22) scaleY(0.84);
     }
-    66% {
-      transform: translateX(-4.5%) scaleX(0.92) scaleY(1.08);
+    68% {
+      transform: translate3d(-3.5%, 0, 0) scaleX(0.94) scaleY(1.06);
     }
-    85% {
-      transform: translateX(1%) scaleX(1.03) scaleY(0.98);
+    88% {
+      transform: translate3d(0.8%, 0, 0) scaleX(1.02) scaleY(0.985);
     }
     100% {
-      transform: translateX(0%) scaleX(1) scaleY(1);
-      filter: brightness(1);
+      transform: translate3d(0%, 0, 0) scaleX(1) scaleY(1);
     }
   }
 
@@ -3002,8 +2998,10 @@ html.dark .btn-header-settings:hover {
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
   }
 
-  /* 移动端画廊书纸抬升卡，与上方悬浮石英液态玻璃形成高级立体景深 */
+  /* 移动端画廊书纸抬升卡，编辑/预览双层常驻 GPU 合成切换（彻底消除 display:none 回流卡顿） */
   .workspace-columns {
+    position: relative;
+    display: block !important;
     border-radius: 24px 24px 0 0;
     overflow: hidden;
     background: #fdfdfb;
@@ -3018,37 +3016,6 @@ html.dark .btn-header-settings:hover {
     box-shadow:
       0 -1px 0 rgba(255, 255, 255, 0.08),
       0 -10px 30px rgba(0, 0, 0, 0.48);
-  }
-
-  /* 编辑 ↔ 预览画布同步水滴滑入过渡（不再硬切） */
-  .workspace-grid.is-view-to-preview .preview-column {
-    animation: mobile-pane-from-right 380ms var(--ios-ease-liquid-out) both;
-  }
-
-  .workspace-grid.is-view-to-editor .editor-column {
-    animation: mobile-pane-from-left 380ms var(--ios-ease-liquid-out) both;
-  }
-
-  @keyframes mobile-pane-from-right {
-    from {
-      opacity: 0.25;
-      transform: translateX(22px) scale(0.986);
-    }
-    to {
-      opacity: 1;
-      transform: translateX(0) scale(1);
-    }
-  }
-
-  @keyframes mobile-pane-from-left {
-    from {
-      opacity: 0.25;
-      transform: translateX(-22px) scale(0.986);
-    }
-    to {
-      opacity: 1;
-      transform: translateX(0) scale(1);
-    }
   }
 
   .app-container.is-focus .workspace-columns {
@@ -3174,13 +3141,56 @@ html.dark .btn-header-settings:hover {
     border-right: none;
   }
 
-  /* Segmented switcher logic */
+  /* Segmented switcher logic: both panes stay mounted & laid out on GPU layers
+     so toggling 编辑 ↔ 预览 performs zero layout reflow and runs at 60fps. */
+  .workspace-columns > .editor-column,
+  .workspace-columns > .preview-column {
+    display: flex !important;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100% !important;
+    contain: layout style paint;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    will-change: transform, opacity;
+  }
+
+  .workspace-grid.active-view-editor .editor-column,
+  .workspace-grid.active-view-preview .preview-column {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    visibility: visible;
+    pointer-events: auto;
+    z-index: 2;
+    transition:
+      transform 300ms var(--ios-ease-liquid-out),
+      opacity 220ms ease,
+      visibility 0s linear 0s;
+  }
+
   .workspace-grid.active-view-editor .preview-column {
-    display: none !important;
+    opacity: 0;
+    transform: translate3d(14%, 0, 0) scale(0.988);
+    visibility: hidden;
+    pointer-events: none;
+    z-index: 1;
+    transition:
+      transform 300ms var(--ios-ease-liquid-out),
+      opacity 180ms ease,
+      visibility 0s linear 300ms;
   }
 
   .workspace-grid.active-view-preview .editor-column {
-    display: none !important;
+    opacity: 0;
+    transform: translate3d(-14%, 0, 0) scale(0.988);
+    visibility: hidden;
+    pointer-events: none;
+    z-index: 1;
+    transition:
+      transform 300ms var(--ios-ease-liquid-out),
+      opacity 180ms ease,
+      visibility 0s linear 300ms;
   }
 
   /* 预览模式：手机上编辑工具整行都没用了，藏掉图片 / 拼图 / 撤销 / 重做 /
