@@ -52,14 +52,14 @@ function cancel() {
   z-index: 2000;
 }
 
-/* Figma UI Kit Dialog Card */
+/* Unified Liquid Glass Dialog Card */
 .dialog-card {
-  background: var(--bg-card, #FFFFFF);
-  border: 1px solid var(--border-color, #E2E8F0);
-  border-radius: 12px;
-  box-shadow: 
-    0 12px 36px rgba(19, 10, 46, 0.12),
-    0 2px 8px rgba(19, 10, 46, 0.04);
+  background: var(--glass-modal-bg);
+  backdrop-filter: var(--glass-modal-blur);
+  -webkit-backdrop-filter: var(--glass-modal-blur);
+  border: 1px solid var(--glass-modal-border);
+  border-radius: 18px;
+  box-shadow: var(--glass-modal-shadow);
   padding: 20px 22px;
   width: 360px;
   max-width: 92vw;
@@ -164,9 +164,9 @@ function cancel() {
 /* Dark Mode Adaptation */
 html.dark .dialog-card,
 html[data-color-mode="dark"] .dialog-card {
-  background: #17171b;
-  border-color: rgba(255, 255, 255, 0.12);
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.56);
+  background: var(--glass-modal-bg);
+  border-color: var(--glass-modal-border);
+  box-shadow: var(--glass-modal-shadow);
 }
 
 html.dark .dialog-title,
@@ -206,23 +206,18 @@ html[data-color-mode="dark"] .btn-cancel:hover {
     padding: 20px 18px 18px;
     border-radius: 26px;
     gap: 10px;
-    background: linear-gradient(180deg, rgba(253, 253, 251, 0.98) 0%, rgba(246, 245, 240, 0.96) 100%);
-    backdrop-filter: blur(28px) saturate(180%);
-    -webkit-backdrop-filter: blur(28px) saturate(180%);
-    border: 1px solid rgba(255, 255, 255, 0.94);
-    box-shadow:
-      0 24px 54px -10px rgba(17, 18, 21, 0.24),
-      0 0 0 0.5px rgba(24, 24, 27, 0.06),
-      inset 0 1px 0 rgba(255, 255, 255, 0.98);
+    background: var(--glass-modal-bg);
+    backdrop-filter: var(--glass-modal-blur);
+    -webkit-backdrop-filter: var(--glass-modal-blur);
+    border: 1px solid var(--glass-modal-border);
+    box-shadow: var(--glass-modal-shadow);
   }
 
   html.dark .dialog-card,
   html[data-color-mode="dark"] .dialog-card {
-    background: linear-gradient(180deg, rgba(28, 28, 33, 0.98) 0%, rgba(19, 19, 23, 0.96) 100%);
-    border-color: rgba(255, 255, 255, 0.14);
-    box-shadow:
-      0 24px 54px -10px rgba(0, 0, 0, 0.62),
-      inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    background: var(--glass-modal-bg);
+    border-color: var(--glass-modal-border);
+    box-shadow: var(--glass-modal-shadow);
   }
 
   .danger-icon-box {
@@ -234,13 +229,13 @@ html[data-color-mode="dark"] .btn-cancel:hover {
   .dialog-title {
     font-size: 16px;
     line-height: 1.35;
-    color: #111215;
+    color: var(--text-main);
   }
 
   .dialog-message {
     font-size: 13px;
     line-height: 1.55;
-    color: #52525b;
+    color: var(--text-muted);
   }
 
   .dialog-actions {
@@ -271,20 +266,21 @@ html[data-color-mode="dark"] .btn-cancel:hover {
   }
 
   .btn-cancel {
-    background: rgba(24, 24, 27, 0.06);
-    border-color: rgba(24, 24, 27, 0.065);
-    color: #27272a;
+    background: rgba(15, 23, 42, 0.06);
+    border-color: rgba(15, 23, 42, 0.07);
+    color: #334155;
   }
 
   .btn-confirm {
-    background: linear-gradient(180deg, #2b2b30 0%, #141417 100%);
+    background: var(--btn-primary-bg);
     color: #ffffff;
-    box-shadow: 0 6px 16px -4px rgba(17, 18, 21, 0.36);
+    border-color: var(--btn-primary-border);
+    box-shadow: var(--btn-primary-shadow);
   }
 
   .btn-confirm:hover {
-    background: linear-gradient(180deg, #27272a 0%, #111215 100%);
-    box-shadow: 0 6px 16px -4px rgba(17, 18, 21, 0.42);
+    background: var(--btn-primary-hover);
+    box-shadow: var(--btn-primary-hover-shadow);
   }
 
   .btn-confirm.is-danger {
@@ -295,16 +291,17 @@ html[data-color-mode="dark"] .btn-cancel:hover {
 
   html.dark .btn-cancel,
   html[data-color-mode="dark"] .btn-cancel {
-    background: rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.09);
     border-color: rgba(255, 255, 255, 0.12);
-    color: #e4e4e7;
+    color: #e2e8f0;
   }
 
   html.dark .btn-confirm:not(.is-danger),
   html[data-color-mode="dark"] .btn-confirm:not(.is-danger) {
-    background: linear-gradient(180deg, #ffffff 0%, #e4e4e7 100%);
-    color: #111215;
-    box-shadow: 0 6px 18px -4px rgba(0, 0, 0, 0.5);
+    background: var(--btn-primary-bg);
+    color: #ffffff;
+    border-color: var(--btn-primary-border);
+    box-shadow: var(--btn-primary-shadow);
   }
 }
 </style>

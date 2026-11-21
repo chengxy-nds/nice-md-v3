@@ -2793,32 +2793,47 @@ textarea::placeholder {
   max-width: none;
 }
 
+html.dark .codemirror-markdown-editor,
+html[data-color-mode="dark"] .codemirror-markdown-editor {
+  --cm-md-heading: #7DD3FC;
+  --cm-md-heading-lg: #F4F6F9;
+  --cm-md-strong: #F8FAFC;
+  --cm-md-emphasis: #CBD5E1;
+  --cm-md-strike: #64748B;
+  --cm-md-link: #1FD1E0;
+  --cm-md-url: #38BDF8;
+  --cm-md-quote: #94A3B8;
+  --cm-md-list: #1FD1E0;
+  --cm-md-mono: #CBD5E1;
+  --cm-md-meta: #64748B;
+}
+
 @media (max-width: 960px) {
-  /* 移动端极简高级书纸墨色语法体系（桌面端保持原色不变） */
+  /* 移动端与桌面端统一的中性洁白画纸 + 克制品牌青语法体系 */
   .codemirror-markdown-editor {
-    background: #fdfdfb;
-    --cm-md-heading: #27272a;
-    --cm-md-heading-lg: #111215;
-    --cm-md-strong: #18181b;
-    --cm-md-emphasis: #52525b;
-    --cm-md-strike: #a1a1aa;
-    --cm-md-link: #6e5d47;
-    --cm-md-url: #87765e;
-    --cm-md-quote: #71717a;
-    --cm-md-list: #78716c;
-    --cm-md-mono: #57534e;
-    --cm-md-meta: #a8a29e;
+    background: #FFFFFF;
+    --cm-md-heading: #0F172A;
+    --cm-md-heading-lg: #0F172A;
+    --cm-md-strong: #0F172A;
+    --cm-md-emphasis: #475569;
+    --cm-md-strike: #94A3B8;
+    --cm-md-link: #0099A8;
+    --cm-md-url: #0284C7;
+    --cm-md-quote: #64748B;
+    --cm-md-list: #00B8C9;
+    --cm-md-mono: #334155;
+    --cm-md-meta: #94A3B8;
   }
 
   .codemirror-markdown-editor :deep(.cm-editor) {
-    color: #27272a;
-    caret-color: #18181b;
+    color: #0F172A;
+    caret-color: var(--brand-primary);
   }
 
   .codemirror-markdown-editor :deep(.cm-gutters) {
     background: transparent !important;
-    color: #b8b5ae !important;
-    border-right: 0.5px solid rgba(24, 24, 27, 0.06) !important;
+    color: #94A3B8 !important;
+    border-right: 0.5px solid rgba(15, 23, 42, 0.06) !important;
     padding-left: 4px !important;
     padding-right: 4px !important;
     min-width: 40px !important;
@@ -2831,29 +2846,29 @@ textarea::placeholder {
 
   html.dark .codemirror-markdown-editor,
   html[data-color-mode="dark"] .codemirror-markdown-editor {
-    background: #151519;
-    --cm-md-heading: #e4e4e7;
-    --cm-md-heading-lg: #fafafa;
-    --cm-md-strong: #f4f4f5;
-    --cm-md-emphasis: #a1a1aa;
-    --cm-md-link: #d4b996;
-    --cm-md-url: #b89f7d;
-    --cm-md-quote: #a1a1aa;
-    --cm-md-list: #a1a1aa;
-    --cm-md-mono: #d4d4d8;
-    --cm-md-meta: #71717a;
+    background: #16181D;
+    --cm-md-heading: #F4F6F9;
+    --cm-md-heading-lg: #FFFFFF;
+    --cm-md-strong: #F4F6F9;
+    --cm-md-emphasis: #CBD5E1;
+    --cm-md-link: #1FD1E0;
+    --cm-md-url: #38BDF8;
+    --cm-md-quote: #94A3B8;
+    --cm-md-list: #1FD1E0;
+    --cm-md-mono: #CBD5E1;
+    --cm-md-meta: #64748B;
   }
 
   html.dark .codemirror-markdown-editor :deep(.cm-editor),
   html[data-color-mode="dark"] .codemirror-markdown-editor :deep(.cm-editor) {
-    color: #e4e4e7;
-    caret-color: #fafafa;
+    color: #E2E8F0;
+    caret-color: var(--brand-primary);
   }
 
   html.dark .codemirror-markdown-editor :deep(.cm-gutters),
   html[data-color-mode="dark"] .codemirror-markdown-editor :deep(.cm-gutters) {
     border-right-color: var(--ios-separator-dark) !important;
-    color: #52525b !important;
+    color: #526072 !important;
   }
 }
 
@@ -3244,10 +3259,12 @@ html[data-color-mode="dark"] .editor-footer {
   top: 56px;
   right: 16px;
   width: 320px;
-  background: var(--bg-editor);
-  border: 1px solid var(--border-color);
-  box-shadow: var(--shadow-md);
-  border-radius: 8px;
+  background: var(--glass-popover-bg);
+  -webkit-backdrop-filter: var(--glass-popover-blur);
+  backdrop-filter: var(--glass-popover-blur);
+  border: 1px solid var(--glass-popover-border);
+  box-shadow: var(--glass-popover-shadow);
+  border-radius: 14px;
   z-index: 100;
   padding: 16px;
   display: flex;
@@ -3261,12 +3278,12 @@ html[data-color-mode="dark"] .editor-footer {
     left: 10px;
     right: 10px;
     width: auto;
-    background: linear-gradient(180deg, rgba(253, 253, 251, 0.98) 0%, rgba(246, 245, 240, 0.96) 100%);
-    -webkit-backdrop-filter: var(--ios-glass-blur);
-    backdrop-filter: var(--ios-glass-blur);
-    border: 1px solid rgba(24, 24, 27, 0.08);
+    background: var(--glass-popover-bg);
+    -webkit-backdrop-filter: var(--glass-popover-blur);
+    backdrop-filter: var(--glass-popover-blur);
+    border: 1px solid var(--glass-popover-border);
     border-radius: var(--ios-radius-4xl);
-    box-shadow: var(--ios-glass-shadow);
+    box-shadow: var(--glass-popover-shadow);
   }
   .popover-body input {
     height: 40px;
@@ -3274,25 +3291,27 @@ html[data-color-mode="dark"] .editor-footer {
     border-radius: 12px;
   }
   .popover-body input:focus {
-    border-color: rgba(24, 24, 27, 0.32);
+    border-color: var(--brand-primary);
+    box-shadow: 0 0 0 3px var(--brand-primary-subtle);
   }
   .btn-submit-url {
     height: 40px;
-    background: linear-gradient(180deg, #2b2b30 0%, #141417 100%);
+    background: var(--btn-primary-bg);
     color: #ffffff;
     border-color: transparent;
-    box-shadow: 0 6px 16px -4px rgba(17, 18, 21, 0.36);
+    box-shadow: var(--btn-primary-shadow);
   }
   html.dark .url-import-popover,
   html[data-color-mode="dark"] .url-import-popover {
-    background: linear-gradient(180deg, rgba(28, 28, 33, 0.98) 0%, rgba(20, 20, 24, 0.96) 100%);
-    border-color: rgba(255, 255, 255, 0.14);
-    box-shadow: var(--ios-glass-shadow-dark);
+    background: var(--glass-popover-bg);
+    border-color: var(--glass-popover-border);
+    box-shadow: var(--glass-popover-shadow);
   }
   html.dark .btn-submit-url,
   html[data-color-mode="dark"] .btn-submit-url {
-    background: linear-gradient(180deg, #ffffff 0%, #e4e4e7 100%);
-    color: #111215;
+    background: var(--btn-primary-bg);
+    color: #ffffff;
+    box-shadow: var(--btn-primary-shadow);
   }
 }
 
@@ -4306,14 +4325,14 @@ html.dark .btn-submit-url:hover:not(:disabled) {
   }
 
   .editor-lightbox-btn.is-active {
-    background: linear-gradient(180deg, #ffffff 0%, #e4e4e7 100%);
-    border-color: rgba(255, 255, 255, 0.9);
-    box-shadow: 0 4px 16px rgba(255, 255, 255, 0.24), inset 0 1px 0 #ffffff;
-    color: #141417;
+    background: var(--btn-primary-bg);
+    border-color: rgba(255, 255, 255, 0.24);
+    box-shadow: var(--btn-primary-shadow);
+    color: #ffffff;
   }
 
   .editor-lightbox-btn.is-active:hover {
-    background: linear-gradient(180deg, #ffffff 0%, #f4f4f5 100%);
+    filter: brightness(1.06);
   }
 
   .editor-lightbox-btn.is-action-icon {

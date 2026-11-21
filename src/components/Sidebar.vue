@@ -3387,11 +3387,11 @@ html.dark .trash-doc-item .meta {
     transition: background 200ms ease, border-color 200ms ease, box-shadow 220ms ease;
   }
   .search:focus-within {
-    background: rgba(255, 255, 255, 0.88);
-    border-color: rgba(24, 24, 27, 0.16);
+    background: rgba(255, 255, 255, 0.92);
+    border-color: var(--brand-primary-border);
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.96),
-      0 4px 14px -4px rgba(24, 24, 27, 0.10);
+      0 0 0 3px var(--brand-primary-subtle);
   }
   .sidebar-search-create-btn {
     width: 38px;
@@ -3399,13 +3399,9 @@ html.dark .trash-doc-item .meta {
     flex-basis: 38px;
     border-radius: 999px;
     color: #ffffff;
-    background:
-      radial-gradient(135% 115% at 32% 16%, rgba(255, 255, 255, 0.26) 0%, transparent 54%),
-      linear-gradient(160deg, #2b2b30 0%, #141417 100%);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.32),
-      0 8px 18px -4px rgba(18, 18, 22, 0.34);
+    background: var(--btn-primary-bg);
+    border: 1px solid var(--btn-primary-border);
+    box-shadow: var(--btn-primary-shadow);
     transition: transform 320ms var(--ios-ease-droplet), box-shadow 200ms ease;
   }
   .sidebar-search-create-btn:active {
@@ -3413,11 +3409,10 @@ html.dark .trash-doc-item .meta {
   }
   html.dark .sidebar-search-create-btn,
   html[data-color-mode="dark"] .sidebar-search-create-btn {
-    background:
-      radial-gradient(135% 115% at 32% 16%, rgba(255, 255, 255, 0.96) 0%, rgba(228, 228, 231, 0.9) 100%);
-    color: #18181b;
-    border-color: rgba(255, 255, 255, 0.8);
-    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+    background: var(--btn-primary-bg);
+    color: #ffffff;
+    border-color: var(--btn-primary-border);
+    box-shadow: var(--btn-primary-shadow);
   }
 
   /* 抽屉展开时内部元素错峰液态滑入 */

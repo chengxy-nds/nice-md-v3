@@ -2080,36 +2080,30 @@ onUnmounted(() => {
     height: 100dvh;
     border-radius: 0;
     border: 0;
-    background: #efeee9 !important;
-    color: #18181b;
-    --brand-primary: #18181b;
-    --brand-primary-hover: #09090b;
-    --brand-primary-tint: rgba(24, 24, 27, 0.08);
+    background: #F2F5F8 !important;
+    color: #0F172A;
   }
 
   html.dark .collage-modal-container,
   html[data-color-mode="dark"] .collage-modal-container {
-    background: #111114 !important;
-    color: #f4f4f5;
-    --brand-primary: #f4f4f5;
-    --brand-primary-hover: #ffffff;
-    --brand-primary-tint: rgba(255, 255, 255, 0.12);
+    background: #101216 !important;
+    color: #F4F6F9;
   }
 
   .collage-header {
     min-height: 52px;
     padding: calc(8px + env(safe-area-inset-top)) 14px 8px;
     gap: 8px;
-    background: linear-gradient(180deg, rgba(254, 253, 250, 0.94) 0%, rgba(247, 246, 241, 0.9) 100%) !important;
-    border-bottom: 1px solid rgba(24, 24, 27, 0.06) !important;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(244, 248, 251, 0.9) 100%) !important;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.06) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94);
   }
 
   html.dark .collage-header,
   html[data-color-mode="dark"] .collage-header {
-    background: linear-gradient(180deg, rgba(26, 26, 30, 0.94) 0%, rgba(18, 18, 22, 0.9) 100%) !important;
+    background: linear-gradient(180deg, rgba(24, 27, 33, 0.94) 0%, rgba(16, 18, 23, 0.9) 100%) !important;
     border-bottom-color: rgba(255, 255, 255, 0.08) !important;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
   }
 
   .header-left {
@@ -2121,16 +2115,16 @@ onUnmounted(() => {
     height: 32px;
     border-radius: 10px;
     flex: 0 0 32px;
-    background: rgba(24, 24, 27, 0.07) !important;
-    color: #18181b !important;
-    border: 1px solid rgba(24, 24, 27, 0.06);
+    background: var(--brand-primary-subtle) !important;
+    color: var(--brand-primary) !important;
+    border: 1px solid rgba(0, 184, 201, 0.16);
   }
 
   html.dark .header-icon-box,
   html[data-color-mode="dark"] .header-icon-box {
-    background: rgba(255, 255, 255, 0.1) !important;
-    color: #f4f4f5 !important;
-    border-color: rgba(255, 255, 255, 0.12);
+    background: var(--brand-primary-subtle) !important;
+    color: var(--brand-primary) !important;
+    border-color: rgba(31, 209, 224, 0.24);
   }
 
   .header-title {
@@ -2138,25 +2132,25 @@ onUnmounted(() => {
     font-size: 15px;
     font-weight: 650;
     letter-spacing: -0.02em;
-    color: #111215;
+    color: #0F172A;
   }
 
   html.dark .header-title,
   html[data-color-mode="dark"] .header-title {
-    color: #f4f4f5;
+    color: #F4F6F9;
   }
 
   .header-badge {
     font-size: 10px;
-    background: rgba(24, 24, 27, 0.065) !important;
-    color: #52525b !important;
-    border: 1px solid rgba(24, 24, 27, 0.08);
+    background: rgba(15, 23, 42, 0.06) !important;
+    color: #475569 !important;
+    border: 1px solid rgba(15, 23, 42, 0.08);
   }
 
   html.dark .header-badge,
   html[data-color-mode="dark"] .header-badge {
     background: rgba(255, 255, 255, 0.1) !important;
-    color: #d4d4d8 !important;
+    color: #CBD5E1 !important;
     border-color: rgba(255, 255, 255, 0.12);
   }
 
@@ -2168,10 +2162,10 @@ onUnmounted(() => {
     width: 34px;
     height: 34px;
     border-radius: 999px;
-    background: linear-gradient(155deg, rgba(255, 255, 255, 0.92) 0%, rgba(240, 239, 233, 0.85) 100%);
-    border: 1px solid rgba(24, 24, 27, 0.08);
-    color: #3f3f46;
-    box-shadow: 0 2px 8px rgba(17, 18, 21, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.94) 0%, rgba(238, 244, 248, 0.88) 100%);
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    color: #475569;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.96);
     transition: transform 0.22s var(--ios-ease-liquid, cubic-bezier(0.22, 1.15, 0.36, 1));
   }
 
@@ -2181,9 +2175,9 @@ onUnmounted(() => {
 
   html.dark .btn-close,
   html[data-color-mode="dark"] .btn-close {
-    background: linear-gradient(155deg, rgba(44, 44, 50, 0.9) 0%, rgba(28, 28, 33, 0.86) 100%);
+    background: linear-gradient(155deg, rgba(40, 45, 55, 0.9) 0%, rgba(25, 28, 36, 0.86) 100%);
     border-color: rgba(255, 255, 255, 0.12);
-    color: #e4e4e7;
+    color: #E2E8F0;
   }
 
   .collage-body {
@@ -2192,12 +2186,12 @@ onUnmounted(() => {
     flex: 1 1 0;
     min-height: 0;
     overflow: hidden;
-    background: #efeee9;
+    background: #F2F5F8;
   }
 
   html.dark .collage-body,
   html[data-color-mode="dark"] .collage-body {
-    background: #111114;
+    background: #101216;
   }
 
   /* Matte Obsidian Darkroom Stage */
@@ -2208,7 +2202,7 @@ onUnmounted(() => {
     height: clamp(190px, 31dvh, 250px);
     min-height: 185px;
     padding: 10px 12px 48px;
-    background: radial-gradient(circle at 50% 42%, #232328 0%, #141417 100%) !important;
+    background: radial-gradient(circle at 50% 42%, #20242c 0%, #12151a 100%) !important;
     border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   }
 
@@ -2232,7 +2226,7 @@ onUnmounted(() => {
     gap: 5px;
     padding: 4px 9px;
     border-radius: 999px;
-    background: linear-gradient(160deg, rgba(44, 44, 50, 0.88) 0%, rgba(20, 20, 24, 0.84) 100%) !important;
+    background: linear-gradient(160deg, rgba(38, 43, 53, 0.88) 0%, rgba(18, 21, 27, 0.84) 100%) !important;
     border: 1px solid rgba(255, 255, 255, 0.16) !important;
     box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.2) !important;
   }
@@ -2243,7 +2237,7 @@ onUnmounted(() => {
 
   .cell-label-pill {
     background: rgba(255, 255, 255, 0.14) !important;
-    color: #f4f4f5 !important;
+    color: #F4F6F9 !important;
     border: 1px solid rgba(255, 255, 255, 0.14);
   }
 
@@ -2267,7 +2261,7 @@ onUnmounted(() => {
     font-size: 11px;
   }
 
-  /* Smoked Stone Segmented Switch: 选图 / 排版 */
+  /* Cool Mist Segmented Switch: 选图 / 排版 */
   .mobile-panel-tabs {
     order: 2;
     display: grid;
@@ -2276,9 +2270,9 @@ onUnmounted(() => {
     margin: 10px 14px 4px;
     padding: 3px;
     border-radius: 999px;
-    background: rgba(24, 24, 27, 0.065);
-    border: 1px solid rgba(24, 24, 27, 0.05);
-    box-shadow: inset 0 1px 2px rgba(17, 18, 21, 0.06);
+    background: rgba(15, 23, 42, 0.055);
+    border: 1px solid rgba(15, 23, 42, 0.05);
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
     flex-shrink: 0;
   }
 
@@ -2298,7 +2292,7 @@ onUnmounted(() => {
     border: 0;
     border-radius: 999px;
     background: transparent;
-    color: #52525b;
+    color: #475569;
     font-size: 12.5px;
     font-weight: 600;
     cursor: pointer;
@@ -2314,24 +2308,24 @@ onUnmounted(() => {
   }
 
   .mobile-panel-tab.is-active {
-    background: linear-gradient(180deg, #ffffff 0%, #faf9f6 100%);
-    color: #111215;
+    background: linear-gradient(180deg, #FFFFFF 0%, #F4F8FB 100%);
+    color: var(--brand-primary);
     box-shadow:
-      0 3px 10px -2px rgba(17, 18, 21, 0.12),
-      0 1px 3px rgba(17, 18, 21, 0.06),
+      0 3px 10px -2px rgba(15, 23, 42, 0.1),
+      0 1px 3px rgba(15, 23, 42, 0.05),
       inset 0 1px 0 rgba(255, 255, 255, 1);
   }
 
   html.dark .mobile-panel-tab,
   html[data-color-mode="dark"] .mobile-panel-tab {
-    color: #a1a1aa;
+    color: #94A3B8;
   }
 
   html.dark .mobile-panel-tab.is-active,
   html[data-color-mode="dark"] .mobile-panel-tab.is-active {
-    background: linear-gradient(180deg, rgba(64, 64, 72, 0.96) 0%, rgba(46, 46, 52, 0.92) 100%);
-    color: #ffffff;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    background: linear-gradient(180deg, rgba(46, 52, 64, 0.96) 0%, rgba(34, 39, 49, 0.92) 100%);
+    color: var(--brand-primary);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.14);
   }
 
   .source-panel,
@@ -2356,8 +2350,8 @@ onUnmounted(() => {
     padding: 3px;
     margin: 6px 14px 4px;
     border-radius: 999px;
-    background: rgba(24, 24, 27, 0.055) !important;
-    border: 1px solid rgba(24, 24, 27, 0.05) !important;
+    background: rgba(15, 23, 42, 0.055) !important;
+    border: 1px solid rgba(15, 23, 42, 0.05) !important;
     flex-shrink: 0;
   }
 
@@ -2370,7 +2364,7 @@ onUnmounted(() => {
   .source-tab-btn,
   .layout-count-tab {
     border-radius: 999px;
-    color: #52525b;
+    color: #475569;
     transition: transform 0.2s var(--ios-ease-liquid, cubic-bezier(0.22, 1.15, 0.36, 1)), background 0.18s ease, color 0.18s ease;
   }
 
@@ -2381,25 +2375,25 @@ onUnmounted(() => {
 
   .source-tab-btn.is-active,
   .layout-count-tab.is-selected {
-    background: linear-gradient(180deg, #ffffff 0%, #faf9f6 100%) !important;
-    color: #111215 !important;
-    box-shadow: 0 2px 8px rgba(17, 18, 21, 0.1), inset 0 1px 0 #ffffff !important;
+    background: linear-gradient(180deg, #FFFFFF 0%, #F4F8FB 100%) !important;
+    color: var(--brand-primary) !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08), inset 0 1px 0 #ffffff !important;
   }
 
   html.dark .source-tab-btn,
   html.dark .layout-count-tab,
   html[data-color-mode="dark"] .source-tab-btn,
   html[data-color-mode="dark"] .layout-count-tab {
-    color: #a1a1aa;
+    color: #94A3B8;
   }
 
   html.dark .source-tab-btn.is-active,
   html.dark .layout-count-tab.is-selected,
   html[data-color-mode="dark"] .source-tab-btn.is-active,
   html[data-color-mode="dark"] .layout-count-tab.is-selected {
-    background: rgba(64, 64, 72, 0.95) !important;
-    color: #ffffff !important;
-    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+    background: rgba(46, 52, 64, 0.95) !important;
+    color: var(--brand-primary) !important;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
   }
 
   .source-list-scroll {
@@ -2424,8 +2418,8 @@ onUnmounted(() => {
     flex: none;
     aspect-ratio: 4 / 3;
     border-radius: 14px;
-    border: 1px solid rgba(24, 24, 27, 0.08);
-    box-shadow: 0 4px 12px -4px rgba(17, 18, 21, 0.1);
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.1);
     transition: transform 0.22s var(--ios-ease-liquid, cubic-bezier(0.22, 1.15, 0.36, 1));
   }
 
@@ -2434,7 +2428,7 @@ onUnmounted(() => {
   }
 
   .card-overlay {
-    background: linear-gradient(180deg, rgba(24, 24, 27, 0.14) 0%, rgba(24, 24, 27, 0.45) 100%);
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.14) 0%, rgba(15, 23, 42, 0.45) 100%);
   }
 
   /* Show crop button directly on touch screens instead of hover-only */
@@ -2443,7 +2437,7 @@ onUnmounted(() => {
     width: 26px;
     height: 26px;
     border-radius: 999px;
-    background: rgba(20, 20, 24, 0.78) !important;
+    background: rgba(18, 21, 27, 0.78) !important;
     color: #ffffff !important;
     border: 1px solid rgba(255, 255, 255, 0.22);
     backdrop-filter: blur(10px);
@@ -2479,39 +2473,41 @@ onUnmounted(() => {
     gap: 10px;
     padding: 10px 12px;
     border-radius: 18px;
-    background: linear-gradient(165deg, rgba(255, 255, 255, 0.92) 0%, rgba(250, 249, 245, 0.86) 100%);
-    border: 1px dashed rgba(24, 24, 27, 0.18);
+    background: linear-gradient(165deg, rgba(255, 255, 255, 0.94) 0%, rgba(244, 248, 251, 0.88) 100%);
+    border: 1px dashed rgba(15, 23, 42, 0.16);
   }
 
   .upload-drop-icon-box {
-    background: rgba(24, 24, 27, 0.06) !important;
-    color: #18181b !important;
+    background: var(--brand-primary-subtle) !important;
+    color: var(--brand-primary) !important;
   }
 
   .upload-select-btn {
     border-radius: 999px;
-    background: #18181b !important;
+    background: var(--btn-primary-bg) !important;
     color: #ffffff !important;
-    border-color: #18181b !important;
+    border-color: transparent !important;
+    box-shadow: var(--btn-primary-shadow);
   }
 
   html.dark .upload-dropzone,
   html[data-color-mode="dark"] .upload-dropzone {
-    background: rgba(32, 32, 38, 0.88);
-    border-color: rgba(255, 255, 255, 0.16);
+    background: rgba(28, 32, 40, 0.9);
+    border-color: rgba(255, 255, 255, 0.14);
   }
 
   html.dark .upload-drop-icon-box,
   html[data-color-mode="dark"] .upload-drop-icon-box {
-    background: rgba(255, 255, 255, 0.1) !important;
-    color: #f4f4f5 !important;
+    background: var(--brand-primary-subtle) !important;
+    color: var(--brand-primary) !important;
   }
 
   html.dark .upload-select-btn,
   html[data-color-mode="dark"] .upload-select-btn {
-    background: #f4f4f5 !important;
-    color: #111215 !important;
-    border-color: #f4f4f5 !important;
+    background: var(--btn-primary-bg) !important;
+    color: #ffffff !important;
+    border-color: transparent !important;
+    box-shadow: var(--btn-primary-shadow);
   }
 
   .config-panel {
@@ -2523,16 +2519,16 @@ onUnmounted(() => {
 
   .layout-count-tabs {
     border-radius: 999px;
-    background: rgba(24, 24, 27, 0.06);
-    border: 1px solid rgba(24, 24, 27, 0.05);
+    background: rgba(15, 23, 42, 0.055);
+    border: 1px solid rgba(15, 23, 42, 0.05);
   }
 
   .layout-btn,
   .ratio-card {
     border-radius: 16px;
-    background: linear-gradient(165deg, rgba(255, 255, 255, 0.94) 0%, rgba(250, 249, 245, 0.88) 100%);
-    border: 1px solid rgba(24, 24, 27, 0.07);
-    box-shadow: 0 4px 12px -6px rgba(17, 18, 21, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+    background: linear-gradient(165deg, rgba(255, 255, 255, 0.94) 0%, rgba(244, 248, 251, 0.88) 100%);
+    border: 1px solid rgba(15, 23, 42, 0.07);
+    box-shadow: 0 4px 12px -6px rgba(15, 23, 42, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.96);
     transition: transform 0.22s var(--ios-ease-liquid, cubic-bezier(0.22, 1.15, 0.36, 1)), border-color 0.18s ease, box-shadow 0.2s ease;
   }
 
@@ -2543,18 +2539,18 @@ onUnmounted(() => {
 
   .layout-btn.is-selected,
   .ratio-card.is-selected {
-    background: linear-gradient(165deg, #ffffff 0%, #f7f6f2 100%) !important;
-    border-color: #18181b !important;
-    box-shadow: 0 6px 18px -6px rgba(17, 18, 21, 0.2), 0 0 0 1px #18181b !important;
+    background: linear-gradient(165deg, #FFFFFF 0%, #F0FBFD 100%) !important;
+    border-color: var(--brand-primary) !important;
+    box-shadow: 0 6px 18px -6px rgba(0, 184, 201, 0.22), 0 0 0 1px var(--brand-primary) !important;
   }
 
   .layout-btn.is-selected .layout-mini-cell {
-    background: #18181b !important;
+    background: var(--brand-primary) !important;
   }
 
   .layout-btn.is-selected .layout-name,
   .ratio-card.is-selected .ratio-name {
-    color: #111215 !important;
+    color: var(--brand-primary) !important;
     font-weight: 650;
   }
 
@@ -2562,50 +2558,50 @@ onUnmounted(() => {
   html.dark .ratio-card,
   html[data-color-mode="dark"] .layout-btn,
   html[data-color-mode="dark"] .ratio-card {
-    background: rgba(32, 32, 38, 0.9) !important;
+    background: rgba(28, 32, 40, 0.9) !important;
     border-color: rgba(255, 255, 255, 0.1) !important;
-    color: #e4e4e7;
+    color: #E2E8F0;
   }
 
   html.dark .layout-btn.is-selected,
   html.dark .ratio-card.is-selected,
   html[data-color-mode="dark"] .layout-btn.is-selected,
   html[data-color-mode="dark"] .ratio-card.is-selected {
-    background: rgba(48, 48, 56, 0.96) !important;
-    border-color: #f4f4f5 !important;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42), 0 0 0 1px #f4f4f5 !important;
+    background: rgba(25, 42, 48, 0.92) !important;
+    border-color: var(--brand-primary) !important;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42), 0 0 0 1px var(--brand-primary) !important;
   }
 
   html.dark .layout-btn.is-selected .layout-mini-cell,
   html[data-color-mode="dark"] .layout-btn.is-selected .layout-mini-cell {
-    background: #f4f4f5 !important;
+    background: var(--brand-primary) !important;
   }
 
   html.dark .layout-btn.is-selected .layout-name,
   html.dark .ratio-card.is-selected .ratio-name,
   html[data-color-mode="dark"] .layout-btn.is-selected .layout-name,
   html[data-color-mode="dark"] .ratio-card.is-selected .ratio-name {
-    color: #ffffff !important;
+    color: var(--brand-primary) !important;
   }
 
   .color-swatch-btn.is-selected {
-    border-color: #18181b !important;
-    box-shadow: 0 0 0 2px rgba(24, 24, 27, 0.22) !important;
+    border-color: var(--brand-primary) !important;
+    box-shadow: 0 0 0 2px rgba(0, 184, 201, 0.28) !important;
   }
 
   html.dark .color-swatch-btn.is-selected,
   html[data-color-mode="dark"] .color-swatch-btn.is-selected {
-    border-color: #ffffff !important;
-    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.28) !important;
+    border-color: var(--brand-primary) !important;
+    box-shadow: 0 0 0 2px rgba(31, 209, 224, 0.32) !important;
   }
 
   .range-slider {
-    accent-color: #18181b;
+    accent-color: var(--brand-primary);
   }
 
   html.dark .range-slider,
   html[data-color-mode="dark"] .range-slider {
-    accent-color: #f4f4f5;
+    accent-color: var(--brand-primary);
   }
 
   .ratio-select-grid {
@@ -2623,7 +2619,7 @@ onUnmounted(() => {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  /* 底部雪花石膏毛玻璃工具栏 */
+  /* 底部通透冷白毛玻璃工具栏 */
   .collage-footer {
     flex: 0 0 auto;
     min-height: auto;
@@ -2631,14 +2627,14 @@ onUnmounted(() => {
     flex-direction: column;
     gap: 7px;
     padding: 9px 14px max(11px, env(safe-area-inset-bottom));
-    background: linear-gradient(180deg, rgba(252, 251, 248, 0.94) 0%, rgba(245, 244, 239, 0.96) 100%) !important;
-    border-top: 1px solid rgba(24, 24, 27, 0.06) !important;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(244, 248, 251, 0.96) 100%) !important;
+    border-top: 1px solid rgba(15, 23, 42, 0.06) !important;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94);
   }
 
   html.dark .collage-footer,
   html[data-color-mode="dark"] .collage-footer {
-    background: linear-gradient(180deg, rgba(26, 26, 30, 0.94) 0%, rgba(18, 18, 22, 0.96) 100%) !important;
+    background: linear-gradient(180deg, rgba(24, 27, 33, 0.94) 0%, rgba(16, 18, 23, 0.96) 100%) !important;
     border-top-color: rgba(255, 255, 255, 0.08) !important;
   }
 
@@ -2648,12 +2644,12 @@ onUnmounted(() => {
 
   .dim-tag {
     font-size: 11px;
-    color: #52525b;
+    color: #475569;
   }
 
   html.dark .dim-tag,
   html[data-color-mode="dark"] .dim-tag {
-    color: #a1a1aa;
+    color: #94A3B8;
   }
 
   .footer-actions {
@@ -2680,37 +2676,33 @@ onUnmounted(() => {
   }
 
   .btn-footer-action.is-secondary {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(242, 241, 236, 0.9) 100%) !important;
-    border: 1px solid rgba(24, 24, 27, 0.1) !important;
-    color: #18181b !important;
-    box-shadow: 0 2px 8px rgba(17, 18, 21, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.98) !important;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(240, 245, 249, 0.92) 100%) !important;
+    border: 1px solid rgba(15, 23, 42, 0.09) !important;
+    color: #0F172A !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.98) !important;
   }
 
   html.dark .btn-footer-action.is-secondary,
   html[data-color-mode="dark"] .btn-footer-action.is-secondary {
-    background: linear-gradient(180deg, rgba(46, 46, 54, 0.92) 0%, rgba(30, 30, 36, 0.88) 100%) !important;
+    background: linear-gradient(180deg, rgba(40, 45, 55, 0.92) 0%, rgba(28, 32, 40, 0.88) 100%) !important;
     border-color: rgba(255, 255, 255, 0.14) !important;
-    color: #f4f4f5 !important;
+    color: #F4F6F9 !important;
   }
 
   .btn-footer-action.is-primary {
     grid-column: auto;
-    background:
-      radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 58%),
-      linear-gradient(180deg, #2b2b30 0%, #141417 100%) !important;
+    background: var(--btn-primary-bg) !important;
     color: #ffffff !important;
-    border: 1px solid rgba(255, 255, 255, 0.12) !important;
-    box-shadow:
-      0 8px 20px -6px rgba(17, 18, 21, 0.42),
-      inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+    border: 1px solid rgba(255, 255, 255, 0.16) !important;
+    box-shadow: var(--btn-primary-shadow) !important;
   }
 
   html.dark .btn-footer-action.is-primary,
   html[data-color-mode="dark"] .btn-footer-action.is-primary {
-    background: linear-gradient(180deg, #ffffff 0%, #e4e4e7 100%) !important;
-    color: #111215 !important;
-    border-color: rgba(255, 255, 255, 0.85) !important;
-    box-shadow: 0 8px 22px -6px rgba(0, 0, 0, 0.55), inset 0 1px 0 #ffffff !important;
+    background: var(--btn-primary-bg) !important;
+    color: #ffffff !important;
+    border-color: rgba(255, 255, 255, 0.18) !important;
+    box-shadow: var(--btn-primary-shadow) !important;
   }
 }
 

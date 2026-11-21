@@ -351,7 +351,9 @@ onUnmounted(() => {
   width: 54px;
   flex-shrink: 0;
   height: 100%;
-  background: var(--bg-card, #FFFFFF);
+  background: var(--glass-chrome-bg);
+  backdrop-filter: var(--glass-chrome-blur);
+  -webkit-backdrop-filter: var(--glass-chrome-blur);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -359,14 +361,16 @@ onUnmounted(() => {
   padding: 12px 0 14px;
   z-index: 100;
   box-sizing: border-box;
-  border-right: 1px solid var(--border-subtle, #EDEDF0);
+  border-right: 1px solid var(--glass-chrome-border);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.65);
   transition: background 0.2s var(--ease-glide), border-color 0.2s var(--ease-glide);
   position: relative;
 }
 
 html.dark .icon-bar {
-  background: var(--bg-rail, #18181B);
-  border-right-color: var(--border-subtle, #27272A);
+  background: var(--glass-chrome-bg);
+  border-right-color: var(--glass-chrome-border);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.05);
 }
 
 .icon-bar-top,
@@ -380,7 +384,7 @@ html.dark .icon-bar {
   z-index: 2;
 }
 
-/* ── ★ 液体滑块 (Liquid Glider) ── */
+/* ── ★ 液态玻璃滑块 (Liquid Glass Glider) ── */
 .nav-glider {
   position: absolute;
   top: 0;
@@ -388,13 +392,16 @@ html.dark .icon-bar {
   width: 38px;
   height: 38px;
   border-radius: 999px;
-  background: #ECEFF2;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(236, 246, 249, 0.88) 100%);
+  border: 1px solid rgba(0, 184, 201, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    0 4px 12px -3px rgba(0, 184, 201, 0.20),
+    0 1px 3px rgba(15, 23, 42, 0.05);
+  box-sizing: border-box;
   opacity: 0;
   pointer-events: none;
-  z-index: 1; /* 处于按钮下方，背景之上 */
-  /* P0-5: 只过渡 transform + opacity。原来 width/height/border-radius
-     也参与过渡，且 JS 每 hover 一次就写 width/height，布局属性与
-     380ms 的 transform 不同步。所有按钮都是 38×38，滑块尺寸固定即可。 */
+  z-index: 1;
   transition: transform 380ms var(--ease-glide),
               opacity 0.2s var(--ease-out);
   will-change: transform;
@@ -405,7 +412,11 @@ html.dark .icon-bar {
 }
 
 html.dark .nav-glider {
-  background: rgba(255, 255, 255, 0.12);
+  background: linear-gradient(180deg, rgba(31, 209, 224, 0.18) 0%, rgba(31, 209, 224, 0.09) 100%);
+  border-color: rgba(31, 209, 224, 0.30);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 4px 14px -3px rgba(0, 0, 0, 0.45);
 }
 
 /* ── Brand Logo Item ── */
@@ -510,7 +521,7 @@ html.dark .icon-btn:focus-visible {
 }
 
 .icon-btn.is-active {
-  color: var(--text-main, #0F172A);
+  color: var(--brand-primary-hover, #009EAE);
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
@@ -518,7 +529,7 @@ html.dark .icon-btn:focus-visible {
 }
 
 html.dark .icon-btn.is-active {
-  color: #FFFFFF;
+  color: var(--brand-primary, #1FD1E0);
 }
 
 .icon-btn-subtle {
@@ -613,22 +624,24 @@ html.dark .icon-btn.is-active {
   transform-origin: center;
 }
 
-/* ── ★ Tooltip 弹簧弹出 (Spring Tooltip) ── */
+/* ── ★ Tooltip 液态玻璃弹簧弹出 (Spring Glass Tooltip) ── */
 .nav-tooltip {
   position: absolute;
   left: calc(100% + 14px);
   top: 50%;
   transform: translateY(-50%) translateX(-8px) scale(0.92);
-  background: var(--bg-card, #FFFFFF);
-  color: var(--text-main, #1F2937);
+  background: var(--glass-popover-bg);
+  backdrop-filter: var(--glass-popover-blur);
+  -webkit-backdrop-filter: var(--glass-popover-blur);
+  color: var(--text-main, #0F172A);
   font-family: var(--font-sans);
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 1.35;
-  padding: 8px 13px;
-  border-radius: 9px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08), 0 1px 4px rgba(0, 0, 0, 0.06);
-  border: 1px solid var(--border-subtle, #EDEDF0);
+  padding: 7px 12px;
+  border-radius: 10px;
+  box-shadow: var(--glass-popover-shadow);
+  border: 1px solid var(--glass-popover-border);
   white-space: nowrap;
   opacity: 0;
   pointer-events: none;
@@ -646,10 +659,10 @@ html.dark .icon-btn.is-active {
 }
 
 html.dark .nav-tooltip {
-  background: #242429;
-  border-color: rgba(255, 255, 255, 0.12);
-  color: #F3F4F6;
-  box-shadow: 0 8px 24px -2px rgba(0, 0, 0, 0.5), 0 2px 6px -1px rgba(0, 0, 0, 0.3);
+  background: var(--glass-popover-bg);
+  border-color: var(--glass-popover-border);
+  color: #F1F5F9;
+  box-shadow: var(--glass-popover-shadow);
 }
 
 .nav-tooltip-label {

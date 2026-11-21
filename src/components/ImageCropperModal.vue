@@ -1060,33 +1060,27 @@ onUnmounted(() => {
     height: 100dvh;
     border: 0;
     border-radius: 0;
-    background: #efeee9 !important;
-    color: #18181b;
-    --brand-primary: #18181b;
-    --brand-primary-hover: #09090b;
-    --brand-primary-tint: rgba(24, 24, 27, 0.08);
+    background: #F2F5F8 !important;
+    color: #0F172A;
   }
 
   html.dark .cropper-modal-container,
   html[data-color-mode="dark"] .cropper-modal-container {
-    background: #111114 !important;
-    color: #f4f4f5;
-    --brand-primary: #f4f4f5;
-    --brand-primary-hover: #ffffff;
-    --brand-primary-tint: rgba(255, 255, 255, 0.12);
+    background: #101216 !important;
+    color: #F4F6F9;
   }
 
   .cropper-header {
     min-height: 54px;
     padding: calc(8px + env(safe-area-inset-top)) 14px 8px;
-    background: linear-gradient(180deg, rgba(254, 253, 250, 0.94) 0%, rgba(247, 246, 241, 0.9) 100%) !important;
-    border-bottom: 1px solid rgba(24, 24, 27, 0.06) !important;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(244, 248, 251, 0.9) 100%) !important;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.06) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94);
   }
 
   html.dark .cropper-header,
   html[data-color-mode="dark"] .cropper-header {
-    background: linear-gradient(180deg, rgba(26, 26, 30, 0.94) 0%, rgba(18, 18, 22, 0.9) 100%) !important;
+    background: linear-gradient(180deg, rgba(24, 27, 33, 0.94) 0%, rgba(16, 18, 23, 0.9) 100%) !important;
     border-bottom-color: rgba(255, 255, 255, 0.08) !important;
   }
 
@@ -1095,16 +1089,16 @@ onUnmounted(() => {
     height: 32px;
     border-radius: 10px;
     flex: 0 0 32px;
-    background: rgba(24, 24, 27, 0.07) !important;
-    color: #18181b !important;
-    border: 1px solid rgba(24, 24, 27, 0.06);
+    background: var(--brand-primary-subtle) !important;
+    color: var(--brand-primary) !important;
+    border: 1px solid rgba(0, 184, 201, 0.16);
   }
 
   html.dark .header-icon-box,
   html[data-color-mode="dark"] .header-icon-box {
-    background: rgba(255, 255, 255, 0.1) !important;
-    color: #f4f4f5 !important;
-    border-color: rgba(255, 255, 255, 0.12);
+    background: var(--brand-primary-subtle) !important;
+    color: var(--brand-primary) !important;
+    border-color: rgba(31, 209, 224, 0.24);
   }
 
   .header-left {
@@ -1115,28 +1109,28 @@ onUnmounted(() => {
     font-size: 15px;
     font-weight: 650;
     letter-spacing: -0.02em;
-    color: #111215;
+    color: #0F172A;
   }
 
   html.dark .header-title,
   html[data-color-mode="dark"] .header-title {
-    color: #f4f4f5;
+    color: #F4F6F9;
   }
 
   .header-subtitle {
     max-width: calc(100vw - 96px);
     font-size: 11px;
-    color: #71717a;
+    color: #64748B;
   }
 
   .btn-close {
     width: 34px;
     height: 34px;
     border-radius: 999px;
-    background: linear-gradient(155deg, rgba(255, 255, 255, 0.92) 0%, rgba(240, 239, 233, 0.85) 100%);
-    border: 1px solid rgba(24, 24, 27, 0.08);
-    color: #3f3f46;
-    box-shadow: 0 2px 8px rgba(17, 18, 21, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.94) 0%, rgba(238, 244, 248, 0.88) 100%);
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    color: #475569;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.96);
     transition: transform 0.22s var(--ios-ease-liquid, cubic-bezier(0.22, 1.15, 0.36, 1));
   }
 
@@ -1146,9 +1140,9 @@ onUnmounted(() => {
 
   html.dark .btn-close,
   html[data-color-mode="dark"] .btn-close {
-    background: linear-gradient(155deg, rgba(44, 44, 50, 0.9) 0%, rgba(28, 28, 33, 0.86) 100%);
+    background: linear-gradient(155deg, rgba(40, 45, 55, 0.9) 0%, rgba(25, 28, 36, 0.86) 100%);
     border-color: rgba(255, 255, 255, 0.12);
-    color: #e4e4e7;
+    color: #E2E8F0;
   }
 
   .cropper-toolbar {
@@ -1156,13 +1150,13 @@ onUnmounted(() => {
     padding: 8px 12px;
     flex-wrap: wrap;
     gap: 7px;
-    background: linear-gradient(180deg, rgba(247, 246, 241, 0.92) 0%, rgba(242, 241, 236, 0.88) 100%) !important;
-    border-bottom: 1px solid rgba(24, 24, 27, 0.06) !important;
+    background: linear-gradient(180deg, rgba(246, 249, 252, 0.92) 0%, rgba(240, 245, 249, 0.88) 100%) !important;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.06) !important;
   }
 
   html.dark .cropper-toolbar,
   html[data-color-mode="dark"] .cropper-toolbar {
-    background: linear-gradient(180deg, rgba(22, 22, 26, 0.92) 0%, rgba(18, 18, 21, 0.88) 100%) !important;
+    background: linear-gradient(180deg, rgba(20, 23, 29, 0.92) 0%, rgba(16, 18, 23, 0.88) 100%) !important;
     border-bottom-color: rgba(255, 255, 255, 0.08) !important;
   }
 
@@ -1172,8 +1166,8 @@ onUnmounted(() => {
     gap: 5px;
     padding: 3px;
     border-radius: 999px;
-    background: rgba(24, 24, 27, 0.06);
-    border: 1px solid rgba(24, 24, 27, 0.045);
+    background: rgba(15, 23, 42, 0.055);
+    border: 1px solid rgba(15, 23, 42, 0.045);
   }
 
   html.dark .ratio-pills,
@@ -1188,7 +1182,7 @@ onUnmounted(() => {
     border-radius: 999px;
     font-size: 11.5px;
     font-weight: 550;
-    color: #52525b;
+    color: #475569;
     transition:
       transform 0.22s var(--ios-ease-liquid, cubic-bezier(0.22, 1.15, 0.36, 1)),
       background 0.2s ease,
@@ -1201,25 +1195,25 @@ onUnmounted(() => {
   }
 
   .ratio-pill-btn.is-active {
-    background: linear-gradient(180deg, #ffffff 0%, #faf9f6 100%) !important;
-    color: #111215 !important;
+    background: linear-gradient(180deg, #FFFFFF 0%, #F4F8FB 100%) !important;
+    color: var(--brand-primary) !important;
     border-color: transparent !important;
     font-weight: 650;
     box-shadow:
-      0 3px 10px -2px rgba(17, 18, 21, 0.14),
+      0 3px 10px -2px rgba(15, 23, 42, 0.12),
       inset 0 1px 0 #ffffff !important;
   }
 
   html.dark .ratio-pill-btn,
   html[data-color-mode="dark"] .ratio-pill-btn {
-    color: #a1a1aa;
+    color: #94A3B8;
   }
 
   html.dark .ratio-pill-btn.is-active,
   html[data-color-mode="dark"] .ratio-pill-btn.is-active {
-    background: rgba(64, 64, 72, 0.96) !important;
-    color: #ffffff !important;
-    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+    background: rgba(46, 52, 64, 0.96) !important;
+    color: var(--brand-primary) !important;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
   }
 
   .toolbar-sep {
@@ -1236,10 +1230,10 @@ onUnmounted(() => {
   .btn-transform {
     height: 32px;
     border-radius: 999px;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(244, 243, 238, 0.88) 100%) !important;
-    border: 1px solid rgba(24, 24, 27, 0.09) !important;
-    color: #27272a !important;
-    box-shadow: 0 2px 6px rgba(17, 18, 21, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.98) !important;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(240, 245, 249, 0.9) 100%) !important;
+    border: 1px solid rgba(15, 23, 42, 0.08) !important;
+    color: #1E293B !important;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.98) !important;
     transition: transform 0.22s var(--ios-ease-liquid, cubic-bezier(0.22, 1.15, 0.36, 1)), background 0.18s ease;
   }
 
@@ -1248,30 +1242,32 @@ onUnmounted(() => {
   }
 
   .btn-transform.is-active {
-    background: linear-gradient(180deg, #2b2b30 0%, #141417 100%) !important;
+    background: var(--btn-primary-bg) !important;
     color: #ffffff !important;
-    border-color: #18181b !important;
+    border-color: transparent !important;
+    box-shadow: var(--btn-primary-shadow) !important;
   }
 
   html.dark .btn-transform,
   html[data-color-mode="dark"] .btn-transform {
-    background: rgba(42, 42, 49, 0.92) !important;
+    background: rgba(36, 41, 50, 0.92) !important;
     border-color: rgba(255, 255, 255, 0.12) !important;
-    color: #e4e4e7 !important;
+    color: #E2E8F0 !important;
   }
 
   html.dark .btn-transform.is-active,
   html[data-color-mode="dark"] .btn-transform.is-active {
-    background: #f4f4f5 !important;
-    color: #111215 !important;
-    border-color: #f4f4f5 !important;
+    background: var(--btn-primary-bg) !important;
+    color: #ffffff !important;
+    border-color: transparent !important;
+    box-shadow: var(--btn-primary-shadow) !important;
   }
 
   /* Matte Obsidian Darkroom Stage */
   .cropper-stage {
     min-height: clamp(120px, 26vh, 200px);
     padding: 14px;
-    background: radial-gradient(circle at 50% 42%, #232328 0%, #141417 100%) !important;
+    background: radial-gradient(circle at 50% 42%, #20242c 0%, #12151a 100%) !important;
   }
 
   .stage-preview-canvas {
@@ -1282,29 +1278,29 @@ onUnmounted(() => {
 
   .interactive-crop-box {
     border: 1.5px solid #ffffff !important;
-    box-shadow: 0 0 0 9999px rgba(10, 10, 13, 0.62), 0 0 0 1px rgba(24, 24, 27, 0.35) !important;
+    box-shadow: 0 0 0 9999px rgba(10, 12, 16, 0.62), 0 0 0 1px rgba(15, 23, 42, 0.35) !important;
   }
 
   .crop-handle {
     background: #ffffff !important;
-    border: 2px solid #18181b !important;
+    border: 2px solid var(--brand-primary) !important;
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4) !important;
   }
 
   .crop-size-badge {
-    background: linear-gradient(160deg, rgba(44, 44, 50, 0.88) 0%, rgba(20, 20, 24, 0.84) 100%) !important;
+    background: linear-gradient(160deg, rgba(38, 43, 53, 0.88) 0%, rgba(18, 21, 27, 0.84) 100%) !important;
     border: 1px solid rgba(255, 255, 255, 0.18);
-    color: #f4f4f5;
+    color: #F4F6F9;
     border-radius: 999px;
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
   }
 
   .loading-spinner {
-    border-top-color: #ffffff !important;
+    border-top-color: var(--brand-primary) !important;
   }
 
-  /* 底部雪花石膏毛玻璃操作栏 */
+  /* 底部通透冷白毛玻璃操作栏 */
   .cropper-footer {
     height: auto;
     min-height: 0;
@@ -1312,14 +1308,14 @@ onUnmounted(() => {
     align-items: stretch;
     flex-direction: column;
     gap: 9px;
-    background: linear-gradient(180deg, rgba(252, 251, 248, 0.94) 0%, rgba(245, 244, 239, 0.96) 100%) !important;
-    border-top: 1px solid rgba(24, 24, 27, 0.06) !important;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(244, 248, 251, 0.96) 100%) !important;
+    border-top: 1px solid rgba(15, 23, 42, 0.06) !important;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94);
   }
 
   html.dark .cropper-footer,
   html[data-color-mode="dark"] .cropper-footer {
-    background: linear-gradient(180deg, rgba(26, 26, 30, 0.94) 0%, rgba(18, 18, 22, 0.96) 100%) !important;
+    background: linear-gradient(180deg, rgba(24, 27, 33, 0.94) 0%, rgba(16, 18, 23, 0.96) 100%) !important;
     border-top-color: rgba(255, 255, 255, 0.08) !important;
   }
 
@@ -1327,17 +1323,17 @@ onUnmounted(() => {
     flex-wrap: wrap;
     gap: 4px;
     font-size: 11px;
-    color: #71717a;
+    color: #64748B;
   }
 
   .meta-val.is-highlight {
-    color: #111215 !important;
+    color: var(--brand-primary) !important;
     font-weight: 650;
   }
 
   html.dark .meta-val.is-highlight,
   html[data-color-mode="dark"] .meta-val.is-highlight {
-    color: #f4f4f5 !important;
+    color: var(--brand-primary) !important;
   }
 
   .footer-actions {
@@ -1370,37 +1366,33 @@ onUnmounted(() => {
   }
 
   .btn-footer-secondary {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(242, 241, 236, 0.9) 100%) !important;
-    border: 1px solid rgba(24, 24, 27, 0.1) !important;
-    color: #18181b !important;
-    box-shadow: 0 2px 8px rgba(17, 18, 21, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.98) !important;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(240, 245, 249, 0.92) 100%) !important;
+    border: 1px solid rgba(15, 23, 42, 0.09) !important;
+    color: #0F172A !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.98) !important;
   }
 
   html.dark .btn-footer-secondary,
   html[data-color-mode="dark"] .btn-footer-secondary {
-    background: linear-gradient(180deg, rgba(46, 46, 54, 0.92) 0%, rgba(30, 30, 36, 0.88) 100%) !important;
+    background: linear-gradient(180deg, rgba(40, 45, 55, 0.92) 0%, rgba(28, 32, 40, 0.88) 100%) !important;
     border-color: rgba(255, 255, 255, 0.14) !important;
-    color: #f4f4f5 !important;
+    color: #F4F6F9 !important;
   }
 
   .btn-footer-primary {
     grid-column: 1 / -1;
-    background:
-      radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 58%),
-      linear-gradient(180deg, #2b2b30 0%, #141417 100%) !important;
+    background: var(--btn-primary-bg) !important;
     color: #ffffff !important;
-    border: 1px solid rgba(255, 255, 255, 0.12) !important;
-    box-shadow:
-      0 8px 20px -6px rgba(17, 18, 21, 0.42),
-      inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+    border: 1px solid rgba(255, 255, 255, 0.16) !important;
+    box-shadow: var(--btn-primary-shadow) !important;
   }
 
   html.dark .btn-footer-primary,
   html[data-color-mode="dark"] .btn-footer-primary {
-    background: linear-gradient(180deg, #ffffff 0%, #e4e4e7 100%) !important;
-    color: #111215 !important;
-    border-color: rgba(255, 255, 255, 0.85) !important;
-    box-shadow: 0 8px 22px -6px rgba(0, 0, 0, 0.55), inset 0 1px 0 #ffffff !important;
+    background: var(--btn-primary-bg) !important;
+    color: #ffffff !important;
+    border-color: rgba(255, 255, 255, 0.18) !important;
+    box-shadow: var(--btn-primary-shadow) !important;
   }
 }
 

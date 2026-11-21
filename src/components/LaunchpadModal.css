@@ -56,7 +56,7 @@
   height: 15rem;
   top: -2.5rem;
   right: -1.875rem;
-  background: radial-gradient(circle, rgba(254, 215, 226, 0.8) 0%, rgba(255, 255, 255, 0) 70%);
+  background: radial-gradient(circle, rgba(0, 184, 201, 0.16) 0%, rgba(255, 255, 255, 0) 70%);
 }
 
 .glow-2 {
@@ -64,7 +64,7 @@
   height: 17.5rem;
   bottom: 10%;
   right: -1.25rem;
-  background: radial-gradient(circle, rgba(238, 242, 255, 0.85) 0%, rgba(255, 255, 255, 0) 70%);
+  background: radial-gradient(circle, rgba(148, 163, 184, 0.14) 0%, rgba(255, 255, 255, 0) 70%);
 }
 
 /* Top bar (Paper Airplane Badge + Titles + Close Button) */
@@ -3249,28 +3249,30 @@ html[data-color-mode="dark"] .open-drafts-label {
 
   .drawer-footer {
     padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px));
-    background: rgba(253, 253, 251, 0.95);
-    border-top-color: rgba(24, 24, 27, 0.075);
+    background: rgba(255, 255, 255, 0.94);
+    border-top-color: rgba(15, 23, 42, 0.075);
   }
 
   html.dark .drawer-footer,
   html[data-color-mode="dark"] .drawer-footer {
-    background: rgba(21, 21, 25, 0.96);
+    background: rgba(20, 22, 28, 0.96);
     border-top-color: rgba(255, 255, 255, 0.08);
   }
 
   .btn-gradient-launch {
     border-radius: 999px;
-    background: linear-gradient(180deg, #2b2b30 0%, #141417 100%);
+    background: var(--btn-primary-bg);
     color: #ffffff;
-    box-shadow: 0 8px 20px -6px rgba(17, 18, 21, 0.4);
+    border-color: var(--btn-primary-border);
+    box-shadow: var(--btn-primary-shadow);
   }
 
   html.dark .btn-gradient-launch,
   html[data-color-mode="dark"] .btn-gradient-launch {
-    background: linear-gradient(180deg, #ffffff 0%, #e4e4e7 100%);
-    color: #111215;
-    box-shadow: 0 8px 22px -6px rgba(0, 0, 0, 0.55);
+    background: var(--btn-primary-bg);
+    color: #ffffff;
+    border-color: var(--btn-primary-border);
+    box-shadow: var(--btn-primary-shadow);
   }
 }
 

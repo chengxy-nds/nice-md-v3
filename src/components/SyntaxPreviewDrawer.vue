@@ -356,19 +356,22 @@ onUnmounted(() => {
 .syntax-drawer-panel {
   width: min(500px, 100vw);
   height: 100%;
-  background: var(--bg-app, #ffffff);
-  border-left: 1px solid var(--border-color, #e2e8f0);
-  box-shadow: -16px 0 40px rgba(15, 23, 42, 0.12);
+  background: var(--glass-modal-bg);
+  -webkit-backdrop-filter: var(--glass-modal-blur);
+  backdrop-filter: var(--glass-modal-blur);
+  border-left: 1px solid var(--glass-modal-border);
+  box-shadow: var(--glass-modal-shadow);
   display: flex;
   flex-direction: column;
   overflow: hidden;
   font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif);
 }
 
-html.dark .syntax-drawer-panel {
-  background: #16181f;
-  border-left-color: rgba(255, 255, 255, 0.1);
-  box-shadow: -16px 0 44px rgba(0, 0, 0, 0.45);
+html.dark .syntax-drawer-panel,
+html[data-color-mode="dark"] .syntax-drawer-panel {
+  background: var(--glass-modal-bg);
+  border-left-color: var(--glass-modal-border);
+  box-shadow: var(--glass-modal-shadow);
 }
 
 .syntax-drawer-header {
@@ -377,13 +380,13 @@ html.dark .syntax-drawer-panel {
   justify-content: space-between;
   padding: 12px 16px;
   border-bottom: 1px solid var(--border-subtle, #edf1f7);
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(12px);
+  background: rgba(255, 255, 255, 0.5);
   flex-shrink: 0;
 }
 
-html.dark .syntax-drawer-header {
-  background: rgba(22, 24, 31, 0.9);
+html.dark .syntax-drawer-header,
+html[data-color-mode="dark"] .syntax-drawer-header {
+  background: rgba(255, 255, 255, 0.025);
   border-bottom-color: rgba(255, 255, 255, 0.08);
 }
 
@@ -921,28 +924,30 @@ html.dark .syntax-btn-secondary:hover {
   }
 
   .syntax-btn-secondary {
-    background: rgba(24, 24, 27, 0.055);
-    border-color: rgba(24, 24, 27, 0.07);
-    color: #18181b;
+    background: rgba(15, 23, 42, 0.055);
+    border-color: rgba(15, 23, 42, 0.08);
+    color: #0F172A;
   }
 
   html.dark .syntax-btn-secondary,
   html[data-color-mode="dark"] .syntax-btn-secondary {
     background: rgba(255, 255, 255, 0.09);
     border-color: rgba(255, 255, 255, 0.12);
-    color: #f4f4f5;
+    color: #F4F6F9;
   }
 
   .syntax-btn-primary {
-    background: linear-gradient(180deg, #2b2b30 0%, #141417 100%);
+    background: var(--btn-primary-bg);
     border-color: transparent;
     color: #ffffff;
+    box-shadow: var(--btn-primary-shadow);
   }
 
   html.dark .syntax-btn-primary,
   html[data-color-mode="dark"] .syntax-btn-primary {
-    background: linear-gradient(180deg, #ffffff 0%, #e4e4e7 100%);
-    color: #111215;
+    background: var(--btn-primary-bg);
+    color: #ffffff;
+    box-shadow: var(--btn-primary-shadow);
   }
 }
 </style>

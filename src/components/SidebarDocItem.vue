@@ -743,18 +743,19 @@ html.dark .rename-input:focus {
   box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.14);
 }
 
-/* Floating Dropdown Context Menu */
+/* Floating Dropdown Context Menu (Liquid Glass) */
 .doc-menu-dropdown {
   position: fixed;
   z-index: 1500;
-  min-width: 144px;
-  background: #ffffff;
-  border: 1px solid #dfe7f1;
-  border-radius: 9px;
-  padding: 4px;
-  box-shadow: 0 10px 25px rgba(27, 55, 90, 0.14), 0 2px 6px rgba(27, 55, 90, 0.05);
+  min-width: 148px;
+  background: var(--glass-popover-bg);
+  backdrop-filter: var(--glass-popover-blur);
+  -webkit-backdrop-filter: var(--glass-popover-blur);
+  border: 1px solid var(--glass-popover-border);
+  border-radius: 12px;
+  padding: 5px;
+  box-shadow: var(--glass-popover-shadow);
   transform-origin: top right;
-  /* B. 下拉按触发角缩放长出：transform-origin 已按翻转方向设为 top/bottom right */
   animation: menuFadeIn var(--motion-base) var(--ease-enter);
   will-change: transform, opacity;
   user-select: none;
@@ -820,9 +821,9 @@ html.dark .rename-input:focus {
 }
 
 html.dark .doc-menu-dropdown {
-  background: #1e1e24;
-  border-color: rgba(255, 255, 255, 0.12);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  background: var(--glass-popover-bg);
+  border-color: var(--glass-popover-border);
+  box-shadow: var(--glass-popover-shadow);
 }
 
 html.dark .menu-item {
@@ -862,126 +863,127 @@ html.dark .menu-divider {
     transform: scale(0.975);
   }
   .file-row.selected {
-    background: linear-gradient(160deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 247, 243, 0.88) 100%);
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.96) 0%, rgba(235, 249, 251, 0.86) 100%);
     box-shadow:
       inset 0 1.25px 0 rgba(255, 255, 255, 1),
-      inset 0 0 0 1px rgba(24, 24, 27, 0.065),
-      0 6px 18px -6px rgba(24, 24, 27, 0.12),
-      0 1.5px 4px rgba(24, 24, 27, 0.05);
+      inset 0 0 0 1px rgba(0, 184, 201, 0.22),
+      0 6px 18px -6px rgba(15, 23, 42, 0.10),
+      0 1.5px 4px rgba(15, 23, 42, 0.04);
   }
   .file-row.selected:not(.is-drop-before):not(.is-drop-after)::before {
     display: none;
   }
   .file-row.selected .file-name {
-    color: #111215;
+    color: #0f172a;
     font-weight: 600;
   }
   .file-row .meta {
-    color: #71717a;
+    color: #64748b;
   }
   .file-row .more {
-    color: #71717a;
+    color: #64748b;
     border-radius: 999px;
     transition: background 180ms ease, color 180ms ease, transform 260ms var(--ios-ease-droplet);
   }
   .file-row.selected .more {
-    color: #3f3f46;
+    color: var(--brand-primary-hover);
   }
   .file-row .more:active {
     transform: scale(0.86);
   }
   .file-row.selected:hover {
-    background: linear-gradient(160deg, rgba(255, 255, 255, 0.99) 0%, rgba(250, 249, 246, 0.92) 100%);
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.99) 0%, rgba(230, 247, 250, 0.92) 100%);
   }
   html.dark .file-row.selected,
   html[data-color-mode="dark"] .file-row.selected {
-    background: linear-gradient(160deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.06) 100%);
+    background: linear-gradient(160deg, rgba(31, 209, 224, 0.14) 0%, rgba(31, 209, 224, 0.06) 100%);
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.22),
-      inset 0 0 0 1px rgba(255, 255, 255, 0.12),
-      0 8px 20px rgba(0, 0, 0, 0.38);
+      inset 0 1px 0 rgba(255, 255, 255, 0.16),
+      inset 0 0 0 1px rgba(31, 209, 224, 0.26),
+      0 8px 20px rgba(0, 0, 0, 0.36);
   }
   html.dark .file-row.selected .file-name,
   html[data-color-mode="dark"] .file-row.selected .file-name {
-    color: #fafafa;
+    color: #f8fafc;
   }
   html.dark .file-row .meta,
   html[data-color-mode="dark"] .file-row .meta,
   html.dark .file-row .more,
   html[data-color-mode="dark"] .file-row .more {
-    color: #a1a1aa;
+    color: #94a0b2;
+  }
+  html.dark .file-row.selected .more,
+  html[data-color-mode="dark"] .file-row.selected .more {
+    color: var(--brand-primary);
   }
   html.dark .file-row.selected:hover,
   html[data-color-mode="dark"] .file-row.selected:hover {
-    background: linear-gradient(160deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.08) 100%);
+    background: linear-gradient(160deg, rgba(31, 209, 224, 0.18) 0%, rgba(31, 209, 224, 0.09) 100%);
   }
   .file-row .more:hover,
   .file-row .more.is-active {
-    background: rgba(24, 24, 27, 0.08);
-    color: #111215;
+    background: var(--brand-primary-subtle);
+    color: var(--brand-primary-hover);
   }
   html.dark .file-row .more:hover,
   html[data-color-mode="dark"] .file-row .more:hover,
   html.dark .file-row .more.is-active,
   html[data-color-mode="dark"] .file-row .more.is-active {
-    background: rgba(255, 255, 255, 0.12);
-    color: #fafafa;
+    background: var(--brand-primary-subtle);
+    color: var(--brand-primary);
   }
   .doc-search-snippet {
-    color: #27272a;
-    background: rgba(24, 24, 27, 0.065);
+    color: var(--brand-primary-hover);
+    background: var(--brand-primary-subtle);
   }
   html.dark .doc-search-snippet,
   html[data-color-mode="dark"] .doc-search-snippet {
-    color: #e4e4e7;
-    background: rgba(255, 255, 255, 0.1);
+    color: var(--brand-primary);
+    background: var(--brand-primary-subtle);
   }
   .doc-menu-dropdown {
     min-width: 164px;
     padding: 6px;
     border-radius: 18px;
-    background: linear-gradient(180deg, rgba(253, 253, 251, 0.98) 0%, rgba(245, 244, 239, 0.97) 100%);
-    border: 1px solid rgba(24, 24, 27, 0.08);
-    box-shadow:
-      0 18px 40px -8px rgba(17, 18, 21, 0.22),
-      0 4px 12px rgba(17, 18, 21, 0.07),
-      inset 0 1px 0 rgba(255, 255, 255, 0.98);
+    background: var(--glass-popover-bg);
+    border: 1px solid var(--glass-popover-border);
+    box-shadow: var(--glass-popover-shadow);
   }
   .doc-menu-dropdown .menu-item {
     min-height: 36px;
     padding: 8px 11px;
     border-radius: 12px;
     font-size: 13px;
-    color: #18181b;
+    color: #0f172a;
   }
   .doc-menu-dropdown .menu-item:hover,
   .doc-menu-dropdown .menu-item:active {
-    background: rgba(24, 24, 27, 0.065);
-    color: #111215;
+    background: var(--brand-primary-subtle);
+    color: var(--brand-primary-hover);
   }
   .doc-menu-dropdown .menu-item.text-danger {
     color: #dc2626;
   }
   .doc-menu-dropdown .menu-divider {
-    background: rgba(24, 24, 27, 0.07);
+    background: rgba(15, 23, 42, 0.07);
     margin: 4px 6px;
   }
   html.dark .doc-menu-dropdown,
   html[data-color-mode="dark"] .doc-menu-dropdown {
-    background: linear-gradient(180deg, rgba(30, 30, 35, 0.98) 0%, rgba(20, 20, 24, 0.97) 100%);
-    border-color: rgba(255, 255, 255, 0.14);
-    box-shadow: 0 20px 44px rgba(0, 0, 0, 0.62);
+    background: var(--glass-popover-bg);
+    border-color: var(--glass-popover-border);
+    box-shadow: var(--glass-popover-shadow);
   }
   html.dark .doc-menu-dropdown .menu-item,
   html[data-color-mode="dark"] .doc-menu-dropdown .menu-item {
-    color: #e4e4e7;
+    color: #e2e8f0;
   }
   html.dark .doc-menu-dropdown .menu-item:hover,
   html[data-color-mode="dark"] .doc-menu-dropdown .menu-item:hover,
   html.dark .doc-menu-dropdown .menu-item:active,
   html[data-color-mode="dark"] .doc-menu-dropdown .menu-item:active {
-    background: rgba(255, 255, 255, 0.1);
-    color: #ffffff;
+    background: var(--brand-primary-subtle);
+    color: var(--brand-primary);
   }
   html.dark .doc-menu-dropdown .menu-item.text-danger,
   html[data-color-mode="dark"] .doc-menu-dropdown .menu-item.text-danger {

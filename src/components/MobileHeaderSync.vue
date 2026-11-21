@@ -348,7 +348,7 @@ html[data-color-mode="dark"] .btn-header-sync {
 .btn-header-sync.is-syncing,
 .btn-header-sync.is-syncing .header-sync-icon,
 .btn-header-sync.is-syncing .header-sync-text {
-  color: #18181b;
+  color: var(--brand-primary-hover);
   cursor: wait;
 }
 
@@ -368,16 +368,18 @@ html[data-color-mode="dark"] .btn-header-sync {
   max-width: calc(100vw - 24px);
   max-height: min(68vh, 380px);
   overflow-y: auto;
-  /* 纯净实心雪花石瓷感表面：避免父级 backdrop-filter 叠加导致底层文字透出 */
-  background: linear-gradient(175deg, #fefdfa 0%, #f5f4ef 100%);
-  border: 1px solid rgba(24, 24, 27, 0.095);
+  /* 高密冷雾晶白表面：防透底且与全局中性液态玻璃色系一致 */
+  background: linear-gradient(175deg, rgba(255, 255, 255, 0.97) 0%, rgba(244, 248, 251, 0.95) 100%);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid rgba(15, 23, 42, 0.09);
   border-radius: 22px;
   padding: 7px;
   box-shadow:
     inset 0 1.25px 0 rgba(255, 255, 255, 1),
-    inset 0 -1px 0 rgba(24, 24, 27, 0.06),
-    0 22px 50px -10px rgba(17, 18, 21, 0.26),
-    0 6px 18px rgba(17, 18, 21, 0.1);
+    inset 0 -1px 0 rgba(15, 23, 42, 0.055),
+    0 22px 50px -10px rgba(15, 23, 42, 0.22),
+    0 6px 18px rgba(15, 23, 42, 0.08);
   z-index: 220;
   display: flex;
   flex-direction: column;
@@ -478,13 +480,17 @@ html[data-color-mode="dark"] .btn-header-sync {
 }
 
 .header-sync-channel.is-active {
-  background: rgba(24, 24, 27, 0.075);
+  background: var(--brand-primary-subtle);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
 }
 
 .header-sync-channel-icon {
   flex-shrink: 0;
-  color: #52525b;
+  color: #64748b;
+}
+
+.header-sync-channel.is-active .header-sync-channel-icon {
+  color: var(--brand-primary-hover);
 }
 
 .header-sync-channel-name {
@@ -500,7 +506,7 @@ html[data-color-mode="dark"] .btn-header-sync {
 
 .header-sync-channel.is-active .header-sync-channel-name {
   font-weight: 600;
-  color: #111215;
+  color: #0f172a;
 }
 
 .header-sync-channel-meta {
@@ -521,11 +527,11 @@ html[data-color-mode="dark"] .btn-header-sync {
 }
 
 .header-sync-channel-state.is-pending {
-  color: #a1a1aa;
+  color: #94a3b8;
 }
 
 .header-sync-channel-check {
-  color: #18181b;
+  color: var(--brand-primary-hover);
   flex-shrink: 0;
 }
 
@@ -669,15 +675,15 @@ html.dark .btn-header-sync.is-syncing .header-sync-text,
 html[data-color-mode="dark"] .btn-header-sync.is-syncing,
 html[data-color-mode="dark"] .btn-header-sync.is-syncing .header-sync-icon,
 html[data-color-mode="dark"] .btn-header-sync.is-syncing .header-sync-text {
-  color: #fafafa;
+  color: var(--brand-primary);
 }
 
 html.dark .header-sync-dropdown,
 html[data-color-mode="dark"] .header-sync-dropdown {
-  background: linear-gradient(175deg, #25252b 0%, #18181c 100%);
-  border-color: rgba(255, 255, 255, 0.14);
+  background: linear-gradient(175deg, rgba(30, 34, 42, 0.97) 0%, rgba(19, 21, 27, 0.96) 100%);
+  border-color: rgba(255, 255, 255, 0.13);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15),
     0 22px 52px rgba(0, 0, 0, 0.65);
 }
 
@@ -697,7 +703,7 @@ html.dark .header-sync-channel-name,
 html[data-color-mode="dark"] .header-sync-provider,
 html[data-color-mode="dark"] .header-sync-item-title,
 html[data-color-mode="dark"] .header-sync-channel-name {
-  color: #f4f4f5;
+  color: #f1f5f9;
 }
 
 html.dark .header-sync-channel:hover,
@@ -707,8 +713,15 @@ html[data-color-mode="dark"] .header-sync-channel:hover {
 
 html.dark .header-sync-channel.is-active,
 html[data-color-mode="dark"] .header-sync-channel.is-active {
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--brand-primary-subtle);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+html.dark .header-sync-channel.is-active .header-sync-channel-icon,
+html.dark .header-sync-channel-check,
+html[data-color-mode="dark"] .header-sync-channel.is-active .header-sync-channel-icon,
+html[data-color-mode="dark"] .header-sync-channel-check {
+  color: var(--brand-primary);
 }
 
 html.dark .header-sync-channel.is-active .header-sync-channel-name,

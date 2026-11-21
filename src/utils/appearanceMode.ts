@@ -73,7 +73,7 @@ export function saveAppearanceMode(
 
 function syncThemeColorMeta(effective: EffectiveColorMode): void {
   if (typeof document === 'undefined') return;
-  const color = effective === 'dark' ? '#0b0b0e' : '#efeee9';
+  const color = effective === 'dark' ? '#101216' : '#F3F6F8';
   let meta = document.querySelector('meta[name="theme-color"][data-dynamic-theme="true"]');
   if (!meta) {
     meta = document.createElement('meta');
