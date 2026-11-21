@@ -148,16 +148,27 @@ function setupWebRequestRules() {
 }
 
 /**
- * Fetch using Electron Chromium network stack with session cookies
+ * Fetch using Electron Chromium network stack with session cookies and timeout guard
  */
-async function doFetch(url, options = {}) {
+async function doFetch(url, options = {}, timeoutMs = 3500) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const mergedOptions = {
+    ...options,
+    signal: options.signal || controller.signal
+  };
   try {
     return await net.fetch(url, {
-      ...options,
+      ...mergedOptions,
       credentials: 'include'
     });
   } catch (err) {
-    return await fetch(url, options);
+    if (err && err.name === 'AbortError') {
+      throw err;
+    }
+    return await fetch(url, mergedOptions);
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -274,7 +285,10 @@ function openLoginWindow(mainWindow, { url, platformId }) {
 
   const notifyCheck = async () => {
     if (mainWindow && !mainWindow.isDestroyed()) {
-      const statuses = await checkAllLogins();
+      const targetList = (targetPlatformId && targetPlatformId !== 'unknown')
+        ? [targetPlatformId]
+        : undefined;
+      const statuses = await checkAllLogins(targetList);
       mainWindow.webContents.send('nicemd-logins-updated', statuses);
     }
   };
@@ -388,23 +402,117 @@ function openLoginWindow(mainWindow, { url, platformId }) {
   });
 }
 
+const PLATFORM_COOKIE_DOMAINS = {
+  wechat: ['qq.com'],
+  weixin: ['qq.com'],
+  zhihu: ['zhihu.com'],
+  juejin: ['juejin.cn'],
+  csdn: ['csdn.net'],
+  baijiahao: ['baidu.com'],
+  bilibili: ['bilibili.com'],
+  xiaohongshu: ['xiaohongshu.com'],
+  xhs: ['xiaohongshu.com'],
+  cnblogs: ['cnblogs.com'],
+  weibo: ['weibo.com'],
+  yuque: ['yuque.com'],
+  jianshu: ['jianshu.com'],
+  segmentfault: ['segmentfault.com'],
+  oschina: ['oschina.net'],
+  toutiao: ['toutiao.com'],
+  douban: ['douban.com'],
+  imooc: ['imooc.com'],
+  netease: ['163.com'],
+  '51cto': ['51cto.com'],
+  twitter: ['x.com', 'twitter.com'],
+  sohu: ['sohu.com'],
+  xueqiu: ['xueqiu.com'],
+  eastmoney: ['eastmoney.com'],
+  woshipm: ['woshipm.com'],
+  infoq: ['infoq.cn'],
+  learnku: ['learnku.com'],
+  tencentcloud: ['tencent.com'],
+  nowcoder: ['nowcoder.com'],
+  aliyun: ['aliyun.com'],
+  leetcode: ['leetcode.cn']
+};
+
+async function hasAnyPlatformCookies(platformId) {
+  const domains = PLATFORM_COOKIE_DOMAINS[platformId];
+  if (!domains) return true;
+  try {
+    const checks = await Promise.all(
+      domains.map((domain) => session.defaultSession.cookies.get({ domain }).catch(() => []))
+    );
+    return checks.some((list) => Array.isArray(list) && list.length > 0);
+  } catch (e) {
+    return true;
+  }
+}
+
+async function checkSingleLoginWithTimeout(platformId, timeoutMs = 5000) {
+  if (platformId === 'zip-download') {
+    return { loggedIn: true, username: '本地下载', avatar: null };
+  }
+
+  // Fast-path (<1ms): if session has zero cookies for the platform's root domain, skip network call
+  const hasCookies = await hasAnyPlatformCookies(platformId);
+  if (!hasCookies) {
+    return { loggedIn: false, fastSkipped: true };
+  }
+
+  let timerId = null;
+  try {
+    return await Promise.race([
+      checkSingleLogin(platformId),
+      new Promise((resolve) => {
+        timerId = setTimeout(() => resolve({ loggedIn: false, timedOut: true }), timeoutMs);
+      })
+    ]);
+  } finally {
+    if (timerId) clearTimeout(timerId);
+  }
+}
+
 /**
- * Check login status for all platforms
+ * Check login status for platforms with bounded concurrency, per-platform timeout, and progressive callback
  */
-async function checkAllLogins(platforms) {
-  const list = platforms || Object.keys(PLATFORM_NAMES);
+async function checkAllLogins(platforms, options = {}) {
+  const list = Array.isArray(platforms) && platforms.length > 0
+    ? platforms
+    : Object.keys(PLATFORM_NAMES);
+  const { concurrency = 6, timeoutMs = 5000, onProgress } = options;
 
   const results = {};
-  await Promise.all(
-    list.map(async (pId) => {
-      const id = typeof pId === 'string' ? pId : pId.id;
+  const total = list.length;
+  let completed = 0;
+  let nextIndex = 0;
+
+  const runWorker = async () => {
+    while (nextIndex < total) {
+      const currentIdx = nextIndex++;
+      const pId = list[currentIdx];
+      const id = typeof pId === 'string' ? pId : pId?.id;
+      if (!id) continue;
+
+      let status;
       try {
-        results[id] = await checkSingleLogin(id);
+        status = await checkSingleLoginWithTimeout(id, timeoutMs);
       } catch (err) {
-        results[id] = { loggedIn: false, error: err.message };
+        status = { loggedIn: false, error: err.message };
       }
-    })
-  );
+      results[id] = status;
+      completed++;
+
+      if (typeof onProgress === 'function') {
+        try {
+          onProgress({ id, status, completed, total });
+        } catch (e) {}
+      }
+    }
+  };
+
+  const workerCount = Math.min(concurrency, Math.max(1, total));
+  await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
 
   return results;
 }

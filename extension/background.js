@@ -505,22 +505,62 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true; // async response
   }
 
-  // 4. Check login status of platforms
+  // 4. Check login status of platforms (Bounded concurrency + Progressive streaming + Timeout guard)
   if (message.type === 'CHECK_LOGINS') {
-    const promises = message.platforms.map(async (p) => {
-      const authInfo = await checkLoginStatus(p.id, p.writeUrl);
-      return { id: p.id, authInfo };
-    });
-    Promise.all(promises).then((results) => {
-      const statuses = {};
-      results.forEach((res) => {
-        statuses[res.id] = res.authInfo;
+    const platforms = Array.isArray(message.platforms) ? message.platforms : [];
+    const requestId = message.requestId || Date.now();
+    const tabId = sender && sender.tab ? sender.tab.id : null;
+    const total = platforms.length;
+    const CONCURRENCY = 6;
+    const statuses = {};
+    let completed = 0;
+    let nextIndex = 0;
+
+    const runWorker = async () => {
+      while (nextIndex < total) {
+        const currentIdx = nextIndex++;
+        const p = platforms[currentIdx];
+        if (!p || !p.id) continue;
+
+        let authInfo;
+        try {
+          authInfo = await checkLoginStatusWithTimeout(p.id, p.writeUrl, 5000);
+        } catch (err) {
+          authInfo = { loggedIn: false, error: err?.message || 'check failed' };
+        }
+
+        statuses[p.id] = authInfo;
+        completed++;
+
+        // Stream individual platform result immediately to editor tab
+        if (tabId != null) {
+          try {
+            chrome.tabs.sendMessage(tabId, {
+              type: 'LOGIN_CHECK_PROGRESS',
+              requestId,
+              id: p.id,
+              authInfo,
+              completed,
+              total
+            }, () => {
+              if (chrome.runtime.lastError) {
+                // Tab may have closed or navigated; ignore
+              }
+            });
+          } catch (e) {}
+        }
+      }
+    };
+
+    const workerCount = Math.min(CONCURRENCY, Math.max(1, total));
+    Promise.all(Array.from({ length: workerCount }, () => runWorker()))
+      .then(() => {
+        sendResponse({ statuses, requestId });
+      })
+      .catch((err) => {
+        console.error('[NiceMD Background] Check logins failed:', err);
+        sendResponse({ statuses, requestId });
       });
-      sendResponse({ statuses });
-    }).catch((err) => {
-      console.error('[NiceMD Background] Check logins failed:', err);
-      sendResponse({ statuses: {} });
-    });
     return true; // async response
   }
 
@@ -1127,6 +1167,80 @@ function getCookieValue(url, name) {
       }
     });
   });
+}
+
+// Root domains used for <1ms zero-cookie fast-path before issuing HTTP requests
+const PLATFORM_COOKIE_DOMAINS = {
+  wechat: ['qq.com'],
+  weixin: ['qq.com'],
+  zhihu: ['zhihu.com'],
+  juejin: ['juejin.cn'],
+  csdn: ['csdn.net'],
+  baijiahao: ['baidu.com'],
+  bilibili: ['bilibili.com'],
+  xiaohongshu: ['xiaohongshu.com'],
+  xhs: ['xiaohongshu.com'],
+  cnblogs: ['cnblogs.com'],
+  weibo: ['weibo.com'],
+  yuque: ['yuque.com'],
+  jianshu: ['jianshu.com'],
+  segmentfault: ['segmentfault.com'],
+  oschina: ['oschina.net'],
+  toutiao: ['toutiao.com'],
+  douban: ['douban.com'],
+  imooc: ['imooc.com'],
+  netease: ['163.com'],
+  '51cto': ['51cto.com'],
+  twitter: ['x.com', 'twitter.com'],
+  sohu: ['sohu.com'],
+  xueqiu: ['xueqiu.com'],
+  eastmoney: ['eastmoney.com'],
+  woshipm: ['woshipm.com'],
+  infoq: ['infoq.cn'],
+  learnku: ['learnku.com'],
+  tencentcloud: ['tencent.com'],
+  nowcoder: ['nowcoder.com'],
+  aliyun: ['aliyun.com'],
+  leetcode: ['leetcode.cn']
+};
+
+async function hasAnyPlatformCookies(platformId) {
+  const domains = PLATFORM_COOKIE_DOMAINS[platformId];
+  if (!domains || !chrome.cookies || !chrome.cookies.getAll) return true;
+  try {
+    const checks = await Promise.all(
+      domains.map((domain) => chrome.cookies.getAll({ domain }).catch(() => []))
+    );
+    return checks.some((list) => Array.isArray(list) && list.length > 0);
+  } catch (e) {
+    return true;
+  }
+}
+
+async function checkLoginStatusWithTimeout(platformId, writeUrl, timeoutMs = 5000) {
+  if (platformId === 'zip-download') {
+    return { loggedIn: true, username: '本地下载', avatar: null };
+  }
+
+  // Fast-path (<1ms): if browser has zero cookies for the platform's root domain, skip HTTP call
+  const hasCookies = await hasAnyPlatformCookies(platformId);
+  if (!hasCookies) {
+    return { loggedIn: false, fastSkipped: true };
+  }
+
+  let timerId = null;
+  try {
+    return await Promise.race([
+      checkLoginStatus(platformId, writeUrl),
+      new Promise((resolve) => {
+        timerId = setTimeout(() => {
+          resolve({ loggedIn: false, timedOut: true });
+        }, timeoutMs);
+      })
+    ]);
+  } finally {
+    if (timerId) clearTimeout(timerId);
+  }
 }
 
 // Main logic to check login status of different platforms
@@ -1777,6 +1891,11 @@ async function checkLoginStatus(platformId, writeUrl) {
         const rawNick = cookieMap.get('user_name') || cookieMap.get('user_name_ss') || cookieMap.get('screen_name') || '';
         if (rawNick) {
           try { detectedName = decodeURIComponent(rawNick); } catch (e) { detectedName = rawNick; }
+        }
+
+        // Fast-exit when no auth session cookie exists (avoids 4 sequential fallback fetches)
+        if (!hasSession && !detectedUid) {
+          return { loggedIn: false };
         }
 
         // 2. 尝试 mp.toutiao.com 创作者信息接口 (author_info)

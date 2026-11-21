@@ -39,11 +39,15 @@ window.addEventListener('message', async (event) => {
 
   // 2. CHECK LOGINS
   if (message.type === 'NICEMD_CHECK_LOGINS') {
+    const requestId = message.requestId || Date.now();
     try {
-      const statuses = await ipcRenderer.invoke('nicemd-check-logins', message.platforms);
-      window.postMessage({ type: 'NICEMD_CHECK_LOGINS_RESPONSE', success: true, statuses }, '*');
+      const statuses = await ipcRenderer.invoke('nicemd-check-logins', {
+        platforms: message.platforms,
+        requestId
+      });
+      window.postMessage({ type: 'NICEMD_CHECK_LOGINS_RESPONSE', success: true, statuses, requestId }, '*');
     } catch (err) {
-      window.postMessage({ type: 'NICEMD_CHECK_LOGINS_RESPONSE', success: false, error: err.message }, '*');
+      window.postMessage({ type: 'NICEMD_CHECK_LOGINS_RESPONSE', success: false, requestId, error: err.message }, '*');
     }
     return;
   }
@@ -112,4 +116,17 @@ window.addEventListener('message', async (event) => {
 // Listen to backend push updates from login window events
 ipcRenderer.on('nicemd-logins-updated', (event, statuses) => {
   window.postMessage({ type: 'NICEMD_CHECK_LOGINS_RESPONSE', success: true, statuses }, '*');
+});
+
+// Stream progressive single-platform login check results
+ipcRenderer.on('nicemd-login-progress', (event, payload) => {
+  if (!payload) return;
+  window.postMessage({
+    type: 'NICEMD_CHECK_LOGIN_PROGRESS',
+    requestId: payload.requestId,
+    id: payload.id,
+    status: payload.status,
+    completed: payload.completed,
+    total: payload.total
+  }, '*');
 });

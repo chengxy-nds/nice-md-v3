@@ -88,13 +88,14 @@ window.addEventListener('message', (event) => {
 
   // 5. Check Login Status
   if (message.type === 'NICEMD_CHECK_LOGINS') {
-    const sent = safeSendMessage({ type: 'CHECK_LOGINS', platforms: message.platforms }, (response) => {
+    const requestId = message.requestId || Date.now();
+    const sent = safeSendMessage({ type: 'CHECK_LOGINS', platforms: message.platforms, requestId }, (response) => {
       if (response) {
-        window.postMessage({ type: 'NICEMD_CHECK_LOGINS_RESPONSE', success: true, statuses: response.statuses }, '*');
+        window.postMessage({ type: 'NICEMD_CHECK_LOGINS_RESPONSE', success: true, statuses: response.statuses, requestId: response.requestId || requestId }, '*');
       }
     });
     if (!sent) {
-      window.postMessage({ type: 'NICEMD_CHECK_LOGINS_RESPONSE', success: false, error: 'Extension context invalidated' }, '*');
+      window.postMessage({ type: 'NICEMD_CHECK_LOGINS_RESPONSE', success: false, requestId, error: 'Extension context invalidated' }, '*');
     }
   }
 
@@ -155,6 +156,17 @@ try {
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message && message.type === 'IMPORT_NOTIFICATION') {
       window.postMessage({ type: 'NICEMD_IMPORT_NOTIFICATION' }, '*');
+      if (sendResponse) sendResponse({ success: true });
+    }
+    if (message && message.type === 'LOGIN_CHECK_PROGRESS') {
+      window.postMessage({
+        type: 'NICEMD_CHECK_LOGIN_PROGRESS',
+        requestId: message.requestId,
+        id: message.id,
+        status: message.authInfo,
+        completed: message.completed,
+        total: message.total
+      }, '*');
       if (sendResponse) sendResponse({ success: true });
     }
   });

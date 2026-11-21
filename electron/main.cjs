@@ -42,8 +42,25 @@ app.whenReady().then(() => {
   setupWebRequestRules();
 
   // IPC Handlers
-  ipcMain.handle('nicemd-check-logins', async (event, platforms) => {
-    return await checkAllLogins(platforms);
+  ipcMain.handle('nicemd-check-logins', async (event, payload) => {
+    const isObj = payload && !Array.isArray(payload);
+    const platforms = isObj ? payload.platforms : payload;
+    const requestId = isObj ? payload.requestId : null;
+    return await checkAllLogins(platforms, {
+      concurrency: 6,
+      timeoutMs: 5000,
+      onProgress: ({ id, status, completed, total }) => {
+        if (!event.sender.isDestroyed()) {
+          event.sender.send('nicemd-login-progress', {
+            requestId,
+            id,
+            status,
+            completed,
+            total
+          });
+        }
+      }
+    });
   });
 
   ipcMain.handle('nicemd-open-login-window', async (event, { url, platformId }) => {

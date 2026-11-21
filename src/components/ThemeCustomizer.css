@@ -764,15 +764,12 @@
   width: 100%;
   max-width: 51.25rem;
   max-height: 85vh;
-  background: var(--glass-bg, rgba(255, 255, 255, 0.9));
-  backdrop-filter: var(--glass-blur, blur(24px) saturate(180%));
-  -webkit-backdrop-filter: var(--glass-blur, blur(24px) saturate(180%));
-  border: 1.5px solid var(--glass-border, rgba(255, 255, 255, 0.85));
-  border-radius: 1.5rem;
-  box-shadow: 
-    0 1.5rem 4rem rgba(0, 0, 0, 0.15),
-    0 0.125rem 0.5rem rgba(0, 0, 0, 0.04),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  background: var(--glass-modal-bg);
+  backdrop-filter: var(--glass-modal-blur);
+  -webkit-backdrop-filter: var(--glass-modal-blur);
+  border: 1px solid var(--glass-modal-border);
+  border-radius: 18px;
+  box-shadow: var(--glass-modal-shadow);
   display: flex;
   flex-direction: column;
   overflow: hidden;

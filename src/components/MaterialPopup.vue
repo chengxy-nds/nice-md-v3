@@ -753,15 +753,15 @@ function hasPrefixOption(id) {
 }
 
 .stream-apply-btn:hover {
-  background: #ff5e36;
-  border-color: #ff5e36;
-  box-shadow: 0 3px 8px rgba(255, 94, 54, 0.35);
+  background: var(--btn-primary-bg);
+  border-color: var(--btn-primary-border);
+  box-shadow: var(--btn-primary-shadow);
   transform: scale(1.02);
 }
 
 .stream-material-row.is-selected .stream-apply-btn {
-  background: #ff5e36;
-  border-color: #ff5e36;
+  background: var(--btn-primary-bg);
+  border-color: var(--btn-primary-border);
 }
 
 @media (max-width: 640px), (hover: none) {
@@ -876,8 +876,8 @@ html[data-color-mode="dark"] .stream-material-row:hover {
 
 html.dark .stream-material-row.is-selected,
 html[data-color-mode="dark"] .stream-material-row.is-selected {
-  background: #2b201a;
-  border-left-color: #ff5e36;
+  background: var(--brand-primary-subtle);
+  border-left-color: var(--brand-primary);
 }
 
 html.dark .stream-apply-btn,
@@ -889,8 +889,8 @@ html[data-color-mode="dark"] .stream-apply-btn {
 
 html.dark .stream-apply-btn:hover,
 html[data-color-mode="dark"] .stream-apply-btn:hover {
-  background: #ff5e36;
-  border-color: #ff5e36;
+  background: var(--btn-primary-bg);
+  border-color: var(--btn-primary-border);
   color: #ffffff;
 }
 </style>

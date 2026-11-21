@@ -65,6 +65,13 @@ const isCheckingLogins = ref(false);
 const isExtensionInstalled = ref(false);
 const showManagementMenu = ref(false);
 const showExtensionTip = ref(false);
+const channelFilter = ref('all'); // 'all' | 'logged' | 'unlogged'
+const checkProgress = reactive({ completed: 0, total: 0 });
+const lastCheckedAt = ref(0);
+let activeCheckRequestId = 0;
+let checkWatchdogTimer = null;
+let pendingLoginPlatformId = null;
+const cachedStatusesMap = reactive({});
 
 // Publishing settings state
 const isScheduled = ref(false);
@@ -801,6 +808,33 @@ const loggedInCount = computed(() => {
   return visiblePlatforms.value.filter(p => p.loginStatus === 'logged_in' || p.id === 'zip-download').length;
 });
 
+const unloggedCount = computed(() => {
+  return Math.max(0, visiblePlatforms.value.length - loggedInCount.value);
+});
+
+const displayedPlatforms = computed(() => {
+  if (channelFilter.value === 'logged') {
+    return visiblePlatforms.value.filter(p => p.loginStatus === 'logged_in' || p.id === 'zip-download');
+  }
+  if (channelFilter.value === 'unlogged') {
+    return visiblePlatforms.value.filter(p => p.loginStatus !== 'logged_in' && p.id !== 'zip-download');
+  }
+  return visiblePlatforms.value;
+});
+
+const checkProgressPercent = computed(() => {
+  if (!checkProgress.total) return 0;
+  return Math.min(100, Math.round((checkProgress.completed / checkProgress.total) * 100));
+});
+
+const lastCheckedLabel = computed(() => {
+  if (!lastCheckedAt.value) return '';
+  const d = new Date(lastCheckedAt.value);
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `${hh}:${mm}`;
+});
+
 // ── Platform Display Management ──
 const showPlatformManageModal = ref(false);
 const manageTab = ref('all'); // 'all' | 'tech' | 'media'
@@ -940,35 +974,45 @@ watch(isOpenDraftsAfterSync, (val) => {
   } catch (e) {}
 });
 
-// ── Platform Logins Cache (30 Minutes TTL) ──
+// ── Platform Logins Cache (30 Minutes Display TTL / 5 Minutes Auto-Revalidate TTL) ──
 const SAVED_LOGINS_CACHE_KEY = 'nicemd_platform_logins_cache_v2';
 const CACHE_DURATION = 30 * 60 * 1000; // 30 minutes
+const AUTO_RECHECK_TTL = 5 * 60 * 1000; // 5 minutes silent recheck throttle
+
+const applySingleStatus = (platformId, info) => {
+  if (!platformId || platformId === 'zip-download' || info === undefined) return;
+  const p = platforms.value.find(item => item.id === platformId);
+  if (!p) return;
+
+  const wasLoggedIn = p.loginStatus === 'logged_in';
+  if (typeof info === 'object') {
+    p.loginStatus = info.loggedIn ? 'logged_in' : 'not_logged_in';
+    p.userId = info.userId || '';
+    p.username = info.username || (info.loggedIn ? '已登录' : '');
+    p.avatar = info.avatar || '';
+  } else {
+    p.loginStatus = info ? 'logged_in' : 'not_logged_in';
+    p.userId = '';
+    p.username = info ? '已登录' : '';
+    p.avatar = '';
+  }
+
+  // Preserve manual choice for already logged-in channels; auto-check newly logged-in ones
+  if (p.loginStatus === 'logged_in') {
+    if (!wasLoggedIn) {
+      p.selected = true;
+    }
+  } else {
+    p.selected = false;
+  }
+
+  cachedStatusesMap[platformId] = info;
+};
 
 const applyStatusesToPlatforms = (statuses) => {
   if (!statuses) return;
-  platforms.value.forEach(p => {
-    if (p.id === 'zip-download') return;
-    
-    const info = statuses[p.id];
-    if (info !== undefined) {
-      if (typeof info === 'object') {
-        p.loginStatus = info.loggedIn ? 'logged_in' : 'not_logged_in';
-        p.userId = info.userId || '';
-        p.username = info.username || (info.loggedIn ? '已登录' : '');
-        p.avatar = info.avatar || '';
-      } else {
-        p.loginStatus = info ? 'logged_in' : 'not_logged_in';
-        p.userId = '';
-        p.username = info ? '已登录' : '';
-        p.avatar = '';
-      }
-    }
-    
-    if (p.loginStatus === 'logged_in') {
-      p.selected = true; // 默认自动勾选已登录平台
-    } else {
-      p.selected = false;
-    }
+  Object.keys(statuses).forEach((id) => {
+    applySingleStatus(id, statuses[id]);
   });
 };
 
@@ -980,26 +1024,60 @@ const loadCachedLogins = () => {
       if (cache && cache.statuses) {
         applyStatusesToPlatforms(cache.statuses);
         const lastChecked = cache.lastChecked || 0;
-        const isFresh = (Date.now() - lastChecked) < CACHE_DURATION;
-        return { hasCache: true, lastChecked, isFresh };
+        lastCheckedAt.value = lastChecked;
+        const age = Date.now() - lastChecked;
+        return {
+          hasCache: true,
+          lastChecked,
+          isFresh: age < CACHE_DURATION,
+          isAutoFresh: age < AUTO_RECHECK_TTL,
+          cachedIds: Object.keys(cache.statuses)
+        };
       }
     }
   } catch (e) {
     logger.warn('Failed to load cached logins', e);
   }
-  return { hasCache: false, lastChecked: 0, isFresh: false };
+  return { hasCache: false, lastChecked: 0, isFresh: false, isAutoFresh: false, cachedIds: [] };
 };
 
 const saveLoginsToCache = (statuses) => {
   try {
+    if (statuses) {
+      Object.assign(cachedStatusesMap, statuses);
+    }
+    const now = Date.now();
+    lastCheckedAt.value = now;
     const data = {
-      lastChecked: Date.now(),
-      statuses
+      lastChecked: now,
+      statuses: { ...cachedStatusesMap }
     };
     localStorage.setItem(SAVED_LOGINS_CACHE_KEY, JSON.stringify(data));
   } catch (e) {
     logger.warn('Failed to save logins cache', e);
   }
+};
+
+const clearCheckWatchdog = () => {
+  if (checkWatchdogTimer) {
+    clearTimeout(checkWatchdogTimer);
+    checkWatchdogTimer = null;
+  }
+};
+
+const finishLoginCheck = () => {
+  clearCheckWatchdog();
+  isCheckingLogins.value = false;
+  platforms.value.forEach((p) => {
+    if (p.loginStatus === 'checking') {
+      const cached = cachedStatusesMap[p.id];
+      if (cached !== undefined) {
+        applySingleStatus(p.id, cached);
+      } else {
+        p.loginStatus = 'not_logged_in';
+      }
+    }
+  });
 };
 
 const resetPlatformSyncStatuses = () => {
@@ -1013,76 +1091,131 @@ const resetPlatformSyncStatuses = () => {
 
 watch(showPlatformManageModal, (newVal) => {
   if (newVal && isExtensionInstalled.value) {
-    checkAllLogins(true);
+    // Smart check: use cache immediately and only revalidate if stale or incomplete
+    checkAllLogins({ force: false, scope: 'all' });
   }
 });
 
 const handleManualRefresh = () => {
-  checkAllLogins(true);
+  // In the drawer, refresh only visible/enabled platforms for instant speed (or all if none enabled)
+  const scope = visiblePlatforms.value.some(p => p.id !== 'zip-download') ? 'visible' : 'all';
+  checkAllLogins({ force: true, scope });
 };
 
-const checkAllLogins = (force = false) => {
+const handleManageRefresh = () => {
+  checkAllLogins({ force: true, scope: 'all' });
+};
+
+const checkAllLogins = (arg = false) => {
+  const opts = typeof arg === 'boolean'
+    ? { force: arg, scope: 'all', platformIds: null }
+    : { force: false, scope: 'visible', platformIds: null, ...arg };
+
+  const { force, scope, platformIds } = opts;
+
   resetPlatformSyncStatuses();
 
   if (force) {
     soundEngine.playClick?.();
-    isCheckingLogins.value = true;
   }
 
+  // Resolve prioritized target list (enabled + previously logged-in platforms first)
+  const candidates = platforms.value.filter(p => p.id !== 'zip-download');
+  let targetPlatforms;
+  if (Array.isArray(platformIds) && platformIds.length > 0) {
+    const idSet = new Set(platformIds);
+    targetPlatforms = candidates.filter(p => idSet.has(p.id));
+  } else if (scope === 'visible') {
+    targetPlatforms = candidates.filter(p => p.enabled !== false);
+    if (targetPlatforms.length === 0) {
+      targetPlatforms = candidates;
+    }
+  } else {
+    targetPlatforms = candidates;
+  }
+
+  // Priority sort: enabled first, previously logged-in first
+  targetPlatforms = [...targetPlatforms].sort((a, b) => {
+    const aEnabled = a.enabled !== false ? 1 : 0;
+    const bEnabled = b.enabled !== false ? 1 : 0;
+    if (aEnabled !== bEnabled) return bEnabled - aEnabled;
+    const aLogged = a.loginStatus === 'logged_in' ? 1 : 0;
+    const bLogged = b.loginStatus === 'logged_in' ? 1 : 0;
+    return bLogged - aLogged;
+  });
+
+  if (targetPlatforms.length === 0) return;
+
+  // Non-extension (web) quick fallback
   if (!isExtensionInstalled.value) {
-    platforms.value.forEach(p => {
-      if (p.id !== 'zip-download') {
-        p.loginStatus = 'checking';
-      }
+    if (!force) return;
+    isCheckingLogins.value = true;
+    checkProgress.completed = 0;
+    checkProgress.total = targetPlatforms.length;
+    targetPlatforms.forEach(p => {
+      p.loginStatus = 'checking';
     });
 
-    setTimeout(() => {
+    clearCheckWatchdog();
+    checkWatchdogTimer = setTimeout(() => {
       if (!isExtensionInstalled.value) {
-        isCheckingLogins.value = false;
-        platforms.value.forEach(p => {
-          if (p.id !== 'zip-download') {
-            p.loginStatus = 'not_logged_in';
-          }
-        });
-        if (force) {
-          showExtensionTip.value = true;
-        }
+        checkProgress.completed = targetPlatforms.length;
+        finishLoginCheck();
+        showExtensionTip.value = true;
       }
-    }, 800);
+    }, 650);
     return;
   }
 
-  // Cache instant render
+  // Instant cache hydrate
   const cacheInfo = loadCachedLogins();
-  
-  if (force) {
+
+  // Skip redundant auto-checks when cache is fresh (< 5 min) and covers all target platforms
+  if (!force && cacheInfo.isAutoFresh) {
+    const cachedSet = new Set(cacheInfo.cachedIds);
+    const missingTargets = targetPlatforms.filter(p => !cachedSet.has(p.id));
+    if (missingTargets.length === 0) {
+      return;
+    }
+    targetPlatforms = missingTargets;
+  }
+
+  const requestId = ++activeCheckRequestId;
+  checkProgress.completed = 0;
+  checkProgress.total = targetPlatforms.length;
+
+  if (force || !cacheInfo.hasCache) {
     isCheckingLogins.value = true;
-    platforms.value.forEach(p => {
-      if (p.id !== 'zip-download') {
+    targetPlatforms.forEach(p => {
+      if (force || cachedStatusesMap[p.id] === undefined) {
         p.loginStatus = 'checking';
       }
     });
   } else {
-    // Background silent revalidation (does not disturb UI with spinners if cache exists)
-    if (!cacheInfo.hasCache) {
-      isCheckingLogins.value = true;
-      platforms.value.forEach(p => {
-        if (p.id !== 'zip-download') {
-          p.loginStatus = 'checking';
-        }
-      });
-    }
+    // Silent background revalidation: keep cached rows interactive while showing subtle progress
+    isCheckingLogins.value = true;
   }
-  
-  const payloadPlatforms = platforms.value
-    .filter(p => p.id !== 'zip-download')
-    .map(p => ({ id: p.id, writeUrl: p.writeUrl }));
-  window.postMessage({ type: 'NICEMD_CHECK_LOGINS', platforms: payloadPlatforms }, '*');
+
+  // Watchdog safety guard: never let UI stay stuck in checking state
+  clearCheckWatchdog();
+  checkWatchdogTimer = setTimeout(() => {
+    if (activeCheckRequestId === requestId && isCheckingLogins.value) {
+      finishLoginCheck();
+    }
+  }, 10000);
+
+  const payloadPlatforms = targetPlatforms.map(p => ({ id: p.id, writeUrl: p.writeUrl }));
+  window.postMessage({
+    type: 'NICEMD_CHECK_LOGINS',
+    requestId,
+    platforms: payloadPlatforms
+  }, '*');
 };
 
 const openLoginTab = (platform) => {
   if (!platform.writeUrl) return;
   soundEngine.playClick();
+  pendingLoginPlatformId = platform.id;
   if (isExtensionInstalled.value) {
     window.postMessage({ type: 'NICEMD_OPEN_TAB', url: platform.writeUrl }, '*');
   } else {
@@ -1432,40 +1565,86 @@ watch(() => props.isOpen, (newVal) => {
     initScheduledTime();
     window.postMessage({ type: 'NICEMD_GET_CONFIG' }, '*');
     if (isExtensionInstalled.value) {
-      checkAllLogins(false);
+      // Only silently revalidate enabled/visible platforms if cache is > 5 min old
+      checkAllLogins({ force: false, scope: 'visible' });
     }
   }
 });
+
+const handleBridgeMessage = (event) => {
+  if (event.source !== window) return;
+  const data = event.data;
+  if (!data || typeof data !== 'object') return;
+
+  if (data.type === 'NICEMD_PONG') {
+    isExtensionInstalled.value = true;
+    if (props.isOpen) {
+      checkAllLogins({ force: false, scope: 'visible' });
+    }
+  }
+
+  if (data.type === 'NICEMD_GET_CONFIG_RESPONSE') {
+    // Configuration retrieved
+  }
+
+  // Progressive single-platform update as each worker finishes
+  if (data.type === 'NICEMD_CHECK_LOGIN_PROGRESS') {
+    if (data.requestId && activeCheckRequestId && data.requestId !== activeCheckRequestId) {
+      return;
+    }
+    if (data.id && data.status !== undefined) {
+      applySingleStatus(data.id, data.status);
+    }
+    if (typeof data.completed === 'number' && typeof data.total === 'number') {
+      checkProgress.completed = data.completed;
+      checkProgress.total = data.total;
+      if (data.completed >= data.total) {
+        saveLoginsToCache();
+        finishLoginCheck();
+      }
+    }
+  }
+
+  if (data.type === 'NICEMD_CHECK_LOGINS_RESPONSE') {
+    if (data.requestId && activeCheckRequestId && data.requestId !== activeCheckRequestId) {
+      return;
+    }
+    if (data.success && data.statuses) {
+      applyStatusesToPlatforms(data.statuses);
+      saveLoginsToCache(data.statuses);
+    }
+    checkProgress.completed = checkProgress.total;
+    finishLoginCheck();
+  }
+};
+
+const handleWindowFocus = () => {
+  if (!pendingLoginPlatformId || !isExtensionInstalled.value) return;
+  if (!props.isOpen && !showPlatformManageModal.value) return;
+  const targetId = pendingLoginPlatformId;
+  pendingLoginPlatformId = null;
+  // Fast single-platform verification when returning from a login tab (~200ms)
+  checkAllLogins({ force: true, scope: 'single', platformIds: [targetId] });
+};
 
 onMounted(() => {
   initScheduledTime();
   loadSavedEnabledPlatforms();
   loadOpenDraftsPref();
-  loadCachedLogins(); // 立即载入本地 30 分钟缓存状态，页面打开 0 秒即时呈现
+  loadCachedLogins(); // 立即载入本地缓存状态，打开 0ms 即时呈现
 
-  window.addEventListener('message', (event) => {
-    if (event.source !== window) return;
-    
-    if (event.data && event.data.type === 'NICEMD_PONG') {
-      isExtensionInstalled.value = true;
-    }
-
-    if (event.data && event.data.type === 'NICEMD_GET_CONFIG_RESPONSE') {
-      // Configuration retrieved
-    }
-
-    if (event.data && event.data.type === 'NICEMD_CHECK_LOGINS_RESPONSE') {
-      isCheckingLogins.value = false;
-      if (event.data.success && event.data.statuses) {
-        saveLoginsToCache(event.data.statuses);
-        applyStatusesToPlatforms(event.data.statuses);
-      }
-    }
-  });
+  window.addEventListener('message', handleBridgeMessage);
+  window.addEventListener('focus', handleWindowFocus);
 
   setTimeout(() => {
     window.postMessage({ type: 'NICEMD_PING' }, '*');
   }, 300);
+});
+
+onUnmounted(() => {
+  clearCheckWatchdog();
+  window.removeEventListener('message', handleBridgeMessage);
+  window.removeEventListener('focus', handleWindowFocus);
 });
 </script>
 
@@ -1489,39 +1668,77 @@ onMounted(() => {
 
       <!-- Drawer Scrollable Content -->
       <div class="drawer-content-scroll">
-        <!-- Section 0: 当前待发布文章展示 -->
-        <div class="current-doc-banner">
-          <div class="current-doc-badge">
-            <FileText size="13" class="doc-icon" />
-            <span class="doc-badge-label">当前待发布文章</span>
+        <!-- Unified Compact Article + Cover Overview Card -->
+        <div class="article-overview-card">
+          <!-- Hidden File Input for Custom Cover Upload -->
+          <input 
+            type="file" 
+            ref="fileInputRef" 
+            accept="image/*" 
+            class="hidden-file-input" 
+            @change="handleCoverUpload"
+          />
+
+          <div
+            v-if="coverImage"
+            class="overview-cover-thumb"
+            @click="openCoverPreview"
+            title="点击预览封面大图"
+          >
+            <img :src="coverImage" alt="文章封面" class="overview-cover-img" @error="handleCoverError" />
+            <div class="overview-cover-zoom" @click.stop="openCoverPreview" title="预览大图">
+              <Maximize2 size="11" />
+            </div>
           </div>
-          <h3 class="current-doc-title" :data-tooltip="getPublishTitle()" data-tooltip-truncated="true">
-            {{ getPublishTitle() }}
-          </h3>
-          <div class="current-doc-meta">
-            <span class="doc-meta-item">{{ (markdown || '').length }} 字符</span>
-            <span class="doc-meta-dot">·</span>
-            <span class="doc-meta-item">{{ countArticleImages(markdown, html) }} 张图片</span>
-            <span class="doc-meta-dot">·</span>
-            <span class="doc-meta-item">实时同步编辑区文档</span>
+          <button
+            v-else
+            type="button"
+            class="overview-cover-empty"
+            @click="triggerCoverUpload"
+            title="添加文章封面"
+          >
+            <ImageIcon size="16" />
+            <span>添加封面</span>
+          </button>
+
+          <div class="article-overview-body">
+            <h3 class="current-doc-title" :data-tooltip="getPublishTitle()" data-tooltip-truncated="true">
+              {{ getPublishTitle() }}
+            </h3>
+            <div class="current-doc-meta">
+              <span class="doc-meta-item">{{ (markdown || '').length.toLocaleString() }} 字</span>
+              <span class="doc-meta-dot" aria-hidden="true">·</span>
+              <span class="doc-meta-item">{{ countArticleImages(markdown, html) }} 张插图</span>
+            </div>
+            <div class="overview-cover-links">
+              <button type="button" class="overview-link-btn is-cover-accent" @click="triggerCoverUpload">
+                {{ coverImage ? '更换封面' : '选择封面' }}
+              </button>
+              <template v-if="coverImage">
+                <span class="doc-meta-dot" aria-hidden="true">·</span>
+                <button type="button" class="overview-link-btn" @click="handleRemoveCover">
+                  不设封面
+                </button>
+              </template>
+            </div>
           </div>
         </div>
 
-        <!-- Section 1: 发布平台 -->
-        <section class="drawer-section">
+        <!-- Section 1: 分发渠道 -->
+        <section class="drawer-section drawer-channels-section">
           <div class="drawer-section-header">
             <div class="section-title-left">
-              <h3 class="drawer-section-title">发布平台</h3>
-              <div class="login-count-tag">
-                <span class="count-pill">{{ selectedCount }}/{{ loggedInCount }}</span>
-                <span class="count-label">已选择</span>
-              </div>
+              <h3 class="drawer-section-title">分发渠道</h3>
+              <span class="channels-summary-meta">
+                已选 {{ selectedCount }} / {{ loggedInCount }}
+              </span>
             </div>
             
             <!-- Direct Actions Toolbar -->
             <div class="header-actions-group">
               <button 
                 class="btn-action-tool btn-select-toggle" 
+                :disabled="loggedInCount === 0"
                 @click="toggleSelectAll"
               >
                 <span>{{ isAllSelected ? '取消全选' : '全选' }}</span>
@@ -1531,7 +1748,7 @@ onMounted(() => {
                 class="btn-action-tool btn-batch-manage" 
                 @click="showPlatformManageModal = true"
               >
-                <Layers size="13" />
+                <Layers size="12" />
                 <span>渠道管理</span>
               </button>
               
@@ -1541,32 +1758,78 @@ onMounted(() => {
                 :disabled="isCheckingLogins"
               >
                 <RotateCw size="12" :class="{ 'spin-anim': isCheckingLogins }" />
-                <span>刷新状态</span>
+                <span v-if="isCheckingLogins && checkProgress.total > 0" class="refresh-progress-num">
+                  {{ checkProgress.completed }}/{{ checkProgress.total }}
+                </span>
+                <span v-else>刷新</span>
               </button>
             </div>
           </div>
 
-          <!-- Platforms Card Container -->
-          <div class="platforms-card-box">
+          <!-- Progressive Login Check Progress Strip -->
+          <div v-if="isCheckingLogins && checkProgress.total > 0" class="check-progress-track">
+            <div class="check-progress-fill" :style="{ width: checkProgressPercent + '%' }"></div>
+          </div>
+
+          <!-- Compact Segmented Filter Bar -->
+          <div v-if="visiblePlatforms.length > 0" class="channels-filter-bar" role="tablist" aria-label="渠道状态筛选">
+            <button
+              type="button"
+              role="tab"
+              :aria-selected="channelFilter === 'all'"
+              class="channel-filter-tab"
+              :class="{ active: channelFilter === 'all' }"
+              @click="channelFilter = 'all'"
+            >
+              <span>全部</span>
+              <span class="filter-tab-num">{{ visiblePlatforms.length }}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              :aria-selected="channelFilter === 'logged'"
+              class="channel-filter-tab"
+              :class="{ active: channelFilter === 'logged' }"
+              @click="channelFilter = 'logged'"
+            >
+              <span>已登录</span>
+              <span class="filter-tab-num">{{ loggedInCount }}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              :aria-selected="channelFilter === 'unlogged'"
+              class="channel-filter-tab"
+              :class="{ active: channelFilter === 'unlogged' }"
+              @click="channelFilter = 'unlogged'"
+            >
+              <span>未登录</span>
+              <span class="filter-tab-num">{{ unloggedCount }}</span>
+            </button>
+          </div>
+
+          <!-- Platforms List -->
+          <div v-if="displayedPlatforms.length > 0" class="platforms-card-box">
             <div 
-              v-for="plat in visiblePlatforms" 
+              v-for="plat in displayedPlatforms" 
               :key="plat.id"
               class="platform-row-item"
               :class="[
                 { 'is-selected': plat.selected },
                 { 'is-logged-in': plat.loginStatus === 'logged_in' || plat.id === 'zip-download' },
-                { 'is-unlogged': plat.loginStatus !== 'logged_in' && plat.id !== 'zip-download' }
+                { 'is-unlogged': plat.loginStatus !== 'logged_in' && plat.id !== 'zip-download' },
+                { 'is-checking-row': plat.loginStatus === 'checking' }
               ]"
               @click="handlePlatformRowClick(plat)"
             >
-              <!-- Left: Checkbox Selector (Active for logged in, Disabled placeholder for unlogged in) -->
+              <!-- Left: Checkbox Selector -->
               <div 
                 v-if="plat.loginStatus === 'logged_in' || plat.id === 'zip-download'"
                 class="row-select-checkbox"
                 :class="{ 'is-checked': plat.selected }"
                 @click.stop="toggleSelect(plat)"
               >
-                <Check v-if="plat.selected" size="12" class="check-svg" />
+                <Check v-if="plat.selected" size="11" class="check-svg" />
               </div>
               <div 
                 v-else
@@ -1575,7 +1838,7 @@ onMounted(() => {
                 title="点击前往登录"
               ></div>
 
-              <!-- Brand Icon with Online Green Dot Indicator -->
+              <!-- Brand Icon -->
               <div class="platform-icon-wrapper" :style="{ backgroundColor: plat.iconUrl ? 'transparent' : plat.color }">
                 <img 
                   v-if="plat.iconUrl" 
@@ -1583,13 +1846,13 @@ onMounted(() => {
                   :alt="plat.name" 
                   class="platform-icon-img" 
                 />
-                <svg v-else viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#64748b" stroke-width="2">
+                <svg v-else viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#64748b" stroke-width="2">
                   <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
                   <polyline points="22,6 12,13 2,6"/>
                 </svg>
               </div>
 
-              <!-- Center: Name & Sub -->
+              <!-- Center: Name & Account -->
               <div class="platform-meta" :class="{ 'is-unlogged-meta': plat.loginStatus !== 'logged_in' && plat.id !== 'zip-download' }">
                 <span class="platform-name">{{ plat.name }}</span>
                 <span 
@@ -1603,156 +1866,77 @@ onMounted(() => {
                 </span>
               </div>
 
-              <!-- Middle: Dynamic Channel & Image Conversion Progress (Only when active/syncing) -->
+              <!-- Middle: Live Sync Progress (Only during active publish) -->
               <div class="platform-sync-center" v-if="plat.status && plat.status !== 'idle'">
                 <div class="sync-stage-pill" :class="`is-stage-${plat.status}`">
                   <div v-if="plat.status === 'ignition' || plat.status === 'launched'" class="sync-spinner-ring"></div>
-                  <CheckCircle2 v-else-if="plat.status === 'success'" size="13" class="sync-check-icon" />
+                  <CheckCircle2 v-else-if="plat.status === 'success'" size="12" class="sync-check-icon" />
                   <span v-else-if="plat.status === 'failed'" class="sync-fail-icon">✕</span>
                   <span class="sync-stage-label" :data-tooltip="plat.syncMessage" data-tooltip-truncated="true">{{ plat.syncMessage || (plat.status === 'success' ? '同步成功 100%' : '正在同步...') }}</span>
                 </div>
               </div>
 
-              <!-- Right: Status Badge & Chevron Arrow -->
+              <!-- Right: Clean Status Label & Chevron -->
               <div class="platform-action-wrap">
-                <!-- Login state; selection is communicated by the checkbox and row -->
                 <span 
                   v-if="plat.loginStatus === 'logged_in' || plat.id === 'zip-download'" 
-                  class="badge-logged-in-clean"
-                  :class="{ 'is-selected-badge': plat.selected }"
+                  class="status-text-ready"
+                  :class="{ 'is-selected-state': plat.selected }"
                 >
-                  {{ plat.selected ? '已选择' : '已登录' }}
+                  {{ plat.selected ? '已选' : '就绪' }}
                 </span>
 
-                <!-- Checking state -->
-                <span v-else-if="plat.loginStatus === 'checking'" class="badge-checking">检测中</span>
+                <span v-else-if="plat.loginStatus === 'checking'" class="status-text-checking">
+                  检测中
+                </span>
 
-                <!-- Unlogged in state: Text '去登录' (Image 2) -->
-                <span 
-                  v-else 
-                  class="text-go-login"
-                >
+                <span v-else class="text-go-login">
                   去登录
                 </span>
 
-                <ChevronRight size="15" class="row-chevron-arrow" />
+                <ChevronRight size="14" class="row-chevron-arrow" />
               </div>
             </div>
           </div>
-        </section>
 
-        <!-- Section 2: 发布设置 -->
-        <section class="drawer-section">
-          <div class="drawer-section-header">
-            <h3 class="drawer-section-title">发布设置</h3>
+          <!-- Empty State: No enabled channels at all -->
+          <div v-else-if="visiblePlatforms.length === 0" class="channels-empty-card">
+            <div class="channels-empty-icon">
+              <Layers size="20" />
+            </div>
+            <div class="channels-empty-title">暂未开启任何分发渠道</div>
+            <p class="channels-empty-desc">前往渠道管理选择常用发布平台，或一键恢复默认配置</p>
+            <div class="channels-empty-actions">
+              <button type="button" class="btn-empty-primary" @click="showPlatformManageModal = true">
+                打开渠道管理
+              </button>
+              <button type="button" class="btn-empty-secondary" @click="resetDefaultPlatforms">
+                恢复默认渠道
+              </button>
+            </div>
           </div>
 
-          <!-- Settings Box -->
-          <div class="settings-card-box">
-            <!-- Row 1: 定时发布 (暂隐藏) -->
-            <!--
-            <div class="setting-item-block">
-              <div class="setting-item-main">
-                <div class="setting-icon-badge is-clock">
-                  <Clock size="16" />
-                </div>
-                <div class="setting-text-meta">
-                  <span class="setting-title">定时发布</span>
-                  <span class="setting-desc">可设置未来时间自动发布</span>
-                </div>
-                <label class="ios-switch">
-                  <input type="checkbox" v-model="isScheduled" />
-                  <span class="slider"></span>
-                </label>
-              </div>
-
-              <div v-if="isScheduled" class="datetime-picker-row">
-                <div class="datetime-input-wrap">
-                  <Clock size="13" class="time-icon" />
-                  <input 
-                    type="text" 
-                    v-model="scheduledTime" 
-                    class="time-input" 
-                    placeholder="2024-07-21 18:00"
-                  />
-                </div>
-                <button class="btn-time-refresh" @click="resetScheduledTime" title="重设为当前后2小时">
-                  <RotateCw size="13" />
-                </button>
-              </div>
+          <!-- Empty State: Filtered tab has 0 items -->
+          <div v-else class="channels-empty-card is-compact">
+            <div class="channels-empty-title">
+              {{ channelFilter === 'logged' ? '暂无已登录渠道' : '所有展示渠道均已登录' }}
             </div>
-
-            <div class="settings-divider"></div>
-            -->
-
-            <!-- Row 2: 原创声明 (暂隐藏) -->
-            <!--
-            <div class="setting-item-block">
-              <div class="setting-item-main">
-                <div class="setting-icon-badge is-shield">
-                  <ShieldCheck size="16" />
-                </div>
-                <div class="setting-text-meta">
-                  <span class="setting-title">原创声明</span>
-                  <span class="setting-desc">声明此内容为原创文章</span>
-                </div>
-                <label class="ios-switch">
-                  <input type="checkbox" v-model="isOriginalDeclaration" />
-                  <span class="slider"></span>
-                </label>
-              </div>
-            </div>
-
-            <div class="settings-divider"></div>
-            -->
-
-            <!-- Row 3: 文章封面 -->
-            <div class="setting-item-block is-cover-block">
-              <div class="setting-item-main">
-                <div class="setting-icon-badge is-file">
-                  <FileText size="16" />
-                </div>
-                <div class="setting-text-meta">
-                  <span class="setting-title">文章封面</span>
-                  <span class="setting-desc">为你的文章选择一个吸引人的封面</span>
-                </div>
-                <div class="cover-header-actions">
-                  <button 
-                    v-if="coverImage" 
-                    class="btn-link-remove-cover" 
-                    @click="handleRemoveCover"
-                  >
-                    <span>不设置封面</span>
-                  </button>
-                  <button class="btn-link-change-cover" @click="triggerCoverUpload">
-                    <span>{{ coverImage ? '更换封面' : '添加封面' }}</span>
-                    <ChevronRight size="13" />
-                  </button>
-                </div>
-              </div>
-
-              <!-- Hidden File Input for Custom Cover Upload -->
-              <input 
-                type="file" 
-                ref="fileInputRef" 
-                accept="image/*" 
-                class="hidden-file-input" 
-                @change="handleCoverUpload"
-              />
-
-              <!-- Cover Image Preview Frame (点击查看大图预览) -->
-              <div v-if="coverImage" class="cover-preview-box" @click="openCoverPreview">
-                <img :src="coverImage" alt="Article Cover" class="cover-img" @error="handleCoverError" />
-                <div class="cover-expand-btn" @click.stop="openCoverPreview" title="预览大图">
-                  <Maximize2 size="13" />
-                </div>
-              </div>
-
-              <!-- Empty Cover State -->
-              <div v-else class="cover-empty-placeholder" @click="triggerCoverUpload">
-                <ImageIcon size="18" class="empty-cover-icon" />
-                <span class="empty-cover-text">未设置封面，点击添加</span>
-              </div>
+            <p class="channels-empty-desc">
+              {{ channelFilter === 'logged' ? '请切换到全部渠道点击「去登录」，或刷新重新检测状态' : '当前开启的渠道都已就绪，可直接勾选发布' }}
+            </p>
+            <div class="channels-empty-actions">
+              <button type="button" class="btn-empty-secondary" @click="channelFilter = 'all'">
+                查看全部渠道
+              </button>
+              <button
+                v-if="channelFilter === 'logged'"
+                type="button"
+                class="btn-empty-primary"
+                :disabled="isCheckingLogins"
+                @click="handleManualRefresh"
+              >
+                重新检测
+              </button>
             </div>
           </div>
         </section>
@@ -1773,15 +1957,28 @@ onMounted(() => {
           <span class="launch-arrow">→</span>
         </button>
 
-        <!-- Option: 发布后打开草稿 (Orange Round Ring Radio) -->
-        <div 
-          class="open-drafts-option" 
-          @click="isOpenDraftsAfterSync = !isOpenDraftsAfterSync"
-        >
-          <div class="orange-ring-radio" :class="{ 'is-checked': isOpenDraftsAfterSync }">
-            <div class="ring-inner" v-if="isOpenDraftsAfterSync"></div>
+        <div class="drawer-footer-meta">
+          <div 
+            class="open-drafts-option" 
+            @click="isOpenDraftsAfterSync = !isOpenDraftsAfterSync"
+          >
+            <div class="orange-ring-radio" :class="{ 'is-checked': isOpenDraftsAfterSync }">
+              <Check v-if="isOpenDraftsAfterSync" size="10" class="check-svg" />
+            </div>
+            <span class="open-drafts-label">发布后打开草稿</span>
           </div>
-          <span class="open-drafts-label">发布后打开草稿</span>
+
+          <span class="footer-check-caption">
+            <template v-if="isCheckingLogins && checkProgress.total > 0">
+              检测中 {{ checkProgress.completed }}/{{ checkProgress.total }}
+            </template>
+            <template v-else-if="lastCheckedLabel">
+              上次检测 {{ lastCheckedLabel }}
+            </template>
+            <template v-else-if="!isExtensionInstalled">
+              复制分发模式
+            </template>
+          </span>
         </div>
       </div>
     </aside>
@@ -1803,12 +2000,15 @@ onMounted(() => {
               <h3 class="manage-modal-title">发布平台展示管理</h3>
               <button 
                 class="btn-manage-refresh" 
-                @click="checkAllLogins(true)" 
+                @click="handleManageRefresh" 
                 :disabled="isCheckingLogins" 
                 title="重新检测各平台登录状态"
               >
                 <RotateCw size="12" :class="{ 'spin-anim': isCheckingLogins }" />
-                <span>刷新状态</span>
+                <span v-if="isCheckingLogins && checkProgress.total > 0">
+                  检测中 {{ checkProgress.completed }}/{{ checkProgress.total }}
+                </span>
+                <span v-else>刷新状态</span>
               </button>
             </div>
             <p class="manage-modal-subtitle">自定义在右侧发布面板中展示的平台，未登录渠道可在登录后开启展示</p>
