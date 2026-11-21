@@ -43,6 +43,7 @@ import HomeLandingView from './components/HomeLandingView.vue';
 import BrandLogo from './components/BrandLogo.vue';
 import { createSnapshot, getAllDocSnapshots, saveAllDocSnapshots } from './utils/docHistory';
 import { loadCustomThemes, saveCustomThemes, mergeCustomThemes } from './utils/themePresets';
+import { attachMobileLiquidRipples, getDropletGlideDirection } from './utils/liquidDroplet';
 import {
   loadDocuments, saveDocuments, normalizeDoc,
   loadGroups, saveGroups,
@@ -223,6 +224,7 @@ onMounted(() => {
     tabGliderObserver.observe(tabsScrollRef.value);
   }
   window.addEventListener('resize', repositionTabGlider);
+  detachLiquidRipples = attachMobileLiquidRipples(document);
 
   // 预加载素材中心 / 模版中心的分包：等主线程空闲时在后台下载，
   // 第一次点进来不用等下载。Vite 会对同一个模块去重，不会重复加载。
@@ -242,6 +244,9 @@ onUnmounted(() => {
   clearTimeout(tabGliderSettleTimer);
   cancelAnimationFrame(sidebarMotionRaf);
   clearTimeout(sidebarMotionTimer);
+  clearTimeout(mobileGliderTimer);
+  detachLiquidRipples?.();
+  detachLiquidRipples = null;
   tabGliderObserver?.disconnect();
   tabGliderObserver = null;
   window.removeEventListener('resize', repositionTabGlider);
@@ -1405,9 +1410,9 @@ function anchorToolbarPopout(triggerEl, asSheet = false) {
     return;
   }
   const r = triggerEl.getBoundingClientRect();
-  const panelW = 192;
-  const left = Math.max(8, Math.min(r.left, window.innerWidth - Math.min(panelW, window.innerWidth - 16) - 8));
-  const top = Math.min(r.bottom + 6, Math.max(8, window.innerHeight - 140));
+  const panelW = 200;
+  const left = Math.max(10, Math.min(r.left, window.innerWidth - Math.min(panelW, window.innerWidth - 20) - 10));
+  const top = Math.min(r.bottom + 12, Math.max(10, window.innerHeight - 140));
   toolbarPopoutStyle.value = {
     left: left + 'px',
     top: top + 'px',
@@ -2860,7 +2865,23 @@ const showThemePanel = ref(false);
 
 // Mobile layout views state
 const mobileActiveView = ref('editor'); // 'editor' or 'preview'
+const mobileGliderMotion = ref(''); // '' | 'to-preview' | 'to-editor'
+let mobileGliderTimer = 0;
+let detachLiquidRipples = null;
 const mobileSidebarOpen = ref(false);
+
+watch(mobileActiveView, (nextView, prevView) => {
+  const dir = getDropletGlideDirection(prevView, nextView);
+  if (!dir) return;
+  mobileGliderMotion.value = '';
+  clearTimeout(mobileGliderTimer);
+  requestAnimationFrame(() => {
+    mobileGliderMotion.value = dir;
+    mobileGliderTimer = window.setTimeout(() => {
+      mobileGliderMotion.value = '';
+    }, 520);
+  });
+});
 
 const previewVisible = ref(localStorage.getItem('nicemd_preview_visible') !== 'false');
 const editorVisible = ref(localStorage.getItem('nicemd_editor_visible') !== 'false');
@@ -3386,7 +3407,11 @@ watch(customStyles, () => {
           <div class="mobile-view-tabs" role="tablist" aria-label="视图切换">
             <span
               class="mobile-view-glider"
-              :class="{ 'is-preview': mobileActiveView === 'preview' }"
+              :class="{
+                'is-preview': mobileActiveView === 'preview',
+                'is-droplet-to-preview': mobileGliderMotion === 'to-preview',
+                'is-droplet-to-editor': mobileGliderMotion === 'to-editor',
+              }"
               aria-hidden="true"
             ></span>
             <button
@@ -3761,23 +3786,25 @@ watch(customStyles, () => {
                     <ImagePlus size="14.5" />
                   </button>
                   <Teleport to="body" :disabled="!isNarrowToolbar">
-                    <div ref="imageMenuPanelRef" class="header-popout-panel align-left image-popout-panel" v-if="showImageMenu" :class="{ 'is-floating': isNarrowToolbar }" :style="isNarrowToolbar ? toolbarPopoutStyle : null">
-                      <div class="popout-status">
-                        <span class="popout-status-dot" :class="{ 'is-enabled': imageStorageSummary.enabled }"></span>
-                        <span class="popout-status-text">
-                          {{ imageStorageSummary.enabled ? `图床：${imageStorageSummary.label}` : '未启用图床（本地插入）' }}
-                        </span>
+                    <Transition :name="isNarrowToolbar ? 'liquid-pop-left' : ''">
+                      <div ref="imageMenuPanelRef" class="header-popout-panel align-left image-popout-panel" v-if="showImageMenu" :class="{ 'is-floating': isNarrowToolbar }" :style="isNarrowToolbar ? toolbarPopoutStyle : null">
+                        <div class="popout-status">
+                          <span class="popout-status-dot" :class="{ 'is-enabled': imageStorageSummary.enabled }"></span>
+                          <span class="popout-status-text">
+                            {{ imageStorageSummary.enabled ? `图床：${imageStorageSummary.label}` : '未启用图床（本地插入）' }}
+                          </span>
+                        </div>
+                        <button class="popout-item" @click="handleToolbarImageUpload">
+                          <ImagePlus size="14" />
+                          <span>上传图片</span>
+                        </button>
+                        <div class="popout-divider"></div>
+                        <button class="popout-item" @click="handleOpenImageStorageSettings">
+                          <Settings size="14" />
+                          <span>配置图床</span>
+                        </button>
                       </div>
-                      <button class="popout-item" @click="handleToolbarImageUpload">
-                        <ImagePlus size="14" />
-                        <span>上传图片</span>
-                      </button>
-                      <div class="popout-divider"></div>
-                      <button class="popout-item" @click="handleOpenImageStorageSettings">
-                        <Settings size="14" />
-                        <span>配置图床</span>
-                      </button>
-                    </div>
+                    </Transition>
                   </Teleport>
                 </div>
                 <button
@@ -3836,22 +3863,24 @@ watch(customStyles, () => {
                 </button>
                 <!-- 窄屏“···”菜单：Teleport 到 body，避免被工具栏 backdrop-filter 形成 fixed 包含块导致错位 -->
                 <Teleport to="body" :disabled="!isNarrowToolbar">
-                  <div ref="moreMenuPanelRef" class="header-popout-panel more-menu-panel" v-if="showMoreMenu" :class="{ 'is-floating': isNarrowToolbar }" :style="isNarrowToolbar ? toolbarPopoutStyle : null">
-                    <div class="popout-menu-header" aria-hidden="true">更多工具</div>
-                    <button class="popout-item" @click="openPickerSheet('import')"><Upload size="14" /><span>导入</span><ChevronRight size="14" class="popout-item-chevron" /></button>
-                    <button class="popout-item" @click="openPickerSheet('export')"><Download size="14" /><span>导出</span><ChevronRight size="14" class="popout-item-chevron" /></button>
-                    <button class="popout-item" @click="openPickerSheet('theme')"><span class="theme-swatch-dot" :style="{ backgroundColor: activeThemeObj?.styles?.['--accent-color'] || '#116ACC' }"></span><span>排版主题</span><ChevronRight size="14" class="popout-item-chevron" /></button>
-                    <button class="popout-item" @click="openPickerSheet('code-theme')"><FileCode size="14" /><span>代码主题</span><ChevronRight size="14" class="popout-item-chevron" /></button>
-                    <div class="popout-divider"></div>
-                    <button class="popout-item" @click="closeMoreMenuAnd(() => openSyntaxPreview('headings'))"><BookOpen size="14" /><span>Markdown 语法速查</span></button>
-                    <button class="popout-item" @click="closeMoreMenuAnd(() => { mobileActiveView = 'editor'; nextTick(() => editorPanelRef?.openFindReplace()); })"><Search size="14" /><span>查找与替换</span></button>
-                    <button class="popout-item" @click="closeMoreMenuAnd(() => openDocHistory(activeDocument))"><History size="14" /><span>历史版本</span></button>
-                    <button class="popout-item" @click="closeMoreMenuAnd(toggleFocusMode)">
-                      <Minimize v-if="focusMode" size="14" />
-                      <Maximize v-else size="14" />
-                      <span>{{ focusMode ? '退出专注模式' : '专注模式' }}</span>
-                    </button>
-                  </div>
+                  <Transition :name="isNarrowToolbar ? 'liquid-pop-right' : ''">
+                    <div ref="moreMenuPanelRef" class="header-popout-panel more-menu-panel" v-if="showMoreMenu" :class="{ 'is-floating': isNarrowToolbar }" :style="isNarrowToolbar ? toolbarPopoutStyle : null">
+                      <div class="popout-menu-header" aria-hidden="true">更多工具</div>
+                      <button class="popout-item" @click="openPickerSheet('import')"><Upload size="14" /><span>导入</span><ChevronRight size="14" class="popout-item-chevron" /></button>
+                      <button class="popout-item" @click="openPickerSheet('export')"><Download size="14" /><span>导出</span><ChevronRight size="14" class="popout-item-chevron" /></button>
+                      <button class="popout-item" @click="openPickerSheet('theme')"><span class="theme-swatch-dot" :style="{ backgroundColor: activeThemeObj?.styles?.['--accent-color'] || '#116ACC' }"></span><span>排版主题</span><ChevronRight size="14" class="popout-item-chevron" /></button>
+                      <button class="popout-item" @click="openPickerSheet('code-theme')"><FileCode size="14" /><span>代码主题</span><ChevronRight size="14" class="popout-item-chevron" /></button>
+                      <div class="popout-divider"></div>
+                      <button class="popout-item" @click="closeMoreMenuAnd(() => openSyntaxPreview('headings'))"><BookOpen size="14" /><span>Markdown 语法速查</span></button>
+                      <button class="popout-item" @click="closeMoreMenuAnd(() => { mobileActiveView = 'editor'; nextTick(() => editorPanelRef?.openFindReplace()); })"><Search size="14" /><span>查找与替换</span></button>
+                      <button class="popout-item" @click="closeMoreMenuAnd(() => openDocHistory(activeDocument))"><History size="14" /><span>历史版本</span></button>
+                      <button class="popout-item" @click="closeMoreMenuAnd(toggleFocusMode)">
+                        <Minimize v-if="focusMode" size="14" />
+                        <Maximize v-else size="14" />
+                        <span>{{ focusMode ? '退出专注模式' : '专注模式' }}</span>
+                      </button>
+                    </div>
+                  </Transition>
                 </Teleport>
 
                 <!-- 窄屏底部选择面板（全部 Teleport 到 body，彻底摆脱工具栏 backdrop-filter 与隐藏父容器影响） -->

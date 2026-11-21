@@ -3405,9 +3405,9 @@ html.dark .trash-doc-item .meta {
   .mobile-drawer-quick-nav {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
-    padding: 8px 14px;
-    border-top: 0.5px solid var(--ios-separator);
+    gap: 8px;
+    padding: 10px 14px;
+    border-top: 1px solid var(--ios-separator);
     flex-shrink: 0;
   }
   .mobile-nav-chip {
@@ -3416,57 +3416,73 @@ html.dark .trash-doc-item .meta {
     align-items: center;
     justify-content: center;
     gap: 4px;
-    min-height: 50px;
+    min-height: 52px;
     padding: 6px 4px;
-    border: 1px solid rgba(15, 23, 42, 0.06);
-    border-radius: 14px;
-    background: rgba(15, 23, 42, 0.035);
-    color: var(--text-main, #334155);
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    border-radius: 16px;
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.86) 0%, rgba(241, 246, 253, 0.72) 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.96),
+      0 2px 8px rgba(15, 23, 42, 0.05);
+    color: #334155;
     font-size: 11.5px;
     font-weight: 500;
     cursor: pointer;
-    transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+    transition: background 180ms ease, color 180ms ease, border-color 180ms ease, transform 260ms var(--ios-ease-droplet);
   }
   .mobile-nav-chip:active {
-    transform: scale(0.96);
+    transform: scale(0.93, 0.96);
   }
   .mobile-nav-chip.is-active {
-    background: rgba(0, 200, 215, 0.14);
-    border-color: rgba(0, 200, 215, 0.35);
-    color: #008B99;
+    background: linear-gradient(155deg, rgba(2, 132, 199, 0.14) 0%, rgba(56, 189, 248, 0.08) 100%);
+    border-color: var(--ios-accent-border);
+    color: var(--ios-accent);
     font-weight: 600;
   }
+  html.dark .mobile-drawer-quick-nav,
   html[data-color-mode="dark"] .mobile-drawer-quick-nav {
     border-top-color: var(--ios-separator-dark);
   }
+  html.dark .mobile-nav-chip,
   html[data-color-mode="dark"] .mobile-nav-chip {
-    background: rgba(255, 255, 255, 0.06);
-    border-color: rgba(255, 255, 255, 0.08);
-    color: #CBD5E1;
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.04) 100%);
+    border-color: rgba(255, 255, 255, 0.10);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    color: #cbd5e1;
   }
+  html.dark .mobile-nav-chip.is-active,
   html[data-color-mode="dark"] .mobile-nav-chip.is-active {
-    background: rgba(0, 200, 215, 0.2);
-    border-color: rgba(0, 200, 215, 0.42);
-    color: #22D3EE;
+    background: var(--ios-accent-soft-dark);
+    border-color: var(--ios-accent-border-dark);
+    color: var(--ios-accent-dark);
   }
 
-  /* 2. Search: iOS standalone text field — 36 tall, radius 10,
-     1px border rgba(0,0,0,.15). Create button sized to match (36px). */
+  /* 2. Search: frosted sculpted glass input */
   .search-row {
     height: auto;
-    padding: 8px 16px;
+    padding: 8px 14px;
     border-bottom: none;
   }
   .search {
     height: 36px;
-    border-radius: var(--ios-radius-lg);
-    border: 1px solid rgba(0, 0, 0, 0.15);
-    background: rgba(120, 120, 128, 0.12);
+    border-radius: 14px;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    background: rgba(15, 23, 42, 0.045);
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
   }
   .sidebar-search-create-btn {
     width: 36px;
     height: 36px;
     flex-basis: 36px;
+    border-radius: 999px;
+    background: linear-gradient(145deg, #38bdf8 0%, #0284c7 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.55),
+      0 6px 16px -3px rgba(2, 132, 199, 0.42);
+    transition: transform 260ms var(--ios-ease-droplet), box-shadow 180ms ease;
+  }
+  .sidebar-search-create-btn:active {
+    transform: scale(0.90, 0.94);
   }
 
   /* 3. Inset grouped-list ground: 16px inset; doc-list sections become

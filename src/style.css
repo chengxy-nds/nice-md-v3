@@ -224,53 +224,82 @@ html[data-color-mode="light"] {
   --brand-primary-ring: rgba(0, 200, 215, 0.35);
   --brand-primary-glow: 0 4px 14px rgba(0, 200, 215, 0.25);
 
-  /* ── iOS 26 Liquid Glass 令牌（applecn 实测值，见 /tmp/ios26-tokens.md）──
-     只供手机端（≤960px / ≤640px）样式使用；品牌主色仍是上面的 CapCut 青色。
-     玻璃 = saturate(2.2) blur(16px) + 底色 245 245 247/.55，中心保持可读/通透，
-     不用重模糊。暗色值以 -dark 结尾，在 html[data-color-mode="dark"] 下覆盖。 */
-  --ios-glass-bg: rgb(245 245 247 / 0.55);
-  --ios-glass-bg-dark: rgb(38 38 40 / 0.6);
-  --ios-glass-blur: saturate(2.2) blur(16px);
-  --ios-glass-thin-bg: rgb(246 246 246 / 0.48);
-  --ios-glass-clear-bg: rgb(255 255 255 / 0.25);
-  --ios-glass-stroke: rgba(0, 0, 0, 0.05);
-  --ios-glass-stroke-dark: rgba(255, 255, 255, 0.2);
-  --ios-glass-shadow: 0 10px 40px rgb(0 0 0 / 0.1);
-  --ios-glass-shadow-dark: 0 10px 40px rgb(0 0 0 / 0.2);
-  --ios-glass-fallback: #f2f2f2;
-  --ios-glass-fallback-dark: #0e0e0e;
-  /* ── 浮动菜单 / 抽屉用纯色底 ──
-     0.55 的玻璃浮在正文、照片上面会透底，菜单字看不清（2026-11-21 手机截图）；
-     0.94 白仍会让高对比正文 faint 透出来（2026-11-21 09:35 截图，图床菜单里
-     正文仍可见）。浮在忙内容上的面板改用纯色底，彻底杜绝透底；顶栏、分段控件
-     等固定条带继续用 0.55 的 --ios-glass-bg。 */
-  --ios-popover-bg: #ffffff;
-  --ios-popover-bg-dark: #1e1e20;
+  /* ── iOS 26 Liquid Glass 光学液态玻璃令牌（仅移动端 ≤960px / ≤640px 生效）──
+     采用 Alpine Ice 冰川透白（浅色）与 Obsidian Sapphire 深海曜石（暗色）双色系：
+     多角度光学微渐变 + 顶部高光倒角（specular rim）+ 底部柔和折射阴影 + 液态水滴弹性曲线。 */
+  --ios-glass-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.86) 0%, rgba(244, 249, 255, 0.68) 54%, rgba(255, 255, 255, 0.80) 100%);
+  --ios-glass-bg-dark: linear-gradient(155deg, rgba(36, 46, 68, 0.80) 0%, rgba(19, 26, 40, 0.70) 56%, rgba(28, 37, 58, 0.78) 100%);
+  --ios-glass-blur: blur(24px) saturate(205%) brightness(1.03);
+  --ios-glass-blur-dark: blur(24px) saturate(190%);
+  --ios-glass-thin-bg: rgba(255, 255, 255, 0.64);
+  --ios-glass-clear-bg: rgba(255, 255, 255, 0.32);
+  --ios-glass-stroke: rgba(255, 255, 255, 0.86);
+  --ios-glass-stroke-dark: rgba(255, 255, 255, 0.16);
+  --ios-glass-shadow:
+    inset 0 1.25px 0 0 rgba(255, 255, 255, 0.96),
+    inset 0 -1px 0 0 rgba(15, 23, 42, 0.055),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.45),
+    0 8px 24px -6px rgba(15, 23, 42, 0.09),
+    0 2px 6px rgba(15, 23, 42, 0.04);
+  --ios-glass-shadow-dark:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 0 rgba(0, 0, 0, 0.42),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.07),
+    0 12px 32px rgba(0, 0, 0, 0.52),
+    0 2px 8px rgba(0, 0, 0, 0.30);
+  --ios-glass-fallback: #f5f8fc;
+  --ios-glass-fallback-dark: #141a28;
+  /* ── 高通透防透底晶雾玻璃（浮动菜单 / 侧边抽屉 / 底部弹出层）── */
+  --ios-popover-bg: linear-gradient(160deg, rgba(255, 255, 255, 0.95) 0%, rgba(246, 250, 255, 0.92) 100%);
+  --ios-popover-bg-dark: linear-gradient(160deg, rgba(24, 31, 46, 0.94) 0%, rgba(16, 21, 34, 0.92) 100%);
+  --ios-sheet-bg: linear-gradient(165deg, rgba(252, 254, 255, 0.93) 0%, rgba(241, 247, 255, 0.89) 100%);
+  --ios-sheet-bg-dark: linear-gradient(165deg, rgba(25, 33, 50, 0.92) 0%, rgba(16, 21, 34, 0.89) 100%);
   --ios-popover-fallback: #ffffff;
-  --ios-popover-fallback-dark: #1c1c1e;
-  --ios-scrim: rgba(0, 0, 0, 0.45);
-  --ios-separator: rgba(60, 60, 67, 0.29);
-  --ios-separator-dark: rgba(235, 235, 245, 0.19);
-  --ios-label-secondary: rgba(0, 0, 0, 0.56);
-  --ios-label-secondary-dark: rgba(255, 255, 255, 0.64);
-  --ios-radius-sm: 5px;
-  --ios-radius-md: 8px;
-  --ios-radius-lg: 10px;
-  --ios-radius-xl: 12px;
-  --ios-radius-2xl: 17px;
-  --ios-radius-3xl: 20px;
+  --ios-popover-fallback-dark: #161d2c;
+  /* ── 移动端精致主色（高对比冰川蔚蓝，替代发灰发荧光的旧青色）── */
+  --ios-accent: #0284C7;
+  --ios-accent-hover: #0369A1;
+  --ios-accent-soft: rgba(2, 132, 199, 0.11);
+  --ios-accent-border: rgba(2, 132, 199, 0.24);
+  --ios-accent-glow: rgba(14, 165, 233, 0.26);
+  --ios-accent-dark: #38BDF8;
+  --ios-accent-soft-dark: rgba(56, 189, 248, 0.17);
+  --ios-accent-border-dark: rgba(56, 189, 248, 0.32);
+  --ios-scrim: rgba(15, 23, 42, 0.34);
+  --ios-scrim-dark: rgba(2, 6, 23, 0.62);
+  --ios-separator: rgba(15, 23, 42, 0.08);
+  --ios-separator-dark: rgba(226, 232, 240, 0.11);
+  --ios-label-secondary: rgba(15, 23, 42, 0.58);
+  --ios-label-secondary-dark: rgba(226, 232, 240, 0.66);
+  --ios-radius-sm: 6px;
+  --ios-radius-md: 10px;
+  --ios-radius-lg: 12px;
+  --ios-radius-xl: 14px;
+  --ios-radius-2xl: 18px;
+  --ios-radius-3xl: 22px;
   --ios-radius-4xl: 24px;
-  --ios-radius-sheet: 40px;
-  --ios-ease-sheet: cubic-bezier(0.52, 0.16, 0.24, 1);
-  --ios-ease-standard: cubic-bezier(0.04, 0.04, 0.12, 0.96);
-  --ios-ease-menu: cubic-bezier(0.215, 0.61, 0.355, 1);
-  --ios-duration-sheet: 560ms;
-  --ios-duration-press: 100ms;
+  --ios-radius-sheet: 32px;
+  /* ── 水滴流体弹簧曲线 ── */
+  --ios-ease-droplet: cubic-bezier(0.28, 1.32, 0.36, 1);
+  --ios-ease-liquid-out: cubic-bezier(0.22, 1.12, 0.36, 1);
+  --ios-ease-sheet: cubic-bezier(0.22, 1.08, 0.32, 1);
+  --ios-ease-standard: cubic-bezier(0.16, 1, 0.3, 1);
+  --ios-ease-menu: cubic-bezier(0.22, 1.18, 0.36, 1);
+  --ios-duration-sheet: 440ms;
+  --ios-duration-press: 110ms;
   --ios-duration-hover: 210ms;
-  --ios-duration-overlay: 300ms;
-  --ios-duration-nav: 240ms;
-  --ios-segment-shadow: 0 3px 8px rgb(0 0 0 / 0.12), 0 3px 1px rgb(0 0 0 / 0.04);
-  --ios-thumb-shadow: 0 3px 8px rgb(0 0 0 / 0.15), 0 3px 1px rgb(0 0 0 / 0.06);
+  --ios-duration-overlay: 280ms;
+  --ios-duration-nav: 260ms;
+  --ios-segment-shadow:
+    inset 0 1.25px 0 rgba(255, 255, 255, 0.98),
+    inset 0 -1px 0 rgba(2, 132, 199, 0.08),
+    0 4px 12px rgba(2, 132, 199, 0.12),
+    0 1.5px 3px rgba(15, 23, 42, 0.07);
+  --ios-segment-shadow-dark:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.35),
+    0 6px 16px rgba(0, 0, 0, 0.42);
+  --ios-thumb-shadow: 0 4px 12px rgba(15, 23, 42, 0.14), 0 1px 3px rgba(15, 23, 42, 0.08);
 
   /* Layered Surface / Container Tokens (Craft / Linear Studio Hierarchy) */
   --bg-app: #F7F8FA;
@@ -1459,3 +1488,62 @@ button {
 .workspace-tab-item {
   touch-action: manipulation;
 }
+
+/* ── 移动端水滴涟漪光学反馈（仅 GPU transform + opacity，桌面端不触发）── */
+.has-liquid-ripple {
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.liquid-droplet-wave {
+  position: absolute;
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: 2;
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(14, 165, 233, 0.22) 48%,
+    rgba(14, 165, 233, 0.06) 76%,
+    transparent 100%
+  );
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.65);
+  transform: translate(-50%, -50%) scale(0.12);
+  opacity: 0.9;
+  will-change: transform, opacity;
+  animation: liquid-ripple-bloom 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+html.dark .liquid-droplet-wave,
+html[data-color-mode="dark"] .liquid-droplet-wave {
+  background: radial-gradient(
+    circle,
+    rgba(186, 230, 253, 0.42) 0%,
+    rgba(56, 189, 248, 0.24) 48%,
+    rgba(56, 189, 248, 0.05) 78%,
+    transparent 100%
+  );
+  box-shadow: inset 0 0 0 1px rgba(186, 230, 253, 0.35);
+}
+
+@keyframes liquid-ripple-bloom {
+  0% {
+    transform: translate(-50%, -50%) scale(0.12);
+    opacity: 0.92;
+  }
+  45% {
+    transform: translate(-50%, -50%) scale(0.86);
+    opacity: 0.56;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.22);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liquid-droplet-wave {
+    display: none !important;
+  }
+}
+

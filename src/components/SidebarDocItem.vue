@@ -863,36 +863,46 @@ html.dark .menu-divider {
     border-bottom-color: transparent;
   }
   .file-row.selected {
-    background: rgba(0, 200, 215, 0.12);
-    box-shadow: none;
+    background: linear-gradient(135deg, rgba(2, 132, 199, 0.12) 0%, rgba(56, 189, 248, 0.06) 100%);
+    box-shadow: inset 0 0 0 1px rgba(2, 132, 199, 0.14);
   }
   .file-row.selected:not(.is-drop-before):not(.is-drop-after)::before {
     content: '';
     position: absolute;
-    left: 6px;
+    left: 7px;
     top: 50%;
     transform: translateY(-50%);
-    width: 3px;
+    width: 3.5px;
     height: 22px;
     border-radius: 999px;
-    background: #00C8D7;
+    background: linear-gradient(180deg, #0ea5e9 0%, #0284c7 100%);
+    box-shadow: 0 0 8px rgba(14, 165, 233, 0.45);
     pointer-events: none;
   }
   .file-row.selected:hover {
-    background: rgba(0, 200, 215, 0.14);
+    background: linear-gradient(135deg, rgba(2, 132, 199, 0.15) 0%, rgba(56, 189, 248, 0.08) 100%);
   }
+  html.dark .file-row,
   html[data-color-mode="dark"] .file-row {
     border-bottom-color: var(--ios-separator-dark);
   }
+  html.dark .file-row:last-child,
   html[data-color-mode="dark"] .file-row:last-child {
     border-bottom-color: transparent;
   }
+  html.dark .file-row.selected,
   html[data-color-mode="dark"] .file-row.selected {
-    background: rgba(0, 200, 215, 0.18);
-    box-shadow: none;
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.18) 0%, rgba(14, 165, 233, 0.08) 100%);
+    box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.24);
   }
+  html.dark .file-row.selected:not(.is-drop-before):not(.is-drop-after)::before,
+  html[data-color-mode="dark"] .file-row.selected:not(.is-drop-before):not(.is-drop-after)::before {
+    background: linear-gradient(180deg, #7dd3fc 0%, #38bdf8 100%);
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.55);
+  }
+  html.dark .file-row.selected:hover,
   html[data-color-mode="dark"] .file-row.selected:hover {
-    background: rgba(0, 200, 215, 0.22);
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.22) 0%, rgba(14, 165, 233, 0.10) 100%);
   }
 }
 

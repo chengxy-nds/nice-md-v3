@@ -241,30 +241,36 @@ onUnmounted(() => {
   background: var(--ios-glass-bg);
   -webkit-backdrop-filter: var(--ios-glass-blur);
   backdrop-filter: var(--ios-glass-blur);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-  color: #64748b;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 2px 8px rgba(15, 23, 42, 0.06);
+  color: #475569;
   font-family: inherit;
   cursor: pointer;
   flex-shrink: 0;
   outline: none;
   -webkit-tap-highlight-color: transparent;
-  transition: background 0.18s ease, color 0.18s ease, transform 0.12s ease;
+  transition: background 180ms ease, color 180ms ease, transform 240ms var(--ios-ease-droplet);
 }
 
 .btn-header-sync:hover,
 .btn-header-sync.is-active {
-  background: rgba(15, 23, 42, 0.06);
-  color: var(--text-main, #0f172a);
+  background: var(--ios-accent-soft);
+  border-color: var(--ios-accent-border);
+  color: var(--ios-accent);
 }
 
 .btn-header-sync:active {
-  transform: scale(0.94);
+  transform: scale(0.92, 0.95);
 }
 
-html[data-color-mode="dark"] .btn-header-sync {
+:global(html.dark) .btn-header-sync,
+:global(html[data-color-mode="dark"]) .btn-header-sync {
   background: var(--ios-glass-fallback-dark);
   background: var(--ios-glass-bg-dark);
   border-color: var(--ios-glass-stroke-dark);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  color: #cbd5e1;
 }
 
 .header-sync-icon {

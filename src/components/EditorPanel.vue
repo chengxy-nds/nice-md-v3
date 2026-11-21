@@ -2898,20 +2898,26 @@ textarea::placeholder {
 @media (max-width: 960px) {
   .editor-footer {
     justify-content: space-between;
-    height: calc(32px + env(safe-area-inset-bottom));
+    height: calc(36px + env(safe-area-inset-bottom));
     padding: 0 14px env(safe-area-inset-bottom);
-    /* iOS 26 Liquid Glass 工具条：半透明玻璃 + blur，悬在编辑器上方。 */
-    background: var(--ios-glass-fallback);
-    background: var(--ios-glass-bg);
+    background: var(--ios-popover-fallback);
+    background: var(--ios-popover-bg);
     -webkit-backdrop-filter: var(--ios-glass-blur);
     backdrop-filter: var(--ios-glass-blur);
-    border-top: 0.5px solid var(--ios-separator);
+    border-top: 1px solid var(--ios-separator);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    color: #64748b;
   }
 
+  :global(html.dark) .editor-footer,
   :global(html[data-color-mode="dark"]) .editor-footer {
-    background: var(--ios-glass-fallback-dark);
-    background: var(--ios-glass-bg-dark);
+    background: var(--ios-popover-fallback-dark);
+    background: var(--ios-popover-bg-dark);
+    -webkit-backdrop-filter: var(--ios-glass-blur-dark);
+    backdrop-filter: var(--ios-glass-blur-dark);
     border-top-color: var(--ios-separator-dark);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    color: #94a3b8;
   }
 
   .editor-footer-sync {
@@ -3453,30 +3459,39 @@ html.dark .btn-submit-url:hover:not(:disabled) {
     padding: 4px 8px;
     margin: -4px -6px;
   }
-  /* 浮动回顶 / 回底按钮：移动端放大到 34px + ::after 扩至 44px 触控热区，单手点按更轻松。 */
+  /* 浮动回顶 / 回底水滴玻璃圆钮：36px 光学玻璃球 + 弹性按压回弹 */
   .scroll-quick-btn {
     position: relative;
-    width: 34px;
-    height: 34px;
+    width: 36px;
+    height: 36px;
     border-radius: 50%;
+    opacity: 0.92;
+    color: #334155;
     background: var(--ios-glass-fallback);
     background: var(--ios-glass-bg);
     -webkit-backdrop-filter: var(--ios-glass-blur);
     backdrop-filter: var(--ios-glass-blur);
     border: 1px solid var(--ios-glass-stroke);
     box-shadow: var(--ios-glass-shadow);
+    transition: transform 260ms var(--ios-ease-droplet), opacity 180ms ease, color 180ms ease;
   }
   .scroll-quick-btn::after {
     content: '';
     position: absolute;
-    inset: -5px;
+    inset: -4px;
   }
   .scroll-quick-btn:active {
     opacity: 1;
+    color: var(--ios-accent);
+    transform: scale(0.88, 0.93);
   }
+  :global(html.dark) .scroll-quick-btn,
   :global(html[data-color-mode="dark"]) .scroll-quick-btn {
+    color: #cbd5e1;
     background: var(--ios-glass-fallback-dark);
     background: var(--ios-glass-bg-dark);
+    -webkit-backdrop-filter: var(--ios-glass-blur-dark);
+    backdrop-filter: var(--ios-glass-blur-dark);
     border-color: var(--ios-glass-stroke-dark);
     box-shadow: var(--ios-glass-shadow-dark);
   }
