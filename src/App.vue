@@ -1301,6 +1301,7 @@ const syntaxPreviewOpen = ref(false);
 const activeSyntaxId = ref('headings');
 const showImageMenu = ref(false);
 const imageMenuRef = ref(null);
+const imageMenuPanelRef = ref(null);
 const imageStorageSummary = ref(getActiveStorageSummary());
 const showImportMenu = ref(false);
 const showExportMenu = ref(false);
@@ -1308,6 +1309,7 @@ const showDocThemeMenu = ref(false);
 const showCodeThemeMenu = ref(false);
 const showMoreMenu = ref(false);
 const moreMenuRef = ref(null);
+const moreMenuPanelRef = ref(null);
 /* 窄屏两层选择器： “···”菜单里每类只留一行，点一行打开对应的底部选择
    面板。排版主题复用已有的 showDocThemeMenu（窄屏下它本来就是 sheet）；
    导入 / 导出 / 代码主题各用一个新 ref——不能复用 showImportMenu /
@@ -1403,7 +1405,7 @@ function anchorToolbarPopout(triggerEl, asSheet = false) {
     return;
   }
   const r = triggerEl.getBoundingClientRect();
-  const panelW = 172;
+  const panelW = 192;
   const left = Math.max(8, Math.min(r.left, window.innerWidth - Math.min(panelW, window.innerWidth - 16) - 8));
   const top = Math.min(r.bottom + 6, Math.max(8, window.innerHeight - 140));
   toolbarPopoutStyle.value = {
@@ -1784,7 +1786,12 @@ function animateWheelTo(target) {
   wheelRaf = requestAnimationFrame(step);
 }
 function handleMoreMenuPointerDown(e) {
-  if (showMoreMenu.value && moreMenuRef.value && !moreMenuRef.value.contains(e.target)) {
+  if (
+    showMoreMenu.value &&
+    moreMenuRef.value &&
+    !moreMenuRef.value.contains(e.target) &&
+    !(moreMenuPanelRef.value && moreMenuPanelRef.value.contains(e.target))
+  ) {
     showMoreMenu.value = false;
   }
 }
@@ -1800,7 +1807,12 @@ function handleOpenImageStorageSettings() {
 }
 
 function handleImageMenuPointerDown(e) {
-  if (showImageMenu.value && imageMenuRef.value && !imageMenuRef.value.contains(e.target)) {
+  if (
+    showImageMenu.value &&
+    imageMenuRef.value &&
+    !imageMenuRef.value.contains(e.target) &&
+    !(imageMenuPanelRef.value && imageMenuPanelRef.value.contains(e.target))
+  ) {
     showImageMenu.value = false;
   }
 }
@@ -3380,10 +3392,10 @@ watch(customStyles, () => {
             <button
               type="button"
               role="tab"
-              :aria-selected="mobileActiveView === 'editor'"
+              :aria-selected="currentView === 'editor' && mobileActiveView === 'editor'"
               class="tab-view-btn"
-              :class="{ 'is-active': mobileActiveView === 'editor' }"
-              @click="mobileActiveView = 'editor'"
+              :class="{ 'is-active': currentView === 'editor' && mobileActiveView === 'editor' }"
+              @click="currentView = 'editor'; mobileActiveView = 'editor'"
             >
               <PenLine :size="13" :stroke-width="2" class="tab-view-icon" aria-hidden="true" />
               <span>编辑</span>
@@ -3391,10 +3403,10 @@ watch(customStyles, () => {
             <button
               type="button"
               role="tab"
-              :aria-selected="mobileActiveView === 'preview'"
+              :aria-selected="currentView === 'editor' && mobileActiveView === 'preview'"
               class="tab-view-btn"
-              :class="{ 'is-active': mobileActiveView === 'preview' }"
-              @click="mobileActiveView = 'preview'"
+              :class="{ 'is-active': currentView === 'editor' && mobileActiveView === 'preview' }"
+              @click="currentView = 'editor'; mobileActiveView = 'preview'"
             >
               <Eye :size="13.5" :stroke-width="2" class="tab-view-icon" aria-hidden="true" />
               <span>预览</span>
@@ -3438,10 +3450,22 @@ watch(customStyles, () => {
           <!-- Sidebar Backdrop on Mobile -->
           <div v-if="mobileSidebarOpen" class="sidebar-backdrop" @click="mobileSidebarOpen = false"></div>
 
+          <!-- Mobile Focus Mode Floating Exit Pill -->
+          <button
+            v-if="focusMode"
+            type="button"
+            class="mobile-focus-exit-pill"
+            @click="toggleFocusMode"
+            aria-label="退出专注模式"
+          >
+            <Minimize :size="14" />
+            <span>退出专注</span>
+          </button>
+
           <!-- 左侧文档栏：桌面端用 GPU 零重排推拉 + 错峰滑入，动画落地后仅做一次收尾布局 -->
           <div
             ref="sidebarSlotRef"
-            v-show="currentView === 'editor'"
+            v-show="currentView === 'editor' || (isNarrowDrawer && mobileSidebarOpen)"
             class="sidebar-slot"
             :class="{
               'is-collapsed': !sidebarVisible && sidebarMotion === 'idle',
@@ -3482,6 +3506,9 @@ watch(customStyles, () => {
                 @reorder-groups="handleReorderGroups"
                 @duplicate-doc="handleDuplicateDoc"
                 @toggle-pin="handleTogglePinDoc"
+                @go-home="currentView = 'home'; mobileSidebarOpen = false"
+                @open-templates="currentView = 'templates'; mobileSidebarOpen = false"
+                @open-materials="currentView = 'materials'; mobileSidebarOpen = false"
                 @cloud-sync-action="handleSidebarCloudSync"
                 @open-cloud-settings="openSettings('cloud')"
               />
@@ -3733,23 +3760,25 @@ watch(customStyles, () => {
                   >
                     <ImagePlus size="14.5" />
                   </button>
-                  <div class="header-popout-panel align-left image-popout-panel" v-if="showImageMenu" :class="{ 'is-floating': isNarrowToolbar }" :style="isNarrowToolbar ? toolbarPopoutStyle : null">
-                    <div class="popout-status">
-                      <span class="popout-status-dot" :class="{ 'is-enabled': imageStorageSummary.enabled }"></span>
-                      <span class="popout-status-text">
-                        {{ imageStorageSummary.enabled ? `图床：${imageStorageSummary.label}` : '未启用图床（本地插入）' }}
-                      </span>
+                  <Teleport to="body" :disabled="!isNarrowToolbar">
+                    <div ref="imageMenuPanelRef" class="header-popout-panel align-left image-popout-panel" v-if="showImageMenu" :class="{ 'is-floating': isNarrowToolbar }" :style="isNarrowToolbar ? toolbarPopoutStyle : null">
+                      <div class="popout-status">
+                        <span class="popout-status-dot" :class="{ 'is-enabled': imageStorageSummary.enabled }"></span>
+                        <span class="popout-status-text">
+                          {{ imageStorageSummary.enabled ? `图床：${imageStorageSummary.label}` : '未启用图床（本地插入）' }}
+                        </span>
+                      </div>
+                      <button class="popout-item" @click="handleToolbarImageUpload">
+                        <ImagePlus size="14" />
+                        <span>上传图片</span>
+                      </button>
+                      <div class="popout-divider"></div>
+                      <button class="popout-item" @click="handleOpenImageStorageSettings">
+                        <Settings size="14" />
+                        <span>配置图床</span>
+                      </button>
                     </div>
-                    <button class="popout-item" @click="handleToolbarImageUpload">
-                      <ImagePlus size="14" />
-                      <span>上传图片</span>
-                    </button>
-                    <div class="popout-divider"></div>
-                    <button class="popout-item" @click="handleOpenImageStorageSettings">
-                      <Settings size="14" />
-                      <span>配置图床</span>
-                    </button>
-                  </div>
+                  </Teleport>
                 </div>
                 <button
                   @click="openCollageModal"
@@ -3805,125 +3834,169 @@ watch(customStyles, () => {
                 >
                   <MoreHorizontal size="14.5" />
                 </button>
-                <!-- 窄屏“···”菜单：改回浮动下拉（不是底部弹出层）。每类只留一行：
-                     导入 / 导出 / 排版主题 / 代码主题点开对应的底部选择面板，
-                     查找 / 历史 / 专注直接执行。分组小标题不要了，行本身就是分类；
-                     带 › 的四行开子面板。 -->
-                <div class="header-popout-panel" v-if="showMoreMenu" :class="{ 'is-floating': isNarrowToolbar }" :style="isNarrowToolbar ? toolbarPopoutStyle : null">
-                  <div class="popout-menu-header" aria-hidden="true">更多工具</div>
-                  <button class="popout-item" @click="openPickerSheet('import')"><Upload size="14" /><span>导入</span><ChevronRight size="14" class="popout-item-chevron" /></button>
-                  <button class="popout-item" @click="openPickerSheet('export')"><Download size="14" /><span>导出</span><ChevronRight size="14" class="popout-item-chevron" /></button>
-                  <button class="popout-item" @click="openPickerSheet('theme')"><span class="theme-swatch-dot" :style="{ backgroundColor: activeThemeObj?.styles?.['--accent-color'] || '#116ACC' }"></span><span>排版主题</span><ChevronRight size="14" class="popout-item-chevron" /></button>
-                  <button class="popout-item" @click="openPickerSheet('code-theme')"><FileCode size="14" /><span>代码主题</span><ChevronRight size="14" class="popout-item-chevron" /></button>
-                  <div class="popout-divider"></div>
-                  <button class="popout-item" @click="closeMoreMenuAnd(() => editorPanelRef?.openFindReplace())"><Search size="14" /><span>查找与替换</span></button>
-                  <button class="popout-item" @click="closeMoreMenuAnd(() => openDocHistory(activeDocument))"><History size="14" /><span>历史版本</span></button>
-                  <button class="popout-item" @click="closeMoreMenuAnd(toggleFocusMode)">
-                    <Minimize v-if="focusMode" size="14" />
-                    <Maximize v-else size="14" />
-                    <span>{{ focusMode ? '退出专注模式' : '专注模式' }}</span>
-                  </button>
-                </div>
-
-                <!-- 窄屏底部选择面板：导入 —— “···”菜单里“导入”那一行打开它。
-                     只在 ≤640px 出现（v-if 里的 isNarrowToolbar），桌面端没有。 -->
-                <Transition name="sheet-backdrop">
-                  <div v-if="showImportSheet && isNarrowToolbar" class="bottom-sheet-backdrop" @click="closeWheelSheet()" aria-hidden="true"></div>
-                </Transition>
-                <Transition name="sheet-panel">
-                <div class="header-popout-panel is-floating is-bottom-sheet is-wheel-sheet" v-if="showImportSheet && isNarrowToolbar" role="dialog" aria-label="导入" @touchstart="onSheetTouchStart" @touchmove="onSheetTouchMove" @touchend="onSheetTouchEnd" @touchcancel="onSheetTouchEnd">
-                  <div class="bottom-sheet-head">
-                    <div class="bottom-sheet-handle" aria-hidden="true"></div>
-                    <div class="bottom-sheet-title-row">
-                      <span class="bottom-sheet-title">导入</span>
-                      <button type="button" class="bottom-sheet-close" @click="closeWheelSheet()" aria-label="关闭"><X size="16" /></button>
-                    </div>
+                <!-- 窄屏“···”菜单：Teleport 到 body，避免被工具栏 backdrop-filter 形成 fixed 包含块导致错位 -->
+                <Teleport to="body" :disabled="!isNarrowToolbar">
+                  <div ref="moreMenuPanelRef" class="header-popout-panel more-menu-panel" v-if="showMoreMenu" :class="{ 'is-floating': isNarrowToolbar }" :style="isNarrowToolbar ? toolbarPopoutStyle : null">
+                    <div class="popout-menu-header" aria-hidden="true">更多工具</div>
+                    <button class="popout-item" @click="openPickerSheet('import')"><Upload size="14" /><span>导入</span><ChevronRight size="14" class="popout-item-chevron" /></button>
+                    <button class="popout-item" @click="openPickerSheet('export')"><Download size="14" /><span>导出</span><ChevronRight size="14" class="popout-item-chevron" /></button>
+                    <button class="popout-item" @click="openPickerSheet('theme')"><span class="theme-swatch-dot" :style="{ backgroundColor: activeThemeObj?.styles?.['--accent-color'] || '#116ACC' }"></span><span>排版主题</span><ChevronRight size="14" class="popout-item-chevron" /></button>
+                    <button class="popout-item" @click="openPickerSheet('code-theme')"><FileCode size="14" /><span>代码主题</span><ChevronRight size="14" class="popout-item-chevron" /></button>
+                    <div class="popout-divider"></div>
+                    <button class="popout-item" @click="closeMoreMenuAnd(() => openSyntaxPreview('headings'))"><BookOpen size="14" /><span>Markdown 语法速查</span></button>
+                    <button class="popout-item" @click="closeMoreMenuAnd(() => { mobileActiveView = 'editor'; nextTick(() => editorPanelRef?.openFindReplace()); })"><Search size="14" /><span>查找与替换</span></button>
+                    <button class="popout-item" @click="closeMoreMenuAnd(() => openDocHistory(activeDocument))"><History size="14" /><span>历史版本</span></button>
+                    <button class="popout-item" @click="closeMoreMenuAnd(toggleFocusMode)">
+                      <Minimize v-if="focusMode" size="14" />
+                      <Maximize v-else size="14" />
+                      <span>{{ focusMode ? '退出专注模式' : '专注模式' }}</span>
+                    </button>
                   </div>
-                  <div class="wheel-picker" :ref="setWheelViewportRef" role="listbox" aria-label="导入方式" @pointerdown="onWheelPointerDown" @pointermove="onWheelPointerMove" @pointerup="onWheelPointerUp" @pointercancel="onWheelPointerUp" @contextmenu.prevent>
-                    <div class="wheel-highlight" aria-hidden="true"></div>
-                    <div class="wheel-list">
-                      <div
-                        v-for="(item, i) in wheelState.items"
-                        :key="item.id"
-                        class="wheel-item"
-                        :class="{ 'is-centre': i === wheelState.index }"
-                        role="option"
-                        :aria-selected="i === wheelState.index"
-                      >
-                        <span v-if="item.dot" class="theme-swatch-dot" :style="{ backgroundColor: item.dot }"></span>
-                        <component v-else-if="item.icon" :is="item.icon" size="15" />
-                        <span class="wheel-item-label">{{ item.label }}</span>
+                </Teleport>
+
+                <!-- 窄屏底部选择面板（全部 Teleport 到 body，彻底摆脱工具栏 backdrop-filter 与隐藏父容器影响） -->
+                <Teleport to="body">
+                  <!-- 导入 -->
+                  <Transition name="sheet-backdrop">
+                    <div v-if="showImportSheet && isNarrowToolbar" class="bottom-sheet-backdrop" @click="closeWheelSheet()" aria-hidden="true"></div>
+                  </Transition>
+                  <Transition name="sheet-panel">
+                  <div class="header-popout-panel is-floating is-bottom-sheet is-wheel-sheet" v-if="showImportSheet && isNarrowToolbar" role="dialog" aria-label="导入" @touchstart="onSheetTouchStart" @touchmove="onSheetTouchMove" @touchend="onSheetTouchEnd" @touchcancel="onSheetTouchEnd">
+                    <div class="bottom-sheet-head">
+                      <div class="bottom-sheet-handle" aria-hidden="true"></div>
+                      <div class="bottom-sheet-title-row">
+                        <span class="bottom-sheet-title">导入</span>
+                        <button type="button" class="bottom-sheet-close" @click="closeWheelSheet()" aria-label="关闭"><X size="16" /></button>
+                      </div>
+                    </div>
+                    <div class="wheel-picker" :ref="setWheelViewportRef" role="listbox" aria-label="导入方式" @pointerdown="onWheelPointerDown" @pointermove="onWheelPointerMove" @pointerup="onWheelPointerUp" @pointercancel="onWheelPointerUp" @contextmenu.prevent>
+                      <div class="wheel-highlight" aria-hidden="true"></div>
+                      <div class="wheel-list">
+                        <div
+                          v-for="(item, i) in wheelState.items"
+                          :key="item.id"
+                          class="wheel-item"
+                          :class="{ 'is-centre': i === wheelState.index }"
+                          role="option"
+                          :aria-selected="i === wheelState.index"
+                        >
+                          <span v-if="item.dot" class="theme-swatch-dot" :style="{ backgroundColor: item.dot }"></span>
+                          <component v-else-if="item.icon" :is="item.icon" size="15" />
+                          <span class="wheel-item-label">{{ item.label }}</span>
+                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
-                </Transition>
+                  </Transition>
 
-                <!-- 窄屏底部选择面板：导出 -->
-                <Transition name="sheet-backdrop">
-                  <div v-if="showExportSheet && isNarrowToolbar" class="bottom-sheet-backdrop" @click="closeWheelSheet()" aria-hidden="true"></div>
-                </Transition>
-                <Transition name="sheet-panel">
-                <div class="header-popout-panel is-floating is-bottom-sheet is-wheel-sheet" v-if="showExportSheet && isNarrowToolbar" role="dialog" aria-label="导出" @touchstart="onSheetTouchStart" @touchmove="onSheetTouchMove" @touchend="onSheetTouchEnd" @touchcancel="onSheetTouchEnd">
-                  <div class="bottom-sheet-head">
-                    <div class="bottom-sheet-handle" aria-hidden="true"></div>
-                    <div class="bottom-sheet-title-row">
-                      <span class="bottom-sheet-title">导出</span>
-                      <button type="button" class="bottom-sheet-close" @click="closeWheelSheet()" aria-label="关闭"><X size="16" /></button>
+                  <!-- 导出 -->
+                  <Transition name="sheet-backdrop">
+                    <div v-if="showExportSheet && isNarrowToolbar" class="bottom-sheet-backdrop" @click="closeWheelSheet()" aria-hidden="true"></div>
+                  </Transition>
+                  <Transition name="sheet-panel">
+                  <div class="header-popout-panel is-floating is-bottom-sheet is-wheel-sheet" v-if="showExportSheet && isNarrowToolbar" role="dialog" aria-label="导出" @touchstart="onSheetTouchStart" @touchmove="onSheetTouchMove" @touchend="onSheetTouchEnd" @touchcancel="onSheetTouchEnd">
+                    <div class="bottom-sheet-head">
+                      <div class="bottom-sheet-handle" aria-hidden="true"></div>
+                      <div class="bottom-sheet-title-row">
+                        <span class="bottom-sheet-title">导出</span>
+                        <button type="button" class="bottom-sheet-close" @click="closeWheelSheet()" aria-label="关闭"><X size="16" /></button>
+                      </div>
                     </div>
-                  </div>
-                  <div class="wheel-picker" :ref="setWheelViewportRef" role="listbox" aria-label="导出格式" @pointerdown="onWheelPointerDown" @pointermove="onWheelPointerMove" @pointerup="onWheelPointerUp" @pointercancel="onWheelPointerUp" @contextmenu.prevent>
-                    <div class="wheel-highlight" aria-hidden="true"></div>
-                    <div class="wheel-list">
-                      <div
-                        v-for="(item, i) in wheelState.items"
-                        :key="item.id"
-                        class="wheel-item"
-                        :class="{ 'is-centre': i === wheelState.index }"
-                        role="option"
-                        :aria-selected="i === wheelState.index"
-                      >
-                        <span v-if="item.dot" class="theme-swatch-dot" :style="{ backgroundColor: item.dot }"></span>
-                        <component v-else-if="item.icon" :is="item.icon" size="15" />
-                        <span class="wheel-item-label">{{ item.label }}</span>
+                    <div class="wheel-picker" :ref="setWheelViewportRef" role="listbox" aria-label="导出格式" @pointerdown="onWheelPointerDown" @pointermove="onWheelPointerMove" @pointerup="onWheelPointerUp" @pointercancel="onWheelPointerUp" @contextmenu.prevent>
+                      <div class="wheel-highlight" aria-hidden="true"></div>
+                      <div class="wheel-list">
+                        <div
+                          v-for="(item, i) in wheelState.items"
+                          :key="item.id"
+                          class="wheel-item"
+                          :class="{ 'is-centre': i === wheelState.index }"
+                          role="option"
+                          :aria-selected="i === wheelState.index"
+                        >
+                          <span v-if="item.dot" class="theme-swatch-dot" :style="{ backgroundColor: item.dot }"></span>
+                          <component v-else-if="item.icon" :is="item.icon" size="15" />
+                          <span class="wheel-item-label">{{ item.label }}</span>
+                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
-                </Transition>
+                  </Transition>
 
-                <!-- 窄屏底部选择面板：代码主题 -->
-                <Transition name="sheet-backdrop">
-                  <div v-if="showCodeThemeSheet && isNarrowToolbar" class="bottom-sheet-backdrop" @click="closeWheelSheet()" aria-hidden="true"></div>
-                </Transition>
-                <Transition name="sheet-panel">
-                <div class="header-popout-panel is-floating is-bottom-sheet is-wheel-sheet" v-if="showCodeThemeSheet && isNarrowToolbar" role="dialog" aria-label="代码主题" @touchstart="onSheetTouchStart" @touchmove="onSheetTouchMove" @touchend="onSheetTouchEnd" @touchcancel="onSheetTouchEnd">
-                  <div class="bottom-sheet-head">
-                    <div class="bottom-sheet-handle" aria-hidden="true"></div>
-                    <div class="bottom-sheet-title-row">
-                      <span class="bottom-sheet-title">代码主题</span>
-                      <button type="button" class="bottom-sheet-close" @click="closeWheelSheet()" aria-label="关闭"><X size="16" /></button>
+                  <!-- 代码主题 -->
+                  <Transition name="sheet-backdrop">
+                    <div v-if="showCodeThemeSheet && isNarrowToolbar" class="bottom-sheet-backdrop" @click="closeWheelSheet()" aria-hidden="true"></div>
+                  </Transition>
+                  <Transition name="sheet-panel">
+                  <div class="header-popout-panel is-floating is-bottom-sheet is-wheel-sheet" v-if="showCodeThemeSheet && isNarrowToolbar" role="dialog" aria-label="代码主题" @touchstart="onSheetTouchStart" @touchmove="onSheetTouchMove" @touchend="onSheetTouchEnd" @touchcancel="onSheetTouchEnd">
+                    <div class="bottom-sheet-head">
+                      <div class="bottom-sheet-handle" aria-hidden="true"></div>
+                      <div class="bottom-sheet-title-row">
+                        <span class="bottom-sheet-title">代码主题</span>
+                        <button type="button" class="bottom-sheet-close" @click="closeWheelSheet()" aria-label="关闭"><X size="16" /></button>
+                      </div>
                     </div>
-                  </div>
-                  <div class="wheel-picker" :ref="setWheelViewportRef" role="listbox" aria-label="代码主题" @pointerdown="onWheelPointerDown" @pointermove="onWheelPointerMove" @pointerup="onWheelPointerUp" @pointercancel="onWheelPointerUp" @contextmenu.prevent>
-                    <div class="wheel-highlight" aria-hidden="true"></div>
-                    <div class="wheel-list">
-                      <div
-                        v-for="(item, i) in wheelState.items"
-                        :key="item.id"
-                        class="wheel-item"
-                        :class="{ 'is-centre': i === wheelState.index }"
-                        role="option"
-                        :aria-selected="i === wheelState.index"
-                      >
-                        <span v-if="item.dot" class="theme-swatch-dot" :style="{ backgroundColor: item.dot }"></span>
-                        <component v-else-if="item.icon" :is="item.icon" size="15" />
-                        <span class="wheel-item-label">{{ item.label }}</span>
+                    <div class="wheel-picker" :ref="setWheelViewportRef" role="listbox" aria-label="代码主题" @pointerdown="onWheelPointerDown" @pointermove="onWheelPointerMove" @pointerup="onWheelPointerUp" @pointercancel="onWheelPointerUp" @contextmenu.prevent>
+                      <div class="wheel-highlight" aria-hidden="true"></div>
+                      <div class="wheel-list">
+                        <div
+                          v-for="(item, i) in wheelState.items"
+                          :key="item.id"
+                          class="wheel-item"
+                          :class="{ 'is-centre': i === wheelState.index }"
+                          role="option"
+                          :aria-selected="i === wheelState.index"
+                        >
+                          <span v-if="item.dot" class="theme-swatch-dot" :style="{ backgroundColor: item.dot }"></span>
+                          <component v-else-if="item.icon" :is="item.icon" size="15" />
+                          <span class="wheel-item-label">{{ item.label }}</span>
+                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
-                </Transition>
+                  </Transition>
+
+                  <!-- 排版主题（独立挂载，手机编辑态下即使主题触发按钮隐藏也能从“···”正常弹出） -->
+                  <Transition name="sheet-backdrop">
+                    <div v-if="showDocThemeMenu && isNarrowToolbar" class="bottom-sheet-backdrop" @click="closeWheelSheet()" aria-hidden="true"></div>
+                  </Transition>
+                  <Transition name="sheet-panel">
+                  <div
+                    class="header-popout-panel is-floating is-bottom-sheet is-wheel-sheet"
+                    v-if="showDocThemeMenu && isNarrowToolbar"
+                    role="dialog"
+                    aria-label="选择排版主题"
+                    @touchstart="onSheetTouchStart"
+                    @touchmove="onSheetTouchMove"
+                    @touchend="onSheetTouchEnd"
+                    @touchcancel="onSheetTouchEnd"
+                  >
+                    <div class="bottom-sheet-head">
+                      <div class="bottom-sheet-handle" aria-hidden="true"></div>
+                      <div class="bottom-sheet-title-row">
+                        <span class="bottom-sheet-title">选择主题</span>
+                        <button type="button" class="bottom-sheet-close" @click="closeWheelSheet()" aria-label="关闭"><X size="16" /></button>
+                      </div>
+                    </div>
+                    <div class="wheel-picker" :ref="setWheelViewportRef" role="listbox" aria-label="选择主题" @pointerdown="onWheelPointerDown" @pointermove="onWheelPointerMove" @pointerup="onWheelPointerUp" @pointercancel="onWheelPointerUp" @contextmenu.prevent>
+                      <div class="wheel-highlight" aria-hidden="true"></div>
+                      <div class="wheel-list">
+                        <div
+                          v-for="(item, i) in wheelState.items"
+                          :key="item.id"
+                          class="wheel-item"
+                          :class="{ 'is-centre': i === wheelState.index }"
+                          role="option"
+                          :aria-selected="i === wheelState.index"
+                        >
+                          <span v-if="item.dot" class="theme-swatch-dot" :style="{ backgroundColor: item.dot }"></span>
+                          <component v-else-if="item.icon" :is="item.icon" size="15" />
+                          <span class="wheel-item-label">{{ item.label }}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  </Transition>
+                </Teleport>
               </div>
 
               <!-- Document Theme Dropdown：与右侧代码主题并列，窄屏下压成 36px 色块 + 箭头 -->
@@ -3957,48 +4030,15 @@ watch(customStyles, () => {
                   <span class="dropdown-label-val">{{ activeThemeObj?.name || '原始 · 无风格' }}</span>
                   <ChevronDown size="12" class="dropdown-chevron" :class="{ 'is-open': showDocThemeMenu }" />
                 </button>
-                <Transition name="sheet-backdrop">
-                  <div v-if="showDocThemeMenu && isNarrowToolbar" class="bottom-sheet-backdrop" @click="closeWheelSheet()" aria-hidden="true"></div>
-                </Transition>
-                <Transition :name="isNarrowToolbar ? 'sheet-panel' : 'code-popout'">
+                <Transition name="code-popout">
                 <div
-                  class="header-popout-panel"
-                  v-if="showDocThemeMenu"
-                  :role="isNarrowToolbar ? 'dialog' : 'listbox'"
+                  class="header-popout-panel doc-theme-popout"
+                  v-if="showDocThemeMenu && !isNarrowToolbar"
+                  role="listbox"
                   aria-label="选择排版主题"
                   @mouseleave="handleDocThemeMouseLeave"
-                  :class="{ 'doc-theme-popout': !isNarrowToolbar, 'is-floating': isNarrowToolbar, 'is-bottom-sheet': isNarrowToolbar, 'is-wheel-sheet': isNarrowToolbar }"
-                  :style="isNarrowToolbar ? toolbarPopoutStyle : null"
-                  @touchstart="onSheetTouchStart"
-                  @touchmove="onSheetTouchMove"
-                  @touchend="onSheetTouchEnd"
-                  @touchcancel="onSheetTouchEnd"
                 >
-                  <div class="bottom-sheet-head" v-if="isNarrowToolbar">
-                    <div class="bottom-sheet-handle" aria-hidden="true"></div>
-                    <div class="bottom-sheet-title-row">
-                      <span class="bottom-sheet-title">选择主题</span>
-                      <button type="button" class="bottom-sheet-close" @click="closeWheelSheet()" aria-label="关闭"><X size="16" /></button>
-                    </div>
-                  </div>
-                  <div v-if="isNarrowToolbar" class="wheel-picker" :ref="setWheelViewportRef" role="listbox" aria-label="选择主题" @pointerdown="onWheelPointerDown" @pointermove="onWheelPointerMove" @pointerup="onWheelPointerUp" @pointercancel="onWheelPointerUp" @contextmenu.prevent>
-                    <div class="wheel-highlight" aria-hidden="true"></div>
-                    <div class="wheel-list">
-                      <div
-                        v-for="(item, i) in wheelState.items"
-                        :key="item.id"
-                        class="wheel-item"
-                        :class="{ 'is-centre': i === wheelState.index }"
-                        role="option"
-                        :aria-selected="i === wheelState.index"
-                      >
-                        <span v-if="item.dot" class="theme-swatch-dot" :style="{ backgroundColor: item.dot }"></span>
-                        <component v-else-if="item.icon" :is="item.icon" size="15" />
-                        <span class="wheel-item-label">{{ item.label }}</span>
-                      </div>
-                    </div>
-                  </div>
-                  <template v-else>
+                  <template v-if="true">
                     <div class="popout-section-row">
                       <span class="popout-section-label">内置主题</span>
                       <span class="popout-section-count">{{ groupedDocThemes.builtIn.length }}</span>

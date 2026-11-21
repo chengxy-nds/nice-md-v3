@@ -23,7 +23,10 @@ import {
   RotateCcw,
   ArrowDownWideNarrow,
   FoldVertical,
-  UnfoldVertical
+  UnfoldVertical,
+  Home,
+  LayoutTemplate,
+  Sparkles
 } from '@lucide/vue';
 import { showConfirm } from '../utils/confirmDialog';
 import { attachCompactDragGhost } from '../utils/dragGhost';
@@ -56,7 +59,7 @@ const emit = defineEmits([
   'restore-doc', 'permanent-delete-doc', 'empty-recycle-bin',
   'create-group', 'rename-group', 'delete-group',
   'move-doc', 'reorder-docs', 'reorder-groups', 'toggle-collapse',
-  'open-templates', 'open-materials', 'open-doc-history',
+  'open-templates', 'open-materials', 'open-doc-history', 'go-home',
   'duplicate-doc', 'toggle-pin',
   'cloud-sync-action', 'open-cloud-settings', 'swipe-close', 'close-drawer',
   'width-change', 'resize-state'
@@ -1360,6 +1363,37 @@ function resetSidebarWidth() {
       </button>
     </div>
 
+    <!-- ── 移动端一级导航快捷入口（桌面端隐藏，由左侧 NavSidebar 承担）── -->
+    <nav class="mobile-drawer-quick-nav" aria-label="功能导航">
+      <button
+        type="button"
+        class="mobile-nav-chip"
+        :class="{ 'is-active': currentView === 'home' }"
+        @click="emit('go-home')"
+      >
+        <Home :size="15" :stroke-width="1.9" />
+        <span>首页</span>
+      </button>
+      <button
+        type="button"
+        class="mobile-nav-chip"
+        :class="{ 'is-active': currentView === 'templates' }"
+        @click="emit('open-templates')"
+      >
+        <LayoutTemplate :size="15" :stroke-width="1.9" />
+        <span>模板中心</span>
+      </button>
+      <button
+        type="button"
+        class="mobile-nav-chip"
+        :class="{ 'is-active': currentView === 'materials' }"
+        @click="emit('open-materials')"
+      >
+        <Sparkles :size="15" :stroke-width="1.9" />
+        <span>素材中心</span>
+      </button>
+    </nav>
+
     <!-- ── 底部固定回收站 ── -->
     <div
       class="bottom"
@@ -1429,6 +1463,10 @@ function resetSidebarWidth() {
 </template>
 
 <style scoped>
+.mobile-drawer-quick-nav {
+  display: none;
+}
+
 .sidebar-container {
   position: relative;
   width: var(--sidebar-width, clamp(14.25rem, 16.5vw, 18.5rem));
@@ -3350,12 +3388,66 @@ html.dark .trash-doc-item .meta {
     color: rgba(0, 0, 0, 0.88);
     transition: background var(--ios-duration-press) var(--ios-ease-standard), transform var(--ios-duration-press) var(--ios-ease-standard);
   }
+  .sidebar-toolbar-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+  }
   .sidebar-toolbar-btn.drawer-close-btn.is-close:hover {
     background: var(--ios-glass-bg);
     color: rgba(0, 0, 0, 0.88);
   }
   .sidebar-toolbar-btn.drawer-close-btn:active {
     transform: scale(0.94);
+  }
+
+  /* 移动端抽屉底部一级导航（首页 / 模板中心 / 素材中心） */
+  .mobile-drawer-quick-nav {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    padding: 8px 14px;
+    border-top: 0.5px solid var(--ios-separator);
+    flex-shrink: 0;
+  }
+  .mobile-nav-chip {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 50px;
+    padding: 6px 4px;
+    border: 1px solid rgba(15, 23, 42, 0.06);
+    border-radius: 14px;
+    background: rgba(15, 23, 42, 0.035);
+    color: var(--text-main, #334155);
+    font-size: 11.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+  }
+  .mobile-nav-chip:active {
+    transform: scale(0.96);
+  }
+  .mobile-nav-chip.is-active {
+    background: rgba(0, 200, 215, 0.14);
+    border-color: rgba(0, 200, 215, 0.35);
+    color: #008B99;
+    font-weight: 600;
+  }
+  html[data-color-mode="dark"] .mobile-drawer-quick-nav {
+    border-top-color: var(--ios-separator-dark);
+  }
+  html[data-color-mode="dark"] .mobile-nav-chip {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.08);
+    color: #CBD5E1;
+  }
+  html[data-color-mode="dark"] .mobile-nav-chip.is-active {
+    background: rgba(0, 200, 215, 0.2);
+    border-color: rgba(0, 200, 215, 0.42);
+    color: #22D3EE;
   }
 
   /* 2. Search: iOS standalone text field — 36 tall, radius 10,

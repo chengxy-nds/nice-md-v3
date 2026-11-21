@@ -350,6 +350,7 @@ const lightboxThumbsRef = ref(null);
 const lightboxZoom = ref(1);
 const lightboxPan = ref({ x: 0, y: 0 });
 const lightboxImgLoading = ref(false);
+const lightboxImgError = ref(false);
 const lightboxUseRaw = ref(false);
 const isLightboxPanning = ref(false);
 const lightboxHasTransform = computed(() =>
@@ -861,6 +862,7 @@ function openUrlLightbox(url, name = '', explicitIndex = -1) {
   lightboxTouchCtrl.reset();
   lightboxZoom.value = 1;
   lightboxPan.value = { x: 0, y: 0 };
+  lightboxImgError.value = false;
   if (!sameDisplayUrl) {
     lightboxImgLoading.value = true;
   }
@@ -868,6 +870,7 @@ function openUrlLightbox(url, name = '', explicitIndex = -1) {
   nextTick(() => {
     if (lightboxImgRef.value?.complete && lightboxImgRef.value.naturalWidth > 0) {
       lightboxImgLoading.value = false;
+      lightboxImgError.value = false;
     }
   });
 }
@@ -888,6 +891,7 @@ function closeUrlLightbox() {
   lightboxZoom.value = 1;
   lightboxPan.value = { x: 0, y: 0 };
   lightboxImgLoading.value = false;
+  lightboxImgError.value = false;
   isLightboxPanning.value = false;
 }
 
@@ -982,6 +986,7 @@ function handleLightboxWheel(e) {
 
 function onLightboxImgLoad() {
   lightboxImgLoading.value = false;
+  lightboxImgError.value = false;
 }
 
 function onLightboxImgError() {
@@ -991,6 +996,7 @@ function onLightboxImgError() {
     return;
   }
   lightboxImgLoading.value = false;
+  lightboxImgError.value = true;
   emit('toast', '大图加载失败，可点击新窗口打开');
 }
 
@@ -2454,6 +2460,7 @@ defineExpose({ handleUndo, handleRedo, openFindReplace, closeFindReplace, handle
               draggable="false"
             />
             <div v-if="lightboxImgLoading" class="editor-lightbox-loading">正在加载高清图片...</div>
+            <div v-else-if="lightboxImgError" class="editor-lightbox-loading">图片暂无法加载，可点击顶部新窗口打开</div>
           </div>
 
           <!-- 左右切换文中的图：当前这张不在正文图片列表里时不显示 -->
@@ -3060,10 +3067,10 @@ textarea::placeholder {
 
 @media (max-width: 480px) {
   .find-bar {
-    left: 0.25rem;
-    right: 0.25rem;
+    left: 0.375rem;
+    right: 0.375rem;
     min-width: 0;
-    padding: 0.25rem;
+    padding: 0.375rem;
     /* iOS 26：悬浮玻璃面板，popover 圆角。 */
     background: var(--ios-glass-fallback);
     background: var(--ios-glass-bg);
@@ -3074,14 +3081,17 @@ textarea::placeholder {
     box-shadow: var(--ios-glass-shadow);
   }
   .find-bar-row {
-    gap: 0.125rem;
+    gap: 0.25rem;
+  }
+  .find-input-icon {
+    left: 0.625rem;
   }
   .find-input {
-    padding: 0.125rem 2.5rem 0.125rem 1.375rem;
+    padding: 0.125rem 2.75rem 0.125rem 1.875rem;
     /* iOS 独立文本框：36 高、10 圆角。16px 字号防放大在下面 pointer:coarse 里，别动。 */
     height: 36px;
     border-radius: var(--ios-radius-lg);
-    font-size: 0.6875rem;
+    font-size: 0.8125rem;
   }
   .find-input:focus {
     border-color: var(--accent-color);
@@ -3090,14 +3100,14 @@ textarea::placeholder {
   .find-nav-btn,
   .find-opt-btn,
   .find-close-btn {
-    width: 1.5rem;
-    height: 1.5rem;
+    width: 1.875rem;
+    height: 1.875rem;
     border-radius: var(--ios-radius-lg);
   }
   .find-action-btn {
-    height: 1.5rem;
-    padding: 0 0.375rem;
-    font-size: 0.65rem;
+    height: 1.875rem;
+    padding: 0 0.5rem;
+    font-size: 0.72rem;
     border-radius: var(--ios-radius-lg);
   }
   :global(html[data-color-mode="dark"]) .find-bar {
@@ -3438,11 +3448,16 @@ html.dark .btn-submit-url:hover:not(:disabled) {
 }
 
 @media (max-width: 640px) {
-  /* 浮动回顶 / 回底按钮：视觉仍是 28px，::after 把点按热区扩到 40px；
-     触屏没有 hover，常驻 0.5 透明度不会变，点按时用 :active 回到不透明给反馈。
-     iOS 26：圆形玻璃按钮。 */
+  .editor-footer-img-btn {
+    min-height: 28px;
+    padding: 4px 8px;
+    margin: -4px -6px;
+  }
+  /* 浮动回顶 / 回底按钮：移动端放大到 34px + ::after 扩至 44px 触控热区，单手点按更轻松。 */
   .scroll-quick-btn {
     position: relative;
+    width: 34px;
+    height: 34px;
     border-radius: 50%;
     background: var(--ios-glass-fallback);
     background: var(--ios-glass-bg);
@@ -3454,7 +3469,7 @@ html.dark .btn-submit-url:hover:not(:disabled) {
   .scroll-quick-btn::after {
     content: '';
     position: absolute;
-    inset: -6px;
+    inset: -5px;
   }
   .scroll-quick-btn:active {
     opacity: 1;

@@ -896,14 +896,29 @@ html.dark .preview-right-bar {
     flex: 1 1 auto;
     min-height: 0;
   }
-  /* 主题侧栏若开着：别再按桌面端的 100% 高挤在竖排里，改成夹在文章和底栏之间。 */
+  /* 主题侧栏若开着：移动端改为底部抽屉风格，给足操作高度并改用垂直滑入避免横滑灰框闪烁。 */
   .theme-sidebar-wrapper {
     order: 1;
     width: 100%;
     max-width: 100%;
-    height: auto;
-    max-height: 45%;
+    height: 58vh;
+    height: 58dvh;
+    max-height: 62dvh;
     flex: 0 0 auto;
+    border-left: none;
+    border-top: 1px solid var(--border-color);
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -10px 30px rgba(15, 23, 42, 0.14);
+  }
+  .theme-slide-enter-active,
+  .theme-slide-leave-active {
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+  }
+  .theme-slide-enter-from,
+  .theme-slide-leave-to {
+    width: 100%;
+    transform: translateY(100%);
+    opacity: 0;
   }
   .preview-right-bar {
     order: 2;

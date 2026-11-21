@@ -673,8 +673,8 @@ html.dark .more {
   color: #94a3b8;
 }
 
-/* 触屏无 hover：文档行“···”常显且热区扩到 36px */
-@media (hover: none) {
+/* 触屏及手机窄屏无 hover：文档行“···”常显且热区扩到 36px */
+@media (hover: none), (max-width: 960px) {
   .more {
     opacity: 1;
     pointer-events: auto;
@@ -863,11 +863,23 @@ html.dark .menu-divider {
     border-bottom-color: transparent;
   }
   .file-row.selected {
-    background: rgba(0, 0, 0, 0.1);
-    box-shadow: inset 2px 0 0 #00C8D7;
+    background: rgba(0, 200, 215, 0.12);
+    box-shadow: none;
+  }
+  .file-row.selected:not(.is-drop-before):not(.is-drop-after)::before {
+    content: '';
+    position: absolute;
+    left: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 3px;
+    height: 22px;
+    border-radius: 999px;
+    background: #00C8D7;
+    pointer-events: none;
   }
   .file-row.selected:hover {
-    background: rgba(0, 0, 0, 0.1);
+    background: rgba(0, 200, 215, 0.14);
   }
   html[data-color-mode="dark"] .file-row {
     border-bottom-color: var(--ios-separator-dark);
@@ -876,11 +888,11 @@ html.dark .menu-divider {
     border-bottom-color: transparent;
   }
   html[data-color-mode="dark"] .file-row.selected {
-    background: rgba(255, 255, 255, 0.1);
-    box-shadow: inset 2px 0 0 #00C8D7;
+    background: rgba(0, 200, 215, 0.18);
+    box-shadow: none;
   }
   html[data-color-mode="dark"] .file-row.selected:hover {
-    background: rgba(255, 255, 255, 0.1);
+    background: rgba(0, 200, 215, 0.22);
   }
 }
 

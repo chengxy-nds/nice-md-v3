@@ -1643,6 +1643,10 @@ html.dark .workspace-toolbar .btn-icon:hover {
    （App.vue anchorToolbarPopout）。只在窄屏下启用（.is-floating），桌面端不动。 */
 .header-popout-panel.is-floating {
   position: fixed;
+  z-index: 165;
+  margin-top: 0;
+  opacity: 1;
+  visibility: visible;
   overflow-y: auto;
   overscroll-behavior: contain;
   /* 浮动菜单盖在正文/照片上：0.55 玻璃会透底、字看不清，改用 0.94 不透明玻璃
@@ -1661,9 +1665,13 @@ html.dark .workspace-toolbar .btn-icon:hover {
 
 .header-popout-panel.is-floating:not(.is-bottom-sheet) {
   right: auto;
-  width: 172px;
-  min-width: 160px;
+  width: 192px;
+  min-width: 176px;
   max-width: calc(100vw - 16px);
+}
+
+.mobile-focus-exit-pill {
+  display: none;
 }
 
 .header-popout-panel.is-floating:not(.is-bottom-sheet) .popout-item {
@@ -2840,6 +2848,42 @@ html.dark .btn-header-settings:hover {
     display: none !important;
   }
 
+  /* 移动端专注模式：真正隐藏顶栏、工具栏与底栏，仅保留极简悬浮退出胶囊 */
+  .app-container.is-focus .app-header,
+  .app-container.is-focus .workspace-toolbar,
+  .app-container.is-focus .editor-footer {
+    display: none !important;
+  }
+
+  .app-container.is-focus .mobile-focus-exit-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    position: fixed;
+    top: calc(12px + env(safe-area-inset-top, 0px));
+    right: 12px;
+    z-index: 120;
+    height: 34px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid var(--ios-glass-stroke);
+    background: var(--ios-popover-bg);
+    -webkit-backdrop-filter: var(--ios-glass-blur);
+    backdrop-filter: var(--ios-glass-blur);
+    color: var(--text-main, #0F172A);
+    font-size: 12.5px;
+    font-weight: 600;
+    box-shadow: var(--ios-glass-shadow);
+    cursor: pointer;
+  }
+
+  html.dark .app-container.is-focus .mobile-focus-exit-pill,
+  html[data-color-mode="dark"] .app-container.is-focus .mobile-focus-exit-pill {
+    background: var(--ios-popover-bg-dark);
+    border-color: var(--ios-glass-stroke-dark);
+    color: #F8FAFC;
+  }
+
 }
 
 /* ── 窄屏工具栏：不横向滚动，溢出工具收进“···”菜单 ──
@@ -2987,6 +3031,9 @@ html.dark .btn-header-settings:hover {
     right: 8px;
     bottom: 0;
     top: auto;
+    margin-top: 0;
+    opacity: 1;
+    visibility: visible;
     width: auto;
     min-width: 0;
     max-width: none;
@@ -3027,6 +3074,9 @@ html.dark .btn-header-settings:hover {
     inset: 0;
     background: var(--ios-scrim);
     z-index: 150;
+  }
+  .header-popout-panel.is-bottom-sheet {
+    z-index: 160;
   }
   /* 拖动条 + 标题行：sticky 在面板顶部，列表再长也不会被卷走；背景跟面板
      走 inherit，保证深浅模式下和面板底色严丝合缝。 */

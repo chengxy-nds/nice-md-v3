@@ -13,6 +13,16 @@ function maskCodeBlocksAndInlineCode(markdown) {
     .replace(/`[^`\n]+`/g, (m) => ' '.repeat(m.length));
 }
 
+/** 过滤明显的文档示例占位文本（如 `图片地址`、`url`），保留合法 http(s)/协议相对/路径/data/blob 地址。 */
+export function isValidImageUrl(url) {
+  const s = (url || '').trim();
+  if (!s) return false;
+  if (/^(?:https?:\/\/|data:image\/|blob:|\/|\.\/|\.\.\/)/i.test(s)) return true;
+  // 允许带常见图片扩展名或路径分隔符的相对路径（如 assets/cover.png）
+  if (/[/.]/.test(s) && !/^[^\w./:-]+$/.test(s)) return true;
+  return false;
+}
+
 /**
  * 按正文出现顺序提取所有图片（支持标准语法、=WxH 尺寸扩展、title、相对路径与 HTML <img>）。
  * 同一张图在文中多次出现会按出现顺序保留多条，保证“N 图”统计与灯箱张数一一对应。
@@ -30,7 +40,7 @@ export function extractDocImages(markdown) {
   let match;
   while ((match = mdRegex.exec(masked)) !== null) {
     const url = (match[2] || match[3] || '').trim();
-    if (!url) continue;
+    if (!isValidImageUrl(url)) continue;
     found.push({
       index: match.index,
       url,
@@ -44,7 +54,7 @@ export function extractDocImages(markdown) {
     const tag = match[0];
     const srcMatch = tag.match(/\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/i);
     const url = (srcMatch?.[1] || srcMatch?.[2] || srcMatch?.[3] || '').trim();
-    if (!url) continue;
+    if (!isValidImageUrl(url)) continue;
     const altMatch = tag.match(/\balt\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
     found.push({
       index: match.index,

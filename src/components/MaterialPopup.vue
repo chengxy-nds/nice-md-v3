@@ -764,6 +764,30 @@ function hasPrefixOption(id) {
   border-color: #ff5e36;
 }
 
+@media (max-width: 640px), (hover: none) {
+  .material-right-drawer {
+    width: 100vw;
+    max-width: 100vw;
+  }
+
+  .stream-apply-btn-wrap {
+    position: static;
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 8px;
+  }
+
+  .stream-apply-btn {
+    height: 30px;
+    padding: 0 12px;
+    font-size: 0.75rem;
+    border-radius: 6px;
+  }
+}
+
 .drawer-empty-state {
   padding: 3rem 1rem;
   text-align: center;

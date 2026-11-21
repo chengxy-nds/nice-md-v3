@@ -2672,6 +2672,10 @@
   }
 
   /* iOS grouped-list row separator between the two switch rows */
+  .cloud-switch-card .sync-settings-divider {
+    display: none;
+  }
+
   .cloud-switch-card .cloud-sync-auto-row {
     border-top: 0.5px solid var(--ios-separator);
     padding-top: 10px;

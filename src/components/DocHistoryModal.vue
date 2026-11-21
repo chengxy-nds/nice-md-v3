@@ -76,6 +76,9 @@ function loadSnapshots() {
 
 watch([() => props.visible, () => props.doc?.id], ([vis]) => {
   if (vis) {
+    if (typeof window !== 'undefined' && window.innerWidth <= 680) {
+      viewMode.value = 'unified';
+    }
     loadSnapshots();
   }
 }, { immediate: true });
@@ -1623,7 +1626,18 @@ html.dark .unified-deleted {
   }
 
   .modal-subtitle {
-    font-size: 10px;
+    font-size: 11px;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+  }
+
+  .modal-subtitle .doc-badge {
+    max-width: calc(100vw - 80px);
+    flex-shrink: 0;
+  }
+
+  .modal-subtitle > span:last-child {
+    display: none;
   }
 
   .view-mode-tabs {
@@ -1631,8 +1645,8 @@ html.dark .unified-deleted {
   }
 
   .mode-tab-btn {
-    padding: 6px 7px;
-    font-size: 11px;
+    padding: 6px 8px;
+    font-size: 11.5px;
   }
 
   .btn-create-snap span {
@@ -1642,12 +1656,13 @@ html.dark .unified-deleted {
   .history-body {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(150px, 30vh) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
   }
 
   .history-sidebar {
     border-right: 0;
     border-bottom: 1px solid var(--border-color, rgba(0, 0, 0, 0.08));
+    max-height: 28dvh;
   }
 
   .sidebar-top {
@@ -1656,6 +1671,7 @@ html.dark .unified-deleted {
 
   .timeline-list {
     padding: 6px 8px;
+    flex: 0 1 auto;
   }
 
   .timeline-card {

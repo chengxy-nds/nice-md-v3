@@ -1456,6 +1456,57 @@
     padding: 8px 10px 12px;
   }
 
+  /* 源码编辑 (CSS)：手机端把右侧锚点栏改为顶部单行横向滚动条，把 100% 宽度还给代码编辑器 */
+  .css-source-body {
+    flex-direction: column-reverse;
+  }
+  .css-anchors-rail {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: auto !important;
+    flex-direction: row !important;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px !important;
+    border-left: none !important;
+    border-bottom: 1px solid var(--border-color, #e2e8f0);
+    overflow-x: auto;
+    overflow-y: hidden;
+    flex-shrink: 0;
+  }
+  .anchors-rail-header {
+    display: none !important;
+  }
+  .rail-insert-material-btn {
+    flex-shrink: 0;
+    margin: 0 !important;
+    padding: 4px 10px !important;
+    height: 28px;
+  }
+  .anchors-list {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center;
+    gap: 5px;
+    padding: 0 !important;
+    overflow: visible !important;
+    flex-shrink: 0;
+  }
+  .anchor-item-btn {
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 4px;
+    padding: 4px 9px !important;
+    min-height: 28px;
+    width: auto !important;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .anchor-sub {
+    display: none !important;
+  }
+
   /* 表单网格改单列：每行一个字段，标签 + 满宽控件（所有 section 共用） */
   .style-controls {
     grid-template-columns: minmax(0, 1fr);

@@ -302,17 +302,24 @@ html[data-color-mode="dark"] .btn-header-sync {
 }
 
 .btn-header-sync.is-footer {
+  position: relative;
   flex-direction: row;
   align-items: center;
   justify-content: flex-start;
   gap: 5px;
   min-width: 0;
-  /* 底部工具条只有 32px 高，胶囊钮保持 22px 高，玻璃质感从基类继承。 */
-  height: 22px;
-  padding: 0 8px;
-  margin-left: -6px;
+  /* 底部工具条高度 32px，胶囊钮 26px 高并通过 ::after 扩到 38px 触控热区 */
+  height: 26px;
+  padding: 0 9px;
+  margin-left: -4px;
   border-radius: 999px;
-  color: #94a3b8;
+  color: #64748b;
+}
+
+.btn-header-sync.is-footer::after {
+  content: '';
+  position: absolute;
+  inset: -6px -4px;
 }
 
 .btn-header-sync.is-footer .header-sync-icon {

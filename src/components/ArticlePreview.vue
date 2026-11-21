@@ -1984,6 +1984,31 @@ function handlePopupClose() {
   background: var(--accent-bg);
 }
 
+@media (max-width: 640px) {
+  .markdown-body :deep(table) {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .markdown-body :deep(th),
+  .markdown-body :deep(td) {
+    padding: 7px 10px;
+    min-width: 76px;
+    word-break: normal !important;
+    overflow-wrap: break-word;
+    white-space: normal;
+  }
+
+  .markdown-body :deep(td code),
+  .markdown-body :deep(th code) {
+    word-break: normal !important;
+    white-space: nowrap;
+  }
+}
+
 .markdown-body :deep(strong),
 .markdown-body :deep(b) {
   color: var(--ct-strong-color, var(--accent-color));

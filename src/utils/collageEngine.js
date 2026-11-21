@@ -242,20 +242,33 @@ export const COLLAGE_BG_COLORS = [
 ];
 
 /**
- * Extract image references from markdown source
+ * Extract unique image references from markdown source (ignoring fenced & inline code blocks)
  */
 export function extractImagesFromMarkdown(markdown) {
   if (!markdown || typeof markdown !== 'string') return [];
+  const masked = markdown
+    .replace(/```[\s\S]*?```/g, (m) => ' '.repeat(m.length))
+    .replace(/~~~[\s\S]*?~~~/g, (m) => ' '.repeat(m.length))
+    .replace(/`[^`\n]+`/g, (m) => ' '.repeat(m.length));
+
+  const isValidUrl = (url) => {
+    const s = (url || '').trim();
+    if (!s) return false;
+    if (/^(?:https?:\/\/|data:image\/|blob:|\/|\.\/|\.\.\/)/i.test(s)) return true;
+    return /[/.]/.test(s) && !/^[^\w./:-]+$/.test(s);
+  };
+
   const results = [];
   const seen = new Set();
 
-  // 1. Markdown syntax ![alt](url)
-  const mdImgRegex = /!\[([^\]]*)\]\(([^)\s]+)(?:\s+["'][^"']*["'])?\)/g;
+  // 1. Markdown syntax ![alt](url) (including optional title and =WxH size suffix)
+  const mdImgRegex =
+    /!\[((?:\\.|[^\]\r\n])*)\]\(\s*(?:<([^>\r\n]+)>|([^\s()]+(?:\([^\s()]*\)[^\s()]*)*))(?:\s+(?:"[^"\r\n]*"|'[^'\r\n]*'))?(?:\s+=\s*(?:\d+(?:%|px)?|auto)?(?:x(?:\d+(?:%|px)?|auto)?)?)?\s*\)/g;
   let match;
-  while ((match = mdImgRegex.exec(markdown)) !== null) {
+  while ((match = mdImgRegex.exec(masked)) !== null) {
     const alt = (match[1] || '').trim();
-    const url = (match[2] || '').trim();
-    if (url && !seen.has(url)) {
+    const url = (match[2] || match[3] || '').trim();
+    if (isValidUrl(url) && !seen.has(url)) {
       seen.add(url);
       results.push({ url, alt: alt || '文档图片', source: 'markdown' });
     }
@@ -263,9 +276,9 @@ export function extractImagesFromMarkdown(markdown) {
 
   // 2. HTML <img> tags
   const htmlImgRegex = /<img[^>]+src=["']([^"']+)["'][^>]*>/gi;
-  while ((match = htmlImgRegex.exec(markdown)) !== null) {
+  while ((match = htmlImgRegex.exec(masked)) !== null) {
     const url = (match[1] || '').trim();
-    if (url && !seen.has(url)) {
+    if (isValidUrl(url) && !seen.has(url)) {
       seen.add(url);
       results.push({ url, alt: '文档配图', source: 'html' });
     }
