@@ -14,7 +14,7 @@
   z-index: 1000;
 }
 
-:global(html.dark) .modal-overlay {
+html.dark .modal-overlay {
   background: rgba(2, 6, 23, 0.65);
 }
 
@@ -140,6 +140,10 @@
   gap: 4px;
 }
 
+.settings-seg-glider {
+  display: none;
+}
+
 .platform-tab-btn,
 .publishing-platform-tab {
   background: transparent;
@@ -152,7 +156,14 @@
   align-items: center;
   gap: 7px;
   text-align: left;
-  transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  transition: background-color 0.18s ease, color 0.18s ease, opacity 0.18s ease;
+}
+
+.platform-tab-btn:focus:not(:focus-visible),
+.publishing-platform-tab:focus:not(:focus-visible) {
+  outline: none;
 }
 
 .platform-tab-btn:hover,
@@ -458,6 +469,72 @@
   color: var(--text-muted);
 }
 
+/* ── Appearance Theme Mode Segmented Control ── */
+.general-row-appearance {
+  gap: 14px;
+}
+
+.appearance-segmented {
+  display: inline-grid;
+  grid-template-columns: repeat(3, minmax(0, auto));
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--bg-app);
+  border: 1px solid var(--border-color);
+  flex-shrink: 0;
+}
+
+.appearance-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 11px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.22, 1.15, 0.36, 1), background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.appearance-seg-btn:hover:not(.is-active) {
+  color: var(--text-main);
+  background: rgba(15, 23, 42, 0.04);
+}
+
+.appearance-seg-btn:active {
+  transform: scale(0.96);
+}
+
+.appearance-seg-btn.is-active {
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-weight: 600;
+  border-color: var(--border-color);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+}
+
+html.dark .appearance-seg-btn:hover:not(.is-active),
+html[data-color-mode="dark"] .appearance-seg-btn:hover:not(.is-active) {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+html.dark .appearance-seg-btn.is-active,
+html[data-color-mode="dark"] .appearance-seg-btn.is-active {
+  background: rgba(255, 255, 255, 0.14);
+  color: #f4f4f5;
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
 .general-select-wrap {
   position: relative;
   display: flex;
@@ -535,7 +612,7 @@
   background: rgba(15, 23, 42, 0.05);
 }
 
-:global(html.dark) .stepper-btn:hover:not(:disabled) {
+html.dark .stepper-btn:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.08);
 }
 
@@ -1048,6 +1125,28 @@
   border-radius: 6px;
   background: var(--bg-card);
   font-size: 12.5px;
+}
+
+.storage-fields .input-with-icon.is-invalid input,
+.storage-fields .input-with-icon.is-invalid select {
+  border-color: #dc2626 !important;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12) !important;
+}
+
+html.dark .storage-fields .input-with-icon.is-invalid input,
+html.dark .storage-fields .input-with-icon.is-invalid select,
+html[data-color-mode="dark"] .storage-fields .input-with-icon.is-invalid input,
+html[data-color-mode="dark"] .storage-fields .input-with-icon.is-invalid select {
+  border-color: #f87171 !important;
+  box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.16) !important;
+}
+
+.storage-validation-alert {
+  margin-bottom: 12px;
+}
+
+.storage-field-error {
+  margin-top: 4px;
 }
 
 .storage-fields .form-group label {
@@ -2280,8 +2379,8 @@
     --accent-color: #18181b;
   }
 
-  :global(html.dark) .settings-card,
-  :global(html[data-color-mode="dark"]) .settings-card {
+  html.dark .settings-card,
+  html[data-color-mode="dark"] .settings-card {
     background: #111114 !important;
     color: #f4f4f5;
     --brand-primary: #f4f4f5;
@@ -2299,8 +2398,8 @@
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92);
   }
 
-  :global(html.dark) .settings-card .modal-header,
-  :global(html[data-color-mode="dark"]) .settings-card .modal-header {
+  html.dark .settings-card .modal-header,
+  html[data-color-mode="dark"] .settings-card .modal-header {
     background: linear-gradient(180deg, rgba(26, 26, 30, 0.94) 0%, rgba(18, 18, 22, 0.9) 100%) !important;
     border-bottom-color: rgba(255, 255, 255, 0.08);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
@@ -2315,8 +2414,8 @@
     box-sizing: content-box;
   }
 
-  :global(html.dark) .settings-gear,
-  :global(html[data-color-mode="dark"]) .settings-gear {
+  html.dark .settings-gear,
+  html[data-color-mode="dark"] .settings-gear {
     color: #f4f4f5 !important;
     background: rgba(255, 255, 255, 0.08) !important;
     border-color: rgba(255, 255, 255, 0.1);
@@ -2329,8 +2428,8 @@
     color: #111215;
   }
 
-  :global(html.dark) .title-area h2,
-  :global(html[data-color-mode="dark"]) .title-area h2 {
+  html.dark .title-area h2,
+  html[data-color-mode="dark"] .title-area h2 {
     color: #f4f4f5;
   }
 
@@ -2354,8 +2453,8 @@
     transform: scale(0.92);
   }
 
-  :global(html.dark) .settings-card .btn-close,
-  :global(html[data-color-mode="dark"]) .settings-card .btn-close {
+  html.dark .settings-card .btn-close,
+  html[data-color-mode="dark"] .settings-card .btn-close {
     background: linear-gradient(155deg, rgba(44, 44, 50, 0.9) 0%, rgba(28, 28, 33, 0.86) 100%);
     border-color: rgba(255, 255, 255, 0.12);
     color: #e4e4e7;
@@ -2381,8 +2480,8 @@
     box-shadow: none;
   }
 
-  :global(html.dark) .settings-sidebar,
-  :global(html[data-color-mode="dark"]) .settings-sidebar {
+  html.dark .settings-sidebar,
+  html[data-color-mode="dark"] .settings-sidebar {
     background: linear-gradient(180deg, rgba(22, 22, 26, 0.92) 0%, rgba(18, 18, 21, 0.88) 100%) !important;
     border-bottom-color: rgba(255, 255, 255, 0.08) !important;
   }
@@ -2394,24 +2493,54 @@
     display: none !important;
   }
 
-  /* Quiet-Luxury Segmented Control: smoked alabaster track + floating quartz active capsule */
+  /* Quiet-Luxury Segmented Control: smoked alabaster track + single GPU-gliding quartz capsule */
   .platform-list {
+    position: relative;
+    isolation: isolate;
     display: grid !important;
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
     padding: 3px !important;
-    gap: 3px !important;
-    overflow: visible !important;
+    gap: 0 !important;
+    overflow: hidden !important;
     border-radius: 999px;
     background: rgba(24, 24, 27, 0.065);
     border: 1px solid rgba(24, 24, 27, 0.05);
     box-shadow: inset 0 1px 2px rgba(17, 18, 21, 0.06);
   }
 
-  :global(html.dark) .platform-list,
-  :global(html[data-color-mode="dark"]) .platform-list {
+  html.dark .platform-list,
+  html[data-color-mode="dark"] .platform-list {
     background: rgba(255, 255, 255, 0.07);
     border-color: rgba(255, 255, 255, 0.09);
     box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.36);
+  }
+
+  .settings-seg-glider {
+    display: block;
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    left: 3px;
+    width: calc((100% - 6px) / 3);
+    border-radius: 999px;
+    background: linear-gradient(180deg, #ffffff 0%, #faf9f6 100%);
+    box-shadow:
+      0 3px 10px -2px rgba(17, 18, 21, 0.12),
+      0 1px 3px rgba(17, 18, 21, 0.06),
+      inset 0 1px 0 rgba(255, 255, 255, 1);
+    transform: translate3d(calc(var(--seg-index, 0) * 100%), 0, 0);
+    transition: transform 0.32s var(--ios-ease-liquid, cubic-bezier(0.22, 1.15, 0.36, 1));
+    pointer-events: none;
+    z-index: 0;
+    will-change: transform;
+  }
+
+  html.dark .settings-seg-glider,
+  html[data-color-mode="dark"] .settings-seg-glider {
+    background: linear-gradient(180deg, rgba(64, 64, 72, 0.96) 0%, rgba(46, 46, 52, 0.92) 100%);
+    box-shadow:
+      0 4px 12px rgba(0, 0, 0, 0.42),
+      inset 0 1px 0 rgba(255, 255, 255, 0.18);
   }
 
   .platform-tab-btn,
@@ -2419,23 +2548,31 @@
   .storage-tab-btn,
   .cloud-tab-btn {
     position: relative;
+    z-index: 1;
     overflow: hidden;
     justify-content: center !important;
     height: 31px;
     padding: 0 8px !important;
+    border: 0 !important;
     border-radius: 999px !important;
+    background: transparent !important;
+    box-shadow: none !important;
     white-space: nowrap !important;
     min-width: 0;
     color: #52525b !important;
-    transition:
-      transform 0.22s var(--ios-ease-liquid, cubic-bezier(0.22, 1.15, 0.36, 1)),
-      background-color 0.22s ease,
-      color 0.2s ease,
-      box-shadow 0.24s ease;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 0.2s ease, opacity 0.16s ease;
   }
 
-  .platform-tab-btn:active {
-    transform: scale(0.96);
+  .platform-tab-btn:hover,
+  .general-tab-btn:hover,
+  .storage-tab-btn:hover,
+  .cloud-tab-btn:hover {
+    background: transparent !important;
+  }
+
+  .platform-tab-btn:active:not(.is-active) {
+    opacity: 0.72;
   }
 
   .general-indicator-icon,
@@ -2456,12 +2593,9 @@
   .general-tab-btn.is-active,
   .storage-tab-btn.is-active,
   .cloud-tab-btn.is-active {
-    background: linear-gradient(180deg, #ffffff 0%, #faf9f6 100%) !important;
+    background: transparent !important;
     color: #111215 !important;
-    box-shadow:
-      0 3px 10px -2px rgba(17, 18, 21, 0.12),
-      0 1px 3px rgba(17, 18, 21, 0.06),
-      inset 0 1px 0 rgba(255, 255, 255, 1) !important;
+    box-shadow: none !important;
   }
 
   .platform-tab-btn.is-active .general-indicator-icon,
@@ -2475,38 +2609,48 @@
     font-weight: 650;
   }
 
-  :global(html.dark) .platform-tab-btn,
-  :global(html[data-color-mode="dark"]) .platform-tab-btn,
-  :global(html.dark) .general-tab-btn,
-  :global(html.dark) .storage-tab-btn,
-  :global(html.dark) .cloud-tab-btn {
+  html.dark .platform-tab-btn,
+  html[data-color-mode="dark"] .platform-tab-btn,
+  html.dark .general-tab-btn,
+  html.dark .storage-tab-btn,
+  html.dark .cloud-tab-btn {
     color: #a1a1aa !important;
   }
 
-  :global(html.dark) .general-indicator-icon,
-  :global(html.dark) .storage-indicator-icon,
-  :global(html.dark) .cloud-indicator-icon,
-  :global(html[data-color-mode="dark"]) .general-indicator-icon,
-  :global(html[data-color-mode="dark"]) .storage-indicator-icon,
-  :global(html[data-color-mode="dark"]) .cloud-indicator-icon {
+  html.dark .general-indicator-icon,
+  html.dark .storage-indicator-icon,
+  html.dark .cloud-indicator-icon,
+  html[data-color-mode="dark"] .general-indicator-icon,
+  html[data-color-mode="dark"] .storage-indicator-icon,
+  html[data-color-mode="dark"] .cloud-indicator-icon {
     color: #a1a1aa !important;
   }
 
-  :global(html.dark) .platform-tab-btn.is-active,
-  :global(html[data-color-mode="dark"]) .platform-tab-btn.is-active {
-    background: linear-gradient(180deg, rgba(64, 64, 72, 0.96) 0%, rgba(46, 46, 52, 0.92) 100%) !important;
+  html.dark .platform-tab-btn.is-active,
+  html.dark .general-tab-btn.is-active,
+  html.dark .storage-tab-btn.is-active,
+  html.dark .cloud-tab-btn.is-active,
+  html[data-color-mode="dark"] .platform-tab-btn.is-active,
+  html[data-color-mode="dark"] .general-tab-btn.is-active,
+  html[data-color-mode="dark"] .storage-tab-btn.is-active,
+  html[data-color-mode="dark"] .cloud-tab-btn.is-active {
+    background: transparent !important;
     color: #ffffff !important;
-    box-shadow:
-      0 4px 12px rgba(0, 0, 0, 0.42),
-      inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+    box-shadow: none !important;
   }
 
-  :global(html.dark) .platform-tab-btn.is-active .general-indicator-icon,
-  :global(html.dark) .platform-tab-btn.is-active .storage-indicator-icon,
-  :global(html.dark) .platform-tab-btn.is-active .cloud-indicator-icon,
-  :global(html[data-color-mode="dark"]) .platform-tab-btn.is-active .general-indicator-icon,
-  :global(html[data-color-mode="dark"]) .platform-tab-btn.is-active .storage-indicator-icon,
-  :global(html[data-color-mode="dark"]) .platform-tab-btn.is-active .cloud-indicator-icon {
+  html.dark .platform-tab-btn.is-active .general-indicator-icon,
+  html.dark .platform-tab-btn.is-active .storage-indicator-icon,
+  html.dark .platform-tab-btn.is-active .cloud-indicator-icon,
+  html.dark .general-tab-btn.is-active .general-indicator-icon,
+  html.dark .storage-tab-btn.is-active .storage-indicator-icon,
+  html.dark .cloud-tab-btn.is-active .cloud-indicator-icon,
+  html[data-color-mode="dark"] .platform-tab-btn.is-active .general-indicator-icon,
+  html[data-color-mode="dark"] .platform-tab-btn.is-active .storage-indicator-icon,
+  html[data-color-mode="dark"] .platform-tab-btn.is-active .cloud-indicator-icon,
+  html[data-color-mode="dark"] .general-tab-btn.is-active .general-indicator-icon,
+  html[data-color-mode="dark"] .storage-tab-btn.is-active .storage-indicator-icon,
+  html[data-color-mode="dark"] .cloud-tab-btn.is-active .cloud-indicator-icon {
     color: #ffffff !important;
   }
 
@@ -2567,8 +2711,8 @@
     animation: settings-pane-glide 280ms var(--ios-ease-liquid-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
   }
 
-  :global(html.dark) .settings-main-form,
-  :global(html[data-color-mode="dark"]) .settings-main-form {
+  html.dark .settings-main-form,
+  html[data-color-mode="dark"] .settings-main-form {
     background: #111114 !important;
   }
 
@@ -2589,8 +2733,8 @@
     color: #71717a;
   }
 
-  :global(html.dark) .general-section-label,
-  :global(html[data-color-mode="dark"]) .general-section-label {
+  html.dark .general-section-label,
+  html[data-color-mode="dark"] .general-section-label {
     color: #a1a1aa;
   }
 
@@ -2609,18 +2753,18 @@
       inset 0 1px 0 rgba(255, 255, 255, 0.96) !important;
   }
 
-  :global(html.dark) .general-group-card,
-  :global(html.dark) .mobile-provider-picker,
-  :global(html.dark) .cloud-switch-card,
-  :global(html.dark) .cloud-config-card,
-  :global(html.dark) .cloud-ops-box,
-  :global(html.dark) .cloud-security-box,
-  :global(html[data-color-mode="dark"]) .general-group-card,
-  :global(html[data-color-mode="dark"]) .mobile-provider-picker,
-  :global(html[data-color-mode="dark"]) .cloud-switch-card,
-  :global(html[data-color-mode="dark"]) .cloud-config-card,
-  :global(html[data-color-mode="dark"]) .cloud-ops-box,
-  :global(html[data-color-mode="dark"]) .cloud-security-box {
+  html.dark .general-group-card,
+  html.dark .mobile-provider-picker,
+  html.dark .cloud-switch-card,
+  html.dark .cloud-config-card,
+  html.dark .cloud-ops-box,
+  html.dark .cloud-security-box,
+  html[data-color-mode="dark"] .general-group-card,
+  html[data-color-mode="dark"] .mobile-provider-picker,
+  html[data-color-mode="dark"] .cloud-switch-card,
+  html[data-color-mode="dark"] .cloud-config-card,
+  html[data-color-mode="dark"] .cloud-ops-box,
+  html[data-color-mode="dark"] .cloud-security-box {
     background: linear-gradient(165deg, rgba(32, 32, 38, 0.92) 0%, rgba(22, 22, 27, 0.88) 100%) !important;
     border-color: rgba(255, 255, 255, 0.09) !important;
     box-shadow:
@@ -2638,8 +2782,8 @@
     border-top: 0.5px solid rgba(24, 24, 27, 0.07);
   }
 
-  :global(html.dark) .general-row + .general-row,
-  :global(html[data-color-mode="dark"]) .general-row + .general-row {
+  html.dark .general-row + .general-row,
+  html[data-color-mode="dark"] .general-row + .general-row {
     border-top-color: rgba(255, 255, 255, 0.08);
   }
 
@@ -2654,8 +2798,8 @@
     white-space: nowrap;
   }
 
-  :global(html.dark) .general-row-title,
-  :global(html[data-color-mode="dark"]) .general-row-title {
+  html.dark .general-row-title,
+  html[data-color-mode="dark"] .general-row-title {
     color: #f4f4f5;
   }
 
@@ -2668,10 +2812,10 @@
     color: #18181b !important;
   }
 
-  :global(html.dark) .general-inline-icon.is-active,
-  :global(html.dark) .ops-inline-icon,
-  :global(html[data-color-mode="dark"]) .general-inline-icon.is-active,
-  :global(html[data-color-mode="dark"]) .ops-inline-icon {
+  html.dark .general-inline-icon.is-active,
+  html.dark .ops-inline-icon,
+  html[data-color-mode="dark"] .general-inline-icon.is-active,
+  html[data-color-mode="dark"] .ops-inline-icon {
     color: #f4f4f5 !important;
   }
 
@@ -2689,8 +2833,8 @@
     transform: scale(0.95);
   }
 
-  :global(html.dark) .general-inline-action,
-  :global(html[data-color-mode="dark"]) .general-inline-action {
+  html.dark .general-inline-action,
+  html[data-color-mode="dark"] .general-inline-action {
     color: #f4f4f5 !important;
     background: rgba(255, 255, 255, 0.09) !important;
     border-color: rgba(255, 255, 255, 0.12) !important;
@@ -2730,8 +2874,8 @@
     box-shadow: 0 0 0 3px rgba(24, 24, 27, 0.1);
   }
 
-  :global(html.dark) .general-select,
-  :global(html[data-color-mode="dark"]) .general-select {
+  html.dark .general-select,
+  html[data-color-mode="dark"] .general-select {
     background: rgba(255, 255, 255, 0.06);
     border-color: rgba(255, 255, 255, 0.12);
     color: #f4f4f5;
@@ -2750,10 +2894,15 @@
     overflow: hidden;
   }
 
-  :global(html.dark) .general-font-size-stepper,
-  :global(html[data-color-mode="dark"]) .general-font-size-stepper {
+  html.dark .general-font-size-stepper,
+  html[data-color-mode="dark"] .general-font-size-stepper {
     background: rgba(255, 255, 255, 0.07);
     border-color: rgba(255, 255, 255, 0.12);
+  }
+
+  html.dark .stepper-btn,
+  html[data-color-mode="dark"] .stepper-btn {
+    color: #e4e4e7;
   }
 
   .stepper-value-wrap input {
@@ -2779,8 +2928,8 @@
     margin: 0;
   }
 
-  :global(html.dark) .mobile-provider-picker-label,
-  :global(html[data-color-mode="dark"]) .mobile-provider-picker-label {
+  html.dark .mobile-provider-picker-label,
+  html[data-color-mode="dark"] .mobile-provider-picker-label {
     color: #f4f4f5;
   }
 
@@ -2800,8 +2949,8 @@
     color: #52525b !important;
   }
 
-  :global(html.dark) .mobile-provider-select-icon,
-  :global(html[data-color-mode="dark"]) .mobile-provider-select-icon {
+  html.dark .mobile-provider-select-icon,
+  html[data-color-mode="dark"] .mobile-provider-select-icon {
     color: #d4d4d8 !important;
   }
 
@@ -2824,8 +2973,8 @@
     transition: border-color 0.18s ease, box-shadow 0.18s ease;
   }
 
-  :global(html.dark) .mobile-provider-select,
-  :global(html[data-color-mode="dark"]) .mobile-provider-select {
+  html.dark .mobile-provider-select,
+  html[data-color-mode="dark"] .mobile-provider-select {
     background: rgba(255, 255, 255, 0.06);
     border-color: rgba(255, 255, 255, 0.14);
     color: #f4f4f5;
@@ -2856,14 +3005,14 @@
     box-shadow: 0 0 0 3px rgba(24, 24, 27, 0.1) !important;
   }
 
-  :global(html.dark) .modern-input-group,
-  :global(html[data-color-mode="dark"]) .modern-input-group {
+  html.dark .modern-input-group,
+  html[data-color-mode="dark"] .modern-input-group {
     background: rgba(255, 255, 255, 0.05) !important;
     border-color: rgba(255, 255, 255, 0.12) !important;
   }
 
-  :global(html.dark) .modern-input-group:focus-within,
-  :global(html[data-color-mode="dark"]) .modern-input-group:focus-within {
+  html.dark .modern-input-group:focus-within,
+  html[data-color-mode="dark"] .modern-input-group:focus-within {
     border-color: #e4e4e7 !important;
     box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.12) !important;
   }
@@ -2889,8 +3038,8 @@
       inset 0 1px 0 rgba(255, 255, 255, 0.96);
   }
 
-  :global(html.dark) .storage-config-panel,
-  :global(html[data-color-mode="dark"]) .storage-config-panel {
+  html.dark .storage-config-panel,
+  html[data-color-mode="dark"] .storage-config-panel {
     background: linear-gradient(165deg, rgba(32, 32, 38, 0.92) 0%, rgba(22, 22, 27, 0.88) 100%);
     border-color: rgba(255, 255, 255, 0.09);
     box-shadow: 0 10px 28px -10px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.1);
@@ -2938,16 +3087,16 @@
     transform: scale(0.97);
   }
 
-  :global(html.dark) .storage-main-form .btn-test-connection,
-  :global(html.dark) .btn-test-connection,
-  :global(html.dark) .btn-cloud-test,
-  :global(html.dark) .btn-quick-fill,
-  :global(html.dark) .credential-migrate-btn,
-  :global(html[data-color-mode="dark"]) .storage-main-form .btn-test-connection,
-  :global(html[data-color-mode="dark"]) .btn-test-connection,
-  :global(html[data-color-mode="dark"]) .btn-cloud-test,
-  :global(html[data-color-mode="dark"]) .btn-quick-fill,
-  :global(html[data-color-mode="dark"]) .credential-migrate-btn {
+  html.dark .storage-main-form .btn-test-connection,
+  html.dark .btn-test-connection,
+  html.dark .btn-cloud-test,
+  html.dark .btn-quick-fill,
+  html.dark .credential-migrate-btn,
+  html[data-color-mode="dark"] .storage-main-form .btn-test-connection,
+  html[data-color-mode="dark"] .btn-test-connection,
+  html[data-color-mode="dark"] .btn-cloud-test,
+  html[data-color-mode="dark"] .btn-quick-fill,
+  html[data-color-mode="dark"] .credential-migrate-btn {
     background: linear-gradient(180deg, rgba(50, 50, 58, 0.92) 0%, rgba(34, 34, 40, 0.88) 100%) !important;
     border-color: rgba(255, 255, 255, 0.14) !important;
     color: #f4f4f5 !important;
@@ -2978,8 +3127,8 @@
     padding-top: 10px;
   }
 
-  :global(html.dark) .cloud-switch-card .cloud-sync-auto-row,
-  :global(html[data-color-mode="dark"]) .cloud-switch-card .cloud-sync-auto-row {
+  html.dark .cloud-switch-card .cloud-sync-auto-row,
+  html[data-color-mode="dark"] .cloud-switch-card .cloud-sync-auto-row {
     border-top-color: rgba(255, 255, 255, 0.08);
   }
 
@@ -2988,10 +3137,10 @@
     color: #18181b !important;
   }
 
-  :global(html.dark) .sync-state-text.is-ready,
-  :global(html.dark) .sync-state-text.is-active,
-  :global(html[data-color-mode="dark"]) .sync-state-text.is-ready,
-  :global(html[data-color-mode="dark"]) .sync-state-text.is-active {
+  html.dark .sync-state-text.is-ready,
+  html.dark .sync-state-text.is-active,
+  html[data-color-mode="dark"] .sync-state-text.is-ready,
+  html[data-color-mode="dark"] .sync-state-text.is-active {
     color: #f4f4f5 !important;
   }
 
@@ -3016,8 +3165,8 @@
     border-top: 0.5px solid rgba(24, 24, 27, 0.07);
   }
 
-  :global(html.dark) .ops-cards-grid,
-  :global(html[data-color-mode="dark"]) .ops-cards-grid {
+  html.dark .ops-cards-grid,
+  html[data-color-mode="dark"] .ops-cards-grid {
     border-top-color: rgba(255, 255, 255, 0.08);
   }
 
@@ -3041,8 +3190,8 @@
     border-top: 0.5px solid rgba(24, 24, 27, 0.07);
   }
 
-  :global(html.dark) .ops-card + .ops-card,
-  :global(html[data-color-mode="dark"]) .ops-card + .ops-card {
+  html.dark .ops-card + .ops-card,
+  html[data-color-mode="dark"] .ops-card + .ops-card {
     border-top-color: rgba(255, 255, 255, 0.08);
   }
 
@@ -3093,10 +3242,10 @@
     box-shadow: 0 2px 6px rgba(17, 18, 21, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.96);
   }
 
-  :global(html.dark) .ops-card.card-push .ops-action-btn,
-  :global(html.dark) .ops-card.card-pull .ops-action-btn,
-  :global(html[data-color-mode="dark"]) .ops-card.card-push .ops-action-btn,
-  :global(html[data-color-mode="dark"]) .ops-card.card-pull .ops-action-btn {
+  html.dark .ops-card.card-push .ops-action-btn,
+  html.dark .ops-card.card-pull .ops-action-btn,
+  html[data-color-mode="dark"] .ops-card.card-push .ops-action-btn,
+  html[data-color-mode="dark"] .ops-card.card-pull .ops-action-btn {
     background: linear-gradient(180deg, rgba(50, 50, 58, 0.92) 0%, rgba(34, 34, 40, 0.88) 100%);
     color: #f4f4f5;
     border-color: rgba(255, 255, 255, 0.14);
@@ -3138,8 +3287,8 @@
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94);
   }
 
-  :global(html.dark) .modal-footer,
-  :global(html[data-color-mode="dark"]) .modal-footer {
+  html.dark .modal-footer,
+  html[data-color-mode="dark"] .modal-footer {
     background: linear-gradient(180deg, rgba(26, 26, 30, 0.94) 0%, rgba(18, 18, 22, 0.96) 100%) !important;
     border-top-color: rgba(255, 255, 255, 0.08);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
@@ -3189,8 +3338,8 @@
     box-shadow: 0 2px 8px rgba(17, 18, 21, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.96) !important;
   }
 
-  :global(html.dark) .btn-secondary-action,
-  :global(html[data-color-mode="dark"]) .btn-secondary-action {
+  html.dark .btn-secondary-action,
+  html[data-color-mode="dark"] .btn-secondary-action {
     background: linear-gradient(180deg, rgba(46, 46, 54, 0.9) 0%, rgba(30, 30, 36, 0.86) 100%) !important;
     color: #e4e4e7 !important;
     border-color: rgba(255, 255, 255, 0.14) !important;
@@ -3218,14 +3367,14 @@
     transform: scale(0.95);
   }
 
-  :global(html.dark) .btn-save-settings,
-  :global(html.dark) .btn-save-storage,
-  :global(html.dark) .btn-cloud-save,
-  :global(html.dark) .sync-state-button.is-active,
-  :global(html[data-color-mode="dark"]) .btn-save-settings,
-  :global(html[data-color-mode="dark"]) .btn-save-storage,
-  :global(html[data-color-mode="dark"]) .btn-cloud-save,
-  :global(html[data-color-mode="dark"]) .sync-state-button.is-active {
+  html.dark .btn-save-settings,
+  html.dark .btn-save-storage,
+  html.dark .btn-cloud-save,
+  html.dark .sync-state-button.is-active,
+  html[data-color-mode="dark"] .btn-save-settings,
+  html[data-color-mode="dark"] .btn-save-storage,
+  html[data-color-mode="dark"] .btn-cloud-save,
+  html[data-color-mode="dark"] .sync-state-button.is-active {
     background: linear-gradient(180deg, #ffffff 0%, #e4e4e7 100%) !important;
     color: #111215 !important;
     border-color: rgba(255, 255, 255, 0.85) !important;
@@ -3282,20 +3431,90 @@
     box-shadow: 0 0 0 3px rgba(24, 24, 27, 0.18);
   }
 
-  :global(html.dark) .modern-switch .slider,
-  :global(html[data-color-mode="dark"]) .modern-switch .slider {
-    background-color: rgba(255, 255, 255, 0.18);
+  html.dark .modern-switch .slider,
+  html[data-color-mode="dark"] .modern-switch .slider {
+    background-color: rgba(255, 255, 255, 0.22);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), inset 0 1px 2px rgba(0, 0, 0, 0.4);
   }
 
-  :global(html.dark) .modern-switch input:checked + .slider,
-  :global(html[data-color-mode="dark"]) .modern-switch input:checked + .slider {
+  html.dark .modern-switch input:checked + .slider,
+  html[data-color-mode="dark"] .modern-switch input:checked + .slider {
     background-color: #f4f4f5;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.16);
   }
 
-  :global(html.dark) .modern-switch input:checked + .slider:before,
-  :global(html[data-color-mode="dark"]) .modern-switch input:checked + .slider:before {
+  html.dark .modern-switch input:checked + .slider:before,
+  html[data-color-mode="dark"] .modern-switch input:checked + .slider:before {
     background: linear-gradient(180deg, #27272a 0%, #141417 100%);
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  }
+
+  /* ── Quiet-Luxury Appearance Theme Segmented Pill (Mobile) ── */
+  .general-row-appearance {
+    flex-direction: column;
+    align-items: stretch !important;
+    gap: 11px !important;
+  }
+
+  .appearance-segmented {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+    padding: 4px;
+    gap: 4px;
+    border-radius: 999px;
+    background: rgba(24, 24, 27, 0.055);
+    border: 1px solid rgba(24, 24, 27, 0.065);
+    box-shadow: inset 0 1px 2px rgba(17, 18, 21, 0.06);
+  }
+
+  .appearance-seg-btn {
+    height: 38px;
+    padding: 0 8px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: #52525b;
+    gap: 5px;
+    transition: transform 0.24s cubic-bezier(0.22, 1.15, 0.36, 1), background-color 0.2s ease, color 0.2s ease, box-shadow 0.22s ease;
+  }
+
+  .appearance-seg-btn.is-active {
+    background:
+      radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 60%),
+      linear-gradient(180deg, #2b2b30 0%, #141417 100%);
+    color: #ffffff;
+    font-weight: 600;
+    border-color: rgba(255, 255, 255, 0.12);
+    box-shadow:
+      0 6px 14px -4px rgba(17, 18, 21, 0.38),
+      inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  }
+
+  .appearance-seg-btn:active {
+    transform: scale(0.95);
+  }
+
+  html.dark .appearance-segmented,
+  html[data-color-mode="dark"] .appearance-segmented {
+    background: rgba(255, 255, 255, 0.07);
+    border-color: rgba(255, 255, 255, 0.09);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+  }
+
+  html.dark .appearance-seg-btn,
+  html[data-color-mode="dark"] .appearance-seg-btn {
+    color: #a1a1aa;
+  }
+
+  html.dark .appearance-seg-btn.is-active,
+  html[data-color-mode="dark"] .appearance-seg-btn.is-active {
+    background: linear-gradient(180deg, #ffffff 0%, #e4e4e7 100%);
+    color: #111215;
+    border-color: rgba(255, 255, 255, 0.85);
+    box-shadow:
+      0 6px 16px -4px rgba(0, 0, 0, 0.52),
+      inset 0 1px 0 rgba(255, 255, 255, 1);
   }
 }
 
@@ -3305,12 +3524,14 @@
   }
   .modern-switch .slider,
   .modern-switch .slider:before,
+  .settings-seg-glider,
   .platform-tab-btn,
   .settings-card .btn-close,
   .btn-save-settings,
   .btn-secondary-action,
   .ops-action-btn,
-  .general-inline-action {
+  .general-inline-action,
+  .appearance-seg-btn {
     transition: none;
   }
 }

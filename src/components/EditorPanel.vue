@@ -2829,9 +2829,9 @@ textarea::placeholder {
     padding-right: 12px !important;
   }
 
-  :global(html.dark) .codemirror-markdown-editor,
-  :global(html[data-color-mode="dark"]) .codemirror-markdown-editor {
-    background: #121215;
+  html.dark .codemirror-markdown-editor,
+  html[data-color-mode="dark"] .codemirror-markdown-editor {
+    background: #151519;
     --cm-md-heading: #e4e4e7;
     --cm-md-heading-lg: #fafafa;
     --cm-md-strong: #f4f4f5;
@@ -2844,14 +2844,14 @@ textarea::placeholder {
     --cm-md-meta: #71717a;
   }
 
-  :global(html.dark) .codemirror-markdown-editor :deep(.cm-editor),
-  :global(html[data-color-mode="dark"]) .codemirror-markdown-editor :deep(.cm-editor) {
+  html.dark .codemirror-markdown-editor :deep(.cm-editor),
+  html[data-color-mode="dark"] .codemirror-markdown-editor :deep(.cm-editor) {
     color: #e4e4e7;
     caret-color: #fafafa;
   }
 
-  :global(html.dark) .codemirror-markdown-editor :deep(.cm-gutters),
-  :global(html[data-color-mode="dark"]) .codemirror-markdown-editor :deep(.cm-gutters) {
+  html.dark .codemirror-markdown-editor :deep(.cm-gutters),
+  html[data-color-mode="dark"] .codemirror-markdown-editor :deep(.cm-gutters) {
     border-right-color: var(--ios-separator-dark) !important;
     color: #52525b !important;
   }
@@ -2956,8 +2956,8 @@ textarea::placeholder {
     color: #71717a;
   }
 
-  :global(html.dark) .editor-footer,
-  :global(html[data-color-mode="dark"]) .editor-footer {
+  html.dark .editor-footer,
+  html[data-color-mode="dark"] .editor-footer {
     background: var(--ios-popover-fallback-dark);
     background: var(--ios-popover-bg-dark);
     -webkit-backdrop-filter: var(--ios-glass-blur-dark);
@@ -2977,18 +2977,37 @@ textarea::placeholder {
 
   .find-bar {
     border-radius: 18px;
-    background: var(--ios-popover-bg);
+    background: linear-gradient(180deg, rgba(253, 253, 251, 0.97) 0%, rgba(246, 245, 240, 0.95) 100%);
     -webkit-backdrop-filter: var(--ios-glass-blur);
     backdrop-filter: var(--ios-glass-blur);
-    border: 1px solid var(--ios-glass-stroke);
+    border: 1px solid rgba(24, 24, 27, 0.08);
     box-shadow: var(--ios-glass-shadow);
     animation: liquid-drop-in 320ms var(--ios-ease-menu) both;
   }
+
+  html.dark .find-bar,
+  html[data-color-mode="dark"] .find-bar {
+    background: linear-gradient(180deg, rgba(28, 28, 33, 0.97) 0%, rgba(20, 20, 24, 0.96) 100%);
+    border-color: rgba(255, 255, 255, 0.14);
+    box-shadow: var(--ios-glass-shadow-dark);
+  }
+
+  .editor-footer-img-btn:hover {
+    color: #18181b;
+    background: rgba(24, 24, 27, 0.07);
+  }
+
+  html.dark .editor-footer-img-btn:hover,
+  html[data-color-mode="dark"] .editor-footer-img-btn:hover {
+    color: #f4f4f5;
+    background: rgba(255, 255, 255, 0.1);
+  }
 }
 
-:global(html.dark) .editor-footer {
+html.dark .editor-footer,
+html[data-color-mode="dark"] .editor-footer {
   border-top-color: rgba(255, 255, 255, 0.08);
-  color: var(--text-muted, #64748B);
+  color: var(--text-muted, #a1a1aa);
 }
 
 .editor-footer-img-btn {
@@ -3157,8 +3176,12 @@ textarea::placeholder {
     font-size: 0.8125rem;
   }
   .find-input:focus {
-    border-color: var(--accent-color);
-    box-shadow: 0 0 0 4px rgba(0, 200, 215, 0.18);
+    border-color: rgba(24, 24, 27, 0.32);
+    box-shadow: 0 0 0 3px rgba(24, 24, 27, 0.1);
+  }
+  .find-opt-btn.is-active {
+    background: #18181b;
+    color: #ffffff;
   }
   .find-nav-btn,
   .find-opt-btn,
@@ -3173,11 +3196,21 @@ textarea::placeholder {
     font-size: 0.72rem;
     border-radius: var(--ios-radius-lg);
   }
-  :global(html[data-color-mode="dark"]) .find-bar {
-    background: var(--ios-glass-fallback-dark);
-    background: var(--ios-glass-bg-dark);
-    border-color: var(--ios-glass-stroke-dark);
+  html.dark .find-bar,
+  html[data-color-mode="dark"] .find-bar {
+    background: linear-gradient(180deg, rgba(28, 28, 33, 0.97) 0%, rgba(20, 20, 24, 0.96) 100%);
+    border-color: rgba(255, 255, 255, 0.14);
     box-shadow: var(--ios-glass-shadow-dark);
+  }
+  html.dark .find-input:focus,
+  html[data-color-mode="dark"] .find-input:focus {
+    border-color: rgba(255, 255, 255, 0.34);
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.12);
+  }
+  html.dark .find-opt-btn.is-active,
+  html[data-color-mode="dark"] .find-opt-btn.is-active {
+    background: #f4f4f5;
+    color: #111215;
   }
 }
 
@@ -3225,29 +3258,41 @@ textarea::placeholder {
 /* 窄屏：定宽 320px + right:16px 在 320px 屏上会溢出左边缘 16px，改成左右贴边。 */
 @media (max-width: 640px) {
   .url-import-popover {
-    left: 8px;
-    right: 8px;
+    left: 10px;
+    right: 10px;
     width: auto;
-    /* iOS 26 popover：24 圆角、玻璃材质、内描边、玻璃阴影。 */
-    background: var(--ios-glass-fallback);
-    background: var(--ios-glass-bg);
+    background: linear-gradient(180deg, rgba(253, 253, 251, 0.98) 0%, rgba(246, 245, 240, 0.96) 100%);
     -webkit-backdrop-filter: var(--ios-glass-blur);
     backdrop-filter: var(--ios-glass-blur);
-    border: 1px solid var(--ios-glass-stroke);
+    border: 1px solid rgba(24, 24, 27, 0.08);
     border-radius: var(--ios-radius-4xl);
     box-shadow: var(--ios-glass-shadow);
   }
-  /* iOS 独立文本框：36 高、10 圆角。 */
   .popover-body input {
-    height: 36px;
+    height: 40px;
     box-sizing: border-box;
-    border-radius: var(--ios-radius-lg);
+    border-radius: 12px;
   }
-  :global(html[data-color-mode="dark"]) .url-import-popover {
-    background: var(--ios-glass-fallback-dark);
-    background: var(--ios-glass-bg-dark);
-    border-color: var(--ios-glass-stroke-dark);
+  .popover-body input:focus {
+    border-color: rgba(24, 24, 27, 0.32);
+  }
+  .btn-submit-url {
+    height: 40px;
+    background: linear-gradient(180deg, #2b2b30 0%, #141417 100%);
+    color: #ffffff;
+    border-color: transparent;
+    box-shadow: 0 6px 16px -4px rgba(17, 18, 21, 0.36);
+  }
+  html.dark .url-import-popover,
+  html[data-color-mode="dark"] .url-import-popover {
+    background: linear-gradient(180deg, rgba(28, 28, 33, 0.98) 0%, rgba(20, 20, 24, 0.96) 100%);
+    border-color: rgba(255, 255, 255, 0.14);
     box-shadow: var(--ios-glass-shadow-dark);
+  }
+  html.dark .btn-submit-url,
+  html[data-color-mode="dark"] .btn-submit-url {
+    background: linear-gradient(180deg, #ffffff 0%, #e4e4e7 100%);
+    color: #111215;
   }
 }
 
@@ -3451,8 +3496,8 @@ html.dark .btn-submit-url:hover:not(:disabled) {
     border-radius: 999px;
   }
   .float-format-bar button:active {
-    background: rgba(0, 200, 215, 0.12);
-    color: var(--accent-color);
+    background: rgba(24, 24, 27, 0.08);
+    color: #111215;
   }
   .float-sep {
     height: 14px;
@@ -3466,13 +3511,19 @@ html.dark .btn-submit-url:hover:not(:disabled) {
     flex-basis: 100%;
     height: 0;
   }
-  :global(html[data-color-mode="dark"]) .float-format-bar {
-    background: var(--ios-glass-fallback-dark);
-    background: var(--ios-glass-bg-dark);
-    border-color: var(--ios-glass-stroke-dark);
+  html.dark .float-format-bar,
+  html[data-color-mode="dark"] .float-format-bar {
+    background: linear-gradient(180deg, rgba(28, 28, 33, 0.96) 0%, rgba(20, 20, 24, 0.94) 100%);
+    border-color: rgba(255, 255, 255, 0.14);
     box-shadow: var(--ios-glass-shadow-dark);
   }
-  :global(html[data-color-mode="dark"]) .float-sep {
+  html.dark .float-format-bar button:active,
+  html[data-color-mode="dark"] .float-format-bar button:active {
+    background: rgba(255, 255, 255, 0.12);
+    color: #fafafa;
+  }
+  html.dark .float-sep,
+  html[data-color-mode="dark"] .float-sep {
     background: var(--ios-separator-dark);
   }
 }
@@ -3547,8 +3598,8 @@ html.dark .btn-submit-url:hover:not(:disabled) {
     color: var(--ios-accent);
     transform: translateY(2px) scale(0.89, 0.94);
   }
-  :global(html.dark) .scroll-quick-btn,
-  :global(html[data-color-mode="dark"]) .scroll-quick-btn {
+  html.dark .scroll-quick-btn,
+  html[data-color-mode="dark"] .scroll-quick-btn {
     color: #d4d4d8;
     background: var(--ios-glass-fallback-dark);
     background: var(--ios-glass-bg-dark);

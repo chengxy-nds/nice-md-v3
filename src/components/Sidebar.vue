@@ -3518,58 +3518,75 @@ html.dark .trash-doc-item .meta {
       0 6px 16px -6px rgba(24, 24, 27, 0.12);
   }
 
-  /* Dark variants (html[data-color-mode="dark"], per the iOS token file). */
+  /* Dark variants (html.dark & html[data-color-mode="dark"]). */
+  html.dark .toolbar,
   html[data-color-mode="dark"] .toolbar {
     border-bottom-color: var(--ios-separator-dark);
   }
+  html.dark .sidebar-section-title,
   html[data-color-mode="dark"] .sidebar-section-title {
     color: rgba(255, 255, 255, 0.92);
   }
+  html.dark .sidebar-toolbar-btn,
   html[data-color-mode="dark"] .sidebar-toolbar-btn {
     color: #d4d4d8;
   }
+  .toolbar-actions-sep,
+  html.dark .toolbar-actions-sep,
   html[data-color-mode="dark"] .toolbar-actions-sep {
-    background: var(--ios-separator-dark);
+    display: none;
   }
+  html.dark .drawer-close-btn,
   html[data-color-mode="dark"] .drawer-close-btn {
     background: var(--ios-glass-bg-dark);
     box-shadow: inset 0 0 0 1px var(--ios-glass-stroke-dark);
     color: rgba(255, 255, 255, 0.92);
   }
+  html.dark .sidebar-toolbar-btn.drawer-close-btn.is-close:hover,
   html[data-color-mode="dark"] .sidebar-toolbar-btn.drawer-close-btn.is-close:hover {
     background: var(--ios-glass-bg-dark);
     color: rgba(255, 255, 255, 0.92);
   }
+  html.dark .search,
   html[data-color-mode="dark"] .search {
     background: rgba(255, 255, 255, 0.08);
     border-color: rgba(255, 255, 255, 0.12);
   }
+  html.dark .search input,
   html[data-color-mode="dark"] .search input {
     color: #f4f4f5;
   }
+  html.dark .search input::placeholder,
   html[data-color-mode="dark"] .search input::placeholder {
     color: #71717a;
   }
+  html.dark .folder-name,
   html[data-color-mode="dark"] .folder-name {
     color: #f4f4f5;
   }
+  html.dark .folder-row .folder-lucide,
   html[data-color-mode="dark"] .folder-row .folder-lucide {
     background: rgba(255, 255, 255, 0.09);
     color: #d4d4d8;
   }
+  html.dark .trash,
   html[data-color-mode="dark"] .trash {
     color: #d4d4d8;
   }
+  html.dark .trash-icon,
   html[data-color-mode="dark"] .trash-icon {
     background: rgba(255, 255, 255, 0.09);
     color: #d4d4d8;
   }
+  html.dark .trash-doc-item .file-name,
   html[data-color-mode="dark"] .trash-doc-item .file-name {
     color: #f4f4f5;
   }
+  html.dark .trash-doc-item .meta,
   html[data-color-mode="dark"] .trash-doc-item .meta {
     color: #a1a1aa;
   }
+  html.dark .trash-doc-item.selected,
   html[data-color-mode="dark"] .trash-doc-item.selected {
     background: rgba(255, 255, 255, 0.11);
     box-shadow:

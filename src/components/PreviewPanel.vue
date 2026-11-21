@@ -903,16 +903,25 @@ html.dark .preview-right-bar {
     max-width: 100%;
     height: 58vh;
     height: 58dvh;
-    max-height: 62dvh;
+    max-height: 64dvh;
     flex: 0 0 auto;
     border-left: none;
-    border-top: 1px solid var(--border-color);
-    border-radius: 20px 20px 0 0;
-    box-shadow: 0 -10px 30px rgba(15, 23, 42, 0.14);
+    border-top: 1px solid rgba(24, 24, 27, 0.08);
+    border-radius: 26px 26px 0 0;
+    background: #f7f6f2;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    box-shadow: 0 -14px 36px -8px rgba(17, 18, 21, 0.16);
+    overflow: hidden;
+  }
+  html.dark .theme-sidebar-wrapper,
+  html[data-color-mode="dark"] .theme-sidebar-wrapper {
+    background: #141418;
+    border-top-color: rgba(255, 255, 255, 0.12);
+    box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.62);
   }
   .theme-slide-enter-active,
   .theme-slide-leave-active {
-    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
   }
   .theme-slide-enter-from,
   .theme-slide-leave-to {

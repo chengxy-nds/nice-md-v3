@@ -264,8 +264,8 @@ onUnmounted(() => {
   transform: scale(0.91, 0.95);
 }
 
-:global(html.dark) .btn-header-sync,
-:global(html[data-color-mode="dark"]) .btn-header-sync {
+html.dark .btn-header-sync,
+html[data-color-mode="dark"] .btn-header-sync {
   background: var(--ios-glass-fallback-dark);
   background: var(--ios-glass-bg-dark);
   border-color: var(--ios-glass-stroke-dark);
@@ -626,54 +626,54 @@ onUnmounted(() => {
   transform: translateY(10px) scale(0.9);
 }
 
-:global(html.dark) .btn-header-sync,
-:global(html[data-color-mode="dark"]) .btn-header-sync {
+html.dark .btn-header-sync,
+html[data-color-mode="dark"] .btn-header-sync {
   color: #a1a1aa;
 }
 
-:global(html.dark) .btn-header-sync:hover,
-:global(html.dark) .btn-header-sync.is-active,
-:global(html[data-color-mode="dark"]) .btn-header-sync:hover,
-:global(html[data-color-mode="dark"]) .btn-header-sync.is-active {
+html.dark .btn-header-sync:hover,
+html.dark .btn-header-sync.is-active,
+html[data-color-mode="dark"] .btn-header-sync:hover,
+html[data-color-mode="dark"] .btn-header-sync.is-active {
   background: rgba(255, 255, 255, 0.12);
   color: #fafafa;
 }
 
-:global(html.dark) .btn-header-sync.is-configured .header-sync-icon,
-:global(html[data-color-mode="dark"]) .btn-header-sync.is-configured .header-sync-icon {
+html.dark .btn-header-sync.is-configured .header-sync-icon,
+html[data-color-mode="dark"] .btn-header-sync.is-configured .header-sync-icon {
   color: #34d399;
 }
 
-:global(html.dark) .btn-header-sync.is-configured:hover .header-sync-icon,
-:global(html.dark) .btn-header-sync.is-configured.is-active .header-sync-icon,
-:global(html[data-color-mode="dark"]) .btn-header-sync.is-configured:hover .header-sync-icon,
-:global(html[data-color-mode="dark"]) .btn-header-sync.is-configured.is-active .header-sync-icon {
+html.dark .btn-header-sync.is-configured:hover .header-sync-icon,
+html.dark .btn-header-sync.is-configured.is-active .header-sync-icon,
+html[data-color-mode="dark"] .btn-header-sync.is-configured:hover .header-sync-icon,
+html[data-color-mode="dark"] .btn-header-sync.is-configured.is-active .header-sync-icon {
   color: #6ee7b7;
 }
 
-:global(html.dark) .header-sync-text,
-:global(html[data-color-mode="dark"]) .header-sync-text {
+html.dark .header-sync-text,
+html[data-color-mode="dark"] .header-sync-text {
   color: #a1a1aa;
 }
 
-:global(html.dark) .btn-header-sync:hover .header-sync-text,
-:global(html.dark) .btn-header-sync.is-active .header-sync-text,
-:global(html[data-color-mode="dark"]) .btn-header-sync:hover .header-sync-text,
-:global(html[data-color-mode="dark"]) .btn-header-sync.is-active .header-sync-text {
+html.dark .btn-header-sync:hover .header-sync-text,
+html.dark .btn-header-sync.is-active .header-sync-text,
+html[data-color-mode="dark"] .btn-header-sync:hover .header-sync-text,
+html[data-color-mode="dark"] .btn-header-sync.is-active .header-sync-text {
   color: #fafafa;
 }
 
-:global(html.dark) .btn-header-sync.is-syncing,
-:global(html.dark) .btn-header-sync.is-syncing .header-sync-icon,
-:global(html.dark) .btn-header-sync.is-syncing .header-sync-text,
-:global(html[data-color-mode="dark"]) .btn-header-sync.is-syncing,
-:global(html[data-color-mode="dark"]) .btn-header-sync.is-syncing .header-sync-icon,
-:global(html[data-color-mode="dark"]) .btn-header-sync.is-syncing .header-sync-text {
+html.dark .btn-header-sync.is-syncing,
+html.dark .btn-header-sync.is-syncing .header-sync-icon,
+html.dark .btn-header-sync.is-syncing .header-sync-text,
+html[data-color-mode="dark"] .btn-header-sync.is-syncing,
+html[data-color-mode="dark"] .btn-header-sync.is-syncing .header-sync-icon,
+html[data-color-mode="dark"] .btn-header-sync.is-syncing .header-sync-text {
   color: #fafafa;
 }
 
-:global(html.dark) .header-sync-dropdown,
-:global(html[data-color-mode="dark"]) .header-sync-dropdown {
+html.dark .header-sync-dropdown,
+html[data-color-mode="dark"] .header-sync-dropdown {
   background: linear-gradient(175deg, #25252b 0%, #18181c 100%);
   border-color: rgba(255, 255, 255, 0.14);
   box-shadow:
@@ -681,70 +681,70 @@ onUnmounted(() => {
     0 22px 52px rgba(0, 0, 0, 0.65);
 }
 
-:global(html.dark) .header-sync-header,
-:global(html[data-color-mode="dark"]) .header-sync-header {
+html.dark .header-sync-header,
+html[data-color-mode="dark"] .header-sync-header {
   border-bottom-color: rgba(255, 255, 255, 0.08);
 }
 
-:global(html.dark) .header-sync-divider,
-:global(html[data-color-mode="dark"]) .header-sync-divider {
+html.dark .header-sync-divider,
+html[data-color-mode="dark"] .header-sync-divider {
   background: rgba(255, 255, 255, 0.08);
 }
 
-:global(html.dark) .header-sync-provider,
-:global(html.dark) .header-sync-item-title,
-:global(html.dark) .header-sync-channel-name,
-:global(html[data-color-mode="dark"]) .header-sync-provider,
-:global(html[data-color-mode="dark"]) .header-sync-item-title,
-:global(html[data-color-mode="dark"]) .header-sync-channel-name {
+html.dark .header-sync-provider,
+html.dark .header-sync-item-title,
+html.dark .header-sync-channel-name,
+html[data-color-mode="dark"] .header-sync-provider,
+html[data-color-mode="dark"] .header-sync-item-title,
+html[data-color-mode="dark"] .header-sync-channel-name {
   color: #f4f4f5;
 }
 
-:global(html.dark) .header-sync-channel:hover,
-:global(html[data-color-mode="dark"]) .header-sync-channel:hover {
+html.dark .header-sync-channel:hover,
+html[data-color-mode="dark"] .header-sync-channel:hover {
   background: rgba(255, 255, 255, 0.08);
 }
 
-:global(html.dark) .header-sync-channel.is-active,
-:global(html[data-color-mode="dark"]) .header-sync-channel.is-active {
+html.dark .header-sync-channel.is-active,
+html[data-color-mode="dark"] .header-sync-channel.is-active {
   background: rgba(255, 255, 255, 0.12);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
-:global(html.dark) .header-sync-channel.is-active .header-sync-channel-name,
-:global(html[data-color-mode="dark"]) .header-sync-channel.is-active .header-sync-channel-name {
+html.dark .header-sync-channel.is-active .header-sync-channel-name,
+html[data-color-mode="dark"] .header-sync-channel.is-active .header-sync-channel-name {
   color: #ffffff;
 }
 
-:global(html.dark) .header-sync-channel-state.is-verified,
-:global(html[data-color-mode="dark"]) .header-sync-channel-state.is-verified {
+html.dark .header-sync-channel-state.is-verified,
+html[data-color-mode="dark"] .header-sync-channel-state.is-verified {
   color: #34d399;
 }
 
-:global(html.dark) .header-sync-channel-check,
-:global(html[data-color-mode="dark"]) .header-sync-channel-check {
+html.dark .header-sync-channel-check,
+html[data-color-mode="dark"] .header-sync-channel-check {
   color: #fafafa;
 }
 
-:global(html.dark) .header-sync-channel-state.is-pending,
-:global(html.dark) .header-sync-section-label,
-:global(html[data-color-mode="dark"]) .header-sync-channel-state.is-pending,
-:global(html[data-color-mode="dark"]) .header-sync-section-label {
+html.dark .header-sync-channel-state.is-pending,
+html.dark .header-sync-section-label,
+html[data-color-mode="dark"] .header-sync-channel-state.is-pending,
+html[data-color-mode="dark"] .header-sync-section-label {
   color: #a1a1aa;
 }
 
-:global(html.dark) .header-sync-item-svg,
-:global(html[data-color-mode="dark"]) .header-sync-item-svg {
+html.dark .header-sync-item-svg,
+html[data-color-mode="dark"] .header-sync-item-svg {
   color: #a1a1aa;
 }
 
-:global(html.dark) .header-sync-item:hover,
-:global(html[data-color-mode="dark"]) .header-sync-item:hover {
+html.dark .header-sync-item:hover,
+html[data-color-mode="dark"] .header-sync-item:hover {
   background: rgba(255, 255, 255, 0.08);
 }
 
-:global(html.dark) .header-sync-item:hover .header-sync-item-svg,
-:global(html[data-color-mode="dark"]) .header-sync-item:hover .header-sync-item-svg {
+html.dark .header-sync-item:hover .header-sync-item-svg,
+html[data-color-mode="dark"] .header-sync-item:hover .header-sync-item-svg {
   color: #ffffff;
 }
 </style>

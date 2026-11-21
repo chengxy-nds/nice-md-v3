@@ -610,7 +610,11 @@ async function testGitHubConnection(config) {
 
 // ── Provider dispatch ──
 export async function uploadToOSS(file, options = {}) {
-  const { overrideConfig = null, skipEnableCheck = false } = options;
+  const {
+    overrideConfig = null,
+    skipEnableCheck = false,
+    allowServerDefaultFallback = true,
+  } = options;
   const currentConfig = overrideConfig || getStorageConfig();
   const platform = currentConfig.platform || 'aliyun-oss';
   const providerConfig = getStorageProviderConfig(currentConfig, platform);
@@ -634,26 +638,33 @@ export async function uploadToOSS(file, options = {}) {
     }
   }
 
-  if (platform === 'aliyun-oss') {
+  if (allowServerDefaultFallback && platform === 'aliyun-oss') {
     if (!cachedServerDefaultStatus) await checkServerDefaultOssAvailable();
     if (cachedServerDefaultStatus?.hasDefault) return uploadToServerDefaultOSS(file);
   }
 
-  const message = `图床配置不完整，请检查 ${platform} 平台所需字段。`;
+  const label = STORAGE_PROVIDER_LABELS[platform] || platform;
+  const message = `请先填写 ${label} 的必填配置信息。`;
   if (!skipEnableCheck) throw new Error(message);
   throw new Error(message);
 }
 
 // Test GitHub access without creating an unwanted commit; other providers use a small test upload.
-export async function testOSSConnection(overrideConfig = null) {
+export async function testOSSConnection(overrideConfig = null, options = {}) {
+  const { allowServerDefaultFallback = false } = options;
   const config = overrideConfig || getStorageConfig();
   const platform = config.platform || 'aliyun-oss';
   const providerConfig = getStorageProviderConfig(config, platform);
+  if (!hasStorageProviderConfig(config, platform) && !allowServerDefaultFallback) {
+    const label = STORAGE_PROVIDER_LABELS[platform] || platform;
+    throw new Error(`请先填写 ${label} 的必填配置信息`);
+  }
   if (platform === 'github') return testGitHubConnection(providerConfig);
   const testBlob = new Blob(['nice-md-connection-test'], { type: 'text/plain' });
   const testFile = new File([testBlob], 'nice-md-test.txt', { type: 'text/plain' });
   await uploadToOSS(testFile, {
     skipEnableCheck: true,
+    allowServerDefaultFallback,
     overrideConfig: { ...config, platform },
   });
   return true;

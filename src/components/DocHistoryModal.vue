@@ -1609,20 +1609,50 @@ html.dark .unified-deleted {
     max-height: 100vh;
     max-height: 100dvh;
     border-radius: 0;
+    background: #efeee9;
+    border: none;
+  }
+
+  html.dark .history-modal-container,
+  html[data-color-mode="dark"] .history-modal-container {
+    background: #0d0d10;
   }
 
   .history-header {
-    padding: 10px 12px;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px;
     gap: 8px;
+    background: rgba(253, 253, 251, 0.94);
+    border-bottom-color: rgba(24, 24, 27, 0.08);
+  }
+
+  html.dark .history-header,
+  html[data-color-mode="dark"] .history-header {
+    background: rgba(21, 21, 25, 0.96);
+    border-bottom-color: rgba(255, 255, 255, 0.08);
   }
 
   .header-icon-box {
-    width: 28px;
-    height: 28px;
+    width: 30px;
+    height: 30px;
+    border-radius: 10px;
+    background: rgba(24, 24, 27, 0.07);
+    color: #18181b;
+  }
+
+  html.dark .header-icon-box,
+  html[data-color-mode="dark"] .header-icon-box {
+    background: rgba(255, 255, 255, 0.1);
+    color: #f4f4f5;
   }
 
   .modal-title {
-    font-size: 14px;
+    font-size: 14.5px;
+    color: #111215;
+  }
+
+  html.dark .modal-title,
+  html[data-color-mode="dark"] .modal-title {
+    color: #f4f4f5;
   }
 
   .modal-subtitle {
@@ -1642,50 +1672,109 @@ html.dark .unified-deleted {
 
   .view-mode-tabs {
     margin-left: 0;
+    border-radius: 999px;
+    background: rgba(24, 24, 27, 0.055);
+  }
+
+  html.dark .view-mode-tabs,
+  html[data-color-mode="dark"] .view-mode-tabs {
+    background: rgba(255, 255, 255, 0.08);
   }
 
   .mode-tab-btn {
-    padding: 6px 8px;
+    padding: 6px 10px;
     font-size: 11.5px;
+    border-radius: 999px;
+  }
+
+  .mode-tab-btn.active {
+    background: #18181b;
+    color: #ffffff;
+  }
+
+  html.dark .mode-tab-btn.active,
+  html[data-color-mode="dark"] .mode-tab-btn.active {
+    background: #f4f4f5;
+    color: #111215;
+  }
+
+  .btn-create-snap,
+  .btn-restore-version {
+    border-radius: 999px;
+    background: linear-gradient(180deg, #2b2b30 0%, #141417 100%);
+    border-color: transparent;
+    color: #ffffff;
+  }
+
+  html.dark .btn-create-snap,
+  html[data-color-mode="dark"] .btn-create-snap,
+  html.dark .btn-restore-version,
+  html[data-color-mode="dark"] .btn-restore-version {
+    background: linear-gradient(180deg, #ffffff 0%, #e4e4e7 100%);
+    color: #111215;
   }
 
   .btn-create-snap span {
     display: none;
   }
 
+  .btn-close-modal {
+    border-radius: 999px;
+  }
+
   .history-body {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 
   .history-sidebar {
     border-right: 0;
-    border-bottom: 1px solid var(--border-color, rgba(0, 0, 0, 0.08));
+    border-bottom: 1px solid rgba(24, 24, 27, 0.08);
     max-height: 28dvh;
+    background: #f6f5f1;
+  }
+
+  html.dark .history-sidebar,
+  html[data-color-mode="dark"] .history-sidebar {
+    background: #141418;
+    border-bottom-color: rgba(255, 255, 255, 0.08);
   }
 
   .sidebar-top {
-    padding: 8px 10px;
+    padding: 8px 12px;
   }
 
   .timeline-list {
-    padding: 6px 8px;
+    padding: 6px 10px;
     flex: 0 1 auto;
   }
 
   .timeline-card {
-    padding: 6px 8px;
+    padding: 8px 10px;
+    border-radius: 14px;
+  }
+
+  .timeline-card.active {
+    border-color: rgba(24, 24, 27, 0.22);
+    background: #ffffff;
+  }
+
+  html.dark .timeline-card.active,
+  html[data-color-mode="dark"] .timeline-card.active {
+    border-color: rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.09);
   }
 
   .sidebar-footer {
-    padding: 6px 10px;
+    padding: 6px 12px;
   }
 
   .diff-control-bar {
     align-items: flex-start;
     flex-wrap: wrap;
-    padding: 8px 10px;
+    padding: 8px 12px;
   }
 
   .diff-summary-left {

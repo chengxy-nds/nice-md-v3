@@ -850,7 +850,7 @@
   gap: 6px;
 }
 
-:deep(.dark) .active-material-banner,
+html.dark .active-material-banner,
 .active-material-banner:where(.dark *) {
   background: rgba(0, 200, 215, 0.12);
   border-color: rgba(56, 189, 248, 0.25);
@@ -896,7 +896,7 @@
   text-overflow: ellipsis;
 }
 
-:deep(.dark) .banner-name,
+html.dark .banner-name,
 .banner-name:where(.dark *) {
   color: #7DD3FC;
 }
@@ -923,14 +923,14 @@
   color: var(--brand-primary-hover, #00A9B8);
 }
 
-:deep(.dark) .clear-material-btn,
+html.dark .clear-material-btn,
 .clear-material-btn:where(.dark *) {
   background: #1e293b;
   border-color: rgba(56, 189, 248, 0.3);
   color: #7DD3FC;
 }
 
-:deep(.dark) .clear-material-btn:hover,
+html.dark .clear-material-btn:hover,
 .clear-material-btn:hover:where(.dark *) {
   background: #0c4a6e;
   border-color: var(--brand-primary, #00C8D7);
@@ -947,7 +947,7 @@
   border-top: 1px solid #EDEDED;
 }
 
-:deep(.dark) .material-prefix-row,
+html.dark .material-prefix-row,
 .material-prefix-row:where(.dark *) {
   border-color: #333333;
 }
@@ -971,7 +971,7 @@
   outline: none;
 }
 
-:deep(.dark) .prefix-input-field,
+html.dark .prefix-input-field,
 .prefix-input-field:where(.dark *) {
   background: #1e1e1e;
   border-color: #333333;
@@ -1062,7 +1062,7 @@
   margin-top: 6px;
 }
 
-:deep(.dark) .active-widget-banner,
+html.dark .active-widget-banner,
 .active-widget-banner:where(.dark *) {
   background: rgba(0, 200, 215, 0.12);
   border-color: rgba(56, 189, 248, 0.25);
@@ -1074,7 +1074,7 @@
   color: #0C4A6E;
 }
 
-:deep(.dark) .widget-active-name,
+html.dark .widget-active-name,
 .widget-active-name:where(.dark *) {
   color: #7DD3FC;
 }
@@ -1099,14 +1099,14 @@
   color: var(--brand-primary-hover, #00A9B8);
 }
 
-:deep(.dark) .clear-widget-btn,
+html.dark .clear-widget-btn,
 .clear-widget-btn:where(.dark *) {
   background: #1e293b;
   border-color: rgba(56, 189, 248, 0.3);
   color: #7DD3FC;
 }
 
-:deep(.dark) .clear-widget-btn:hover,
+html.dark .clear-widget-btn:hover,
 .clear-widget-btn:hover:where(.dark *) {
   background: #0c4a6e;
   border-color: var(--brand-primary, #00C8D7);
@@ -1410,7 +1410,7 @@
   line-height: 1;
 }
 
-:deep(.dark) .u-swatch-box,
+html.dark .u-swatch-box,
 .u-swatch-box:where(.dark *) {
   background-color: #1e1e1e;
   border-color: rgba(255, 255, 255, 0.12);
@@ -1599,5 +1599,37 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* 移动端烟熏石膏与曜石钛金强调色，消除遗留亮青 */
+  .body-texture-card.is-active,
+  .body-texture-card:hover {
+    border-color: rgba(24, 24, 27, 0.34);
+    background: rgba(24, 24, 27, 0.055);
+    box-shadow: 0 0 0 1px rgba(24, 24, 27, 0.18);
+  }
+
+  .customizer-tab-btn.is-active,
+  .mac-toggle-btn.is-active {
+    background: #18181b;
+    color: #ffffff;
+    border-color: transparent;
+  }
+
+  html.dark .body-texture-card.is-active,
+  html[data-color-mode="dark"] .body-texture-card.is-active,
+  html.dark .body-texture-card:hover,
+  html[data-color-mode="dark"] .body-texture-card:hover {
+    border-color: rgba(255, 255, 255, 0.36);
+    background: rgba(255, 255, 255, 0.08);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2);
+  }
+
+  html.dark .customizer-tab-btn.is-active,
+  html[data-color-mode="dark"] .customizer-tab-btn.is-active,
+  html.dark .mac-toggle-btn.is-active,
+  html[data-color-mode="dark"] .mac-toggle-btn.is-active {
+    background: #f4f4f5;
+    color: #111215;
   }
 }

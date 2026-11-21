@@ -944,178 +944,178 @@ async function handleElementClick(sectionName) {
 }
 
 /* ── Dark Mode (深色模式同步调整) ── */
-:global(html.dark) .tc-root,
-:global(html[data-color-mode="dark"]) .tc-root {
+html.dark .tc-root,
+html[data-color-mode="dark"] .tc-root {
   background: var(--bg-app, #18181c);
   color: var(--text-main, #cccccc);
 }
 
-:global(html.dark) .tc-header,
-:global(html[data-color-mode="dark"]) .tc-header {
+html.dark .tc-header,
+html[data-color-mode="dark"] .tc-header {
   background: var(--bg-card, #1e1e1e);
 }
 
-:global(html.dark) .tc-title,
-:global(html[data-color-mode="dark"]) .tc-title {
+html.dark .tc-title,
+html[data-color-mode="dark"] .tc-title {
   color: var(--text-main, #cccccc);
 }
 
-:global(html.dark) .tc-desc,
-:global(html[data-color-mode="dark"]) .tc-desc {
+html.dark .tc-desc,
+html[data-color-mode="dark"] .tc-desc {
   color: #9aa8ba;
 }
 
-:global(html.dark) .tc-title-badge,
-:global(html[data-color-mode="dark"]) .tc-title-badge {
+html.dark .tc-title-badge,
+html[data-color-mode="dark"] .tc-title-badge {
   background: transparent;
   color: #9db3cc;
 }
 
-:global(html.dark) .tc-back-btn,
-:global(html[data-color-mode="dark"]) .tc-back-btn {
+html.dark .tc-back-btn,
+html[data-color-mode="dark"] .tc-back-btn {
   background: var(--bg-toolbar, #2d2d2d);
   border-color: var(--border-color, #37373d);
   color: var(--text-main, #cccccc);
 }
 
-:global(html.dark) .tc-back-btn:hover,
-:global(html[data-color-mode="dark"]) .tc-back-btn:hover {
+html.dark .tc-back-btn:hover,
+html[data-color-mode="dark"] .tc-back-btn:hover {
   background: var(--bg-capsule-btn-hover, #37373d);
   color: #ffffff;
 }
 
-:global(html.dark) .tc-search-box input,
-:global(html[data-color-mode="dark"]) .tc-search-box input {
+html.dark .tc-search-box input,
+html[data-color-mode="dark"] .tc-search-box input {
   background: var(--bg-card, #252526);
   border-color: var(--border-color, #37373d);
   color: var(--text-main, #cccccc);
 }
 
-:global(html.dark) .tc-sidebar,
-:global(html[data-color-mode="dark"]) .tc-sidebar {
+html.dark .tc-sidebar,
+html[data-color-mode="dark"] .tc-sidebar {
   background: var(--bg-card, #1e1e1e);
   border-color: var(--border-color, #2d2d2d);
 }
 
-:global(html.dark) .tc-list-item:hover,
-:global(html[data-color-mode="dark"]) .tc-list-item:hover {
+html.dark .tc-list-item:hover,
+html[data-color-mode="dark"] .tc-list-item:hover {
   background: var(--bg-capsule-btn-hover, #2d2d2d);
 }
 
-:global(html.dark) .tc-list-item.is-active,
-:global(html[data-color-mode="dark"]) .tc-list-item.is-active {
+html.dark .tc-list-item.is-active,
+html[data-color-mode="dark"] .tc-list-item.is-active {
   background: var(--sidebar-selected, rgba(255, 255, 255, 0.08));
   border-color: transparent;
 }
 
-:global(html.dark) .tc-list-section-header,
-:global(html[data-color-mode="dark"]) .tc-list-section-header {
+html.dark .tc-list-section-header,
+html[data-color-mode="dark"] .tc-list-section-header {
   color: #9aa8ba;
 }
 
-:global(html.dark) .tc-list-section-count,
-:global(html[data-color-mode="dark"]) .tc-list-section-count {
+html.dark .tc-list-section-count,
+html[data-color-mode="dark"] .tc-list-section-count {
   background: #2b3037;
   color: #aab7c8;
 }
 
-:global(html.dark) .tc-list-name,
-:global(html[data-color-mode="dark"]) .tc-list-name {
+html.dark .tc-list-name,
+html[data-color-mode="dark"] .tc-list-name {
   color: var(--text-main, #cccccc);
 }
 
-:global(html.dark) .tc-list-state,
-:global(html[data-color-mode="dark"]) .tc-list-state {
+html.dark .tc-list-state,
+html[data-color-mode="dark"] .tc-list-state {
   background: #22364a;
   color: #a8cff5;
 }
 
-:global(html.dark) .tc-list-state.is-applied,
-:global(html[data-color-mode="dark"]) .tc-list-state.is-applied,
-:global(html.dark) .tc-preview-state.is-applied,
-:global(html[data-color-mode="dark"]) .tc-preview-state.is-applied {
+html.dark .tc-list-state.is-applied,
+html[data-color-mode="dark"] .tc-list-state.is-applied,
+html.dark .tc-preview-state.is-applied,
+html[data-color-mode="dark"] .tc-preview-state.is-applied {
   background: #2b3037;
   color: #b2bdca;
 }
 
-:global(html.dark) .tc-preview-state,
-:global(html[data-color-mode="dark"]) .tc-preview-state {
+html.dark .tc-preview-state,
+html[data-color-mode="dark"] .tc-preview-state {
   background: #22364a;
   color: #a8cff5;
 }
 
-:global(html.dark) .tc-count,
-:global(html[data-color-mode="dark"]) .tc-count {
+html.dark .tc-count,
+html[data-color-mode="dark"] .tc-count {
   color: #9aa8ba;
 }
 
-:global(html.dark) .tc-preview-pane,
-:global(html[data-color-mode="dark"]) .tc-preview-pane {
+html.dark .tc-preview-pane,
+html[data-color-mode="dark"] .tc-preview-pane {
   background: var(--bg-card, #1e1e1e);
   border-color: var(--border-color, #2d2d2d);
 }
 
-:global(html.dark) .tc-preview-header,
-:global(html[data-color-mode="dark"]) .tc-preview-header {
+html.dark .tc-preview-header,
+html[data-color-mode="dark"] .tc-preview-header {
   background: var(--bg-card, #1e1e1e);
   border-bottom-color: var(--border-color, #2d2d2d);
 }
 
-:global(html.dark) .tc-preview-name,
-:global(html[data-color-mode="dark"]) .tc-preview-name {
+html.dark .tc-preview-name,
+html[data-color-mode="dark"] .tc-preview-name {
   color: var(--text-main, #cccccc);
 }
 
-:global(html.dark) .tc-btn-icon,
-:global(html[data-color-mode="dark"]) .tc-btn-icon {
+html.dark .tc-btn-icon,
+html[data-color-mode="dark"] .tc-btn-icon {
   background: var(--bg-toolbar, #2d2d2d);
   border-color: var(--border-color, #37373d);
   color: var(--text-muted, #969696);
 }
 
-:global(html.dark) .tc-btn-icon:hover,
-:global(html[data-color-mode="dark"]) .tc-btn-icon:hover {
+html.dark .tc-btn-icon:hover,
+html[data-color-mode="dark"] .tc-btn-icon:hover {
   background: var(--bg-capsule-btn-hover, #37373d);
   color: #ffffff;
 }
 
-:global(html.dark) .tc-btn-icon.is-active,
-:global(html[data-color-mode="dark"]) .tc-btn-icon.is-active {
+html.dark .tc-btn-icon.is-active,
+html[data-color-mode="dark"] .tc-btn-icon.is-active {
   background: #ffffff;
   color: #0a0a0a;
 }
 
-:global(html.dark) .tc-btn-secondary,
-:global(html[data-color-mode="dark"]) .tc-btn-secondary {
+html.dark .tc-btn-secondary,
+html[data-color-mode="dark"] .tc-btn-secondary {
   background: rgba(255, 255, 255, 0.08);
   border-color: rgba(255, 255, 255, 0.15);
   color: #e2e8f0;
 }
 
-:global(html.dark) .tc-btn-primary.tc-apply-btn,
-:global(html[data-color-mode="dark"]) .tc-btn-primary.tc-apply-btn {
+html.dark .tc-btn-primary.tc-apply-btn,
+html[data-color-mode="dark"] .tc-btn-primary.tc-apply-btn {
   background: #ffffff;
   color: #0a0a0a;
 }
 
-:global(html.dark) .tc-list-check,
-:global(html[data-color-mode="dark"]) .tc-list-check {
+html.dark .tc-list-check,
+html[data-color-mode="dark"] .tc-list-check {
   color: #ffffff;
 }
 
-:global(html.dark) .tc-drawer-wrap,
-:global(html[data-color-mode="dark"]) .tc-drawer-wrap {
+html.dark .tc-drawer-wrap,
+html[data-color-mode="dark"] .tc-drawer-wrap {
   background: var(--bg-card, #1e1e1e);
   border-left-color: var(--border-color, #2d2d2d);
 }
 
-:global(html.dark) .tc-preview-wrap,
-:global(html[data-color-mode="dark"]) .tc-preview-wrap {
+html.dark .tc-preview-wrap,
+html[data-color-mode="dark"] .tc-preview-wrap {
   background: #171a1e;
 }
 
-:global(html.dark) .tc-preview-wrap :deep(.preview-body:not(.is-wechat-wrapper)),
-:global(html[data-color-mode="dark"]) .tc-preview-wrap :deep(.preview-body:not(.is-wechat-wrapper)) {
+html.dark .tc-preview-wrap :deep(.preview-body:not(.is-wechat-wrapper)),
+html[data-color-mode="dark"] .tc-preview-wrap :deep(.preview-body:not(.is-wechat-wrapper)) {
   background: #171a1e !important;
 }
 

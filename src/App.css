@@ -311,27 +311,23 @@ html.dark .wandor-wordmark {
 .toast-hud-enter-active {
   transition:
     opacity 0.18s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 0.24s cubic-bezier(0.175, 0.885, 0.32, 1.2),
-    filter 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+    transform 0.24s cubic-bezier(0.175, 0.885, 0.32, 1.2);
 }
 
 .toast-hud-leave-active {
   transition:
     opacity 0.14s cubic-bezier(0.4, 0, 1, 1),
-    transform 0.15s cubic-bezier(0.4, 0, 1, 1),
-    filter 0.14s cubic-bezier(0.4, 0, 1, 1);
+    transform 0.15s cubic-bezier(0.4, 0, 1, 1);
 }
 
 .toast-hud-enter-from {
   opacity: 0;
-  transform: translate3d(-50%, -16px, 0) scale(0.92);
-  filter: blur(6px);
+  transform: translate3d(-50%, -14px, 0) scale(0.94);
 }
 
 .toast-hud-leave-to {
   opacity: 0;
   transform: translate3d(-50%, -8px, 0) scale(0.96);
-  filter: blur(3px);
 }
 
 .app-body {
@@ -2728,7 +2724,7 @@ html.dark .btn-header-settings:hover {
   .app-header {
     display: flex;
     padding: env(safe-area-inset-top) 12px 0;
-    height: calc(54px + env(safe-area-inset-top));
+    height: calc(50px + env(safe-area-inset-top));
     background: transparent !important;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
@@ -2747,8 +2743,8 @@ html.dark .btn-header-settings:hover {
   .btn-menu-toggle,
   .btn-header-settings {
     position: relative;
-    width: 40px;
-    height: 40px;
+    width: 38px;
+    height: 38px;
     border-radius: 999px;
     color: #18181b;
     background: var(--ios-glass-fallback);
@@ -2798,7 +2794,7 @@ html.dark .btn-header-settings:hover {
 
   /* ── 烟熏石英液态分段切换器（编辑 / 预览）── */
   .mobile-view-tabs {
-    height: 38px;
+    height: 36px;
     padding: 3px;
     border-radius: 999px;
     background: rgba(24, 24, 27, 0.062);
@@ -2902,9 +2898,9 @@ html.dark .btn-header-settings:hover {
 
   .tab-view-btn {
     border-radius: 999px;
-    height: 32px;
-    padding: 0 14px;
-    font-size: 13px;
+    height: 30px;
+    padding: 0 13px;
+    font-size: 12.5px;
     font-weight: 600;
     letter-spacing: -0.01em;
     color: #71717a;
@@ -2934,35 +2930,40 @@ html.dark .btn-header-settings:hover {
     color: #fafafa;
   }
 
-  /* ── 悬浮液态玻璃胶囊工具坞（对称悬空 + 镜面高光边）── */
+  /* ── 一体化画廊纸页顶栏：工具条与下方编辑/预览纸页无界融合，消除双层胶囊堆叠感 ── */
   .workspace-toolbar {
-    width: calc(100% - 20px);
+    width: 100%;
     box-sizing: border-box;
-    margin: 2px 10px 8px;
-    height: 44px;
-    border-radius: 22px;
-    background: var(--ios-glass-fallback);
-    background: var(--ios-glass-bg);
-    backdrop-filter: var(--ios-glass-blur);
-    -webkit-backdrop-filter: var(--ios-glass-blur);
-    border: 1px solid var(--ios-glass-stroke);
-    box-shadow: var(--ios-glass-shadow);
+    margin: 4px 0 0;
+    height: 42px;
+    padding: 0 12px;
+    border-radius: 24px 24px 0 0;
+    background: rgba(253, 253, 251, 0.98);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border: none;
+    border-bottom: 1px solid rgba(24, 24, 27, 0.065);
+    box-shadow:
+      0 -1px 0 rgba(255, 255, 255, 0.98),
+      0 -10px 26px -14px rgba(24, 24, 27, 0.085);
     flex-shrink: 0;
   }
 
   html.dark .workspace-toolbar,
   html[data-color-mode="dark"] .workspace-toolbar {
-    background: var(--ios-glass-fallback-dark);
-    background: var(--ios-glass-bg-dark);
-    backdrop-filter: var(--ios-glass-blur-dark);
-    -webkit-backdrop-filter: var(--ios-glass-blur-dark);
-    border-color: var(--ios-glass-stroke-dark);
-    box-shadow: var(--ios-glass-shadow-dark);
+    background: rgba(21, 21, 25, 0.98);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.075);
+    box-shadow:
+      0 -1px 0 rgba(255, 255, 255, 0.075),
+      0 -10px 28px rgba(0, 0, 0, 0.48);
   }
 
   .workspace-toolbar .btn-icon,
   .workspace-toolbar .btn-icon.btn-danger {
-    color: #27272a;
+    color: #3f3f46;
     transition:
       transform 300ms var(--ios-ease-droplet),
       background-color 180ms ease,
@@ -2971,16 +2972,15 @@ html.dark .btn-header-settings:hover {
   }
 
   .workspace-toolbar .btn-icon.is-active {
-    background: var(--ios-accent-soft);
-    color: var(--ios-accent);
-    border-color: var(--ios-accent-border);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.84),
-      0 2px 8px rgba(24, 24, 27, 0.08);
+    background: rgba(24, 24, 27, 0.08);
+    color: #111215;
+    border-color: transparent;
+    box-shadow: none;
   }
 
   .workspace-toolbar .btn-icon:active {
     transform: scale(0.86, 0.92);
+    background: rgba(24, 24, 27, 0.06);
   }
 
   html.dark .workspace-toolbar .btn-icon,
@@ -2992,30 +2992,65 @@ html.dark .btn-header-settings:hover {
 
   html.dark .workspace-toolbar .btn-icon.is-active,
   html[data-color-mode="dark"] .workspace-toolbar .btn-icon.is-active {
-    background: var(--ios-accent-soft-dark);
-    color: var(--ios-accent-dark);
-    border-color: var(--ios-accent-border-dark);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.12);
+    color: #fafafa;
+    border-color: transparent;
+    box-shadow: none;
   }
 
-  /* 移动端画廊书纸抬升卡，编辑/预览双层常驻 GPU 合成切换（彻底消除 display:none 回流卡顿） */
+  html.dark .workspace-toolbar .btn-icon:active,
+  html[data-color-mode="dark"] .workspace-toolbar .btn-icon:active {
+    background: rgba(255, 255, 255, 0.10);
+  }
+
+  /* 移动端菜单项：去掉遗留青蓝，统一烟熏曜石与原钛强调色 */
+  .popout-item.is-active,
+  .syntax-popout-item.is-active .syntax-item-hint,
+  .syntax-fill-full-btn {
+    color: #18181b;
+  }
+
+  .popout-item.is-active {
+    background: rgba(24, 24, 27, 0.075);
+  }
+
+  html.dark .popout-item.is-active,
+  html[data-color-mode="dark"] .popout-item.is-active,
+  html.dark .syntax-popout-item.is-active .syntax-item-hint,
+  html[data-color-mode="dark"] .syntax-popout-item.is-active .syntax-item-hint,
+  html.dark .syntax-fill-full-btn,
+  html[data-color-mode="dark"] .syntax-fill-full-btn {
+    color: #f4f4f5;
+  }
+
+  html.dark .popout-item.is-active,
+  html[data-color-mode="dark"] .popout-item.is-active {
+    background: rgba(255, 255, 255, 0.12);
+  }
+
+  .header-popout-panel.is-floating:not(.is-bottom-sheet) {
+    background: linear-gradient(180deg, rgba(253, 253, 251, 0.975) 0%, rgba(246, 245, 241, 0.96) 100%);
+  }
+
+  html.dark .header-popout-panel.is-floating:not(.is-bottom-sheet),
+  html[data-color-mode="dark"] .header-popout-panel.is-floating:not(.is-bottom-sheet) {
+    background: linear-gradient(180deg, rgba(28, 28, 33, 0.975) 0%, rgba(20, 20, 24, 0.965) 100%);
+  }
+
+  /* 移动端画廊书纸承接体：与上方 .workspace-toolbar 无缝合为整张纸页，GPU 合成切换零卡顿 */
   .workspace-columns {
     position: relative;
     display: block !important;
-    border-radius: 24px 24px 0 0;
+    border-radius: 0;
     overflow: hidden;
     background: #fdfdfb;
-    box-shadow:
-      0 -1px 0 rgba(255, 255, 255, 0.96),
-      0 -10px 28px -12px rgba(24, 24, 27, 0.08);
+    box-shadow: none;
   }
 
   html.dark .workspace-columns,
   html[data-color-mode="dark"] .workspace-columns {
-    background: #121215;
-    box-shadow:
-      0 -1px 0 rgba(255, 255, 255, 0.08),
-      0 -10px 30px rgba(0, 0, 0, 0.48);
+    background: #151519;
+    box-shadow: none;
   }
 
   .app-container.is-focus .workspace-columns {
@@ -3367,16 +3402,15 @@ html.dark .btn-header-settings:hover {
   .workspace-toolbar .btn-icon.preview-top-action.preview-theme {
     order: 24;
   }
-  /* 预览模式：主题触发器放开，显示当前主题名（色点 + 名字 + 箭头），不再压成
-     36px 方块；名字过长省略。“主题”二字仍藏掉，只留名字，省宽度。 */
+  /* 预览模式：主题触发器放开，显示当前主题名（色点 + 名字 + 箭头），柔润石膏微凹胶囊，告别套娃阴影。 */
   .workspace-grid.active-view-preview .workspace-toolbar .toolbar-doc-theme-container .btn-toolbar-dropdown {
     width: auto;
-    height: 32px;
-    padding: 0 8px;
+    height: 30px;
+    padding: 0 10px 0 8px;
   }
   .workspace-grid.active-view-preview .workspace-toolbar .toolbar-doc-theme-container .btn-toolbar-dropdown .dropdown-label-val {
     display: inline;
-    max-width: 88px;
+    max-width: 108px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -3395,25 +3429,28 @@ html.dark .btn-header-settings:hover {
     border-radius: 999px;
   }
   .workspace-toolbar .btn-toolbar-dropdown {
-    height: 32px;
+    height: 30px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.72);
-    border: 1px solid rgba(255, 255, 255, 0.88);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.96),
-      0 2px 6px rgba(15, 23, 42, 0.05);
-    color: #0f172a;
-    transition: transform 260ms var(--ios-ease-droplet), box-shadow 180ms ease;
+    background: rgba(24, 24, 27, 0.052);
+    border: 1px solid rgba(24, 24, 27, 0.06);
+    box-shadow: none;
+    color: #18181b;
+    transition: transform 260ms var(--ios-ease-droplet), background-color 180ms ease;
   }
   .workspace-toolbar .btn-toolbar-dropdown:active {
     transform: scale(0.94, 0.96);
+    background: rgba(24, 24, 27, 0.09);
   }
   html.dark .workspace-toolbar .btn-toolbar-dropdown,
   html[data-color-mode="dark"] .workspace-toolbar .btn-toolbar-dropdown {
     background: rgba(255, 255, 255, 0.08);
-    border-color: rgba(255, 255, 255, 0.14);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
-    color: #f1f5f9;
+    border-color: rgba(255, 255, 255, 0.10);
+    box-shadow: none;
+    color: #f4f4f5;
+  }
+  html.dark .workspace-toolbar .btn-toolbar-dropdown:active,
+  html[data-color-mode="dark"] .workspace-toolbar .btn-toolbar-dropdown:active {
+    background: rgba(255, 255, 255, 0.14);
   }
   .workspace-toolbar .btn-icon,
   .workspace-toolbar .btn-toolbar-dropdown,
@@ -3423,7 +3460,7 @@ html.dark .btn-header-settings:hover {
     flex-shrink: 0;
   }
 
-  /* ── iOS 26 悬浮全圆角液态玻璃底部弹出层（选择主题 / 导入 / 导出 / 代码主题）── */
+  /* ── 高级陶瓷感底部弹出层（选择主题 / 导入 / 导出 / 代码主题），高不透明度杜绝文字透底 ── */
   .header-popout-panel.is-bottom-sheet {
     left: 10px;
     right: 10px;
@@ -3439,28 +3476,26 @@ html.dark .btn-header-settings:hover {
     max-height: 75dvh;
     border-radius: 30px;
     padding: 0 10px 10px;
-    background: var(--ios-popover-fallback);
-    background: var(--ios-sheet-bg);
-    backdrop-filter: blur(30px) saturate(215%) brightness(1.03);
-    -webkit-backdrop-filter: blur(30px) saturate(215%) brightness(1.03);
-    border: 1px solid rgba(255, 255, 255, 0.90);
+    background: linear-gradient(180deg, rgba(253, 253, 251, 0.975) 0%, rgba(245, 244, 239, 0.96) 100%);
+    backdrop-filter: blur(28px) saturate(185%);
+    -webkit-backdrop-filter: blur(28px) saturate(185%);
+    border: 1px solid rgba(255, 255, 255, 0.92);
     box-shadow:
       inset 0 1.5px 0 0 rgba(255, 255, 255, 0.98),
-      inset 0 -1px 0 0 rgba(15, 23, 42, 0.06),
-      0 22px 54px -10px rgba(15, 23, 42, 0.24),
-      0 6px 18px rgba(15, 23, 42, 0.08);
+      inset 0 -1px 0 0 rgba(24, 24, 27, 0.055),
+      0 22px 54px -10px rgba(24, 24, 27, 0.24),
+      0 6px 18px rgba(24, 24, 27, 0.08);
   }
   html.dark .header-popout-panel.is-bottom-sheet,
   html[data-color-mode="dark"] .header-popout-panel.is-bottom-sheet {
-    background: var(--ios-popover-fallback-dark);
-    background: var(--ios-sheet-bg-dark);
-    backdrop-filter: blur(30px) saturate(190%);
-    -webkit-backdrop-filter: blur(30px) saturate(190%);
-    border-color: rgba(255, 255, 255, 0.16);
+    background: linear-gradient(180deg, rgba(28, 28, 33, 0.975) 0%, rgba(19, 19, 23, 0.965) 100%);
+    backdrop-filter: blur(28px) saturate(175%);
+    -webkit-backdrop-filter: blur(28px) saturate(175%);
+    border-color: rgba(255, 255, 255, 0.14);
     box-shadow:
-      inset 0 1px 0 0 rgba(255, 255, 255, 0.22),
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.18),
       inset 0 -1px 0 0 rgba(0, 0, 0, 0.45),
-      0 24px 60px rgba(0, 0, 0, 0.62);
+      0 24px 60px rgba(0, 0, 0, 0.64);
   }
   .header-popout-panel.is-bottom-sheet.is-dragging {
     transition: none !important;
@@ -3714,10 +3749,11 @@ html.dark .btn-header-settings:hover {
     background: transparent;
   }
   .workspace-tab-add:active {
-    background: #edf4ff;
+    background: rgba(24, 24, 27, 0.06);
   }
-  html.dark .workspace-tab-add:active {
-    background: var(--brand-primary-tint, rgba(0, 200, 215, 0.15));
+  html.dark .workspace-tab-add:active,
+  html[data-color-mode="dark"] .workspace-tab-add:active {
+    background: rgba(255, 255, 255, 0.12);
   }
   .btn-menu-toggle:hover {
     background: var(--ios-glass-bg);

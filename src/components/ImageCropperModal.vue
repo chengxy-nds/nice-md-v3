@@ -1067,8 +1067,8 @@ onUnmounted(() => {
     --brand-primary-tint: rgba(24, 24, 27, 0.08);
   }
 
-  :global(html.dark) .cropper-modal-container,
-  :global(html[data-color-mode="dark"]) .cropper-modal-container {
+  html.dark .cropper-modal-container,
+  html[data-color-mode="dark"] .cropper-modal-container {
     background: #111114 !important;
     color: #f4f4f5;
     --brand-primary: #f4f4f5;
@@ -1084,8 +1084,8 @@ onUnmounted(() => {
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92);
   }
 
-  :global(html.dark) .cropper-header,
-  :global(html[data-color-mode="dark"]) .cropper-header {
+  html.dark .cropper-header,
+  html[data-color-mode="dark"] .cropper-header {
     background: linear-gradient(180deg, rgba(26, 26, 30, 0.94) 0%, rgba(18, 18, 22, 0.9) 100%) !important;
     border-bottom-color: rgba(255, 255, 255, 0.08) !important;
   }
@@ -1100,8 +1100,8 @@ onUnmounted(() => {
     border: 1px solid rgba(24, 24, 27, 0.06);
   }
 
-  :global(html.dark) .header-icon-box,
-  :global(html[data-color-mode="dark"]) .header-icon-box {
+  html.dark .header-icon-box,
+  html[data-color-mode="dark"] .header-icon-box {
     background: rgba(255, 255, 255, 0.1) !important;
     color: #f4f4f5 !important;
     border-color: rgba(255, 255, 255, 0.12);
@@ -1118,8 +1118,8 @@ onUnmounted(() => {
     color: #111215;
   }
 
-  :global(html.dark) .header-title,
-  :global(html[data-color-mode="dark"]) .header-title {
+  html.dark .header-title,
+  html[data-color-mode="dark"] .header-title {
     color: #f4f4f5;
   }
 
@@ -1144,8 +1144,8 @@ onUnmounted(() => {
     transform: scale(0.92);
   }
 
-  :global(html.dark) .btn-close,
-  :global(html[data-color-mode="dark"]) .btn-close {
+  html.dark .btn-close,
+  html[data-color-mode="dark"] .btn-close {
     background: linear-gradient(155deg, rgba(44, 44, 50, 0.9) 0%, rgba(28, 28, 33, 0.86) 100%);
     border-color: rgba(255, 255, 255, 0.12);
     color: #e4e4e7;
@@ -1160,8 +1160,8 @@ onUnmounted(() => {
     border-bottom: 1px solid rgba(24, 24, 27, 0.06) !important;
   }
 
-  :global(html.dark) .cropper-toolbar,
-  :global(html[data-color-mode="dark"]) .cropper-toolbar {
+  html.dark .cropper-toolbar,
+  html[data-color-mode="dark"] .cropper-toolbar {
     background: linear-gradient(180deg, rgba(22, 22, 26, 0.92) 0%, rgba(18, 18, 21, 0.88) 100%) !important;
     border-bottom-color: rgba(255, 255, 255, 0.08) !important;
   }
@@ -1176,8 +1176,8 @@ onUnmounted(() => {
     border: 1px solid rgba(24, 24, 27, 0.045);
   }
 
-  :global(html.dark) .ratio-pills,
-  :global(html[data-color-mode="dark"]) .ratio-pills {
+  html.dark .ratio-pills,
+  html[data-color-mode="dark"] .ratio-pills {
     background: rgba(255, 255, 255, 0.07);
     border-color: rgba(255, 255, 255, 0.08);
   }
@@ -1210,13 +1210,13 @@ onUnmounted(() => {
       inset 0 1px 0 #ffffff !important;
   }
 
-  :global(html.dark) .ratio-pill-btn,
-  :global(html[data-color-mode="dark"]) .ratio-pill-btn {
+  html.dark .ratio-pill-btn,
+  html[data-color-mode="dark"] .ratio-pill-btn {
     color: #a1a1aa;
   }
 
-  :global(html.dark) .ratio-pill-btn.is-active,
-  :global(html[data-color-mode="dark"]) .ratio-pill-btn.is-active {
+  html.dark .ratio-pill-btn.is-active,
+  html[data-color-mode="dark"] .ratio-pill-btn.is-active {
     background: rgba(64, 64, 72, 0.96) !important;
     color: #ffffff !important;
     box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
@@ -1253,15 +1253,15 @@ onUnmounted(() => {
     border-color: #18181b !important;
   }
 
-  :global(html.dark) .btn-transform,
-  :global(html[data-color-mode="dark"]) .btn-transform {
+  html.dark .btn-transform,
+  html[data-color-mode="dark"] .btn-transform {
     background: rgba(42, 42, 49, 0.92) !important;
     border-color: rgba(255, 255, 255, 0.12) !important;
     color: #e4e4e7 !important;
   }
 
-  :global(html.dark) .btn-transform.is-active,
-  :global(html[data-color-mode="dark"]) .btn-transform.is-active {
+  html.dark .btn-transform.is-active,
+  html[data-color-mode="dark"] .btn-transform.is-active {
     background: #f4f4f5 !important;
     color: #111215 !important;
     border-color: #f4f4f5 !important;
@@ -1317,8 +1317,8 @@ onUnmounted(() => {
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94);
   }
 
-  :global(html.dark) .cropper-footer,
-  :global(html[data-color-mode="dark"]) .cropper-footer {
+  html.dark .cropper-footer,
+  html[data-color-mode="dark"] .cropper-footer {
     background: linear-gradient(180deg, rgba(26, 26, 30, 0.94) 0%, rgba(18, 18, 22, 0.96) 100%) !important;
     border-top-color: rgba(255, 255, 255, 0.08) !important;
   }
@@ -1335,8 +1335,8 @@ onUnmounted(() => {
     font-weight: 650;
   }
 
-  :global(html.dark) .meta-val.is-highlight,
-  :global(html[data-color-mode="dark"]) .meta-val.is-highlight {
+  html.dark .meta-val.is-highlight,
+  html[data-color-mode="dark"] .meta-val.is-highlight {
     color: #f4f4f5 !important;
   }
 
@@ -1376,8 +1376,8 @@ onUnmounted(() => {
     box-shadow: 0 2px 8px rgba(17, 18, 21, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.98) !important;
   }
 
-  :global(html.dark) .btn-footer-secondary,
-  :global(html[data-color-mode="dark"]) .btn-footer-secondary {
+  html.dark .btn-footer-secondary,
+  html[data-color-mode="dark"] .btn-footer-secondary {
     background: linear-gradient(180deg, rgba(46, 46, 54, 0.92) 0%, rgba(30, 30, 36, 0.88) 100%) !important;
     border-color: rgba(255, 255, 255, 0.14) !important;
     color: #f4f4f5 !important;
@@ -1395,8 +1395,8 @@ onUnmounted(() => {
       inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
   }
 
-  :global(html.dark) .btn-footer-primary,
-  :global(html[data-color-mode="dark"]) .btn-footer-primary {
+  html.dark .btn-footer-primary,
+  html[data-color-mode="dark"] .btn-footer-primary {
     background: linear-gradient(180deg, #ffffff 0%, #e4e4e7 100%) !important;
     color: #111215 !important;
     border-color: rgba(255, 255, 255, 0.85) !important;

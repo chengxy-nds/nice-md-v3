@@ -2087,8 +2087,8 @@ onUnmounted(() => {
     --brand-primary-tint: rgba(24, 24, 27, 0.08);
   }
 
-  :global(html.dark) .collage-modal-container,
-  :global(html[data-color-mode="dark"]) .collage-modal-container {
+  html.dark .collage-modal-container,
+  html[data-color-mode="dark"] .collage-modal-container {
     background: #111114 !important;
     color: #f4f4f5;
     --brand-primary: #f4f4f5;
@@ -2105,8 +2105,8 @@ onUnmounted(() => {
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92);
   }
 
-  :global(html.dark) .collage-header,
-  :global(html[data-color-mode="dark"]) .collage-header {
+  html.dark .collage-header,
+  html[data-color-mode="dark"] .collage-header {
     background: linear-gradient(180deg, rgba(26, 26, 30, 0.94) 0%, rgba(18, 18, 22, 0.9) 100%) !important;
     border-bottom-color: rgba(255, 255, 255, 0.08) !important;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
@@ -2126,8 +2126,8 @@ onUnmounted(() => {
     border: 1px solid rgba(24, 24, 27, 0.06);
   }
 
-  :global(html.dark) .header-icon-box,
-  :global(html[data-color-mode="dark"]) .header-icon-box {
+  html.dark .header-icon-box,
+  html[data-color-mode="dark"] .header-icon-box {
     background: rgba(255, 255, 255, 0.1) !important;
     color: #f4f4f5 !important;
     border-color: rgba(255, 255, 255, 0.12);
@@ -2141,8 +2141,8 @@ onUnmounted(() => {
     color: #111215;
   }
 
-  :global(html.dark) .header-title,
-  :global(html[data-color-mode="dark"]) .header-title {
+  html.dark .header-title,
+  html[data-color-mode="dark"] .header-title {
     color: #f4f4f5;
   }
 
@@ -2153,8 +2153,8 @@ onUnmounted(() => {
     border: 1px solid rgba(24, 24, 27, 0.08);
   }
 
-  :global(html.dark) .header-badge,
-  :global(html[data-color-mode="dark"]) .header-badge {
+  html.dark .header-badge,
+  html[data-color-mode="dark"] .header-badge {
     background: rgba(255, 255, 255, 0.1) !important;
     color: #d4d4d8 !important;
     border-color: rgba(255, 255, 255, 0.12);
@@ -2179,8 +2179,8 @@ onUnmounted(() => {
     transform: scale(0.92);
   }
 
-  :global(html.dark) .btn-close,
-  :global(html[data-color-mode="dark"]) .btn-close {
+  html.dark .btn-close,
+  html[data-color-mode="dark"] .btn-close {
     background: linear-gradient(155deg, rgba(44, 44, 50, 0.9) 0%, rgba(28, 28, 33, 0.86) 100%);
     border-color: rgba(255, 255, 255, 0.12);
     color: #e4e4e7;
@@ -2195,8 +2195,8 @@ onUnmounted(() => {
     background: #efeee9;
   }
 
-  :global(html.dark) .collage-body,
-  :global(html[data-color-mode="dark"]) .collage-body {
+  html.dark .collage-body,
+  html[data-color-mode="dark"] .collage-body {
     background: #111114;
   }
 
@@ -2282,8 +2282,8 @@ onUnmounted(() => {
     flex-shrink: 0;
   }
 
-  :global(html.dark) .mobile-panel-tabs,
-  :global(html[data-color-mode="dark"]) .mobile-panel-tabs {
+  html.dark .mobile-panel-tabs,
+  html[data-color-mode="dark"] .mobile-panel-tabs {
     background: rgba(255, 255, 255, 0.07);
     border-color: rgba(255, 255, 255, 0.09);
     box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
@@ -2322,13 +2322,13 @@ onUnmounted(() => {
       inset 0 1px 0 rgba(255, 255, 255, 1);
   }
 
-  :global(html.dark) .mobile-panel-tab,
-  :global(html[data-color-mode="dark"]) .mobile-panel-tab {
+  html.dark .mobile-panel-tab,
+  html[data-color-mode="dark"] .mobile-panel-tab {
     color: #a1a1aa;
   }
 
-  :global(html.dark) .mobile-panel-tab.is-active,
-  :global(html[data-color-mode="dark"]) .mobile-panel-tab.is-active {
+  html.dark .mobile-panel-tab.is-active,
+  html[data-color-mode="dark"] .mobile-panel-tab.is-active {
     background: linear-gradient(180deg, rgba(64, 64, 72, 0.96) 0%, rgba(46, 46, 52, 0.92) 100%);
     color: #ffffff;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.18);
@@ -2361,8 +2361,8 @@ onUnmounted(() => {
     flex-shrink: 0;
   }
 
-  :global(html.dark) .source-tabs,
-  :global(html[data-color-mode="dark"]) .source-tabs {
+  html.dark .source-tabs,
+  html[data-color-mode="dark"] .source-tabs {
     background: rgba(255, 255, 255, 0.07) !important;
     border-color: rgba(255, 255, 255, 0.09) !important;
   }
@@ -2386,17 +2386,17 @@ onUnmounted(() => {
     box-shadow: 0 2px 8px rgba(17, 18, 21, 0.1), inset 0 1px 0 #ffffff !important;
   }
 
-  :global(html.dark) .source-tab-btn,
-  :global(html.dark) .layout-count-tab,
-  :global(html[data-color-mode="dark"]) .source-tab-btn,
-  :global(html[data-color-mode="dark"]) .layout-count-tab {
+  html.dark .source-tab-btn,
+  html.dark .layout-count-tab,
+  html[data-color-mode="dark"] .source-tab-btn,
+  html[data-color-mode="dark"] .layout-count-tab {
     color: #a1a1aa;
   }
 
-  :global(html.dark) .source-tab-btn.is-active,
-  :global(html.dark) .layout-count-tab.is-selected,
-  :global(html[data-color-mode="dark"]) .source-tab-btn.is-active,
-  :global(html[data-color-mode="dark"]) .layout-count-tab.is-selected {
+  html.dark .source-tab-btn.is-active,
+  html.dark .layout-count-tab.is-selected,
+  html[data-color-mode="dark"] .source-tab-btn.is-active,
+  html[data-color-mode="dark"] .layout-count-tab.is-selected {
     background: rgba(64, 64, 72, 0.95) !important;
     color: #ffffff !important;
     box-shadow: 0 3px 10px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
@@ -2495,20 +2495,20 @@ onUnmounted(() => {
     border-color: #18181b !important;
   }
 
-  :global(html.dark) .upload-dropzone,
-  :global(html[data-color-mode="dark"]) .upload-dropzone {
+  html.dark .upload-dropzone,
+  html[data-color-mode="dark"] .upload-dropzone {
     background: rgba(32, 32, 38, 0.88);
     border-color: rgba(255, 255, 255, 0.16);
   }
 
-  :global(html.dark) .upload-drop-icon-box,
-  :global(html[data-color-mode="dark"]) .upload-drop-icon-box {
+  html.dark .upload-drop-icon-box,
+  html[data-color-mode="dark"] .upload-drop-icon-box {
     background: rgba(255, 255, 255, 0.1) !important;
     color: #f4f4f5 !important;
   }
 
-  :global(html.dark) .upload-select-btn,
-  :global(html[data-color-mode="dark"]) .upload-select-btn {
+  html.dark .upload-select-btn,
+  html[data-color-mode="dark"] .upload-select-btn {
     background: #f4f4f5 !important;
     color: #111215 !important;
     border-color: #f4f4f5 !important;
@@ -2558,33 +2558,33 @@ onUnmounted(() => {
     font-weight: 650;
   }
 
-  :global(html.dark) .layout-btn,
-  :global(html.dark) .ratio-card,
-  :global(html[data-color-mode="dark"]) .layout-btn,
-  :global(html[data-color-mode="dark"]) .ratio-card {
+  html.dark .layout-btn,
+  html.dark .ratio-card,
+  html[data-color-mode="dark"] .layout-btn,
+  html[data-color-mode="dark"] .ratio-card {
     background: rgba(32, 32, 38, 0.9) !important;
     border-color: rgba(255, 255, 255, 0.1) !important;
     color: #e4e4e7;
   }
 
-  :global(html.dark) .layout-btn.is-selected,
-  :global(html.dark) .ratio-card.is-selected,
-  :global(html[data-color-mode="dark"]) .layout-btn.is-selected,
-  :global(html[data-color-mode="dark"]) .ratio-card.is-selected {
+  html.dark .layout-btn.is-selected,
+  html.dark .ratio-card.is-selected,
+  html[data-color-mode="dark"] .layout-btn.is-selected,
+  html[data-color-mode="dark"] .ratio-card.is-selected {
     background: rgba(48, 48, 56, 0.96) !important;
     border-color: #f4f4f5 !important;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42), 0 0 0 1px #f4f4f5 !important;
   }
 
-  :global(html.dark) .layout-btn.is-selected .layout-mini-cell,
-  :global(html[data-color-mode="dark"]) .layout-btn.is-selected .layout-mini-cell {
+  html.dark .layout-btn.is-selected .layout-mini-cell,
+  html[data-color-mode="dark"] .layout-btn.is-selected .layout-mini-cell {
     background: #f4f4f5 !important;
   }
 
-  :global(html.dark) .layout-btn.is-selected .layout-name,
-  :global(html.dark) .ratio-card.is-selected .ratio-name,
-  :global(html[data-color-mode="dark"]) .layout-btn.is-selected .layout-name,
-  :global(html[data-color-mode="dark"]) .ratio-card.is-selected .ratio-name {
+  html.dark .layout-btn.is-selected .layout-name,
+  html.dark .ratio-card.is-selected .ratio-name,
+  html[data-color-mode="dark"] .layout-btn.is-selected .layout-name,
+  html[data-color-mode="dark"] .ratio-card.is-selected .ratio-name {
     color: #ffffff !important;
   }
 
@@ -2593,8 +2593,8 @@ onUnmounted(() => {
     box-shadow: 0 0 0 2px rgba(24, 24, 27, 0.22) !important;
   }
 
-  :global(html.dark) .color-swatch-btn.is-selected,
-  :global(html[data-color-mode="dark"]) .color-swatch-btn.is-selected {
+  html.dark .color-swatch-btn.is-selected,
+  html[data-color-mode="dark"] .color-swatch-btn.is-selected {
     border-color: #ffffff !important;
     box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.28) !important;
   }
@@ -2603,8 +2603,8 @@ onUnmounted(() => {
     accent-color: #18181b;
   }
 
-  :global(html.dark) .range-slider,
-  :global(html[data-color-mode="dark"]) .range-slider {
+  html.dark .range-slider,
+  html[data-color-mode="dark"] .range-slider {
     accent-color: #f4f4f5;
   }
 
@@ -2636,8 +2636,8 @@ onUnmounted(() => {
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94);
   }
 
-  :global(html.dark) .collage-footer,
-  :global(html[data-color-mode="dark"]) .collage-footer {
+  html.dark .collage-footer,
+  html[data-color-mode="dark"] .collage-footer {
     background: linear-gradient(180deg, rgba(26, 26, 30, 0.94) 0%, rgba(18, 18, 22, 0.96) 100%) !important;
     border-top-color: rgba(255, 255, 255, 0.08) !important;
   }
@@ -2651,8 +2651,8 @@ onUnmounted(() => {
     color: #52525b;
   }
 
-  :global(html.dark) .dim-tag,
-  :global(html[data-color-mode="dark"]) .dim-tag {
+  html.dark .dim-tag,
+  html[data-color-mode="dark"] .dim-tag {
     color: #a1a1aa;
   }
 
@@ -2686,8 +2686,8 @@ onUnmounted(() => {
     box-shadow: 0 2px 8px rgba(17, 18, 21, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.98) !important;
   }
 
-  :global(html.dark) .btn-footer-action.is-secondary,
-  :global(html[data-color-mode="dark"]) .btn-footer-action.is-secondary {
+  html.dark .btn-footer-action.is-secondary,
+  html[data-color-mode="dark"] .btn-footer-action.is-secondary {
     background: linear-gradient(180deg, rgba(46, 46, 54, 0.92) 0%, rgba(30, 30, 36, 0.88) 100%) !important;
     border-color: rgba(255, 255, 255, 0.14) !important;
     color: #f4f4f5 !important;
@@ -2705,8 +2705,8 @@ onUnmounted(() => {
       inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
   }
 
-  :global(html.dark) .btn-footer-action.is-primary,
-  :global(html[data-color-mode="dark"]) .btn-footer-action.is-primary {
+  html.dark .btn-footer-action.is-primary,
+  html[data-color-mode="dark"] .btn-footer-action.is-primary {
     background: linear-gradient(180deg, #ffffff 0%, #e4e4e7 100%) !important;
     color: #111215 !important;
     border-color: rgba(255, 255, 255, 0.85) !important;

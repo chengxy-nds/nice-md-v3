@@ -1,0 +1,169 @@
+export type AppearanceMode = 'system' | 'light' | 'dark';
+export type EffectiveColorMode = 'light' | 'dark';
+
+export const APPEARANCE_MODE_STORAGE_KEY = 'easymd_appearance_mode_v1';
+export const APPEARANCE_MODE_UPDATED_EVENT = 'easymd-appearance-mode-updated';
+export const DEFAULT_APPEARANCE_MODE: AppearanceMode = 'system';
+
+export interface AppearanceModeOption {
+  value: AppearanceMode;
+  label: string;
+  shortLabel: string;
+}
+
+export const APPEARANCE_MODE_OPTIONS: readonly AppearanceModeOption[] = [
+  { value: 'system', label: '跟随系统', shortLabel: '跟随系统' },
+  { value: 'light', label: '浅色主题', shortLabel: '浅色' },
+  { value: 'dark', label: '暗色主题', shortLabel: '暗色' }
+] as const;
+
+export function normalizeAppearanceMode(raw: unknown): AppearanceMode {
+  if (raw === 'light' || raw === 'dark' || raw === 'system') {
+    return raw;
+  }
+  return DEFAULT_APPEARANCE_MODE;
+}
+
+export function resolveEffectiveColorMode(
+  mode: AppearanceMode,
+  systemPrefersDark: boolean
+): EffectiveColorMode {
+  const normalized = normalizeAppearanceMode(mode);
+  if (normalized === 'dark') return 'dark';
+  if (normalized === 'light') return 'light';
+  return systemPrefersDark ? 'dark' : 'light';
+}
+
+export function getSystemPrefersDark(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  try {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  } catch {
+    return false;
+  }
+}
+
+export function loadAppearanceMode(storage?: Pick<Storage, 'getItem'> | null): AppearanceMode {
+  const store = storage ?? (typeof localStorage !== 'undefined' ? localStorage : null);
+  if (!store) return DEFAULT_APPEARANCE_MODE;
+  try {
+    return normalizeAppearanceMode(store.getItem(APPEARANCE_MODE_STORAGE_KEY));
+  } catch {
+    return DEFAULT_APPEARANCE_MODE;
+  }
+}
+
+export function saveAppearanceMode(
+  mode: AppearanceMode,
+  storage?: Pick<Storage, 'setItem'> | null
+): AppearanceMode {
+  const normalized = normalizeAppearanceMode(mode);
+  const store = storage ?? (typeof localStorage !== 'undefined' ? localStorage : null);
+  if (store) {
+    try {
+      store.setItem(APPEARANCE_MODE_STORAGE_KEY, normalized);
+    } catch {
+      // Ignore private-mode storage quota errors
+    }
+  }
+  return normalized;
+}
+
+function syncThemeColorMeta(effective: EffectiveColorMode): void {
+  if (typeof document === 'undefined') return;
+  const color = effective === 'dark' ? '#0b0b0e' : '#efeee9';
+  let meta = document.querySelector('meta[name="theme-color"][data-dynamic-theme="true"]');
+  if (!meta) {
+    meta = document.createElement('meta');
+    meta.setAttribute('name', 'theme-color');
+    meta.setAttribute('data-dynamic-theme', 'true');
+    document.head?.appendChild(meta);
+  }
+  meta.setAttribute('content', color);
+}
+
+export function applyAppearanceMode(
+  mode: AppearanceMode,
+  options?: { persist?: boolean; emit?: boolean; systemPrefersDark?: boolean }
+): EffectiveColorMode {
+  const normalized = normalizeAppearanceMode(mode);
+  const persist = options?.persist ?? false;
+  const emit = options?.emit ?? true;
+  if (persist) {
+    saveAppearanceMode(normalized);
+  }
+
+  const prefersDark =
+    typeof options?.systemPrefersDark === 'boolean'
+      ? options.systemPrefersDark
+      : getSystemPrefersDark();
+  const effective = resolveEffectiveColorMode(normalized, prefersDark);
+
+  if (typeof document !== 'undefined' && document.documentElement) {
+    const root = document.documentElement;
+    root.classList.toggle('dark', effective === 'dark');
+    root.setAttribute('data-color-mode', effective);
+    root.setAttribute('data-appearance-mode', normalized);
+    root.style.colorScheme = effective;
+    syncThemeColorMeta(effective);
+  }
+
+  if (emit && typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    window.dispatchEvent(
+      new CustomEvent(APPEARANCE_MODE_UPDATED_EVENT, {
+        detail: { mode: normalized, effective }
+      })
+    );
+  }
+
+  return effective;
+}
+
+let systemMediaQuery: MediaQueryList | null = null;
+let systemChangeListener: ((e: MediaQueryListEvent) => void) | null = null;
+let storageListener: ((e: StorageEvent) => void) | null = null;
+
+export function initAppearanceMode(): EffectiveColorMode {
+  const initialMode = loadAppearanceMode();
+  const effective = applyAppearanceMode(initialMode, { persist: false, emit: false });
+
+  if (typeof window === 'undefined') {
+    return effective;
+  }
+
+  if (!systemMediaQuery && typeof window.matchMedia === 'function') {
+    try {
+      systemMediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+      systemChangeListener = (event: MediaQueryListEvent) => {
+        const currentMode = loadAppearanceMode();
+        if (currentMode === 'system') {
+          applyAppearanceMode('system', {
+            persist: false,
+            emit: true,
+            systemPrefersDark: event.matches
+          });
+        }
+      };
+      if (typeof systemMediaQuery.addEventListener === 'function') {
+        systemMediaQuery.addEventListener('change', systemChangeListener);
+      } else if (typeof (systemMediaQuery as any).addListener === 'function') {
+        (systemMediaQuery as any).addListener(systemChangeListener);
+      }
+    } catch {
+      // Ignore environments without matchMedia listener support
+    }
+  }
+
+  if (!storageListener) {
+    storageListener = (event: StorageEvent) => {
+      if (event.key === APPEARANCE_MODE_STORAGE_KEY) {
+        applyAppearanceMode(loadAppearanceMode(), { persist: false, emit: true });
+      }
+    };
+    window.addEventListener('storage', storageListener);
+  }
+
+  return effective;
+}

@@ -439,13 +439,15 @@ body.dark {
   --bg-capsule-btn-hover: #35353d !important;
 
   /* Typography */
-  --text-main: #cccccc !important;
-  --text-muted: #969696 !important;
-  --text-subtle: #6e7681 !important;
+  --text-main: #e4e4e7 !important;
+  --text-secondary: #d4d4d8 !important;
+  --text-muted: #a1a1aa !important;
+  --text-subtle: #71717a !important;
 
   /* Borders & Dividers */
-  --border-color: rgba(255, 255, 255, 0.08) !important;
-  --border-strong: rgba(255, 255, 255, 0.15) !important;
+  --border-color: rgba(255, 255, 255, 0.09) !important;
+  --border-subtle: rgba(255, 255, 255, 0.06) !important;
+  --border-strong: rgba(255, 255, 255, 0.16) !important;
 
   /* Sidebar Tokens (P1-4) */
   --sidebar-hover: rgba(255, 255, 255, 0.06) !important;
@@ -481,6 +483,27 @@ body.dark {
   --accent-coral: #ce9178 !important;
   --code-bg: #2d2d30 !important;
   --code-text: #ce9178 !important;
+}
+
+@media (max-width: 960px) {
+  :root,
+  html[data-color-mode="light"] {
+    --bg-editor: #fdfdfb;
+    --bg-preview: #fdfdfb;
+    --bg-preview-canvas: #fdfdfb;
+  }
+
+  html.dark,
+  html[data-color-mode="dark"],
+  body.dark {
+    --bg-app: #0d0d10 !important;
+    --bg-editor: #151519 !important;
+    --bg-preview: #151519 !important;
+    --bg-preview-canvas: #151519 !important;
+    --bg-card: #1c1c21 !important;
+    --bg-toolbar: #151519 !important;
+    --bg-popover: #1b1b20 !important;
+  }
 }
 
 /* ── 全局主按钮通用类 (Global Unified Primary Button Utilities) ── */
@@ -1354,8 +1377,43 @@ html[data-color-mode="dark"] .markdown-body li:not([data-material="true"]):not([
   color: var(--text-main) !important;
 }
 
-html.dark .markdown-body blockquote:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),
-html[data-color-mode="dark"] .markdown-body blockquote:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *) {
+html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body :is(h1, h2, h3, h4, h5, h6, [data-heading], [data-heading] > .content, [data-heading] > span, [data-tag="h1"], [data-tag="h2"], [data-tag="h3"], [data-tag="h4"], [data-tag="h5"], [data-tag="h6"]):not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),
+html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-body :is(h1, h2, h3, h4, h5, h6, [data-heading], [data-heading] > .content, [data-heading] > span, [data-tag="h1"], [data-tag="h2"], [data-tag="h3"], [data-tag="h4"], [data-tag="h5"], [data-tag="h6"]):not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *) {
+  color: #f4f4f5 !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body [data-doc-toc="true"] a:not([data-material="true"]):not(.material-block),
+html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-body [data-doc-toc="true"] a:not([data-material="true"]):not(.material-block) {
+  color: #d4d4d8 !important;
+}
+
+html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body strong:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),
+html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-body strong:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *) {
+  color: #fafafa !important;
+}
+
+html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body blockquote:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),
+html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-body blockquote:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *) {
+  background-color: rgba(255, 255, 255, 0.045) !important;
+  border-left-color: rgba(255, 255, 255, 0.24) !important;
+  color: #d4d4d8 !important;
+}
+
+html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body :is(th, td):not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),
+html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-body :is(th, td):not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *) {
+  color: #e4e4e7 !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body th:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),
+html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-body th:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *) {
+  background-color: rgba(255, 255, 255, 0.06) !important;
+}
+
+html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body hr:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),
+html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-body hr:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *) {
+  border-color: rgba(255, 255, 255, 0.12) !important;
 }
 
 /* ── Material Templates Absolute Immunity & Layout Protection ── */

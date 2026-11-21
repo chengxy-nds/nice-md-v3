@@ -245,23 +245,23 @@ const normalizedId = computed(() => ALIAS_MAP[props.provider] || props.provider)
   color: #059669;
 }
 
-:global(html.dark) .provider-brand-icon.is-github {
+html.dark .provider-brand-icon.is-github {
   color: #e2e8f0;
 }
 
-:global(html.dark) .provider-brand-icon.is-cos {
+html.dark .provider-brand-icon.is-cos {
   color: #4d90fe;
 }
 
-:global(html.dark) .provider-brand-icon.is-obs {
+html.dark .provider-brand-icon.is-obs {
   color: #f87171;
 }
 
-:global(html.dark) .provider-brand-icon.is-tidb {
+html.dark .provider-brand-icon.is-tidb {
   color: #fb7185;
 }
 
-:global(html.dark) .provider-brand-icon.is-neon {
+html.dark .provider-brand-icon.is-neon {
   color: #34d399;
 }
 </style>

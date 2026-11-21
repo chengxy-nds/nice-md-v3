@@ -162,61 +162,67 @@ function cancel() {
 }
 
 /* Dark Mode Adaptation */
-html.dark .dialog-card {
-  background: #1e293b;
-  border-color: rgba(255, 255, 255, 0.1);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+html.dark .dialog-card,
+html[data-color-mode="dark"] .dialog-card {
+  background: #17171b;
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.56);
 }
 
-html.dark .dialog-title {
-  color: #f8fafc;
+html.dark .dialog-title,
+html[data-color-mode="dark"] .dialog-title {
+  color: #f4f4f5;
 }
 
-html.dark .dialog-message {
-  color: #94a3b8;
+html.dark .dialog-message,
+html[data-color-mode="dark"] .dialog-message {
+  color: #a1a1aa;
 }
 
-html.dark .btn-cancel {
-  background: #334155;
-  border-color: #475569;
-  color: #f1f5f9;
+html.dark .btn-cancel,
+html[data-color-mode="dark"] .btn-cancel {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #e4e4e7;
 }
 
-html.dark .btn-cancel:hover {
-  background: #475569;
+html.dark .btn-cancel:hover,
+html[data-color-mode="dark"] .btn-cancel:hover {
+  background: rgba(255, 255, 255, 0.14);
 }
 
 @media (max-width: 640px) {
   .dialog-overlay {
     padding: 16px;
     padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-    background: rgba(15, 23, 42, 0.36);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    background: rgba(17, 18, 21, 0.36);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
   }
 
   .dialog-card {
     width: 100%;
     max-width: 344px;
     padding: 20px 18px 18px;
-    border-radius: 22px;
+    border-radius: 26px;
     gap: 10px;
-    background: rgba(255, 255, 255, 0.86);
-    backdrop-filter: blur(28px) saturate(195%);
-    -webkit-backdrop-filter: blur(28px) saturate(195%);
-    border: 1px solid rgba(255, 255, 255, 0.92);
+    background: linear-gradient(180deg, rgba(253, 253, 251, 0.98) 0%, rgba(246, 245, 240, 0.96) 100%);
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.94);
     box-shadow:
-      0 24px 54px -10px rgba(15, 23, 42, 0.22),
-      0 0 0 0.5px rgba(15, 23, 42, 0.06),
+      0 24px 54px -10px rgba(17, 18, 21, 0.24),
+      0 0 0 0.5px rgba(24, 24, 27, 0.06),
       inset 0 1px 0 rgba(255, 255, 255, 0.98);
   }
 
-  html.dark .dialog-card {
-    background: rgba(28, 33, 44, 0.86);
+  html.dark .dialog-card,
+  html[data-color-mode="dark"] .dialog-card {
+    background: linear-gradient(180deg, rgba(28, 28, 33, 0.98) 0%, rgba(19, 19, 23, 0.96) 100%);
     border-color: rgba(255, 255, 255, 0.14);
     box-shadow:
-      0 24px 54px -10px rgba(0, 0, 0, 0.55),
-      inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      0 24px 54px -10px rgba(0, 0, 0, 0.62),
+      inset 0 1px 0 rgba(255, 255, 255, 0.16);
   }
 
   .danger-icon-box {
@@ -228,11 +234,13 @@ html.dark .btn-cancel:hover {
   .dialog-title {
     font-size: 16px;
     line-height: 1.35;
+    color: #111215;
   }
 
   .dialog-message {
     font-size: 13px;
     line-height: 1.55;
+    color: #52525b;
   }
 
   .dialog-actions {
@@ -254,21 +262,49 @@ html.dark .btn-cancel:hover {
     align-items: center;
     justify-content: center;
     box-shadow: none;
+    transition: transform 240ms cubic-bezier(0.22, 1.15, 0.36, 1), background-color 180ms ease;
+  }
+
+  .btn-cancel:active,
+  .btn-confirm:active {
+    transform: scale(0.95);
   }
 
   .btn-cancel {
-    background: rgba(15, 23, 42, 0.055);
-    border-color: rgba(15, 23, 42, 0.06);
+    background: rgba(24, 24, 27, 0.06);
+    border-color: rgba(24, 24, 27, 0.065);
+    color: #27272a;
   }
 
-  html.dark .btn-cancel {
+  .btn-confirm {
+    background: linear-gradient(180deg, #2b2b30 0%, #141417 100%);
+    color: #ffffff;
+    box-shadow: 0 6px 16px -4px rgba(17, 18, 21, 0.36);
+  }
+
+  .btn-confirm:hover {
+    background: linear-gradient(180deg, #27272a 0%, #111215 100%);
+    box-shadow: 0 6px 16px -4px rgba(17, 18, 21, 0.42);
+  }
+
+  .btn-confirm.is-danger {
+    background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%);
+    color: #ffffff;
+    box-shadow: 0 6px 16px -4px rgba(220, 38, 38, 0.34);
+  }
+
+  html.dark .btn-cancel,
+  html[data-color-mode="dark"] .btn-cancel {
     background: rgba(255, 255, 255, 0.1);
     border-color: rgba(255, 255, 255, 0.12);
+    color: #e4e4e7;
   }
 
-  .btn-confirm:hover,
-  .btn-confirm.is-danger:hover {
-    box-shadow: none;
+  html.dark .btn-confirm:not(.is-danger),
+  html[data-color-mode="dark"] .btn-confirm:not(.is-danger) {
+    background: linear-gradient(180deg, #ffffff 0%, #e4e4e7 100%);
+    color: #111215;
+    box-shadow: 0 6px 18px -4px rgba(0, 0, 0, 0.5);
   }
 }
 </style>

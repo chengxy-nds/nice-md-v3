@@ -1640,8 +1640,8 @@ function handlePopupClose() {
   box-sizing: border-box;
 }
 
-:global(html.dark) .preview-body:not(.is-wechat-wrapper),
-:global(html[data-color-mode="dark"]) .preview-body:not(.is-wechat-wrapper) {
+html.dark .preview-body:not(.is-wechat-wrapper),
+html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) {
   background-color: var(--bg-preview, #141413);
 }
 
@@ -1659,8 +1659,8 @@ function handlePopupClose() {
   background-color: #f3f5f8;
 }
 
-:global(html.dark) .preview-body.is-preview-only:not(.is-wechat-wrapper),
-:global(html[data-color-mode="dark"]) .preview-body.is-preview-only:not(.is-wechat-wrapper) {
+html.dark .preview-body.is-preview-only:not(.is-wechat-wrapper),
+html[data-color-mode="dark"] .preview-body.is-preview-only:not(.is-wechat-wrapper) {
   background-color: #0d0f13;
 }
 
@@ -1679,8 +1679,8 @@ function handlePopupClose() {
   transition: max-width 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
 }
 
-:global(html.dark) .preview-body.is-preview-only:not(.is-wechat-wrapper) .preview-content-frame,
-:global(html[data-color-mode="dark"]) .preview-body.is-preview-only:not(.is-wechat-wrapper) .preview-content-frame {
+html.dark .preview-body.is-preview-only:not(.is-wechat-wrapper) .preview-content-frame,
+html[data-color-mode="dark"] .preview-body.is-preview-only:not(.is-wechat-wrapper) .preview-content-frame {
   background-color: var(--bg-preview, #181817);
   box-shadow:
     0 16px 42px -6px rgba(0, 0, 0, 0.65),
@@ -1726,27 +1726,27 @@ function handlePopupClose() {
   padding: 28px 32px 84px !important;
 }
 
-:global(html.dark) .preview-body:not(.is-wechat-wrapper) .markdown-body,
-:global(html[data-color-mode="dark"]) .preview-body:not(.is-wechat-wrapper) .markdown-body {
+html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body,
+html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-body {
   border-color: transparent;
   box-shadow: none;
 }
 
 /* Deep dark mode support for standard preview surface */
-:global(html.dark) .preview-body:not(.is-wechat-wrapper) .markdown-body > section:first-child,
-:global(html[data-color-mode="dark"]) .preview-body:not(.is-wechat-wrapper) .markdown-body > section:first-child {
+html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body > section:first-child,
+html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-body > section:first-child {
   background-color: transparent !important;
   background-image: none !important;
   color: var(--text-main) !important;
 }
 
-:global(html.dark) .preview-body:not(.is-wechat-wrapper) .markdown-body p:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),
-:global(html[data-color-mode="dark"]) .preview-body:not(.is-wechat-wrapper) .markdown-body p:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *) {
+html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body p:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),
+html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-body p:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *) {
   color: var(--text-main) !important;
 }
 
-:global(html.dark) .preview-body:not(.is-wechat-wrapper) .markdown-body li:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),
-:global(html[data-color-mode="dark"]) .preview-body:not(.is-wechat-wrapper) .markdown-body li:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *) {
+html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body li:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),
+html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-body li:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *) {
   color: var(--text-main) !important;
 }
 
@@ -1871,16 +1871,16 @@ function handlePopupClose() {
   cursor: help;
 }
 
-:global(html.dark) .preview-body:not(.is-wechat-wrapper) .markdown-body :deep(details.md-container-details),
-:global(html.dark) .preview-body:not(.is-wechat-wrapper) .markdown-body :deep(details) {
+html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body :deep(details.md-container-details),
+html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body :deep(details) {
   background: rgba(255, 255, 255, 0.04);
   border-color: rgba(255, 255, 255, 0.12);
 }
 
-:global(html.dark) .preview-body:not(.is-wechat-wrapper) .markdown-body :deep([data-doc-toc="true"] a),
-:global(html.dark) .preview-body:not(.is-wechat-wrapper) .markdown-body :deep(.footnote-ref a),
-:global(html.dark) .preview-body:not(.is-wechat-wrapper) .markdown-body :deep(.footnote-backref) {
-  color: var(--accent-color, var(--brand-primary-light, #C9F2F6)) !important;
+html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body :deep([data-doc-toc="true"] a),
+html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body :deep(.footnote-ref a),
+html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body :deep(.footnote-backref) {
+  color: #d4b996 !important;
 }
 
 .markdown-body :deep(:not(pre) > code) {
@@ -2085,8 +2085,8 @@ function handlePopupClose() {
   min-height: 100%;
 }
 
-:global(html.dark) .preview-body.is-wechat-wrapper,
-:global(html[data-color-mode="dark"]) .preview-body.is-wechat-wrapper {
+html.dark .preview-body.is-wechat-wrapper,
+html[data-color-mode="dark"] .preview-body.is-wechat-wrapper {
   background: rgba(0, 0, 0, 0.25);
 }
 
@@ -2109,8 +2109,8 @@ function handlePopupClose() {
   box-sizing: border-box;
 }
 
-:global(html.dark) .preview-content-frame.wechat-phone-frame,
-:global(html[data-color-mode="dark"]) .preview-content-frame.wechat-phone-frame {
+html.dark .preview-content-frame.wechat-phone-frame,
+html[data-color-mode="dark"] .preview-content-frame.wechat-phone-frame {
   border-color: #334155;
   box-shadow: 0 0 60px rgba(0, 0, 0, 0.5);
 }
@@ -2221,7 +2221,7 @@ function handlePopupClose() {
   margin-bottom: 4px;
 }
 
-:global(html.dark) .desktop-empty-badge {
+html.dark .desktop-empty-badge {
   background: rgba(255, 255, 255, 0.05);
   border-color: rgba(255, 255, 255, 0.08);
   color: #94a3b8;
@@ -2235,8 +2235,8 @@ function handlePopupClose() {
   letter-spacing: -0.01em;
 }
 
-:global(html.dark) .desktop-empty-title,
-:global(html.dark) .phone-empty-title {
+html.dark .desktop-empty-title,
+html.dark .phone-empty-title {
   color: #cbd5e1;
 }
 
@@ -2355,8 +2355,8 @@ function handlePopupClose() {
     padding: 0;
     background: transparent;
   }
-  :global(html.dark) .preview-body.is-wechat-wrapper,
-  :global(html[data-color-mode="dark"]) .preview-body.is-wechat-wrapper {
+  html.dark .preview-body.is-wechat-wrapper,
+  html[data-color-mode="dark"] .preview-body.is-wechat-wrapper {
     background: transparent;
   }
   .preview-content-frame.wechat-phone-frame {
@@ -2368,8 +2368,8 @@ function handlePopupClose() {
     box-shadow: none;
     margin: 0;
   }
-  :global(html.dark) .preview-content-frame.wechat-phone-frame,
-  :global(html[data-color-mode="dark"]) .preview-content-frame.wechat-phone-frame {
+  html.dark .preview-content-frame.wechat-phone-frame,
+  html[data-color-mode="dark"] .preview-content-frame.wechat-phone-frame {
     box-shadow: none;
   }
   .phone-dynamic-island,
@@ -2634,7 +2634,7 @@ function handlePopupClose() {
   box-shadow: 0 12px 32px rgba(15, 23, 42, 0.28), 0 2px 8px rgba(15, 23, 42, 0.14);
 }
 
-:global(html.dark) .preview-width-floating-bar {
+html.dark .preview-width-floating-bar {
   background: rgba(15, 23, 42, 0.9);
   border-color: rgba(255, 255, 255, 0.16);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
@@ -2650,7 +2650,7 @@ function handlePopupClose() {
   white-space: nowrap;
 }
 
-:global(html.dark) .preview-width-label-group {
+html.dark .preview-width-label-group {
   color: #cbd5e1;
 }
 
@@ -2668,7 +2668,7 @@ function handlePopupClose() {
   background: rgba(255, 255, 255, 0.08);
 }
 
-:global(html.dark) .preview-width-presets {
+html.dark .preview-width-presets {
   background: rgba(255, 255, 255, 0.08);
 }
 
@@ -2698,11 +2698,11 @@ function handlePopupClose() {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
 }
 
-:global(html.dark) .preview-width-preset-btn {
+html.dark .preview-width-preset-btn {
   color: #cbd5e1;
 }
 
-:global(html.dark) .preview-width-preset-btn.is-active {
+html.dark .preview-width-preset-btn.is-active {
   background: var(--brand-primary, #00C8D7);
   color: #ffffff;
 }
@@ -2715,7 +2715,7 @@ function handlePopupClose() {
   border-left: 1px solid rgba(255, 255, 255, 0.18);
 }
 
-:global(html.dark) .preview-width-slider-wrap {
+html.dark .preview-width-slider-wrap {
   border-left-color: rgba(255, 255, 255, 0.18);
 }
 
@@ -2736,7 +2736,7 @@ function handlePopupClose() {
   white-space: nowrap;
 }
 
-:global(html.dark) .preview-width-val {
+html.dark .preview-width-val {
   color: #f8fafc;
 }
 
@@ -2773,14 +2773,14 @@ function handlePopupClose() {
   border-color: var(--accent-color);
 }
 
-:global(html.dark) .preview-scroll-quick-btn {
+html.dark .preview-scroll-quick-btn {
   background: var(--bg-card, #242429);
   border-color: rgba(255, 255, 255, 0.12);
   color: #94A3B8;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
 }
 
-:global(html.dark) .preview-scroll-quick-btn:hover {
+html.dark .preview-scroll-quick-btn:hover {
   color: var(--accent-color);
   border-color: var(--accent-color);
 }

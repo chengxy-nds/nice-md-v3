@@ -8,7 +8,9 @@ import 'highlight.js/styles/atom-one-dark.css'
 import { ensureMarkdownExtensions } from './utils/markdownExtensions'
 import { injectThemeTypographyCss } from './utils/themeTypography'
 import { initGlobalTooltip } from './utils/globalTooltip'
+import { initAppearanceMode } from './utils/appearanceMode'
 
+initAppearanceMode();
 ensureMarkdownExtensions();
 
 // Inject per-theme markdown typography at the END of <head> so the

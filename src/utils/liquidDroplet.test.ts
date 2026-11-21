@@ -45,6 +45,7 @@ test('resolveDropletSurfaceKind distinguishes compact orbs from wide list rows',
 
 test('shouldApplyDropletRebound exempts transform-anchored controls from rebound override', () => {
   assert.equal(shouldApplyDropletRebound(['tab-view-btn', 'is-active']), false);
+  assert.equal(shouldApplyDropletRebound(['platform-tab-btn', 'general-tab-btn']), false);
   assert.equal(shouldApplyDropletRebound(['editor-lightbox-nav-btn', 'editor-lightbox-nav-prev']), false);
   assert.equal(shouldApplyDropletRebound(['btn-save-settings']), true);
   assert.equal(shouldApplyDropletRebound([]), true);

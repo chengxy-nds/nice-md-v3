@@ -796,99 +796,99 @@ function hasPrefixOption(id) {
 }
 
 /* ── Dark Mode ── */
-:global(html.dark) .material-right-drawer,
-:global(html[data-color-mode="dark"]) .material-right-drawer {
+html.dark .material-right-drawer,
+html[data-color-mode="dark"] .material-right-drawer {
   background: #18181b;
   box-shadow: -4px 0 24px rgba(0, 0, 0, 0.35);
 }
 
-:global(html.dark) .drawer-header,
-:global(html[data-color-mode="dark"]) .drawer-header {
+html.dark .drawer-header,
+html[data-color-mode="dark"] .drawer-header {
   background: #1e1e1e;
   border-bottom-color: #2d2d2d;
 }
 
-:global(html.dark) .drawer-active-tab-title,
-:global(html[data-color-mode="dark"]) .drawer-active-tab-title {
+html.dark .drawer-active-tab-title,
+html[data-color-mode="dark"] .drawer-active-tab-title {
   color: #ffffff;
 }
 
-:global(html.dark) .drawer-active-tab-title::after,
-:global(html[data-color-mode="dark"]) .drawer-active-tab-title::after {
+html.dark .drawer-active-tab-title::after,
+html[data-color-mode="dark"] .drawer-active-tab-title::after {
   background: #ffffff;
 }
 
-:global(html.dark) .drawer-search-bar,
-:global(html[data-color-mode="dark"]) .drawer-search-bar {
+html.dark .drawer-search-bar,
+html[data-color-mode="dark"] .drawer-search-bar {
   background: #1e1e1e;
   border-bottom-color: #2d2d2d;
 }
 
-:global(html.dark) .search-input,
-:global(html[data-color-mode="dark"]) .search-input {
+html.dark .search-input,
+html[data-color-mode="dark"] .search-input {
   background: #252526;
   color: #ffffff;
 }
 
-:global(html.dark) .color-filter-btn,
-:global(html[data-color-mode="dark"]) .color-filter-btn {
+html.dark .color-filter-btn,
+html[data-color-mode="dark"] .color-filter-btn {
   background: #252526;
   color: #a1a1aa;
 }
 
-:global(html.dark) .color-filter-dropdown,
-:global(html[data-color-mode="dark"]) .color-filter-dropdown {
+html.dark .color-filter-dropdown,
+html[data-color-mode="dark"] .color-filter-dropdown {
   background: #252526;
   border-color: #333333;
 }
 
-:global(html.dark) .color-filter-opt,
-:global(html[data-color-mode="dark"]) .color-filter-opt {
+html.dark .color-filter-opt,
+html[data-color-mode="dark"] .color-filter-opt {
   color: #d4d4d8;
 }
 
-:global(html.dark) .color-filter-opt:hover,
-:global(html[data-color-mode="dark"]) .color-filter-opt:hover {
+html.dark .color-filter-opt:hover,
+html[data-color-mode="dark"] .color-filter-opt:hover {
   background: #2d2d2d;
   color: #ffffff;
 }
 
-:global(html.dark) .drawer-materials-stream,
-:global(html[data-color-mode="dark"]) .drawer-materials-stream {
+html.dark .drawer-materials-stream,
+html[data-color-mode="dark"] .drawer-materials-stream {
   background: #18181b;
 }
 
-:global(html.dark) .stream-material-row,
-:global(html[data-color-mode="dark"]) .stream-material-row {
+html.dark .stream-material-row,
+html[data-color-mode="dark"] .stream-material-row {
   background: #18181b;
   border-bottom-color: #27272a;
 }
 
-:global(html.dark) .drawer-materials-stream.is-table-stream .stream-material-row,
-:global(html[data-color-mode="dark"]) .drawer-materials-stream.is-table-stream .stream-material-row {
+html.dark .drawer-materials-stream.is-table-stream .stream-material-row,
+html[data-color-mode="dark"] .drawer-materials-stream.is-table-stream .stream-material-row {
   border-bottom-color: #121214;
 }
 
-:global(html.dark) .stream-material-row:hover,
-:global(html[data-color-mode="dark"]) .stream-material-row:hover {
+html.dark .stream-material-row:hover,
+html[data-color-mode="dark"] .stream-material-row:hover {
   background: #202023;
 }
 
-:global(html.dark) .stream-material-row.is-selected,
-:global(html[data-color-mode="dark"]) .stream-material-row.is-selected {
+html.dark .stream-material-row.is-selected,
+html[data-color-mode="dark"] .stream-material-row.is-selected {
   background: #2b201a;
   border-left-color: #ff5e36;
 }
 
-:global(html.dark) .stream-apply-btn,
-:global(html[data-color-mode="dark"]) .stream-apply-btn {
+html.dark .stream-apply-btn,
+html[data-color-mode="dark"] .stream-apply-btn {
   background: #27272a;
   color: #f4f4f5;
   border-color: rgba(255, 255, 255, 0.15);
 }
 
-:global(html.dark) .stream-apply-btn:hover,
-:global(html[data-color-mode="dark"]) .stream-apply-btn:hover {
+html.dark .stream-apply-btn:hover,
+html[data-color-mode="dark"] .stream-apply-btn:hover {
   background: #ff5e36;
   border-color: #ff5e36;
   color: #ffffff;

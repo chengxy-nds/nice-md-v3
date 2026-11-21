@@ -26,8 +26,17 @@ import {
   FolderUp,
   Check,
   ChevronDown,
-  Lock
+  Lock,
+  Monitor,
+  Sun,
+  Moon
 } from '@lucide/vue';
+import {
+  APPEARANCE_MODE_OPTIONS,
+  DEFAULT_APPEARANCE_MODE,
+  loadAppearanceMode,
+  applyAppearanceMode
+} from '../utils/appearanceMode';
 import { showConfirm } from '../utils/confirmDialog';
 import { soundEngine } from '../utils/synthAudio';
 import {
@@ -55,6 +64,13 @@ import {
   checkServerDefaultOssAvailable,
   getServerDefaultOssStatus
 } from '../utils/fileStorage';
+import {
+  STORAGE_PROVIDERS,
+  STORAGE_FIELD_DEFINITIONS,
+  validateStorageField,
+  validateStorageProviderConfig,
+  getSettingsTabGliderIndex
+} from '../utils/storageValidation';
 import ProviderIcon from './ProviderIcon.vue';
 import {
   getActiveCloudProvider,
@@ -394,76 +410,8 @@ const saveStatus = ref(''); // '', 'saving', 'success', 'error'
 
 // ── File Storage (图床) state ──
 const storageConfig = ref(getStorageConfig());
-const storageProviders = [
-  { id: 'aliyun-oss', name: '阿里云 OSS', subtitle: '对象存储' },
-  { id: 'tencent-cos', name: '腾讯云 COS', subtitle: '对象存储' },
-  { id: 'qiniu-kodo', name: '七牛云 Kodo', subtitle: '对象存储' },
-  { id: 'upyun-uss', name: '又拍云 USS', subtitle: '云存储' },
-  { id: 'huawei-obs', name: '华为云 OBS', subtitle: '对象存储' },
-  { id: 'github', name: 'GitHub', subtitle: '代码仓库' },
-  { id: 'custom-s3', name: '兼容 S3 的存储', subtitle: 'S3 API' },
-];
-const storageFieldDefinitions = {
-  'aliyun-oss': [
-    { key: 'accessKey', label: 'AccessKey ID', type: 'text', required: true, placeholder: '输入 AccessKey ID' },
-    { key: 'secretKey', label: 'AccessKey Secret', type: 'secret', required: true, placeholder: '输入 AccessKey Secret' },
-    { key: 'bucketName', label: 'Bucket 名称', type: 'text', required: true, placeholder: '例如：my-image-bucket' },
-    { key: 'endPoint', label: '地域节点 Endpoint', type: 'text', required: true, placeholder: 'oss-cn-hangzhou.aliyuncs.com' },
-    { key: 'domain', label: '访问域名', type: 'url', placeholder: 'Bucket 域名或 CDN 域名', help: '留空时使用 Bucket 默认访问域名' },
-    { key: 'basePath', label: '存储路径', type: 'text', placeholder: '例如：images/articles' },
-  ],
-  'tencent-cos': [
-    { key: 'secretId', label: 'SecretId', type: 'text', required: true, placeholder: '输入 SecretId' },
-    { key: 'secretKey', label: 'SecretKey', type: 'secret', required: true, placeholder: '输入 SecretKey' },
-    { key: 'bucketName', label: '存储桶名称', type: 'text', required: true, placeholder: 'bucket-appid' },
-    { key: 'region', label: '存储桶地域', type: 'text', required: true, placeholder: '例如：ap-shanghai' },
-    { key: 'domain', label: '访问域名', type: 'url', placeholder: 'COS 默认域名或 CDN 域名' },
-    { key: 'basePath', label: '存储路径', type: 'text', placeholder: '例如：images/articles' },
-  ],
-  'qiniu-kodo': [
-    { key: 'accessKey', label: 'AccessKey', type: 'text', required: true, placeholder: '输入 AccessKey' },
-    { key: 'secretKey', label: 'SecretKey', type: 'secret', required: true, placeholder: '输入 SecretKey' },
-    { key: 'bucketName', label: '空间名称', type: 'text', required: true, placeholder: '七牛云存储空间名称' },
-    { key: 'region', label: '存储区域', type: 'select', required: true, options: [
-      { value: 'z0', label: '华东（z0）' }, { value: 'z1', label: '华北（z1）' }, { value: 'z2', label: '华南（z2）' },
-      { value: 'na0', label: '北美（na0）' }, { value: 'as0', label: '东南亚（as0）' },
-    ] },
-    { key: 'domain', label: '绑定域名', type: 'url', required: true, placeholder: 'https://image.example.com' },
-    { key: 'basePath', label: '存储路径', type: 'text', placeholder: '例如：images/articles' },
-  ],
-  'upyun-uss': [
-    { key: 'operator', label: '操作员', type: 'text', required: true, placeholder: '输入又拍云操作员名称' },
-    { key: 'password', label: '操作员密码', type: 'secret', required: true, placeholder: '输入操作员密码' },
-    { key: 'bucketName', label: '服务名称', type: 'text', required: true, placeholder: '又拍云存储服务名称' },
-    { key: 'domain', label: '绑定域名', type: 'url', required: true, placeholder: 'https://image.example.com' },
-    { key: 'basePath', label: '存储路径', type: 'text', placeholder: '例如：images/articles' },
-  ],
-  'huawei-obs': [
-    { key: 'accessKey', label: 'Access Key ID', type: 'text', required: true, placeholder: '输入 Access Key ID' },
-    { key: 'secretKey', label: 'Secret Access Key', type: 'secret', required: true, placeholder: '输入 Secret Access Key' },
-    { key: 'bucketName', label: '桶名称', type: 'text', required: true, placeholder: '华为云 OBS 桶名称' },
-    { key: 'endPoint', label: 'Endpoint', type: 'text', required: true, placeholder: 'obs.cn-north-4.myhuaweicloud.com' },
-    { key: 'domain', label: '访问域名', type: 'url', placeholder: 'OBS 默认域名或 CDN 域名' },
-    { key: 'basePath', label: '存储路径', type: 'text', placeholder: '例如：images/articles' },
-  ],
-  github: [
-    { key: 'token', label: 'Fine-grained Token', type: 'secret', required: true, placeholder: '输入仓库内容写入权限的 Token' },
-    { key: 'owner', label: '仓库所有者', type: 'text', required: true, placeholder: '用户名或组织名' },
-    { key: 'repo', label: '仓库名称', type: 'text', required: true, placeholder: '公开仓库名称' },
-    { key: 'branch', label: '分支', type: 'text', placeholder: '留空使用默认分支' },
-    { key: 'basePath', label: '存储路径', type: 'text', placeholder: '例如：images/articles' },
-    { key: 'domain', label: '图片访问域名', type: 'url', placeholder: '留空使用 GitHub 文件地址' },
-  ],
-  'custom-s3': [
-    { key: 'accessKey', label: 'Access Key ID', type: 'text', required: true, placeholder: '输入 Access Key ID' },
-    { key: 'secretKey', label: 'Secret Access Key', type: 'secret', required: true, placeholder: '输入 Secret Access Key' },
-    { key: 'bucketName', label: 'Bucket 名称', type: 'text', required: true, placeholder: '输入 Bucket 名称' },
-    { key: 'endPoint', label: 'S3 Endpoint', type: 'url', required: true, placeholder: 'https://s3.example.com' },
-    { key: 'region', label: 'Region', type: 'text', placeholder: '默认 us-east-1' },
-    { key: 'domain', label: '公开访问域名', type: 'url', placeholder: 'CDN 或 Bucket 公开域名' },
-    { key: 'basePath', label: '存储路径', type: 'text', placeholder: '例如：images/articles' },
-  ],
-};
+const storageProviders = STORAGE_PROVIDERS;
+const storageFieldDefinitions = STORAGE_FIELD_DEFINITIONS;
 const serverOssStatus = ref(getServerDefaultOssStatus() || { hasDefault: false, bucket: '', endpoint: '', domain: '' });
 const activeStorageProviderConfig = computed(() => {
   const providerId = storageConfig.value.platform || 'aliyun-oss';
@@ -488,38 +436,95 @@ const activeProviderNote = computed(() => ({
 const autoUploadEnabled = computed(() => canAutoUpload.value && storageConfig.value.enableStorage !== false);
 const storageTestResult = ref(''); // '', 'testing', 'success', 'error'
 const storageTestMsg = ref('');
+const storageFieldErrors = ref({});
+const storageValidationBanner = ref('');
 const showSecretKey = ref(false);
+
+function clearStorageValidationState() {
+  storageFieldErrors.value = {};
+  storageValidationBanner.value = '';
+}
 
 function setStorageProvider(providerId) {
   storageConfig.value.platform = providerId;
   storageTestResult.value = '';
   storageTestMsg.value = '';
+  clearStorageValidationState();
   showSecretKey.value = false;
+}
+
+function handleStorageFieldInput(field) {
+  const value = activeStorageProviderConfig.value?.[field.key];
+  if (storageFieldErrors.value[field.key]) {
+    const err = validateStorageField(field, value);
+    const nextErrors = { ...storageFieldErrors.value };
+    if (err) {
+      nextErrors[field.key] = err;
+    } else {
+      delete nextErrors[field.key];
+    }
+    storageFieldErrors.value = nextErrors;
+    if (Object.keys(nextErrors).length === 0) {
+      storageValidationBanner.value = '';
+      if (storageTestResult.value === 'error') {
+        storageTestResult.value = '';
+        storageTestMsg.value = '';
+      }
+    } else {
+      const summary = validateStorageProviderConfig(
+        storageConfig.value.platform,
+        activeStorageProviderConfig.value
+      );
+      storageValidationBanner.value = summary.summaryMessage;
+      if (storageTestResult.value === 'error') {
+        storageTestMsg.value = summary.summaryMessage;
+      }
+    }
+  } else if (storageTestResult.value === 'error' || storageTestResult.value === 'success') {
+    storageTestResult.value = '';
+    storageTestMsg.value = '';
+  }
 }
 
 function loadStorageConfig() {
   storageConfig.value = getStorageConfig();
+  clearStorageValidationState();
   checkServerDefaultOssAvailable().then(status => {
     if (status) serverOssStatus.value = status;
   }).catch(() => {});
 }
 
 async function handleTestConnection() {
+  const platform = storageConfig.value.platform || 'aliyun-oss';
+  const validation = validateStorageProviderConfig(platform, activeStorageProviderConfig.value);
+  if (!validation.valid) {
+    storageFieldErrors.value = { ...validation.fieldErrors };
+    storageValidationBanner.value = validation.summaryMessage;
+    storageTestResult.value = 'error';
+    storageTestMsg.value = validation.summaryMessage;
+    notifyToast(validation.summaryMessage, 'warning');
+    if (validation.firstErrorKey) {
+      nextTick(() => {
+        const el = document.getElementById(`storage-field-${platform}-${validation.firstErrorKey}`);
+        if (el) {
+          el.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+          el.focus?.();
+        }
+      });
+    }
+    return;
+  }
+
+  clearStorageValidationState();
   storageTestResult.value = 'testing';
   storageTestMsg.value = '';
   try {
     const { testOSSConnection } = await import('../utils/fileStorage');
-    if (storageConfig.value.platform === 'aliyun-oss' && !isCustomOssConfigured.value && serverOssStatus.value.hasDefault) {
-      await testOSSConnection();
-      storageTestResult.value = 'success';
-    } else {
-      if (!activeProviderConfigured.value) throw new Error('请先填写当前平台的必填配置');
-      await testOSSConnection({ ...storageConfig.value });
-    }
+    await testOSSConnection({ ...storageConfig.value }, { allowServerDefaultFallback: false });
     storageTestResult.value = 'success';
-    storageTestMsg.value = storageConfig.value.platform === 'github'
+    storageTestMsg.value = platform === 'github'
       ? '仓库可访问；实际上传还需要 Contents 写入权限。'
-      : `${activeProviderMeta.value.name}连接成功。`;
+      : `${activeProviderMeta.value.name} 连接成功。`;
     soundEngine.playChime();
     notifyToast(`${activeProviderMeta.value.name} 连接正常`, 'success');
   } catch (err) {
@@ -1210,12 +1215,26 @@ onMounted(() => {
 
 // ── general settings state ──
 const initialEditorPrefs = loadEditorPreferences();
+const appearanceMode = ref(loadAppearanceMode());
 const soundMuted = ref(soundEngine.getMuteState());
 const syncScroll = ref(loadSyncScrollPreference());
 const editorFontFamily = ref(initialEditorPrefs.fontFamilyKey);
 const editorFontSize = ref(initialEditorPrefs.fontSize);
 const editorFontSizeInput = ref(String(initialEditorPrefs.fontSizeNumber));
 const lineNumbers = ref(localStorage.getItem('nicemd_line_numbers') !== 'false');
+
+const selectAppearanceMode = (mode) => {
+  if (appearanceMode.value === mode) return;
+  appearanceMode.value = mode;
+  applyAppearanceMode(mode, { persist: true, emit: true });
+  soundEngine.playClick();
+  const labelMap = {
+    system: '已切换为跟随系统',
+    light: '已切换为浅色主题',
+    dark: '已切换为暗色主题'
+  };
+  notifyToast(labelMap[mode] || '已更新外观主题', 'success');
+};
 
 const emitSettingsUpdated = () => {
   window.dispatchEvent(new CustomEvent(EDITOR_SETTINGS_UPDATED_EVENT));
@@ -1315,6 +1334,7 @@ watch(lineNumbers, (val) => {
 });
 
 const activeTab = ref('general');
+const mobileSettingsSegIndex = computed(() => getSettingsTabGliderIndex(activeTab.value));
 
 watch(() => props.isOpen, (newVal) => {
   if (newVal) {
@@ -1336,8 +1356,10 @@ watch(() => props.isOpen, (newVal) => {
     resetCloudTransientUi();
     storageTestResult.value = '';
     storageTestMsg.value = '';
+    clearStorageValidationState();
     isHydratingGeneralSettings = true;
     try {
+      appearanceMode.value = loadAppearanceMode();
       soundMuted.value = soundEngine.getMuteState();
       syncScroll.value = loadSyncScrollPreference();
       const editorPrefs = loadEditorPreferences();
@@ -1437,6 +1459,8 @@ const handleReset = async () => {
     if (ok) {
       isHydratingGeneralSettings = true;
       try {
+        appearanceMode.value = DEFAULT_APPEARANCE_MODE;
+        applyAppearanceMode(DEFAULT_APPEARANCE_MODE, { persist: true, emit: true });
         soundMuted.value = false;
         syncScroll.value = true;
         editorFontFamily.value = DEFAULT_EDITOR_FONT_FAMILY_KEY;
@@ -1477,6 +1501,7 @@ const handleReset = async () => {
       saveStorageConfig({ ...storageConfig.value });
       storageTestResult.value = '';
       storageTestMsg.value = '';
+      clearStorageValidationState();
       notifyToast('已恢复默认图床设置', 'warning');
     }
     return;
@@ -1568,9 +1593,19 @@ const supportsSilent = (id) => {
         <!-- Main settings navigation -->
         <div class="settings-sidebar">
           <div class="sidebar-title">系统设置</div>
-          <div class="platform-list">
+          <div
+            class="platform-list"
+            :class="{ 'has-seg-glider': mobileSettingsSegIndex >= 0 }"
+            :style="{ '--seg-index': Math.max(0, mobileSettingsSegIndex) }"
+          >
+            <span
+              v-if="mobileSettingsSegIndex >= 0"
+              class="settings-seg-glider"
+              aria-hidden="true"
+            ></span>
             <!-- General Settings Tab -->
             <button
+              type="button"
               class="platform-tab-btn general-tab-btn"
               :class="{ 'is-active': activeTab === 'general' }"
               @click="selectPlatform('general')"
@@ -1581,6 +1616,7 @@ const supportsSilent = (id) => {
 
             <!-- 图床设置 Tab -->
             <button
+              type="button"
               class="platform-tab-btn storage-tab-btn"
               :class="{ 'is-active': activeTab === 'storage' }"
               @click="selectPlatform('storage')"
@@ -1591,6 +1627,7 @@ const supportsSilent = (id) => {
 
             <!-- 云端同步 Tab (TiDB & Neon & GitHub) -->
             <button
+              type="button"
               class="platform-tab-btn cloud-tab-btn"
               :class="{ 'is-active': activeTab === 'cloud' || activeTab === 'neon' }"
               @click="selectPlatform('cloud')"
@@ -1603,6 +1640,7 @@ const supportsSilent = (id) => {
             <div class="sidebar-divider"></div>
             <div class="sidebar-title platform-management-title">发布平台</div>
             <button
+              type="button"
               class="platform-tab-btn platform-management-btn"
               :class="{ 'is-active': !!activePlatform }"
               @click="openPlatformManagement"
@@ -1617,6 +1655,45 @@ const supportsSilent = (id) => {
         <!-- Main Form Panel -->
         <!-- General Settings View -->
         <div class="settings-main-form general-settings-form" v-if="activeTab === 'general'">
+          <section class="general-section">
+            <div class="general-section-label">外观</div>
+            <div class="general-group-card">
+              <div class="general-row general-row-appearance">
+                <div class="general-row-info">
+                  <div class="general-row-title-line">
+                    <span class="general-row-title">外观主题</span>
+                  </div>
+                  <p class="general-row-desc">
+                    {{
+                      appearanceMode === 'system'
+                        ? '自动跟随系统浅色或暗色外观（默认）。'
+                        : appearanceMode === 'dark'
+                          ? '始终使用深邃曜石暗色主题，夜间阅读更柔和。'
+                          : '始终使用温润石膏浅色主题。'
+                    }}
+                  </p>
+                </div>
+                <div class="appearance-segmented" role="radiogroup" aria-label="外观主题">
+                  <button
+                    v-for="opt in APPEARANCE_MODE_OPTIONS"
+                    :key="opt.value"
+                    type="button"
+                    role="radio"
+                    :aria-checked="appearanceMode === opt.value"
+                    class="appearance-seg-btn"
+                    :class="{ 'is-active': appearanceMode === opt.value }"
+                    @click="selectAppearanceMode(opt.value)"
+                  >
+                    <Monitor v-if="opt.value === 'system'" :size="13" aria-hidden="true" />
+                    <Sun v-else-if="opt.value === 'light'" :size="13" aria-hidden="true" />
+                    <Moon v-else :size="13" aria-hidden="true" />
+                    <span>{{ opt.shortLabel }}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
           <section class="general-section">
             <div class="general-section-label">交互</div>
             <div class="general-group-card">
@@ -1833,35 +1910,73 @@ const supportsSilent = (id) => {
 
             <section class="storage-config-panel">
               <p class="storage-required-note">{{ activeProviderNote }}</p>
+              <div v-if="storageValidationBanner" class="cloud-validation-alert storage-validation-alert" role="alert">
+                <AlertCircle size="14" class="cloud-validation-icon" />
+                <span>{{ storageValidationBanner }}</span>
+              </div>
               <div class="storage-fields">
                 <div class="form-group" v-for="field in activeStorageFields" :key="`${storageConfig.platform}-${field.key}`">
-                  <label>
+                  <label :for="`storage-field-${storageConfig.platform}-${field.key}`">
                     {{ field.label }}
                     <span v-if="field.required" class="storage-required">必填</span>
                     <span v-else class="storage-optional">可选</span>
                   </label>
-                  <div v-if="field.type === 'select'" class="input-with-icon">
-                    <select v-model="activeStorageProviderConfig[field.key]">
+                  <div
+                    v-if="field.type === 'select'"
+                    class="input-with-icon"
+                    :class="{ 'is-invalid': Boolean(storageFieldErrors[field.key]) }"
+                  >
+                    <select
+                      :id="`storage-field-${storageConfig.platform}-${field.key}`"
+                      v-model="activeStorageProviderConfig[field.key]"
+                      :aria-required="field.required ? 'true' : undefined"
+                      :aria-invalid="Boolean(storageFieldErrors[field.key])"
+                      @change="handleStorageFieldInput(field)"
+                    >
                       <option v-for="option in field.options" :key="option.value" :value="option.value">{{ option.label }}</option>
                     </select>
                   </div>
-                  <div v-else class="input-with-icon" :class="{ 'storage-secret-wrap': field.type === 'secret' }">
+                  <div
+                    v-else
+                    class="input-with-icon"
+                    :class="{
+                      'storage-secret-wrap': field.type === 'secret',
+                      'is-invalid': Boolean(storageFieldErrors[field.key]),
+                    }"
+                  >
                     <input
+                      :id="`storage-field-${storageConfig.platform}-${field.key}`"
                       :type="field.type === 'secret' ? (showSecretKey ? 'text' : 'password') : (field.type === 'url' ? 'url' : 'text')"
                       v-model="activeStorageProviderConfig[field.key]"
                       :placeholder="field.placeholder || ''"
                       :autocomplete="field.type === 'secret' ? 'new-password' : 'off'"
+                      :aria-required="field.required ? 'true' : undefined"
+                      :aria-invalid="Boolean(storageFieldErrors[field.key])"
+                      @input="handleStorageFieldInput(field)"
                     />
                     <button v-if="field.type === 'secret'" type="button" class="secret-toggle-btn" @click="showSecretKey = !showSecretKey" :aria-label="showSecretKey ? '隐藏密钥' : '显示密钥'">
                       <Eye v-if="!showSecretKey" size="14" /><EyeOff v-else size="14" />
                     </button>
                   </div>
+                  <span
+                    v-if="storageFieldErrors[field.key]"
+                    class="cloud-field-error storage-field-error"
+                    role="alert"
+                  >
+                    {{ storageFieldErrors[field.key] }}
+                  </span>
                   <small v-if="field.help" class="help-text">{{ field.help }}</small>
                 </div>
               </div>
 
               <div class="storage-actions">
-                <button @click="handleTestConnection" class="btn-test-connection" :class="storageTestResult" :disabled="storageTestResult === 'testing' || !canAutoUpload">
+                <button
+                  type="button"
+                  @click="handleTestConnection"
+                  class="btn-test-connection"
+                  :class="storageTestResult"
+                  :disabled="storageTestResult === 'testing'"
+                >
                   <Wifi v-if="storageTestResult !== 'testing'" size="14" />
                   <span v-if="storageTestResult === ''">测试连接</span>
                   <span v-else-if="storageTestResult === 'testing'">测试中...</span>
@@ -1869,7 +1984,7 @@ const supportsSilent = (id) => {
                   <span v-else-if="storageTestResult === 'error'">连接失败</span>
                 </button>
               </div>
-              <div v-if="storageTestMsg" class="test-result-msg storage-test-result" :class="storageTestResult">{{ storageTestMsg }}</div>
+              <div v-if="storageTestMsg" class="test-result-msg storage-test-result" :class="storageTestResult" role="status">{{ storageTestMsg }}</div>
             </section>
           </div>
         </div>

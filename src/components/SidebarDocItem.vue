@@ -915,6 +915,78 @@ html.dark .menu-divider {
   html[data-color-mode="dark"] .file-row.selected:hover {
     background: linear-gradient(160deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.08) 100%);
   }
+  .file-row .more:hover,
+  .file-row .more.is-active {
+    background: rgba(24, 24, 27, 0.08);
+    color: #111215;
+  }
+  html.dark .file-row .more:hover,
+  html[data-color-mode="dark"] .file-row .more:hover,
+  html.dark .file-row .more.is-active,
+  html[data-color-mode="dark"] .file-row .more.is-active {
+    background: rgba(255, 255, 255, 0.12);
+    color: #fafafa;
+  }
+  .doc-search-snippet {
+    color: #27272a;
+    background: rgba(24, 24, 27, 0.065);
+  }
+  html.dark .doc-search-snippet,
+  html[data-color-mode="dark"] .doc-search-snippet {
+    color: #e4e4e7;
+    background: rgba(255, 255, 255, 0.1);
+  }
+  .doc-menu-dropdown {
+    min-width: 164px;
+    padding: 6px;
+    border-radius: 18px;
+    background: linear-gradient(180deg, rgba(253, 253, 251, 0.98) 0%, rgba(245, 244, 239, 0.97) 100%);
+    border: 1px solid rgba(24, 24, 27, 0.08);
+    box-shadow:
+      0 18px 40px -8px rgba(17, 18, 21, 0.22),
+      0 4px 12px rgba(17, 18, 21, 0.07),
+      inset 0 1px 0 rgba(255, 255, 255, 0.98);
+  }
+  .doc-menu-dropdown .menu-item {
+    min-height: 36px;
+    padding: 8px 11px;
+    border-radius: 12px;
+    font-size: 13px;
+    color: #18181b;
+  }
+  .doc-menu-dropdown .menu-item:hover,
+  .doc-menu-dropdown .menu-item:active {
+    background: rgba(24, 24, 27, 0.065);
+    color: #111215;
+  }
+  .doc-menu-dropdown .menu-item.text-danger {
+    color: #dc2626;
+  }
+  .doc-menu-dropdown .menu-divider {
+    background: rgba(24, 24, 27, 0.07);
+    margin: 4px 6px;
+  }
+  html.dark .doc-menu-dropdown,
+  html[data-color-mode="dark"] .doc-menu-dropdown {
+    background: linear-gradient(180deg, rgba(30, 30, 35, 0.98) 0%, rgba(20, 20, 24, 0.97) 100%);
+    border-color: rgba(255, 255, 255, 0.14);
+    box-shadow: 0 20px 44px rgba(0, 0, 0, 0.62);
+  }
+  html.dark .doc-menu-dropdown .menu-item,
+  html[data-color-mode="dark"] .doc-menu-dropdown .menu-item {
+    color: #e4e4e7;
+  }
+  html.dark .doc-menu-dropdown .menu-item:hover,
+  html[data-color-mode="dark"] .doc-menu-dropdown .menu-item:hover,
+  html.dark .doc-menu-dropdown .menu-item:active,
+  html[data-color-mode="dark"] .doc-menu-dropdown .menu-item:active {
+    background: rgba(255, 255, 255, 0.1);
+    color: #ffffff;
+  }
+  html.dark .doc-menu-dropdown .menu-item.text-danger,
+  html[data-color-mode="dark"] .doc-menu-dropdown .menu-item.text-danger {
+    color: #f87171;
+  }
 }
 
 @media (max-width: 960px) and (prefers-reduced-motion: reduce) {

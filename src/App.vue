@@ -3133,8 +3133,6 @@ onMounted(async () => {
 
   // 4. Apply theme
   applyTheme(currentTheme.value);
-  document.documentElement.classList.remove('dark');
-  document.documentElement.setAttribute('data-color-mode', 'light');
   try { localStorage.removeItem('nicemd_color_mode'); } catch (e) {}
 
   // Probe server default OSS image storage if available
@@ -3361,7 +3359,7 @@ watch(customStyles, () => {
 </script>
 
 <template>
-  <div class="app-container" :class="{ 'is-standalone-home': currentView === 'home', 'is-focus': focusMode }" data-color-mode="light">
+  <div class="app-container" :class="{ 'is-standalone-home': currentView === 'home', 'is-focus': focusMode }">
     <!-- 0. 官方独立全屏首页 (Wandor Liquid Glass Full Viewport Landing Page) -->
     <HomeLandingView
       v-if="currentView === 'home'"

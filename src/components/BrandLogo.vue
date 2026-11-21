@@ -104,13 +104,13 @@ const shadowId = `easymd-paper-${uid}`;
     0 5px 12px -2px rgba(0, 147, 163, 0.30);
 }
 
-:global(html.dark) .logo-svg {
+html.dark .logo-svg {
   box-shadow:
     0 2px 6px rgba(0, 0, 0, 0.50),
     0 4px 10px -2px rgba(0, 147, 163, 0.24);
 }
 
-:global(html.dark) .easymd-brand-logo-container:hover .logo-svg {
+html.dark .easymd-brand-logo-container:hover .logo-svg {
   box-shadow:
     0 3px 8px rgba(0, 0, 0, 0.60),
     0 6px 14px -2px rgba(0, 147, 163, 0.30);

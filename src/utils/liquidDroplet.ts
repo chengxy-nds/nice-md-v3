@@ -79,6 +79,7 @@ export function resolveDropletSurfaceKind(width: number, height: number): Drople
 
 const REBOUND_EXEMPT_CLASSES = new Set([
   'tab-view-btn',
+  'platform-tab-btn',
   'editor-lightbox-nav-btn',
 ]);
 
@@ -116,7 +117,6 @@ const LIQUID_RIPPLE_SELECTOR = [
   '.folder-row',
   '.trash',
   '.settings-card .btn-close',
-  '.platform-tab-btn',
   '.stepper-btn',
   '.btn-save-settings',
   '.btn-secondary-action',
