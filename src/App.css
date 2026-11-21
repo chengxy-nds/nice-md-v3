@@ -1645,8 +1645,10 @@ html.dark .workspace-toolbar .btn-icon:hover {
   position: fixed;
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: var(--ios-glass-fallback);
-  background: var(--ios-glass-bg);
+  /* 浮动菜单盖在正文/照片上：0.55 玻璃会透底、字看不清，改用 0.94 不透明玻璃
+     （2026-11-21 手机截图：图床菜单、更多工具菜单都透底）。blur 保留做磨砂感。 */
+  background: var(--ios-popover-fallback);
+  background: var(--ios-popover-bg);
   backdrop-filter: var(--ios-glass-blur);
   -webkit-backdrop-filter: var(--ios-glass-blur);
   border: 1px solid var(--ios-glass-stroke);
@@ -1670,8 +1672,8 @@ html.dark .workspace-toolbar .btn-icon:hover {
 
 html.dark .header-popout-panel.is-floating,
 html[data-color-mode="dark"] .header-popout-panel.is-floating {
-  background: var(--ios-glass-fallback-dark);
-  background: var(--ios-glass-bg-dark);
+  background: var(--ios-popover-fallback-dark);
+  background: var(--ios-popover-bg-dark);
   border-color: var(--ios-glass-stroke-dark);
   box-shadow:
     inset 0 0 0 1px var(--ios-glass-stroke-dark),
@@ -2748,9 +2750,11 @@ html.dark .btn-header-settings:hover {
     padding-top: calc(10px + env(safe-area-inset-top, 0px)) !important;
     z-index: 100 !important;
     /* iOS 26 浮动玻璃面板：applecn glass + 内描边 + 玻璃投影。
-       定位 / transform / transition / z-index 不动。 */
-    background: var(--ios-glass-fallback) !important;
-    background: var(--ios-glass-bg) !important;
+       定位 / transform / transition / z-index 不动。
+       底色改用 0.94 不透明玻璃：0.55 的玻璃盖在预览照片上会透底，文档抽屉里
+       照片透出来、字看不清（2026-11-21 手机截图）。 */
+    background: var(--ios-popover-fallback) !important;
+    background: var(--ios-popover-bg) !important;
     backdrop-filter: var(--ios-glass-blur);
     -webkit-backdrop-filter: var(--ios-glass-blur);
     border-right: 1px solid var(--ios-glass-stroke);
@@ -2763,8 +2767,8 @@ html.dark .btn-header-settings:hover {
 
   html.dark .sidebar-container,
   html[data-color-mode="dark"] .sidebar-container {
-    background: var(--ios-glass-fallback-dark) !important;
-    background: var(--ios-glass-bg-dark) !important;
+    background: var(--ios-popover-fallback-dark) !important;
+    background: var(--ios-popover-bg-dark) !important;
     border-right-color: var(--ios-glass-stroke-dark);
     box-shadow:
       inset 0 0 0 1px var(--ios-glass-stroke-dark),

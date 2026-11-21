@@ -239,6 +239,14 @@ html[data-color-mode="light"] {
   --ios-glass-shadow-dark: 0 10px 40px rgb(0 0 0 / 0.2);
   --ios-glass-fallback: #f2f2f2;
   --ios-glass-fallback-dark: #0e0e0e;
+  /* ── 浮动菜单 / 抽屉用不透明玻璃 ──
+     0.55 的玻璃浮在正文、照片上面会透底，菜单字看不清（2026-11-21 手机截图：
+     图床菜单、更多工具菜单、文档抽屉都透底）。浮在忙内容上的面板改用 0.94 白，
+     仍保留 blur 做磨砂感；顶栏、分段控件等固定条带继续用 0.55 的 --ios-glass-bg。 */
+  --ios-popover-bg: rgb(255 255 255 / 0.94);
+  --ios-popover-bg-dark: rgb(30 30 32 / 0.94);
+  --ios-popover-fallback: #ffffff;
+  --ios-popover-fallback-dark: #1c1c1e;
   --ios-scrim: rgba(0, 0, 0, 0.45);
   --ios-separator: rgba(60, 60, 67, 0.29);
   --ios-separator-dark: rgba(235, 235, 245, 0.19);

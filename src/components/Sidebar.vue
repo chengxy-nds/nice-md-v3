@@ -3386,7 +3386,10 @@ html.dark .trash-doc-item .meta {
   .root-doc-list,
   .flat-doc-list,
   .trash-doc-list {
-    background: #ffffff;
+    /* 白底去掉：原来想做白卡片，但 .root-doc-list 在手机上会缩成
+       min-height:14px 的空条、文档行渲染在它外面（2026-11-21 手机截图：
+       文件夹树和文档列表之间一条无端白条），白底只剩一条白杠。
+       行直接落在抽屉底色上；圆角保留无害。 */
     border-radius: var(--ios-radius-4xl);
   }
 
@@ -3473,11 +3476,6 @@ html.dark .trash-doc-item .meta {
   }
   html[data-color-mode="dark"] .search input::placeholder {
     color: #6b778c;
-  }
-  html[data-color-mode="dark"] .root-doc-list,
-  html[data-color-mode="dark"] .flat-doc-list,
-  html[data-color-mode="dark"] .trash-doc-list {
-    background: #1e1e24;
   }
   html[data-color-mode="dark"] .folder-name {
     color: #f1f5f9;
