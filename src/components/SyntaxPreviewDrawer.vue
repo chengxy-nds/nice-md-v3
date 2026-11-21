@@ -845,24 +845,24 @@ html.dark .syntax-btn-secondary:hover {
   .syntax-drawer-panel {
     width: 100vw !important;
     max-width: 100vw !important;
-    background: #f5f4f0;
+    background: #F2F5F8;
     border-left: none;
   }
 
   html.dark .syntax-drawer-panel,
   html[data-color-mode="dark"] .syntax-drawer-panel {
-    background: #111115;
+    background: #101216;
   }
 
   .syntax-drawer-header {
     padding: calc(12px + env(safe-area-inset-top, 0px)) 14px 10px;
-    background: rgba(253, 253, 251, 0.94);
-    border-bottom-color: rgba(24, 24, 27, 0.075);
+    background: rgba(255, 255, 255, 0.92);
+    border-bottom-color: rgba(15, 23, 42, 0.075);
   }
 
   html.dark .syntax-drawer-header,
   html[data-color-mode="dark"] .syntax-drawer-header {
-    background: rgba(21, 21, 25, 0.96);
+    background: rgba(22, 25, 31, 0.94);
     border-bottom-color: rgba(255, 255, 255, 0.08);
   }
 
@@ -872,25 +872,25 @@ html.dark .syntax-btn-secondary:hover {
 
   .syntax-source-pre {
     background: #ffffff;
-    border-color: rgba(24, 24, 27, 0.08);
+    border-color: rgba(15, 23, 42, 0.08);
     border-radius: 14px;
   }
 
   html.dark .syntax-source-pre,
   html[data-color-mode="dark"] .syntax-source-pre {
-    background: #18181d;
+    background: #16181D;
     border-color: rgba(255, 255, 255, 0.1);
     color: #e4e4e7;
   }
 
   .syntax-preview-stage {
     border-radius: 16px;
-    border-color: rgba(24, 24, 27, 0.08);
+    border-color: rgba(15, 23, 42, 0.08);
   }
 
   html.dark .syntax-preview-stage,
   html[data-color-mode="dark"] .syntax-preview-stage {
-    background: #18181d;
+    background: #16181D;
     border-color: rgba(255, 255, 255, 0.1);
   }
 
@@ -901,13 +901,13 @@ html.dark .syntax-btn-secondary:hover {
 
   .syntax-drawer-footer {
     padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px));
-    background: rgba(253, 253, 251, 0.95);
-    border-top-color: rgba(24, 24, 27, 0.075);
+    background: rgba(255, 255, 255, 0.94);
+    border-top-color: rgba(15, 23, 42, 0.075);
   }
 
   html.dark .syntax-drawer-footer,
   html[data-color-mode="dark"] .syntax-drawer-footer {
-    background: rgba(21, 21, 25, 0.96);
+    background: rgba(22, 25, 31, 0.95);
     border-top-color: rgba(255, 255, 255, 0.08);
   }
 

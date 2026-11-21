@@ -906,16 +906,16 @@ html.dark .preview-right-bar {
     max-height: 64dvh;
     flex: 0 0 auto;
     border-left: none;
-    border-top: 1px solid rgba(24, 24, 27, 0.08);
+    border-top: 1px solid rgba(15, 23, 42, 0.08);
     border-radius: 26px 26px 0 0;
-    background: #f7f6f2;
+    background: #F2F5F8;
     padding-bottom: env(safe-area-inset-bottom, 0px);
-    box-shadow: 0 -14px 36px -8px rgba(17, 18, 21, 0.16);
+    box-shadow: 0 -14px 36px -8px rgba(15, 23, 42, 0.14);
     overflow: hidden;
   }
   html.dark .theme-sidebar-wrapper,
   html[data-color-mode="dark"] .theme-sidebar-wrapper {
-    background: #141418;
+    background: #101216;
     border-top-color: rgba(255, 255, 255, 0.12);
     box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.62);
   }

@@ -2992,19 +2992,19 @@ html[data-color-mode="dark"] .codemirror-markdown-editor {
 
   .find-bar {
     border-radius: 18px;
-    background: linear-gradient(180deg, rgba(253, 253, 251, 0.97) 0%, rgba(246, 245, 240, 0.95) 100%);
-    -webkit-backdrop-filter: var(--ios-glass-blur);
-    backdrop-filter: var(--ios-glass-blur);
-    border: 1px solid rgba(24, 24, 27, 0.08);
-    box-shadow: var(--ios-glass-shadow);
+    background: var(--glass-popover-bg);
+    -webkit-backdrop-filter: var(--glass-popover-blur);
+    backdrop-filter: var(--glass-popover-blur);
+    border: 1px solid var(--glass-popover-border);
+    box-shadow: var(--glass-popover-shadow);
     animation: liquid-drop-in 320ms var(--ios-ease-menu) both;
   }
 
   html.dark .find-bar,
   html[data-color-mode="dark"] .find-bar {
-    background: linear-gradient(180deg, rgba(28, 28, 33, 0.97) 0%, rgba(20, 20, 24, 0.96) 100%);
-    border-color: rgba(255, 255, 255, 0.14);
-    box-shadow: var(--ios-glass-shadow-dark);
+    background: var(--glass-popover-bg);
+    border-color: var(--glass-popover-border);
+    box-shadow: var(--glass-popover-shadow);
   }
 
   .editor-footer-img-btn:hover {

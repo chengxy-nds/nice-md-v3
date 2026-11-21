@@ -122,7 +122,7 @@ html[data-color-mode="dark"] .modal-header {
   flex: 0 0 132px;
   box-sizing: border-box;
   border-right: 1px solid var(--border-color);
-  background: rgba(15, 23, 42, 0.018);
+  background: rgba(244, 247, 251, 0.78);
   display: flex;
   flex-direction: column;
   padding: 14px 10px;
@@ -130,7 +130,7 @@ html[data-color-mode="dark"] .modal-header {
 
 html.dark .settings-sidebar,
 html[data-color-mode="dark"] .settings-sidebar {
-  background: rgba(255, 255, 255, 0.02);
+  background: rgba(16, 19, 25, 0.72);
 }
 
 .sidebar-title {
@@ -1114,6 +1114,11 @@ html.dark .stepper-btn:hover:not(:disabled) {
   font-weight: 500;
 }
 
+html.dark .storage-required,
+html[data-color-mode="dark"] .storage-required {
+  color: #fb923c;
+}
+
 .storage-fields {
   display: flex;
   flex-direction: column;
@@ -1967,16 +1972,16 @@ html[data-color-mode="dark"] .storage-fields .input-with-icon.is-invalid select 
   flex: 0 0 auto;
   min-width: 76px;
   padding: 6px 12px;
-  border: 1px solid var(--accent-color);
+  border: 1px solid var(--btn-primary-border);
   border-radius: 7px;
-  background: var(--accent-color);
-  box-shadow: none;
+  background: var(--btn-primary-bg);
+  box-shadow: var(--btn-primary-shadow);
   color: #fff;
   font: inherit;
   font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
 }
 
 .sync-state-button.is-active {
@@ -2524,7 +2529,7 @@ html[data-color-mode="dark"] .storage-fields .input-with-icon.is-invalid select 
     left: 3px;
     width: calc((100% - 6px) / 3);
     border-radius: 999px;
-    background: linear-gradient(180deg, #ffffff 0%, #faf9f6 100%);
+    background: linear-gradient(180deg, #ffffff 0%, #f4f8fb 100%);
     box-shadow:
       0 3px 10px -2px rgba(17, 18, 21, 0.12),
       0 1px 3px rgba(17, 18, 21, 0.06),
@@ -2960,10 +2965,10 @@ html[data-color-mode="dark"] .storage-fields .input-with-icon.is-invalid select 
     min-width: 0;
     height: 36px;
     padding: 0 28px 0 32px;
-    border: 1px solid rgba(24, 24, 27, 0.1);
+    border: 1px solid rgba(15, 23, 42, 0.10);
     border-radius: 12px;
-    background: rgba(239, 238, 233, 0.72);
-    color: #18181b;
+    background: rgba(241, 245, 249, 0.85);
+    color: #0f172a;
     font-size: 13px;
     font-weight: 550;
     font-family: inherit;
@@ -2982,28 +2987,28 @@ html[data-color-mode="dark"] .storage-fields .input-with-icon.is-invalid select 
   }
 
   .mobile-provider-select:focus {
-    border-color: #18181b;
-    box-shadow: 0 0 0 3px rgba(24, 24, 27, 0.1);
+    border-color: var(--brand-primary);
+    box-shadow: 0 0 0 3px var(--brand-primary-tint);
   }
 
   .mobile-provider-select-chevron {
     position: absolute;
     right: 8px;
-    color: #71717a;
+    color: #64748b;
     pointer-events: none;
   }
 
-  /* 手机端输入组：雪花石膏输入槽 + 曜石黑焦点环 */
+  /* 手机端输入组：冷白雾面输入槽 + 品牌青色焦点环 */
   .modern-input-group {
     border-radius: 12px !important;
-    border-color: rgba(24, 24, 27, 0.1) !important;
-    background: rgba(255, 255, 255, 0.88) !important;
+    border-color: rgba(15, 23, 42, 0.10) !important;
+    background: rgba(255, 255, 255, 0.90) !important;
     transition: border-color 0.18s ease, box-shadow 0.18s ease;
   }
 
   .modern-input-group:focus-within {
-    border-color: #18181b !important;
-    box-shadow: 0 0 0 3px rgba(24, 24, 27, 0.1) !important;
+    border-color: var(--brand-primary) !important;
+    box-shadow: 0 0 0 3px var(--brand-primary-tint) !important;
   }
 
   html.dark .modern-input-group,
@@ -3014,8 +3019,8 @@ html[data-color-mode="dark"] .storage-fields .input-with-icon.is-invalid select 
 
   html.dark .modern-input-group:focus-within,
   html[data-color-mode="dark"] .modern-input-group:focus-within {
-    border-color: #e4e4e7 !important;
-    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.12) !important;
+    border-color: var(--brand-primary) !important;
+    box-shadow: 0 0 0 3px var(--brand-primary-tint) !important;
   }
 
   /* 手机端图床设置 */
@@ -3031,17 +3036,17 @@ html[data-color-mode="dark"] .storage-fields .input-with-icon.is-invalid select 
 
   .storage-config-panel {
     padding: 14px 16px;
-    background: linear-gradient(165deg, rgba(255, 255, 255, 0.94) 0%, rgba(251, 250, 246, 0.88) 100%);
-    border: 1px solid rgba(24, 24, 27, 0.065);
+    background: linear-gradient(165deg, rgba(255, 255, 255, 0.95) 0%, rgba(246, 249, 252, 0.90) 100%);
+    border: 1px solid rgba(15, 23, 42, 0.065);
     border-radius: 22px;
     box-shadow:
-      0 8px 24px -10px rgba(17, 18, 21, 0.07),
+      0 8px 24px -10px rgba(15, 23, 42, 0.07),
       inset 0 1px 0 rgba(255, 255, 255, 0.96);
   }
 
   html.dark .storage-config-panel,
   html[data-color-mode="dark"] .storage-config-panel {
-    background: linear-gradient(165deg, rgba(32, 32, 38, 0.92) 0%, rgba(22, 22, 27, 0.88) 100%);
+    background: linear-gradient(165deg, rgba(28, 32, 40, 0.92) 0%, rgba(20, 23, 29, 0.88) 100%);
     border-color: rgba(255, 255, 255, 0.09);
     box-shadow: 0 10px 28px -10px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.1);
   }
@@ -3066,11 +3071,11 @@ html[data-color-mode="dark"] .storage-fields .input-with-icon.is-invalid select 
   .btn-quick-fill,
   .credential-migrate-btn {
     border-radius: 999px !important;
-    border: 1px solid rgba(24, 24, 27, 0.12) !important;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(244, 243, 238, 0.9) 100%) !important;
-    color: #18181b !important;
+    border: 1px solid rgba(15, 23, 42, 0.10) !important;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(241, 245, 249, 0.92) 100%) !important;
+    color: #0f172a !important;
     box-shadow:
-      0 2px 8px rgba(17, 18, 21, 0.05),
+      0 2px 8px rgba(15, 23, 42, 0.05),
       inset 0 1px 0 rgba(255, 255, 255, 0.98) !important;
     transition: transform 0.2s var(--ios-ease-liquid, cubic-bezier(0.22, 1.15, 0.36, 1)), background-color 0.18s ease;
   }
@@ -3350,7 +3355,7 @@ html[data-color-mode="dark"] .storage-fields .input-with-icon.is-invalid select 
   .btn-save-settings,
   .btn-save-storage,
   .btn-cloud-save,
-  .sync-state-button.is-active {
+  .sync-state-button:not(.is-active) {
     background: var(--btn-primary-bg) !important;
     color: #ffffff !important;
     border: 1px solid var(--btn-primary-border) !important;
@@ -3367,11 +3372,11 @@ html[data-color-mode="dark"] .storage-fields .input-with-icon.is-invalid select 
   html.dark .btn-save-settings,
   html.dark .btn-save-storage,
   html.dark .btn-cloud-save,
-  html.dark .sync-state-button.is-active,
+  html.dark .sync-state-button:not(.is-active),
   html[data-color-mode="dark"] .btn-save-settings,
   html[data-color-mode="dark"] .btn-save-storage,
   html[data-color-mode="dark"] .btn-cloud-save,
-  html[data-color-mode="dark"] .sync-state-button.is-active {
+  html[data-color-mode="dark"] .sync-state-button:not(.is-active) {
     background: var(--btn-primary-bg) !important;
     color: #ffffff !important;
     border-color: var(--btn-primary-border) !important;

@@ -436,7 +436,7 @@ body.dark {
   --brand-primary: #1FD1E0;
   --brand-primary-hover: #38DCE9;
   --brand-primary-active: #0FB5C4;
-  --brand-primary-light: rgba(31, 209, 224, 0.22);
+  --brand-primary-light: #7CEBF4;
   --brand-primary-subtle: rgba(31, 209, 224, 0.13);
   --brand-subtle: rgba(31, 209, 224, 0.14);
   --brand-primary-border: rgba(31, 209, 224, 0.34);
