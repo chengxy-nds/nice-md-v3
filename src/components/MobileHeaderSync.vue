@@ -242,15 +242,15 @@ onUnmounted(() => {
   -webkit-backdrop-filter: var(--ios-glass-blur);
   backdrop-filter: var(--ios-glass-blur);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    0 2px 8px rgba(15, 23, 42, 0.06);
-  color: #475569;
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 2px 8px rgba(24, 24, 27, 0.06);
+  color: #52525b;
   font-family: inherit;
   cursor: pointer;
   flex-shrink: 0;
   outline: none;
   -webkit-tap-highlight-color: transparent;
-  transition: background 180ms ease, color 180ms ease, transform 240ms var(--ios-ease-droplet);
+  transition: background 180ms ease, color 180ms ease, transform 280ms var(--ios-ease-droplet);
 }
 
 .btn-header-sync:hover,
@@ -261,7 +261,7 @@ onUnmounted(() => {
 }
 
 .btn-header-sync:active {
-  transform: scale(0.92, 0.95);
+  transform: scale(0.91, 0.95);
 }
 
 :global(html.dark) .btn-header-sync,
@@ -566,35 +566,35 @@ onUnmounted(() => {
 }
 
 .header-sync-pop-enter-active {
-  transition: opacity 0.18s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 0.24s ease, transform 0.34s var(--ios-ease-menu);
   transform-origin: top right;
 }
 
 .header-sync-pop-leave-active {
-  transition: opacity 0.14s ease, transform 0.14s ease;
+  transition: opacity 0.16s ease, transform 0.18s ease;
   transform-origin: top right;
 }
 
 .header-sync-pop-enter-from,
 .header-sync-pop-leave-to {
   opacity: 0;
-  transform: translateY(-6px) scale(0.95);
+  transform: translateY(-8px) scale(0.88);
 }
 
 .header-sync-pop-up-enter-active {
-  transition: opacity 0.18s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 0.24s ease, transform 0.34s var(--ios-ease-menu);
   transform-origin: bottom left;
 }
 
 .header-sync-pop-up-leave-active {
-  transition: opacity 0.14s ease, transform 0.14s ease;
+  transition: opacity 0.16s ease, transform 0.18s ease;
   transform-origin: bottom left;
 }
 
 .header-sync-pop-up-enter-from,
 .header-sync-pop-up-leave-to {
   opacity: 0;
-  transform: translateY(6px) scale(0.95);
+  transform: translateY(8px) scale(0.88);
 }
 
 html.dark .btn-header-sync {

@@ -418,37 +418,39 @@ onUnmounted(() => {
 
     <!-- Floating Context Dropdown Menu (teleported to avoid scroll-area clipping) -->
     <Teleport to="body">
-      <div
-        v-if="isMenuOpen"
-        class="doc-menu-dropdown"
-        :class="{ 'is-flip-up': menuPlacement === 'top' }"
-        :style="menuStyle"
-        ref="menuRef"
-        role="menu"
-        @click.stop
-      >
-        <button class="menu-item" role="menuitem" @click="handleTogglePin">
-          <Pin size="14" stroke-width="2" class="menu-item-icon" />
-          <span>{{ doc.isPinned ? '取消置顶' : '置顶文档' }}</span>
-        </button>
-        <button class="menu-item" role="menuitem" @click="startRenameFromMenu">
-          <Pencil size="14" stroke-width="2" class="menu-item-icon" />
-          <span>重命名 (双击)</span>
-        </button>
-        <button class="menu-item" role="menuitem" @click="handleDuplicate">
-          <Copy size="14" stroke-width="2" class="menu-item-icon" />
-          <span>创建副本</span>
-        </button>
-        <button class="menu-item" role="menuitem" @click="handleHistory">
-          <History size="14" stroke-width="2" class="menu-item-icon" />
-          <span>历史版本与比对</span>
-        </button>
-        <div class="menu-divider"></div>
-        <button class="menu-item text-danger" role="menuitem" @click="handleDelete">
-          <Trash2 size="14" stroke-width="2" class="menu-item-icon" />
-          <span>移至回收站</span>
-        </button>
-      </div>
+      <Transition name="liquid-pop-right">
+        <div
+          v-if="isMenuOpen"
+          class="doc-menu-dropdown"
+          :class="{ 'is-flip-up': menuPlacement === 'top' }"
+          :style="menuStyle"
+          ref="menuRef"
+          role="menu"
+          @click.stop
+        >
+          <button class="menu-item" role="menuitem" @click="handleTogglePin">
+            <Pin size="14" stroke-width="2" class="menu-item-icon" />
+            <span>{{ doc.isPinned ? '取消置顶' : '置顶文档' }}</span>
+          </button>
+          <button class="menu-item" role="menuitem" @click="startRenameFromMenu">
+            <Pencil size="14" stroke-width="2" class="menu-item-icon" />
+            <span>重命名 (双击)</span>
+          </button>
+          <button class="menu-item" role="menuitem" @click="handleDuplicate">
+            <Copy size="14" stroke-width="2" class="menu-item-icon" />
+            <span>创建副本</span>
+          </button>
+          <button class="menu-item" role="menuitem" @click="handleHistory">
+            <History size="14" stroke-width="2" class="menu-item-icon" />
+            <span>历史版本与比对</span>
+          </button>
+          <div class="menu-divider"></div>
+          <button class="menu-item text-danger" role="menuitem" @click="handleDelete">
+            <Trash2 size="14" stroke-width="2" class="menu-item-icon" />
+            <span>移至回收站</span>
+          </button>
+        </div>
+      </Transition>
     </Teleport>
   </div>
 </template>
@@ -846,63 +848,72 @@ html.dark .menu-divider {
    stays CapCut cyan #00C8D7). Click/drag behavior untouched. */
 @media (max-width: 960px) {
   .file-row {
-    min-height: 44px;
-    padding: 11px 16px;
-    margin: 0;
-    border-radius: 0;
-    border-bottom: 0.5px solid var(--ios-separator);
-    transition: background var(--ios-duration-hover) var(--ios-ease-standard);
+    min-height: 48px;
+    padding: 11px 14px;
+    margin: 2px 0;
+    border-radius: 16px;
+    border-bottom: none;
+    transition:
+      background 220ms var(--ios-ease-standard),
+      box-shadow 220ms var(--ios-ease-standard),
+      transform 260ms var(--ios-ease-droplet);
   }
-  .file-row:first-child {
-    border-top-left-radius: var(--ios-radius-4xl);
-    border-top-right-radius: var(--ios-radius-4xl);
-  }
-  .file-row:last-child {
-    border-bottom-right-radius: var(--ios-radius-4xl);
-    border-bottom-left-radius: var(--ios-radius-4xl);
-    border-bottom-color: transparent;
+  .file-row:active {
+    transform: scale(0.975);
   }
   .file-row.selected {
-    background: linear-gradient(135deg, rgba(2, 132, 199, 0.12) 0%, rgba(56, 189, 248, 0.06) 100%);
-    box-shadow: inset 0 0 0 1px rgba(2, 132, 199, 0.14);
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 247, 243, 0.88) 100%);
+    box-shadow:
+      inset 0 1.25px 0 rgba(255, 255, 255, 1),
+      inset 0 0 0 1px rgba(24, 24, 27, 0.065),
+      0 6px 18px -6px rgba(24, 24, 27, 0.12),
+      0 1.5px 4px rgba(24, 24, 27, 0.05);
   }
   .file-row.selected:not(.is-drop-before):not(.is-drop-after)::before {
-    content: '';
-    position: absolute;
-    left: 7px;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 3.5px;
-    height: 22px;
+    display: none;
+  }
+  .file-row.selected .file-name {
+    color: #111215;
+    font-weight: 600;
+  }
+  .file-row .meta {
+    color: #71717a;
+  }
+  .file-row .more {
+    color: #71717a;
     border-radius: 999px;
-    background: linear-gradient(180deg, #0ea5e9 0%, #0284c7 100%);
-    box-shadow: 0 0 8px rgba(14, 165, 233, 0.45);
-    pointer-events: none;
+    transition: background 180ms ease, color 180ms ease, transform 260ms var(--ios-ease-droplet);
+  }
+  .file-row.selected .more {
+    color: #3f3f46;
+  }
+  .file-row .more:active {
+    transform: scale(0.86);
   }
   .file-row.selected:hover {
-    background: linear-gradient(135deg, rgba(2, 132, 199, 0.15) 0%, rgba(56, 189, 248, 0.08) 100%);
-  }
-  html.dark .file-row,
-  html[data-color-mode="dark"] .file-row {
-    border-bottom-color: var(--ios-separator-dark);
-  }
-  html.dark .file-row:last-child,
-  html[data-color-mode="dark"] .file-row:last-child {
-    border-bottom-color: transparent;
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.99) 0%, rgba(250, 249, 246, 0.92) 100%);
   }
   html.dark .file-row.selected,
   html[data-color-mode="dark"] .file-row.selected {
-    background: linear-gradient(135deg, rgba(56, 189, 248, 0.18) 0%, rgba(14, 165, 233, 0.08) 100%);
-    box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.24);
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.06) 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+      0 8px 20px rgba(0, 0, 0, 0.38);
   }
-  html.dark .file-row.selected:not(.is-drop-before):not(.is-drop-after)::before,
-  html[data-color-mode="dark"] .file-row.selected:not(.is-drop-before):not(.is-drop-after)::before {
-    background: linear-gradient(180deg, #7dd3fc 0%, #38bdf8 100%);
-    box-shadow: 0 0 10px rgba(56, 189, 248, 0.55);
+  html.dark .file-row.selected .file-name,
+  html[data-color-mode="dark"] .file-row.selected .file-name {
+    color: #fafafa;
+  }
+  html.dark .file-row .meta,
+  html[data-color-mode="dark"] .file-row .meta,
+  html.dark .file-row .more,
+  html[data-color-mode="dark"] .file-row .more {
+    color: #a1a1aa;
   }
   html.dark .file-row.selected:hover,
   html[data-color-mode="dark"] .file-row.selected:hover {
-    background: linear-gradient(135deg, rgba(56, 189, 248, 0.22) 0%, rgba(14, 165, 233, 0.10) 100%);
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.08) 100%);
   }
 }
 

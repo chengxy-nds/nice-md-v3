@@ -3473,19 +3473,23 @@ watch(customStyles, () => {
 
         <main class="app-main">
           <!-- Sidebar Backdrop on Mobile -->
-          <div v-if="mobileSidebarOpen" class="sidebar-backdrop" @click="mobileSidebarOpen = false"></div>
+          <Transition name="liquid-backdrop">
+            <div v-if="mobileSidebarOpen" class="sidebar-backdrop" @click="mobileSidebarOpen = false"></div>
+          </Transition>
 
           <!-- Mobile Focus Mode Floating Exit Pill -->
-          <button
-            v-if="focusMode"
-            type="button"
-            class="mobile-focus-exit-pill"
-            @click="toggleFocusMode"
-            aria-label="退出专注模式"
-          >
-            <Minimize :size="14" />
-            <span>退出专注</span>
-          </button>
+          <Transition name="liquid-pill">
+            <button
+              v-if="focusMode"
+              type="button"
+              class="mobile-focus-exit-pill"
+              @click="toggleFocusMode"
+              aria-label="退出专注模式"
+            >
+              <Minimize :size="14" />
+              <span>退出专注</span>
+            </button>
+          </Transition>
 
           <!-- 左侧文档栏：桌面端用 GPU 零重排推拉 + 错峰滑入，动画落地后仅做一次收尾布局 -->
           <div
@@ -3567,6 +3571,8 @@ watch(customStyles, () => {
             :class="[
               `active-view-${mobileActiveView}`,
               {
+                'is-view-to-preview': mobileGliderMotion === 'to-preview',
+                'is-view-to-editor': mobileGliderMotion === 'to-editor',
                 'preview-hidden': !previewVisible,
                 'editor-hidden': !editorVisible,
                 'theme-panel-open': showThemePanel,

@@ -23,10 +23,7 @@ import {
   RotateCcw,
   ArrowDownWideNarrow,
   FoldVertical,
-  UnfoldVertical,
-  Home,
-  LayoutTemplate,
-  Sparkles
+  UnfoldVertical
 } from '@lucide/vue';
 import { showConfirm } from '../utils/confirmDialog';
 import { attachCompactDragGhost } from '../utils/dragGhost';
@@ -1362,37 +1359,6 @@ function resetSidebarWidth() {
         <Plus size="22" stroke-width="2.4" />
       </button>
     </div>
-
-    <!-- ── 移动端一级导航快捷入口（桌面端隐藏，由左侧 NavSidebar 承担）── -->
-    <nav class="mobile-drawer-quick-nav" aria-label="功能导航">
-      <button
-        type="button"
-        class="mobile-nav-chip"
-        :class="{ 'is-active': currentView === 'home' }"
-        @click="emit('go-home')"
-      >
-        <Home :size="15" :stroke-width="1.9" />
-        <span>首页</span>
-      </button>
-      <button
-        type="button"
-        class="mobile-nav-chip"
-        :class="{ 'is-active': currentView === 'templates' }"
-        @click="emit('open-templates')"
-      >
-        <LayoutTemplate :size="15" :stroke-width="1.9" />
-        <span>模板中心</span>
-      </button>
-      <button
-        type="button"
-        class="mobile-nav-chip"
-        :class="{ 'is-active': currentView === 'materials' }"
-        @click="emit('open-materials')"
-      >
-        <Sparkles :size="15" :stroke-width="1.9" />
-        <span>素材中心</span>
-      </button>
-    </nav>
 
     <!-- ── 底部固定回收站 ── -->
     <div
@@ -3392,97 +3358,87 @@ html.dark .trash-doc-item .meta {
     width: 34px;
     height: 34px;
     border-radius: 999px;
+    color: #3f3f46;
+    transition: background 180ms ease, color 180ms ease, transform 280ms var(--ios-ease-droplet);
+  }
+  .sidebar-toolbar-btn:active {
+    transform: scale(0.88);
   }
   .sidebar-toolbar-btn.drawer-close-btn.is-close:hover {
     background: var(--ios-glass-bg);
-    color: rgba(0, 0, 0, 0.88);
+    color: #18181b;
   }
   .sidebar-toolbar-btn.drawer-close-btn:active {
-    transform: scale(0.94);
+    transform: scale(0.88);
   }
 
-  /* 移动端抽屉底部一级导航（首页 / 模板中心 / 素材中心） */
-  .mobile-drawer-quick-nav {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-    padding: 10px 14px;
-    border-top: 1px solid var(--ios-separator);
-    flex-shrink: 0;
-  }
-  .mobile-nav-chip {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    min-height: 52px;
-    padding: 6px 4px;
-    border: 1px solid rgba(255, 255, 255, 0.85);
-    border-radius: 16px;
-    background: linear-gradient(160deg, rgba(255, 255, 255, 0.86) 0%, rgba(241, 246, 253, 0.72) 100%);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.96),
-      0 2px 8px rgba(15, 23, 42, 0.05);
-    color: #334155;
-    font-size: 11.5px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: background 180ms ease, color 180ms ease, border-color 180ms ease, transform 260ms var(--ios-ease-droplet);
-  }
-  .mobile-nav-chip:active {
-    transform: scale(0.93, 0.96);
-  }
-  .mobile-nav-chip.is-active {
-    background: linear-gradient(155deg, rgba(2, 132, 199, 0.14) 0%, rgba(56, 189, 248, 0.08) 100%);
-    border-color: var(--ios-accent-border);
-    color: var(--ios-accent);
-    font-weight: 600;
-  }
-  html.dark .mobile-drawer-quick-nav,
-  html[data-color-mode="dark"] .mobile-drawer-quick-nav {
-    border-top-color: var(--ios-separator-dark);
-  }
-  html.dark .mobile-nav-chip,
-  html[data-color-mode="dark"] .mobile-nav-chip {
-    background: linear-gradient(160deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.04) 100%);
-    border-color: rgba(255, 255, 255, 0.10);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
-    color: #cbd5e1;
-  }
-  html.dark .mobile-nav-chip.is-active,
-  html[data-color-mode="dark"] .mobile-nav-chip.is-active {
-    background: var(--ios-accent-soft-dark);
-    border-color: var(--ios-accent-border-dark);
-    color: var(--ios-accent-dark);
-  }
-
-  /* 2. Search: frosted sculpted glass input */
+  /* 2. Search: smoked stone frosted glass input + Dark Titanium + Orb */
   .search-row {
     height: auto;
-    padding: 8px 14px;
+    padding: 10px 14px 8px;
     border-bottom: none;
   }
   .search {
-    height: 36px;
-    border-radius: 14px;
-    border: 1px solid rgba(15, 23, 42, 0.08);
-    background: rgba(15, 23, 42, 0.045);
-    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
+    height: 38px;
+    border-radius: 15px;
+    border: 1px solid rgba(24, 24, 27, 0.07);
+    background: rgba(24, 24, 27, 0.045);
+    box-shadow: inset 0 1.5px 3px rgba(24, 24, 27, 0.05);
+    transition: background 200ms ease, border-color 200ms ease, box-shadow 220ms ease;
+  }
+  .search:focus-within {
+    background: rgba(255, 255, 255, 0.88);
+    border-color: rgba(24, 24, 27, 0.16);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.96),
+      0 4px 14px -4px rgba(24, 24, 27, 0.10);
   }
   .sidebar-search-create-btn {
-    width: 36px;
-    height: 36px;
-    flex-basis: 36px;
+    width: 38px;
+    height: 38px;
+    flex-basis: 38px;
     border-radius: 999px;
-    background: linear-gradient(145deg, #38bdf8 0%, #0284c7 100%);
+    color: #ffffff;
+    background:
+      radial-gradient(135% 115% at 32% 16%, rgba(255, 255, 255, 0.26) 0%, transparent 54%),
+      linear-gradient(160deg, #2b2b30 0%, #141417 100%);
+    border: 1px solid rgba(255, 255, 255, 0.16);
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.55),
-      0 6px 16px -3px rgba(2, 132, 199, 0.42);
-    transition: transform 260ms var(--ios-ease-droplet), box-shadow 180ms ease;
+      inset 0 1px 0 rgba(255, 255, 255, 0.32),
+      0 8px 18px -4px rgba(18, 18, 22, 0.34);
+    transition: transform 320ms var(--ios-ease-droplet), box-shadow 200ms ease;
   }
   .sidebar-search-create-btn:active {
-    transform: scale(0.90, 0.94);
+    transform: scale(0.88) rotate(90deg);
+  }
+  html.dark .sidebar-search-create-btn,
+  html[data-color-mode="dark"] .sidebar-search-create-btn {
+    background:
+      radial-gradient(135% 115% at 32% 16%, rgba(255, 255, 255, 0.96) 0%, rgba(228, 228, 231, 0.9) 100%);
+    color: #18181b;
+    border-color: rgba(255, 255, 255, 0.8);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+  }
+
+  /* 抽屉展开时内部元素错峰液态滑入 */
+  .sidebar-container.mobile-drawer-open .search-row {
+    animation: sidebar-liquid-cascade 360ms var(--ios-ease-liquid-out) 40ms both;
+  }
+  .sidebar-container.mobile-drawer-open .sidebar-body {
+    animation: sidebar-liquid-cascade 400ms var(--ios-ease-liquid-out) 80ms both;
+  }
+  .sidebar-container.mobile-drawer-open .bottom {
+    animation: sidebar-liquid-cascade 420ms var(--ios-ease-liquid-out) 120ms both;
+  }
+  @keyframes sidebar-liquid-cascade {
+    from {
+      opacity: 0;
+      transform: translateX(-10px) scale(0.985);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0) scale(1);
+    }
   }
 
   /* 3. Inset grouped-list ground: 16px inset; doc-list sections become
@@ -3494,21 +3450,21 @@ html.dark .trash-doc-item .meta {
   .root-doc-list,
   .flat-doc-list,
   .trash-doc-list {
-    /* 白底去掉：原来想做白卡片，但 .root-doc-list 在手机上会缩成
-       min-height:14px 的空条、文档行渲染在它外面（2026-11-21 手机截图：
-       文件夹树和文档列表之间一条无端白条），白底只剩一条白杠。
-       行直接落在抽屉底色上；圆角保留无害。 */
     border-radius: var(--ios-radius-4xl);
   }
 
-  /* 4. Folder rows: applecn Music sidebar compact rows — 34px, 8 corners,
-     14 text, 30px icon tile. Hover:none always-visible actions untouched. */
+  /* 4. Folder rows: smoked stone icon tile + quiet-luxury graphite ink. */
   .folder-row {
-    min-height: 34px;
-    border-radius: var(--ios-radius-md);
+    min-height: 36px;
+    border-radius: 12px;
+    transition: background 180ms ease, transform 260ms var(--ios-ease-droplet);
+  }
+  .folder-row:active {
+    transform: scale(0.975);
   }
   .folder-name {
     font-size: 14px;
+    color: #18181b;
   }
   .folder-row .folder-lucide {
     width: 30px;
@@ -3516,44 +3472,50 @@ html.dark .trash-doc-item .meta {
     padding: 7px;
     box-sizing: border-box;
     flex-shrink: 0;
-    background: rgba(15, 23, 42, 0.06);
-    border-radius: var(--ios-radius-md);
+    color: #52525b;
+    background: rgba(24, 24, 27, 0.055);
+    border-radius: 10px;
   }
 
-  /* Trash row: same compact treatment; trash docs: grouped-list rows. */
+  /* Trash row: sleek monochrome graphite tile matching folder-lucide */
   .trash {
-    min-height: 34px;
-    border-radius: var(--ios-radius-md);
-    font-size: 14px;
+    min-height: 38px;
+    border-radius: 13px;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: #3f3f46;
+    transition: background 180ms ease, color 180ms ease, transform 260ms var(--ios-ease-droplet);
+  }
+  .trash:active {
+    transform: scale(0.975);
   }
   .trash-icon {
     width: 30px;
     height: 30px;
+    padding: 7px;
+    box-sizing: border-box;
     flex-shrink: 0;
-    justify-content: center;
-    background: rgba(15, 23, 42, 0.06);
-    border-radius: var(--ios-radius-md);
+    color: #52525b;
+    background: rgba(24, 24, 27, 0.055);
+    border-radius: 10px;
   }
   .trash-doc-item {
     min-height: 44px;
-    padding: 11px 16px;
-    margin: 0;
-    border-radius: 0;
-    border-bottom: 0.5px solid var(--ios-separator);
+    padding: 11px 14px;
+    margin: 2px 0;
+    border-radius: 14px;
+    border-bottom: none;
+    transition: background 180ms ease, box-shadow 200ms ease, transform 260ms var(--ios-ease-droplet);
   }
-  .trash-doc-item:first-child {
-    border-top-left-radius: var(--ios-radius-4xl);
-    border-top-right-radius: var(--ios-radius-4xl);
+  .trash-doc-item:active {
+    transform: scale(0.975);
   }
-  .trash-doc-item:last-child {
-    border-bottom-right-radius: var(--ios-radius-4xl);
-    border-bottom-left-radius: var(--ios-radius-4xl);
-    border-bottom-color: transparent;
-  }
-  /* Selected = iOS sidebar selection (.1) + cyan indicator bar. */
   .trash-doc-item.selected {
-    background: rgba(0, 0, 0, 0.1);
-    box-shadow: inset 2px 0 0 #00C8D7;
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 247, 243, 0.88) 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      inset 0 0 0 1px rgba(24, 24, 27, 0.065),
+      0 6px 16px -6px rgba(24, 24, 27, 0.12);
   }
 
   /* Dark variants (html[data-color-mode="dark"], per the iOS token file). */
@@ -3562,6 +3524,9 @@ html.dark .trash-doc-item .meta {
   }
   html[data-color-mode="dark"] .sidebar-section-title {
     color: rgba(255, 255, 255, 0.92);
+  }
+  html[data-color-mode="dark"] .sidebar-toolbar-btn {
+    color: #d4d4d8;
   }
   html[data-color-mode="dark"] .toolbar-actions-sep {
     background: var(--ios-separator-dark);
@@ -3576,43 +3541,40 @@ html.dark .trash-doc-item .meta {
     color: rgba(255, 255, 255, 0.92);
   }
   html[data-color-mode="dark"] .search {
-    background: rgba(255, 255, 255, 0.1);
-    border-color: rgba(255, 255, 255, 0.15);
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.12);
   }
   html[data-color-mode="dark"] .search input {
-    color: #f1f5f9;
+    color: #f4f4f5;
   }
   html[data-color-mode="dark"] .search input::placeholder {
-    color: #6b778c;
+    color: #71717a;
   }
   html[data-color-mode="dark"] .folder-name {
-    color: #f1f5f9;
+    color: #f4f4f5;
   }
   html[data-color-mode="dark"] .folder-row .folder-lucide {
-    background: rgba(255, 255, 255, 0.1);
-    color: #cbd5e1;
+    background: rgba(255, 255, 255, 0.09);
+    color: #d4d4d8;
   }
   html[data-color-mode="dark"] .trash {
-    color: #94a3b8;
+    color: #d4d4d8;
   }
   html[data-color-mode="dark"] .trash-icon {
-    background: rgba(255, 255, 255, 0.1);
-  }
-  html[data-color-mode="dark"] .trash-doc-item {
-    border-bottom-color: var(--ios-separator-dark);
-  }
-  html[data-color-mode="dark"] .trash-doc-item:last-child {
-    border-bottom-color: transparent;
+    background: rgba(255, 255, 255, 0.09);
+    color: #d4d4d8;
   }
   html[data-color-mode="dark"] .trash-doc-item .file-name {
-    color: #f1f5f9;
+    color: #f4f4f5;
   }
   html[data-color-mode="dark"] .trash-doc-item .meta {
-    color: #94a3b8;
+    color: #a1a1aa;
   }
   html[data-color-mode="dark"] .trash-doc-item.selected {
-    background: rgba(255, 255, 255, 0.1);
-    box-shadow: inset 2px 0 0 #00C8D7;
+    background: rgba(255, 255, 255, 0.11);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.2),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.12);
   }
 }
 

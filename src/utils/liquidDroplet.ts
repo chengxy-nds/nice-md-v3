@@ -12,6 +12,7 @@ export interface DropletRippleGeometry {
 }
 
 export type DropletGlideDirection = '' | 'to-preview' | 'to-editor';
+export type DropletSurfaceKind = 'orb' | 'row';
 
 /**
  * Pure geometry calculation for a water-droplet caustic ripple inside a glass surface.
@@ -41,7 +42,7 @@ export function computeDropletRipple(
   const maxDistX = Math.max(x, safeW - x);
   const maxDistY = Math.max(y, safeH - y);
   const radius = Math.hypot(maxDistX, maxDistY);
-  const size = Math.max(28, Math.ceil(radius * 2.15));
+  const size = Math.max(30, Math.ceil(radius * 2.2));
 
   return {
     x: Math.round(x * 10) / 10,
@@ -63,25 +64,72 @@ export function getDropletGlideDirection(
   return '';
 }
 
+/**
+ * Classifies a tapped mobile surface so wide rows receive a restrained liquid settle
+ * while compact glass orbs/buttons get a lively water-droplet elastic rebound.
+ */
+export function resolveDropletSurfaceKind(width: number, height: number): DropletSurfaceKind {
+  const safeW = Math.max(0, Number.isFinite(width) ? width : 0);
+  const safeH = Math.max(1, Number.isFinite(height) ? height : 1);
+  if (safeW >= 140 && safeW / safeH >= 2.6) {
+    return 'row';
+  }
+  return 'orb';
+}
+
 const LIQUID_RIPPLE_SELECTOR = [
   '.btn-menu-toggle',
   '.btn-header-settings',
+  '.tab-view-btn',
   '.workspace-toolbar .btn-icon',
   '.workspace-toolbar .btn-toolbar-dropdown',
   '.header-popout-panel.is-floating .popout-item',
-  '.mobile-nav-chip',
   '.mobile-focus-exit-pill',
   '.scroll-quick-btn',
   '.btn-header-sync',
+  '.editor-footer-images-btn',
   '.bottom-sheet-close',
+  '.wheel-item',
+  '.sidebar-toolbar-btn',
+  '.sidebar-search-create-btn',
+  '.sidebar-fab-create',
+  '.file-row',
+  '.folder-row',
+  '.trash',
+  '.btn-primary',
+  '.btn-slate-primary',
+  'button.is-primary',
 ].join(', ');
 
 /**
- * Attaches a single lightweight delegated pointerdown listener that spawns a GPU-composited
- * water-droplet caustic ripple on mobile glass buttons (<= 960px, honoring prefers-reduced-motion).
+ * Attaches lightweight delegated pointer listeners on mobile (<= 960px, honoring prefers-reduced-motion)
+ * so EVERY interactive control responds with:
+ * 1) a dual-ring refractive water-droplet caustic ripple from the exact tap point, and
+ * 2) an elastic jelly spring-back micro-animation on release.
  */
 export function attachMobileLiquidRipples(root: HTMLElement | Document = document): () => void {
   if (typeof window === 'undefined' || !root) return () => {};
+
+  const reboundTimers = new WeakMap<HTMLElement, number>();
+  let pressedHost: HTMLElement | null = null;
+  let pressedKind: DropletSurfaceKind = 'orb';
+
+  const triggerRebound = (host: HTMLElement, kind: DropletSurfaceKind) => {
+    const prevTimer = reboundTimers.get(host);
+    if (prevTimer) window.clearTimeout(prevTimer);
+
+    const cls = kind === 'row' ? 'is-droplet-rebound-row' : 'is-droplet-rebound-orb';
+    host.classList.remove('is-droplet-rebound-orb', 'is-droplet-rebound-row');
+    // Force reflow so rapid consecutive taps re-trigger the elastic spring cleanly
+    void host.offsetWidth;
+    host.classList.add(cls);
+
+    const timer = window.setTimeout(() => {
+      host.classList.remove(cls);
+      reboundTimers.delete(host);
+    }, 420);
+    reboundTimers.set(host, timer);
+  };
 
   const handlePointerDown = (event: Event) => {
     const pe = event as PointerEvent;
@@ -96,9 +144,11 @@ export function attachMobileLiquidRipples(root: HTMLElement | Document = documen
     const rect = host.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
 
+    pressedHost = host;
+    pressedKind = resolveDropletSurfaceKind(rect.width, rect.height);
+
     const geom = computeDropletRipple(rect, pe.clientX, pe.clientY);
 
-    // Ensure clipping container for ripple without disturbing fixed/absolute positioning
     const computedPos = window.getComputedStyle(host).position;
     if (computedPos === 'static') {
       host.style.position = 'relative';
@@ -119,11 +169,32 @@ export function attachMobileLiquidRipples(root: HTMLElement | Document = documen
       wave.remove();
     };
     wave.addEventListener('animationend', cleanup, { once: true });
-    window.setTimeout(cleanup, 620);
+    window.setTimeout(cleanup, 680);
+  };
+
+  const handlePointerUp = () => {
+    if (!pressedHost) return;
+    const host = pressedHost;
+    const kind = pressedKind;
+    pressedHost = null;
+    if (window.innerWidth > 960) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
+    if (!host.isConnected) return;
+    // Skip segmented tab buttons whose glider handles the primary liquid deformation
+    if (host.classList.contains('tab-view-btn')) return;
+    triggerRebound(host, kind);
+  };
+
+  const handlePointerCancel = () => {
+    pressedHost = null;
   };
 
   root.addEventListener('pointerdown', handlePointerDown, { passive: true });
+  root.addEventListener('pointerup', handlePointerUp, { passive: true });
+  root.addEventListener('pointercancel', handlePointerCancel, { passive: true });
   return () => {
     root.removeEventListener('pointerdown', handlePointerDown);
+    root.removeEventListener('pointerup', handlePointerUp);
+    root.removeEventListener('pointercancel', handlePointerCancel);
   };
 }
