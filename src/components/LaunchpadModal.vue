@@ -69,8 +69,11 @@ const channelFilter = ref('all'); // 'all' | 'logged' | 'unlogged'
 const checkProgress = reactive({ completed: 0, total: 0 });
 const lastCheckedAt = ref(0);
 let activeCheckRequestId = 0;
+let activeCheckScope = 'visible';
 let checkWatchdogTimer = null;
 let pendingLoginPlatformId = null;
+let lastFocusWechatCheckAt = 0;
+let pendingPingResolvers = [];
 const cachedStatusesMap = reactive({});
 
 // Publishing settings state
@@ -974,18 +977,50 @@ watch(isOpenDraftsAfterSync, (val) => {
   } catch (e) {}
 });
 
-// ── Platform Logins Cache (30 Minutes Display TTL / 5 Minutes Auto-Revalidate TTL) ──
+// ── Platform Logins Cache (30 Minutes Display TTL / 25 Seconds Auto-Revalidate TTL) ──
 const SAVED_LOGINS_CACHE_KEY = 'nicemd_platform_logins_cache_v2';
 const CACHE_DURATION = 30 * 60 * 1000; // 30 minutes
-const AUTO_RECHECK_TTL = 5 * 60 * 1000; // 5 minutes silent recheck throttle
+const AUTO_RECHECK_TTL = 25 * 1000; // 25 seconds silent recheck throttle
+
+const pingExtension = (timeoutMs = 800) => {
+  if (isExtensionInstalled.value) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (ok) => {
+      if (settled) return;
+      settled = true;
+      resolve(ok);
+    };
+    const timer = setTimeout(() => {
+      pendingPingResolvers = pendingPingResolvers.filter(fn => fn !== onPong);
+      done(isExtensionInstalled.value);
+    }, timeoutMs);
+    const onPong = () => {
+      clearTimeout(timer);
+      done(true);
+    };
+    pendingPingResolvers.push(onPong);
+    window.postMessage({ type: 'NICEMD_PING' }, '*');
+  });
+};
 
 const applySingleStatus = (platformId, info) => {
   if (!platformId || platformId === 'zip-download' || info === undefined) return;
   const p = platforms.value.find(item => item.id === platformId);
   if (!p) return;
 
+  const isTransientFailure = typeof info === 'object' && info !== null && !info.loggedIn && (info.timedOut || info.error);
+  const prevCached = cachedStatusesMap[platformId];
+  const wasCachedLoggedIn = prevCached && (typeof prevCached === 'object' ? !!prevCached.loggedIn : !!prevCached);
+
+  // Don't clobber a known logged-in state on a transient timeout/network hiccup
+  if (isTransientFailure && wasCachedLoggedIn) {
+    applySingleStatus(platformId, prevCached);
+    return;
+  }
+
   const wasLoggedIn = p.loginStatus === 'logged_in';
-  if (typeof info === 'object') {
+  if (typeof info === 'object' && info !== null) {
     p.loginStatus = info.loggedIn ? 'logged_in' : 'not_logged_in';
     p.userId = info.userId || '';
     p.username = info.username || (info.loggedIn ? '已登录' : '');
@@ -1006,7 +1041,10 @@ const applySingleStatus = (platformId, info) => {
     p.selected = false;
   }
 
-  cachedStatusesMap[platformId] = info;
+  // Never poison cache with transient timeout/error failures
+  if (!isTransientFailure) {
+    cachedStatusesMap[platformId] = info;
+  }
 };
 
 const applyStatusesToPlatforms = (statuses) => {
@@ -1041,13 +1079,21 @@ const loadCachedLogins = () => {
   return { hasCache: false, lastChecked: 0, isFresh: false, isAutoFresh: false, cachedIds: [] };
 };
 
-const saveLoginsToCache = (statuses) => {
+const saveLoginsToCache = (statuses, updateTimestamp = true) => {
   try {
     if (statuses) {
-      Object.assign(cachedStatusesMap, statuses);
+      Object.keys(statuses).forEach((id) => {
+        const info = statuses[id];
+        const isTransient = typeof info === 'object' && info !== null && !info.loggedIn && (info.timedOut || info.error);
+        if (!isTransient) {
+          cachedStatusesMap[id] = info;
+        }
+      });
     }
-    const now = Date.now();
-    lastCheckedAt.value = now;
+    const now = updateTimestamp ? Date.now() : (lastCheckedAt.value || Date.now());
+    if (updateTimestamp) {
+      lastCheckedAt.value = now;
+    }
     const data = {
       lastChecked: now,
       statuses: { ...cachedStatusesMap }
@@ -1063,6 +1109,15 @@ const clearCheckWatchdog = () => {
     clearTimeout(checkWatchdogTimer);
     checkWatchdogTimer = null;
   }
+};
+
+const armCheckWatchdog = (requestId, timeoutMs) => {
+  clearCheckWatchdog();
+  checkWatchdogTimer = setTimeout(() => {
+    if (activeCheckRequestId === requestId && isCheckingLogins.value) {
+      finishLoginCheck();
+    }
+  }, timeoutMs);
 };
 
 const finishLoginCheck = () => {
@@ -1106,7 +1161,7 @@ const handleManageRefresh = () => {
   checkAllLogins({ force: true, scope: 'all' });
 };
 
-const checkAllLogins = (arg = false) => {
+const checkAllLogins = async (arg = false) => {
   const opts = typeof arg === 'boolean'
     ? { force: arg, scope: 'all', platformIds: null }
     : { force: false, scope: 'visible', platformIds: null, ...arg };
@@ -1119,7 +1174,7 @@ const checkAllLogins = (arg = false) => {
     soundEngine.playClick?.();
   }
 
-  // Resolve prioritized target list (enabled + previously logged-in platforms first)
+  // Resolve prioritized target list (WeChat first, then enabled + previously logged-in platforms)
   const candidates = platforms.value.filter(p => p.id !== 'zip-download');
   let targetPlatforms;
   if (Array.isArray(platformIds) && platformIds.length > 0) {
@@ -1134,8 +1189,10 @@ const checkAllLogins = (arg = false) => {
     targetPlatforms = candidates;
   }
 
-  // Priority sort: enabled first, previously logged-in first
+  // Priority sort: WeChat always first, then enabled, then previously logged-in
   targetPlatforms = [...targetPlatforms].sort((a, b) => {
+    if (a.id === 'wechat' && b.id !== 'wechat') return -1;
+    if (b.id === 'wechat' && a.id !== 'wechat') return 1;
     const aEnabled = a.enabled !== false ? 1 : 0;
     const bEnabled = b.enabled !== false ? 1 : 0;
     if (aEnabled !== bEnabled) return bEnabled - aEnabled;
@@ -1146,32 +1203,41 @@ const checkAllLogins = (arg = false) => {
 
   if (targetPlatforms.length === 0) return;
 
-  // Non-extension (web) quick fallback
+  // Attempt extension reconnect before assuming extension is missing
   if (!isExtensionInstalled.value) {
-    if (!force) return;
-    isCheckingLogins.value = true;
-    checkProgress.completed = 0;
-    checkProgress.total = targetPlatforms.length;
-    targetPlatforms.forEach(p => {
-      p.loginStatus = 'checking';
-    });
-
-    clearCheckWatchdog();
-    checkWatchdogTimer = setTimeout(() => {
-      if (!isExtensionInstalled.value) {
-        checkProgress.completed = targetPlatforms.length;
-        finishLoginCheck();
+    const connected = await pingExtension(force ? 900 : 500);
+    if (!connected) {
+      if (!force) {
         showExtensionTip.value = true;
+        return;
       }
-    }, 650);
-    return;
+      isCheckingLogins.value = true;
+      checkProgress.completed = 0;
+      checkProgress.total = targetPlatforms.length;
+      targetPlatforms.forEach(p => {
+        p.loginStatus = 'checking';
+      });
+
+      clearCheckWatchdog();
+      checkWatchdogTimer = setTimeout(() => {
+        if (!isExtensionInstalled.value) {
+          checkProgress.completed = targetPlatforms.length;
+          finishLoginCheck();
+          showExtensionTip.value = true;
+        }
+      }, 450);
+      return;
+    }
   }
+
+  showExtensionTip.value = false;
 
   // Instant cache hydrate
   const cacheInfo = loadCachedLogins();
+  const hasAnyLoggedInChannel = targetPlatforms.some(p => p.loginStatus === 'logged_in');
 
-  // Skip redundant auto-checks when cache is fresh (< 5 min) and covers all target platforms
-  if (!force && cacheInfo.isAutoFresh) {
+  // Skip redundant auto-checks only when cache is very fresh (< 25s), covers all targets, AND at least one channel is logged in
+  if (!force && cacheInfo.isAutoFresh && hasAnyLoggedInChannel) {
     const cachedSet = new Set(cacheInfo.cachedIds);
     const missingTargets = targetPlatforms.filter(p => !cachedSet.has(p.id));
     if (missingTargets.length === 0) {
@@ -1181,6 +1247,7 @@ const checkAllLogins = (arg = false) => {
   }
 
   const requestId = ++activeCheckRequestId;
+  activeCheckScope = scope;
   checkProgress.completed = 0;
   checkProgress.total = targetPlatforms.length;
 
@@ -1196,18 +1263,15 @@ const checkAllLogins = (arg = false) => {
     isCheckingLogins.value = true;
   }
 
-  // Watchdog safety guard: never let UI stay stuck in checking state
-  clearCheckWatchdog();
-  checkWatchdogTimer = setTimeout(() => {
-    if (activeCheckRequestId === requestId && isCheckingLogins.value) {
-      finishLoginCheck();
-    }
-  }, 10000);
+  // Sliding watchdog safety guard: generous initial budget (compatible with older batch extension too)
+  const initialWatchdogMs = Math.max(25000, Math.ceil(targetPlatforms.length / 6) * 8500 + 8000);
+  armCheckWatchdog(requestId, initialWatchdogMs);
 
   const payloadPlatforms = targetPlatforms.map(p => ({ id: p.id, writeUrl: p.writeUrl }));
   window.postMessage({
     type: 'NICEMD_CHECK_LOGINS',
     requestId,
+    force: !!force,
     platforms: payloadPlatforms
   }, '*');
 };
@@ -1560,12 +1624,15 @@ const copyPlatformContent = async (platform) => {
   }
 };
 
-watch(() => props.isOpen, (newVal) => {
+watch(() => props.isOpen, async (newVal) => {
   if (newVal) {
     initScheduledTime();
     window.postMessage({ type: 'NICEMD_GET_CONFIG' }, '*');
-    if (isExtensionInstalled.value) {
-      // Only silently revalidate enabled/visible platforms if cache is > 5 min old
+    if (!isExtensionInstalled.value) {
+      await pingExtension(600);
+    }
+    if (isExtensionInstalled.value && !isCheckingLogins.value) {
+      showExtensionTip.value = false;
       checkAllLogins({ force: false, scope: 'visible' });
     }
   }
@@ -1577,8 +1644,15 @@ const handleBridgeMessage = (event) => {
   if (!data || typeof data !== 'object') return;
 
   if (data.type === 'NICEMD_PONG') {
+    const wasInstalled = isExtensionInstalled.value;
+    const hadPendingPing = pendingPingResolvers.length > 0;
     isExtensionInstalled.value = true;
-    if (props.isOpen) {
+    showExtensionTip.value = false;
+    if (hadPendingPing) {
+      const resolvers = pendingPingResolvers.splice(0, pendingPingResolvers.length);
+      resolvers.forEach(fn => fn());
+    }
+    if (!wasInstalled && !hadPendingPing && props.isOpen && !isCheckingLogins.value) {
       checkAllLogins({ force: false, scope: 'visible' });
     }
   }
@@ -1592,6 +1666,10 @@ const handleBridgeMessage = (event) => {
     if (data.requestId && activeCheckRequestId && data.requestId !== activeCheckRequestId) {
       return;
     }
+    // Reset sliding watchdog on every incoming progress event
+    if (isCheckingLogins.value) {
+      armCheckWatchdog(activeCheckRequestId, 14000);
+    }
     if (data.id && data.status !== undefined) {
       applySingleStatus(data.id, data.status);
     }
@@ -1599,7 +1677,7 @@ const handleBridgeMessage = (event) => {
       checkProgress.completed = data.completed;
       checkProgress.total = data.total;
       if (data.completed >= data.total) {
-        saveLoginsToCache();
+        saveLoginsToCache(null, activeCheckScope !== 'single');
         finishLoginCheck();
       }
     }
@@ -1611,7 +1689,10 @@ const handleBridgeMessage = (event) => {
     }
     if (data.success && data.statuses) {
       applyStatusesToPlatforms(data.statuses);
-      saveLoginsToCache(data.statuses);
+      saveLoginsToCache(data.statuses, activeCheckScope !== 'single');
+    } else if (data.error && /invalidated/i.test(data.error)) {
+      isExtensionInstalled.value = false;
+      showExtensionTip.value = true;
     }
     checkProgress.completed = checkProgress.total;
     finishLoginCheck();
@@ -1619,12 +1700,35 @@ const handleBridgeMessage = (event) => {
 };
 
 const handleWindowFocus = () => {
-  if (!pendingLoginPlatformId || !isExtensionInstalled.value) return;
   if (!props.isOpen && !showPlatformManageModal.value) return;
-  const targetId = pendingLoginPlatformId;
-  pendingLoginPlatformId = null;
-  // Fast single-platform verification when returning from a login tab (~200ms)
-  checkAllLogins({ force: true, scope: 'single', platformIds: [targetId] });
+  if (!isExtensionInstalled.value) {
+    pingExtension(500).then((ok) => {
+      if (ok && (props.isOpen || showPlatformManageModal.value)) {
+        checkAllLogins({ force: false, scope: 'visible' });
+      }
+    });
+    return;
+  }
+  if (pendingLoginPlatformId) {
+    const targetId = pendingLoginPlatformId;
+    pendingLoginPlatformId = null;
+    // Fast single-platform verification when returning from a login tab (~200ms)
+    checkAllLogins({ force: true, scope: 'single', platformIds: [targetId] });
+    return;
+  }
+  // If user logged into WeChat directly in another tab and returned here, recheck WeChat quietly
+  const wechatPlat = platforms.value.find(p => p.id === 'wechat');
+  const now = Date.now();
+  if (wechatPlat && wechatPlat.loginStatus !== 'logged_in' && !isCheckingLogins.value && now - lastFocusWechatCheckAt > 4000) {
+    lastFocusWechatCheckAt = now;
+    checkAllLogins({ force: true, scope: 'single', platformIds: ['wechat'] });
+  }
+};
+
+const handleVisibilityChange = () => {
+  if (document.visibilityState === 'visible') {
+    handleWindowFocus();
+  }
 };
 
 onMounted(() => {
@@ -1635,6 +1739,7 @@ onMounted(() => {
 
   window.addEventListener('message', handleBridgeMessage);
   window.addEventListener('focus', handleWindowFocus);
+  document.addEventListener('visibilitychange', handleVisibilityChange);
 
   setTimeout(() => {
     window.postMessage({ type: 'NICEMD_PING' }, '*');
@@ -1645,6 +1750,7 @@ onUnmounted(() => {
   clearCheckWatchdog();
   window.removeEventListener('message', handleBridgeMessage);
   window.removeEventListener('focus', handleWindowFocus);
+  document.removeEventListener('visibilitychange', handleVisibilityChange);
 });
 </script>
 
@@ -1769,6 +1875,12 @@ onUnmounted(() => {
           <!-- Progressive Login Check Progress Strip -->
           <div v-if="isCheckingLogins && checkProgress.total > 0" class="check-progress-track">
             <div class="check-progress-fill" :style="{ width: checkProgressPercent + '%' }"></div>
+          </div>
+
+          <!-- Extension Not Connected Inline Notice -->
+          <div v-if="showExtensionTip && !isExtensionInstalled" class="extension-offline-notice">
+            <span class="extension-offline-text">未连接到发布助手扩展（已安装请在浏览器扩展页刷新插件并重载本页）</span>
+            <button type="button" class="extension-retry-btn" @click="handleManualRefresh">重试</button>
           </div>
 
           <!-- Compact Segmented Filter Bar -->

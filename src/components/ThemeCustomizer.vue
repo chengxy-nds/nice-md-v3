@@ -443,6 +443,24 @@ function getStyle(category) {
   return effectiveStyles.value[category] || {};
 }
 
+function toSafeHexColor(value, fallback = '#ffffff') {
+  if (typeof value !== 'string') return fallback;
+  const trimmed = value.trim();
+  if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) return trimmed.toLowerCase();
+  if (/^#[0-9a-fA-F]{3}$/.test(trimmed)) {
+    const [, r, g, b] = trimmed;
+    return `#${r}${r}${g}${g}${b}${b}`.toLowerCase();
+  }
+  const rgbMatch = trimmed.match(/^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})/i);
+  if (rgbMatch) {
+    const hex = [rgbMatch[1], rgbMatch[2], rgbMatch[3]]
+      .map(n => Math.max(0, Math.min(255, Number(n))).toString(16).padStart(2, '0'))
+      .join('');
+    return `#${hex}`;
+  }
+  return fallback;
+}
+
 const defaultPFontSize = computed(() => getThemeDefaultStyles(props.themeId)?.p?.fontSize || '16px');
 
 function hasEditableControls(category) {
@@ -1552,7 +1570,7 @@ const cssLineCount = computed(() => {
             <div class="color-row">
               <input
                 type="color"
-                :value="getStyle('body').backgroundColor || '#ffffff'"
+                :value="toSafeHexColor(getStyle('body').backgroundColor, '#ffffff')"
                 @input="updateStyle('body', 'backgroundColor', $event.target.value)"
                 class="color-picker"
               />
@@ -1605,7 +1623,7 @@ const cssLineCount = computed(() => {
               <div class="color-row">
                 <input
                   type="color"
-                  :value="getStyle('p').color || getStyle('body').color || '#2b2b2b'"
+                  :value="toSafeHexColor(getStyle('p').color || getStyle('body').color, '#2b2b2b')"
                   @input="updateStyle('p', 'color', $event.target.value)"
                   class="color-picker"
                 />
@@ -1806,7 +1824,7 @@ const cssLineCount = computed(() => {
               <div class="color-row">
                 <input
                   type="color"
-                  :value="getStyle('code').color || '#bb2243'"
+                  :value="toSafeHexColor(getStyle('code').color, '#bb2243')"
                   @input="updateStyle('code', 'color', $event.target.value)"
                   class="color-picker"
                 />
@@ -1824,7 +1842,7 @@ const cssLineCount = computed(() => {
               <div class="color-row">
                 <input
                   type="color"
-                  :value="getStyle('code').backgroundColor || '#f5f7fa'"
+                  :value="toSafeHexColor(getStyle('code').backgroundColor, '#f5f7fa')"
                   @input="updateStyle('code', 'backgroundColor', $event.target.value)"
                   class="color-picker"
                 />
@@ -1850,7 +1868,7 @@ const cssLineCount = computed(() => {
                     <div class="color-row">
                       <input
                         type="color"
-                        :value="getStyle('th').backgroundColor || getStyle('table').headerBg || '#f8fafc'"
+                        :value="toSafeHexColor(getStyle('th').backgroundColor || getStyle('table').headerBg, '#f8fafc')"
                         @input="e => { updateStyle('th', 'backgroundColor', e.target.value); updateStyle('table', 'headerBg', e.target.value); }"
                         class="color-picker"
                       />
@@ -1868,7 +1886,7 @@ const cssLineCount = computed(() => {
                     <div class="color-row">
                       <input
                         type="color"
-                        :value="getStyle('th').color || '#18181b'"
+                        :value="toSafeHexColor(getStyle('th').color, '#18181b')"
                         @input="updateStyle('th', 'color', $event.target.value)"
                         class="color-picker"
                       />
@@ -1903,7 +1921,7 @@ const cssLineCount = computed(() => {
                     <div class="color-row">
                       <input
                         type="color"
-                        :value="getStyle('td').color || '#27272a'"
+                        :value="toSafeHexColor(getStyle('td').color, '#27272a')"
                         @input="updateStyle('td', 'color', $event.target.value)"
                         class="color-picker"
                       />
@@ -1921,7 +1939,7 @@ const cssLineCount = computed(() => {
                     <div class="color-row">
                       <input
                         type="color"
-                        :value="getStyle('td').borderColor || getStyle('table').borderColor || '#e4e4e7'"
+                        :value="toSafeHexColor(getStyle('td').borderColor || getStyle('table').borderColor, '#e4e4e7')"
                         @input="e => { updateStyle('td', 'borderColor', e.target.value); updateStyle('table', 'borderColor', e.target.value); }"
                         class="color-picker"
                       />
@@ -1946,7 +1964,7 @@ const cssLineCount = computed(() => {
               <div class="color-row">
                 <input
                   type="color"
-                  :value="getStyle(el.key).color || '#2775b6'"
+                  :value="toSafeHexColor(getStyle(el.key).color, '#2775b6')"
                   @input="updateStyle(el.key, 'color', $event.target.value)"
                   class="color-picker"
                 />
@@ -1965,7 +1983,7 @@ const cssLineCount = computed(() => {
               <div class="color-row">
                 <input
                   type="color"
-                  :value="getStyle(el.key).backgroundColor"
+                  :value="toSafeHexColor(getStyle(el.key).backgroundColor, '#f8fafc')"
                   @input="updateStyle(el.key, 'backgroundColor', $event.target.value)"
                   class="color-picker"
                 />
@@ -1984,7 +2002,7 @@ const cssLineCount = computed(() => {
               <div class="color-row">
                 <input
                   type="color"
-                  :value="getStyle(el.key).borderLeftColor || getStyle(el.key).borderColor"
+                  :value="toSafeHexColor(getStyle(el.key).borderLeftColor || getStyle(el.key).borderColor, '#d0d7de')"
                   @input="updateStyle(el.key, getStyle(el.key).borderLeftColor ? 'borderLeftColor' : 'borderColor', $event.target.value)"
                   class="color-picker"
                 />
@@ -2003,7 +2021,7 @@ const cssLineCount = computed(() => {
               <div class="color-row">
                 <input
                   type="color"
-                  :value="getStyle(el.key).headerBg"
+                  :value="toSafeHexColor(getStyle(el.key).headerBg, '#f8fafc')"
                   @input="updateStyle(el.key, 'headerBg', $event.target.value)"
                   class="color-picker"
                 />
@@ -2022,7 +2040,7 @@ const cssLineCount = computed(() => {
               <div class="color-row">
                 <input
                   type="color"
-                  :value="getStyle(el.key).textColor"
+                  :value="toSafeHexColor(getStyle(el.key).textColor, '#57606a')"
                   @input="updateStyle(el.key, 'textColor', $event.target.value)"
                   class="color-picker"
                 />

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "NiceMD 极简发布助手",
-  "version": "1.0.0",
+  "version": "1.2.1",
   "description": "配合 NiceMD 编辑器，实现文章标题与内容在知乎、掘金、CSDN 等平台的一键自动填装与快捷发布。",
   "permissions": [
     "storage",
@@ -29,7 +29,8 @@
         "https://*/*"
       ],
       "js": ["content-bridge.js"],
-      "run_at": "document_start"
+      "run_at": "document_start",
+      "all_frames": true
     },
     {
       "matches": [

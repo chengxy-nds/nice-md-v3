@@ -426,7 +426,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.type === 'PING') {
-    sendResponse({ status: 'PONG', version: '1.2.0' });
+    sendResponse({ status: 'PONG', version: '1.2.1' });
     return;
   }
 
@@ -509,7 +509,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === 'CHECK_LOGINS') {
     const platforms = Array.isArray(message.platforms) ? message.platforms : [];
     const requestId = message.requestId || Date.now();
+    const force = !!message.force;
     const tabId = sender && sender.tab ? sender.tab.id : null;
+    const cookieStoreId = sender && sender.tab ? sender.tab.cookieStoreId : undefined;
     const total = platforms.length;
     const CONCURRENCY = 6;
     const statuses = {};
@@ -522,9 +524,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         const p = platforms[currentIdx];
         if (!p || !p.id) continue;
 
+        const perPlatformTimeout = (p.id === 'wechat' || p.id === 'weixin') ? 8500 : 6000;
         let authInfo;
         try {
-          authInfo = await checkLoginStatusWithTimeout(p.id, p.writeUrl, 5000);
+          authInfo = await checkLoginStatusWithTimeout(p.id, p.writeUrl, {
+            timeoutMs: perPlatformTimeout,
+            force,
+            cookieStoreId
+          });
         } catch (err) {
           authInfo = { loggedIn: false, error: err?.message || 'check failed' };
         }
@@ -1118,6 +1125,20 @@ async function registerNetRequestRules() {
         urlFilter: '||edith.xiaohongshu.com/api/',
         resourceTypes: ['xmlhttprequest', 'other']
       }
+    },
+    {
+      id: 30,
+      priority: 1,
+      action: {
+        type: 'modifyHeaders',
+        requestHeaders: [
+          { header: 'Referer', operation: 'set', value: 'https://mp.weixin.qq.com/' }
+        ]
+      },
+      condition: {
+        urlFilter: '||mp.weixin.qq.com/cgi-bin/home',
+        resourceTypes: ['xmlhttprequest', 'other']
+      }
     }
   ];
 
@@ -1204,38 +1225,76 @@ const PLATFORM_COOKIE_DOMAINS = {
   leetcode: ['leetcode.cn']
 };
 
-async function hasAnyPlatformCookies(platformId) {
+function getCookiesSafe(details) {
+  return new Promise((resolve) => {
+    if (!chrome.cookies || !chrome.cookies.getAll) {
+      resolve(null);
+      return;
+    }
+    try {
+      chrome.cookies.getAll(details, (cookies) => {
+        if (chrome.runtime.lastError) {
+          resolve(null);
+        } else {
+          resolve(Array.isArray(cookies) ? cookies : []);
+        }
+      });
+    } catch (e) {
+      resolve(null);
+    }
+  });
+}
+
+async function hasAnyPlatformCookies(platformId, writeUrl, cookieStoreId) {
+  // Never fast-skip WeChat — always perform full verification
+  if (platformId === 'wechat' || platformId === 'weixin') return true;
   const domains = PLATFORM_COOKIE_DOMAINS[platformId];
   if (!domains || !chrome.cookies || !chrome.cookies.getAll) return true;
   try {
-    const checks = await Promise.all(
-      domains.map((domain) => chrome.cookies.getAll({ domain }).catch(() => []))
-    );
-    return checks.some((list) => Array.isArray(list) && list.length > 0);
+    const queries = domains.map((domain) => {
+      const q = { domain };
+      if (cookieStoreId) q.storeId = cookieStoreId;
+      return getCookiesSafe(q);
+    });
+    if (writeUrl && /^https?:\/\//i.test(writeUrl)) {
+      const uq = { url: writeUrl };
+      if (cookieStoreId) uq.storeId = cookieStoreId;
+      queries.push(getCookiesSafe(uq));
+    }
+    const results = await Promise.all(queries);
+    // If any query failed (returned null), don't fast-skip
+    if (results.some((r) => r === null)) return true;
+    return results.some((list) => Array.isArray(list) && list.length > 0);
   } catch (e) {
     return true;
   }
 }
 
-async function checkLoginStatusWithTimeout(platformId, writeUrl, timeoutMs = 5000) {
+async function checkLoginStatusWithTimeout(platformId, writeUrl, options = 6000) {
+  const opts = typeof options === 'number'
+    ? { timeoutMs: options, force: false, cookieStoreId: undefined }
+    : { timeoutMs: 6000, force: false, cookieStoreId: undefined, ...options };
+
   if (platformId === 'zip-download') {
     return { loggedIn: true, username: '本地下载', avatar: null };
   }
 
-  // Fast-path (<1ms): if browser has zero cookies for the platform's root domain, skip HTTP call
-  const hasCookies = await hasAnyPlatformCookies(platformId);
-  if (!hasCookies) {
-    return { loggedIn: false, fastSkipped: true };
+  // Fast-path (<1ms): only skip on non-forced checks when browser truly has zero cookies for the domain
+  if (!opts.force) {
+    const hasCookies = await hasAnyPlatformCookies(platformId, writeUrl, opts.cookieStoreId);
+    if (!hasCookies) {
+      return { loggedIn: false, fastSkipped: true };
+    }
   }
 
   let timerId = null;
   try {
     return await Promise.race([
-      checkLoginStatus(platformId, writeUrl),
+      checkLoginStatus(platformId, writeUrl, opts.cookieStoreId),
       new Promise((resolve) => {
         timerId = setTimeout(() => {
           resolve({ loggedIn: false, timedOut: true });
-        }, timeoutMs);
+        }, opts.timeoutMs);
       })
     ]);
   } finally {
@@ -1244,7 +1303,7 @@ async function checkLoginStatusWithTimeout(platformId, writeUrl, timeoutMs = 500
 }
 
 // Main logic to check login status of different platforms
-async function checkLoginStatus(platformId, writeUrl) {
+async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
   try {
     if (platformId === 'zip-download') {
       return { loggedIn: true, username: '本地下载', avatar: null };
@@ -1690,38 +1749,134 @@ async function checkLoginStatus(platformId, writeUrl) {
     }
 
     if (platformId === 'wechat' || platformId === 'weixin') {
-      const response = await fetch('https://mp.weixin.qq.com/', {
-        method: 'GET',
-        credentials: 'include',
-        redirect: 'follow',
-        cache: 'no-store',
-        headers: {
-          'Cache-Control': 'no-cache'
-        }
-      });
-      const finalUrl = response.url;
-      const html = await response.text();
-      const tokenMatch = html.match(/data:\s*\{[\s\S]*?t:\s*["']([^"']+)["']/) || finalUrl.match(/token=(\d+)/);
-      const isHome = finalUrl.includes('cgi-bin/home') || finalUrl.includes('token=') || !!tokenMatch;
-
-      if (isHome) {
-        const nickMatch = html.match(/nick_name:\s*["']([^"']+)["']/);
-        const usernameMatch = html.match(/user_name:\s*["']([^"']+)["']/);
-        const headImgMatch = html.match(/head_img:\s*['"]([^'"]+)['"]/);
+      const parseWechatHtml = (html, finalUrl) => {
+        const safeUrl = finalUrl || '';
+        const isLoginPage = /cgi-bin\/loginpage/i.test(safeUrl);
+        const tokenMatch =
+          safeUrl.match(/[?&]token=(\d+)/) ||
+          html.match(/data:\s*\{[\s\S]*?t:\s*["'](\d+)["']/) ||
+          html.match(/wx\.commonData[\s\S]*?t:\s*["'](\d+)["']/) ||
+          html.match(/["']token["']\s*:\s*["'](\d{6,})["']/) ||
+          html.match(/[?&]token=(\d{6,})/);
+        const nickMatch =
+          html.match(/nick_name\s*:\s*["']([^"']+)["']/) ||
+          html.match(/"nick_name"\s*:\s*"([^"]+)"/);
+        const usernameMatch =
+          html.match(/user_name\s*:\s*["']([^"']+)["']/) ||
+          html.match(/"user_name"\s*:\s*"([^"]+)"/);
+        const headImgMatch =
+          html.match(/head_img\s*:\s*['"]([^'"]+)['"]/) ||
+          html.match(/"head_img"\s*:\s*"([^"]+)"/);
         const avatarMatch = html.match(/class="weui-desktop-account__thumb"[^>]*src="([^"]+)"/);
+
+        const hasAuthenticatedMarker =
+          !isLoginPage &&
+          (!!tokenMatch ||
+            (safeUrl.includes('cgi-bin/home') && !html.includes('weui-desktop-account__login')) ||
+            !!(nickMatch && nickMatch[1]) ||
+            !!(usernameMatch && usernameMatch[1] && usernameMatch[1].startsWith('gh_')));
+
+        if (!hasAuthenticatedMarker) return null;
 
         let avatar = avatarMatch ? avatarMatch[1] : (headImgMatch ? headImgMatch[1] : null);
         if (avatar && avatar.startsWith('http://')) {
           avatar = avatar.replace('http://', 'https://');
         }
-
         return {
           loggedIn: true,
           userId: usernameMatch ? usernameMatch[1] : 'wechat',
           username: nickMatch ? nickMatch[1] : '微信公众号',
-          avatar: avatar
+          avatar
         };
+      };
+
+      // Strategy 1: If user already has an open mp.weixin.qq.com tab with a token, verify directly via cgi-bin/home
+      let openTabToken = '';
+      try {
+        const wxTabs = await new Promise((resolve) => {
+          if (!chrome.tabs || !chrome.tabs.query) return resolve([]);
+          chrome.tabs.query({ url: 'https://mp.weixin.qq.com/*' }, (tabs) => {
+            resolve(Array.isArray(tabs) ? tabs : []);
+          });
+        });
+        for (const tab of wxTabs) {
+          const m = (tab.url || '').match(/[?&]token=(\d+)/);
+          if (m && m[1]) {
+            openTabToken = m[1];
+            break;
+          }
+        }
+      } catch (e) {}
+
+      if (openTabToken) {
+        try {
+          const homeRes = await fetch(`https://mp.weixin.qq.com/cgi-bin/home?t=home/index&lang=zh_CN&token=${openTabToken}`, {
+            method: 'GET',
+            credentials: 'include',
+            redirect: 'follow',
+            cache: 'no-store',
+            headers: {
+              'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
+            }
+          });
+          const homeHtml = await homeRes.text();
+          const parsedHome = parseWechatHtml(homeHtml, homeRes.url);
+          if (parsedHome) return parsedHome;
+        } catch (e) {}
       }
+
+      // Strategy 2: Standard root fetch (follows 302 -> cgi-bin/home?token=...)
+      let rootFetchFailed = false;
+      try {
+        const response = await fetch('https://mp.weixin.qq.com/', {
+          method: 'GET',
+          credentials: 'include',
+          redirect: 'follow',
+          cache: 'no-store',
+          headers: {
+            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            'Cache-Control': 'no-cache'
+          }
+        });
+        const finalUrl = response.url;
+        const html = await response.text();
+        const parsedRoot = parseWechatHtml(html, finalUrl);
+        if (parsedRoot) return parsedRoot;
+      } catch (e) {
+        rootFetchFailed = true;
+        console.warn('[NiceMD Check Login] WeChat root fetch failed:', e?.message);
+      }
+
+      // Strategy 3: Cookie-backed session check (slave_user + slave_sid + data_bizuin/data_ticket/rand_info)
+      // Covers cases where mp.weixin.qq.com root page returns a JS shell or root fetch had a transient error
+      try {
+        const cookieQuery = { url: 'https://mp.weixin.qq.com/' };
+        if (cookieStoreId) cookieQuery.storeId = cookieStoreId;
+        const wxCookies = (await getCookiesSafe(cookieQuery)) || [];
+        const nowSec = Date.now() / 1000;
+        const getActiveCookie = (name) => {
+          const c = wxCookies.find((item) => item.name === name && item.value && item.value.trim().length > 0);
+          if (!c) return '';
+          if (c.expirationDate && c.expirationDate < nowSec) return '';
+          return c.value.trim();
+        };
+
+        const slaveUser = getActiveCookie('slave_user');
+        const slaveSid = getActiveCookie('slave_sid');
+        const dataTicket = getActiveCookie('data_ticket');
+        const dataBizuin = getActiveCookie('data_bizuin') || getActiveCookie('bizuin');
+        const randInfo = getActiveCookie('rand_info');
+
+        if (slaveUser && slaveSid && (dataTicket || dataBizuin || randInfo || openTabToken || rootFetchFailed)) {
+          return {
+            loggedIn: true,
+            userId: slaveUser,
+            username: '微信公众号',
+            avatar: null
+          };
+        }
+      } catch (e) {}
+
       return { loggedIn: false };
     }
 

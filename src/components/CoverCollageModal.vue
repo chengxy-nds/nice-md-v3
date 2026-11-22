@@ -1137,8 +1137,16 @@ onUnmounted(() => {
   font-weight: 600;
   padding: 1px 7px;
   border-radius: 999px;
-  background: #DCFCE7;
-  color: #15803D;
+  background: rgba(16, 185, 129, 0.12);
+  color: #059669;
+  border: 1px solid rgba(16, 185, 129, 0.2);
+}
+
+html.dark .header-badge,
+html[data-color-mode="dark"] .header-badge {
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+  border-color: rgba(52, 211, 153, 0.24);
 }
 
 .header-subtitle {
@@ -2236,9 +2244,11 @@ onUnmounted(() => {
   }
 
   .cell-label-pill {
-    background: rgba(255, 255, 255, 0.14) !important;
-    color: #F4F6F9 !important;
-    border: 1px solid rgba(255, 255, 255, 0.14);
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(31, 209, 224, 0.18) !important;
+    color: #67e8f9 !important;
+    border: 1px solid rgba(31, 209, 224, 0.28) !important;
   }
 
   .cell-label-pill,

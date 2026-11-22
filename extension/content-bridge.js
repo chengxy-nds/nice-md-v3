@@ -9,7 +9,7 @@ console.log('NiceMD Bridge Active 🚀');
  * Safely send a message to the background script.
  * Handles the "Extension context invalidated" error gracefully.
  */
-function safeSendMessage(message, callback) {
+function safeSendMessage(message, callback, retriesLeft = 1) {
   try {
     if (!chrome.runtime || !chrome.runtime.id) {
       console.log('[NiceMD Bridge] Extension context is invalidated. Please reload the editor page to reconnect.');
@@ -17,12 +17,18 @@ function safeSendMessage(message, callback) {
     }
     chrome.runtime.sendMessage(message, (response) => {
       // Check lastError to prevent Chrome runtime exceptions
-      if (chrome.runtime.lastError) {
-        // Safe to ignore or log
-        console.log('[NiceMD Bridge] chrome.runtime.lastError:', chrome.runtime.lastError.message);
+      const lastErr = chrome.runtime.lastError;
+      if (lastErr) {
+        console.log('[NiceMD Bridge] chrome.runtime.lastError:', lastErr.message);
+        if (retriesLeft > 0 && /receiving end does not exist|message port closed/i.test(lastErr.message || '')) {
+          setTimeout(() => {
+            safeSendMessage(message, callback, retriesLeft - 1);
+          }, 180);
+          return;
+        }
       }
       if (callback) {
-        callback(response);
+        callback(response, lastErr ? lastErr.message : null);
       }
     });
     return true;
@@ -56,7 +62,7 @@ window.addEventListener('message', (event) => {
       if (response) {
         window.postMessage({ type: 'NICEMD_PUBLISH_RESPONSE', success: response.success, platform, postUrl: response.postUrl, postId: response.postId }, '*');
       }
-    });
+    }, 0);
     if (!sent) {
       window.postMessage({ type: 'NICEMD_PUBLISH_RESPONSE', success: false, error: 'Extension context invalidated' }, '*');
     }
@@ -89,9 +95,22 @@ window.addEventListener('message', (event) => {
   // 5. Check Login Status
   if (message.type === 'NICEMD_CHECK_LOGINS') {
     const requestId = message.requestId || Date.now();
-    const sent = safeSendMessage({ type: 'CHECK_LOGINS', platforms: message.platforms, requestId }, (response) => {
-      if (response) {
-        window.postMessage({ type: 'NICEMD_CHECK_LOGINS_RESPONSE', success: true, statuses: response.statuses, requestId: response.requestId || requestId }, '*');
+    const force = !!message.force;
+    const sent = safeSendMessage({ type: 'CHECK_LOGINS', platforms: message.platforms, requestId, force }, (response, errMsg) => {
+      if (response && response.statuses) {
+        window.postMessage({
+          type: 'NICEMD_CHECK_LOGINS_RESPONSE',
+          success: true,
+          statuses: response.statuses,
+          requestId: response.requestId || requestId
+        }, '*');
+      } else {
+        window.postMessage({
+          type: 'NICEMD_CHECK_LOGINS_RESPONSE',
+          success: false,
+          requestId,
+          error: errMsg || 'Empty response from extension background'
+        }, '*');
       }
     });
     if (!sent) {

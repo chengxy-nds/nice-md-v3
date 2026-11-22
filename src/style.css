@@ -240,9 +240,9 @@ html[data-color-mode="light"] {
     0 4px 16px -2px rgba(15, 23, 42, 0.06),
     0 0 0 1px rgba(15, 23, 42, 0.06);
 
-  --glass-popover-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.95) 0%, rgba(245, 248, 251, 0.92) 100%);
-  --glass-popover-blur: blur(24px) saturate(185%);
-  --glass-popover-border: rgba(255, 255, 255, 0.90);
+  --glass-popover-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.985) 0%, rgba(246, 249, 252, 0.97) 100%);
+  --glass-popover-blur: blur(28px) saturate(185%);
+  --glass-popover-border: rgba(255, 255, 255, 0.92);
   --glass-popover-shadow:
     inset 0 1.25px 0 rgba(255, 255, 255, 0.98),
     0 16px 38px -8px rgba(15, 23, 42, 0.16),
@@ -460,9 +460,9 @@ body.dark {
     0 28px 68px -12px rgba(0, 0, 0, 0.62),
     0 0 0 1px rgba(255, 255, 255, 0.06);
 
-  --glass-popover-bg: linear-gradient(165deg, rgba(31, 34, 43, 0.95) 0%, rgba(20, 22, 29, 0.92) 100%);
-  --glass-popover-blur: blur(24px) saturate(170%);
-  --glass-popover-border: rgba(255, 255, 255, 0.13);
+  --glass-popover-bg: linear-gradient(165deg, rgba(28, 32, 41, 0.985) 0%, rgba(20, 23, 30, 0.97) 100%);
+  --glass-popover-blur: blur(28px) saturate(175%);
+  --glass-popover-border: rgba(255, 255, 255, 0.14);
   --glass-popover-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.15),
     0 20px 48px -8px rgba(0, 0, 0, 0.58),
@@ -1431,7 +1431,11 @@ html[data-color-mode="dark"] .markdown-body p:not([data-material="true"]):not([d
 }
 
 html.dark .markdown-body li:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),
-html[data-color-mode="dark"] .markdown-body li:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *) {
+html[data-color-mode="dark"] .markdown-body li:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),
+html.dark .markdown-body li > section:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),
+html[data-color-mode="dark"] .markdown-body li > section:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),
+html.dark .markdown-body li > span:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),
+html[data-color-mode="dark"] .markdown-body li > span:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *) {
   color: var(--text-main) !important;
 }
 
@@ -1458,6 +1462,16 @@ html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-bod
   color: #d4d4d8 !important;
 }
 
+html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body :is(table, tbody, tr, td):not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),
+html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-body :is(table, tbody, tr, td):not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *) {
+  background-color: transparent !important;
+}
+
+html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body tbody tr:nth-child(even):not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),
+html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-body tbody tr:nth-child(even):not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *) {
+  background-color: rgba(255, 255, 255, 0.03) !important;
+}
+
 html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body :is(th, td):not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),
 html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-body :is(th, td):not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *) {
   color: #e4e4e7 !important;
@@ -1466,7 +1480,7 @@ html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-bod
 
 html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body th:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),
 html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-body th:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *) {
-  background-color: rgba(255, 255, 255, 0.06) !important;
+  background-color: rgba(255, 255, 255, 0.07) !important;
 }
 
 html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body hr:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),

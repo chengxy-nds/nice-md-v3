@@ -334,7 +334,7 @@ function hasPrefixOption(id) {
   to { opacity: 1; }
 }
 
-/* ── Right Drawer Popup Panel (Pure Clean Aesthetic) ── */
+/* ── Right Drawer Popup Panel (Liquid Glass Frosted Aesthetic) ── */
 .material-right-drawer {
   position: absolute;
   top: 0;
@@ -344,8 +344,11 @@ function hasPrefixOption(id) {
   max-width: 95vw;
   height: 100vh;
   height: 100dvh;
-  background: #ffffff;
-  box-shadow: -4px 0 24px rgba(0, 0, 0, 0.1);
+  background: var(--glass-modal-bg);
+  backdrop-filter: var(--glass-modal-blur);
+  -webkit-backdrop-filter: var(--glass-modal-blur);
+  border-left: 1px solid var(--glass-modal-border);
+  box-shadow: var(--glass-modal-shadow);
   display: flex;
   flex-direction: column;
   z-index: 999999;
@@ -364,10 +367,10 @@ function hasPrefixOption(id) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 44px;
+  height: 48px;
   padding: 0 0.875rem 0 1.25rem;
-  border-bottom: 1px solid #EDEDED;
-  background: #ffffff;
+  border-bottom: 1px solid var(--border-subtle, rgba(15, 23, 42, 0.07));
+  background: transparent;
   flex-shrink: 0;
 }
 
@@ -425,8 +428,8 @@ function hasPrefixOption(id) {
   align-items: center;
   gap: 0.5rem;
   padding: 0.625rem 0.875rem;
-  border-bottom: 1px solid #F4F4F5;
-  background: #ffffff;
+  border-bottom: 1px solid var(--border-subtle, rgba(15, 23, 42, 0.06));
+  background: transparent;
   flex-shrink: 0;
 }
 
@@ -526,14 +529,16 @@ function hasPrefixOption(id) {
 
 .color-filter-dropdown {
   position: absolute;
-  top: calc(100% + 4px);
+  top: calc(100% + 6px);
   right: 0;
-  width: 120px;
-  background: #ffffff;
-  border: 1px solid #EDEDED;
-  border-radius: 6px;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
-  padding: 0.25rem;
+  width: 128px;
+  background: var(--glass-popover-bg);
+  backdrop-filter: var(--glass-popover-blur);
+  -webkit-backdrop-filter: var(--glass-popover-blur);
+  border: 1px solid var(--glass-popover-border);
+  border-radius: 12px;
+  box-shadow: var(--glass-popover-shadow);
+  padding: 0.3rem;
   z-index: 50;
   display: flex;
   flex-direction: column;
@@ -550,20 +555,20 @@ function hasPrefixOption(id) {
   color: #3F3F46;
   background: transparent;
   border: none;
-  border-radius: 4px;
+  border-radius: 7px;
   cursor: pointer;
   text-align: left;
   transition: all 0.12s ease;
 }
 
 .color-filter-opt:hover {
-  background: #F4F4F5;
+  background: rgba(15, 23, 42, 0.05);
   color: #18181B;
 }
 
 .color-filter-opt.is-selected {
-  background: #FFF7ED;
-  color: #EA580C;
+  background: var(--brand-primary-subtle);
+  color: var(--brand-primary-hover);
   font-weight: 600;
 }
 
@@ -606,14 +611,15 @@ function hasPrefixOption(id) {
   outline: none;
 }
 
-/* 4. Pure Clean Material Showcase Stream (135 Editor Style) */
+/* 4. Clean Material Showcase Stream */
 .drawer-materials-stream {
   flex: 1;
   overflow-y: auto;
-  padding: 0;
-  background: #ffffff;
+  padding: 8px 12px 16px;
+  background: transparent;
   display: flex;
   flex-direction: column;
+  gap: 10px;
 }
 
 .drawer-materials-stream::-webkit-scrollbar {
@@ -630,12 +636,12 @@ function hasPrefixOption(id) {
   width: 100%;
   height: auto;
   min-height: auto;
-  background: #ffffff;
-  border-bottom: 1px solid #EDEDED;
-  border-left: 3px solid transparent;
-  padding: 1.5rem 1.25rem;
+  background: rgba(255, 255, 255, 0.76);
+  border: 1px solid rgba(15, 23, 42, 0.07);
+  border-radius: 12px;
+  padding: 1rem 1rem 1.25rem;
   cursor: pointer;
-  transition: background 0.15s ease, border-left-color 0.15s ease;
+  transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
   display: block;
   box-sizing: border-box;
   overflow: visible;
@@ -644,22 +650,25 @@ function hasPrefixOption(id) {
 .drawer-materials-stream.is-table-stream .stream-material-row {
   height: auto;
   min-height: auto;
-  padding: 1.75rem 1.25rem;
+  padding: 1.25rem 1rem;
 }
 
 .drawer-materials-stream.is-bg-stream .stream-material-row {
   height: auto;
   min-height: auto;
-  padding: 1.25rem 1.25rem;
+  padding: 1rem;
 }
 
 .stream-material-row:hover {
-  background: #FAFAFA;
+  background: #ffffff;
+  border-color: var(--brand-primary-border);
+  box-shadow: 0 6px 18px -6px rgba(15, 23, 42, 0.09);
 }
 
 .stream-material-row.is-selected {
-  background: rgba(0, 200, 215, 0.04);
-  border-left-color: var(--brand-primary, #00C8D7);
+  background: rgba(0, 184, 201, 0.05);
+  border-color: var(--brand-primary, #00B8C9);
+  box-shadow: 0 0 0 2px var(--brand-primary-tint);
 }
 
 /* Selected Pill */
@@ -673,10 +682,10 @@ function hasPrefixOption(id) {
   font-size: 0.625rem;
   font-weight: 700;
   color: #ffffff;
-  background: var(--brand-primary, #00C8D7);
-  padding: 0.125rem 0.375rem;
-  border-radius: 4px;
-  box-shadow: 0 2px 6px rgba(0, 200, 215, 0.3);
+  background: var(--brand-primary, #00B8C9);
+  padding: 0.125rem 0.4375rem;
+  border-radius: 6px;
+  box-shadow: 0 2px 6px rgba(0, 184, 201, 0.28);
   z-index: 5;
 }
 
@@ -685,7 +694,10 @@ function hasPrefixOption(id) {
   max-width: 100%;
   height: auto;
   box-sizing: border-box;
-  background: transparent;
+  background: #ffffff;
+  border-radius: 8px;
+  padding: 12px 14px;
+  border: 1px solid rgba(15, 23, 42, 0.05);
   display: block;
   overflow-x: auto;
   overflow-y: visible;
@@ -795,51 +807,69 @@ function hasPrefixOption(id) {
   font-size: 0.8125rem;
 }
 
-/* ── Dark Mode ── */
+/* ── Dark Mode (Liquid Glass) ── */
 html.dark .material-right-drawer,
 html[data-color-mode="dark"] .material-right-drawer {
-  background: #18181b;
-  box-shadow: -4px 0 24px rgba(0, 0, 0, 0.35);
+  background: var(--glass-modal-bg);
+  border-left-color: var(--glass-modal-border);
+  box-shadow: var(--glass-modal-shadow);
 }
 
 html.dark .drawer-header,
 html[data-color-mode="dark"] .drawer-header {
-  background: #1e1e1e;
-  border-bottom-color: #2d2d2d;
+  background: transparent;
+  border-bottom-color: rgba(255, 255, 255, 0.08);
 }
 
 html.dark .drawer-active-tab-title,
 html[data-color-mode="dark"] .drawer-active-tab-title {
-  color: #ffffff;
+  color: #f4f4f5;
 }
 
 html.dark .drawer-active-tab-title::after,
 html[data-color-mode="dark"] .drawer-active-tab-title::after {
-  background: #ffffff;
+  background: var(--brand-primary, #1FD1E0);
 }
 
 html.dark .drawer-search-bar,
 html[data-color-mode="dark"] .drawer-search-bar {
-  background: #1e1e1e;
-  border-bottom-color: #2d2d2d;
+  background: transparent;
+  border-bottom-color: rgba(255, 255, 255, 0.08);
 }
 
 html.dark .search-input,
 html[data-color-mode="dark"] .search-input {
-  background: #252526;
-  color: #ffffff;
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.09);
+  color: #f4f4f5;
+}
+
+html.dark .search-input:focus,
+html[data-color-mode="dark"] .search-input:focus {
+  background: rgba(255, 255, 255, 0.10);
+  border-color: var(--brand-primary, #1FD1E0);
 }
 
 html.dark .color-filter-btn,
 html[data-color-mode="dark"] .color-filter-btn {
-  background: #252526;
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.09);
   color: #a1a1aa;
+}
+
+html.dark .color-filter-btn:hover,
+html[data-color-mode="dark"] .color-filter-btn:hover,
+html.dark .color-filter-btn.is-active,
+html[data-color-mode="dark"] .color-filter-btn.is-active {
+  background: rgba(255, 255, 255, 0.12);
+  color: #f4f4f5;
 }
 
 html.dark .color-filter-dropdown,
 html[data-color-mode="dark"] .color-filter-dropdown {
-  background: #252526;
-  border-color: #333333;
+  background: var(--glass-popover-bg);
+  border-color: var(--glass-popover-border);
+  box-shadow: var(--glass-popover-shadow);
 }
 
 html.dark .color-filter-opt,
@@ -849,42 +879,51 @@ html[data-color-mode="dark"] .color-filter-opt {
 
 html.dark .color-filter-opt:hover,
 html[data-color-mode="dark"] .color-filter-opt:hover {
-  background: #2d2d2d;
+  background: rgba(255, 255, 255, 0.08);
   color: #ffffff;
+}
+
+html.dark .color-filter-opt.is-selected,
+html[data-color-mode="dark"] .color-filter-opt.is-selected {
+  background: rgba(31, 209, 224, 0.15);
+  color: #67e8f9;
 }
 
 html.dark .drawer-materials-stream,
 html[data-color-mode="dark"] .drawer-materials-stream {
-  background: #18181b;
+  background: transparent;
 }
 
 html.dark .stream-material-row,
 html[data-color-mode="dark"] .stream-material-row {
-  background: #18181b;
-  border-bottom-color: #27272a;
-}
-
-html.dark .drawer-materials-stream.is-table-stream .stream-material-row,
-html[data-color-mode="dark"] .drawer-materials-stream.is-table-stream .stream-material-row {
-  border-bottom-color: #121214;
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.08);
 }
 
 html.dark .stream-material-row:hover,
 html[data-color-mode="dark"] .stream-material-row:hover {
-  background: #202023;
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(31, 209, 224, 0.34);
 }
 
 html.dark .stream-material-row.is-selected,
 html[data-color-mode="dark"] .stream-material-row.is-selected {
-  background: var(--brand-primary-subtle);
-  border-left-color: var(--brand-primary);
+  background: rgba(31, 209, 224, 0.10);
+  border-color: var(--brand-primary, #1FD1E0);
+}
+
+html.dark .stream-material-canvas,
+html[data-color-mode="dark"] .stream-material-canvas {
+  background: #ffffff;
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
 }
 
 html.dark .stream-apply-btn,
 html[data-color-mode="dark"] .stream-apply-btn {
-  background: #27272a;
+  background: rgba(24, 27, 34, 0.92);
   color: #f4f4f5;
-  border-color: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.16);
 }
 
 html.dark .stream-apply-btn:hover,

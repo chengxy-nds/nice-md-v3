@@ -3912,6 +3912,64 @@ html[data-color-mode="dark"] .orange-ring-radio.is-checked {
   }
 }
 
+/* ─── Extension Offline Inline Notice ─── */
+.extension-offline-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.22);
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: #92400e;
+}
+
+.extension-offline-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.extension-retry-btn {
+  flex-shrink: 0;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(245, 158, 11, 0.32);
+  background: rgba(255, 255, 255, 0.72);
+  color: #92400e;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.extension-retry-btn:hover {
+  background: rgba(255, 255, 255, 0.95);
+  border-color: rgba(245, 158, 11, 0.5);
+}
+
+html.dark .extension-offline-notice,
+html[data-color-mode="dark"] .extension-offline-notice {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.28);
+  color: #fcd34d;
+}
+
+html.dark .extension-retry-btn,
+html[data-color-mode="dark"] .extension-retry-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(245, 158, 11, 0.36);
+  color: #fde68a;
+}
+
+html.dark .extension-retry-btn:hover,
+html[data-color-mode="dark"] .extension-retry-btn:hover {
+  background: rgba(245, 158, 11, 0.2);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .right-drawer-panel,
   .modal-overlay,

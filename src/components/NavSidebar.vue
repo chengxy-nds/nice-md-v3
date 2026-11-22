@@ -7,7 +7,10 @@
 <template>
   <div
     class="nav-sidebar"
-    :class="currentView === 'editor' && docsOpen ? 'is-unified-with-docs' : 'has-right-shadow'"
+    :class="[
+      currentView === 'editor' && docsOpen ? 'is-unified-with-docs' : 'has-right-shadow',
+      { 'is-tooltip-suppressed': suppressTooltips }
+    ]"
     ref="railRef"
     @mouseleave="handleRailMouseLeave"
   >
@@ -36,7 +39,7 @@
         type="button" class="nav-rail-btn nav-target" data-key="home"
         :class="{ 'is-active': currentView === 'home' }"
         aria-label="首页"
-        @click="emit('go-home')"
+        @click="handleNavClick($event, 'go-home')"
         @mouseenter="onButtonHover" @focus="onButtonHover"
       >
         <span class="nav-btn-icon ic-home"><House size="18" stroke-width="1.7" /></span>
@@ -47,7 +50,7 @@
         type="button" class="nav-rail-btn nav-target" data-key="docs"
         :class="{ 'is-active': currentView === 'editor' && docsOpen }"
         aria-label="我的文档"
-        @click="emit('toggle-docs')"
+        @click="handleNavClick($event, 'toggle-docs')"
         @mouseenter="onButtonHover" @focus="onButtonHover"
       >
         <span class="nav-btn-icon ic-docs"><FileText size="18" stroke-width="1.7" /></span>
@@ -59,7 +62,7 @@
         type="button" class="nav-rail-btn nav-target" data-key="templates"
         :class="{ 'is-active': currentView === 'templates' }"
         aria-label="模板中心"
-        @click="emit('open-templates')"
+        @click="handleNavClick($event, 'open-templates')"
         @mouseenter="onButtonHover" @focus="onButtonHover"
       >
         <span class="nav-btn-icon ic-templates"><LayoutTemplate size="18" stroke-width="1.7" /></span>
@@ -69,7 +72,7 @@
         type="button" class="nav-rail-btn nav-target" data-key="materials"
         :class="{ 'is-active': currentView === 'materials' }"
         aria-label="素材中心"
-        @click="emit('open-materials')"
+        @click="handleNavClick($event, 'open-materials')"
         @mouseenter="onButtonHover" @focus="onButtonHover"
       >
         <span class="nav-btn-icon ic-materials"><Image size="18" stroke-width="1.7" /></span>
@@ -171,7 +174,7 @@
       <button
         type="button" class="nav-rail-btn nav-target" data-key="settings"
         aria-label="设置"
-        @click="emit('open-settings')"
+        @click="handleNavClick($event, 'open-settings')"
         @mouseenter="onButtonHover" @focus="onButtonHover"
       >
         <span class="nav-btn-icon ic-settings"><Settings size="18" stroke-width="1.7" /></span>
@@ -324,7 +327,22 @@ watch(() => props.isCloudSyncing, (syncing) => {
       彻底消除径向渐变拉伸发虚的问题，丝滑度与右侧栏完全一致。 ── */
 const railRef = ref(null);
 const gliderRef = ref(null);
+const suppressTooltips = ref(false);
+const lastClickedKey = ref('');
 let stretchTimer = null;
+
+function handleNavClick(e, eventName) {
+  const target = e?.currentTarget;
+  suppressTooltips.value = true;
+  lastClickedKey.value = target?.dataset?.key || '';
+  if (target && typeof target.blur === 'function') {
+    target.blur();
+  }
+  if (gliderRef.value) {
+    gliderRef.value.classList.remove('is-visible');
+  }
+  emit(eventName);
+}
 
 function moveGliderToEl(btn, stretch = true) {
   if (!btn || !gliderRef.value || !railRef.value) return;
@@ -358,12 +376,19 @@ function moveGliderToEl(btn, stretch = true) {
 function onButtonHover(e) {
   const target = e.currentTarget;
   if (target) {
+    const key = target.dataset?.key || '';
+    if (key && key !== lastClickedKey.value) {
+      suppressTooltips.value = false;
+      lastClickedKey.value = '';
+    }
     moveGliderToEl(target, true);
   }
 }
 
 function handleRailMouseLeave() {
   clearTimeout(stretchTimer);
+  suppressTooltips.value = false;
+  lastClickedKey.value = '';
   if (gliderRef.value) {
     gliderRef.value.classList.remove('is-visible');
   }
@@ -669,17 +694,19 @@ html.dark .nav-sync-btn.is-syncing .nav-sync-caption-text {
   animation: syncSpinLoop 0.9s linear infinite;
 }
 
-/* 同步右侧极简弹出菜单（对齐右侧栏一键复制面板质感） */
+/* 同步右侧极简弹出菜单（液态玻璃浮层质感） */
 .nav-sync-dropdown {
   position: absolute;
   left: calc(100% + 12px);
   bottom: 0;
-  width: 196px;
-  background: var(--bg-card, #ffffff);
-  border: 1px solid var(--border-color, rgba(0, 0, 0, 0.08));
-  border-radius: 10px;
-  padding: 5px;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.04);
+  width: 202px;
+  background: var(--glass-popover-bg);
+  backdrop-filter: var(--glass-popover-blur);
+  -webkit-backdrop-filter: var(--glass-popover-blur);
+  border: 1px solid var(--glass-popover-border);
+  border-radius: 14px;
+  padding: 6px;
+  box-shadow: var(--glass-popover-shadow);
   z-index: 120;
   display: flex;
   flex-direction: column;
@@ -848,10 +875,11 @@ html.dark .nav-sync-btn.is-syncing .nav-sync-caption-text {
   opacity: 0;
   transform: translateX(-6px) scale(0.95);
 }
-html.dark .nav-sync-dropdown {
-  background: #242429;
-  border-color: rgba(255, 255, 255, 0.12);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.48);
+html.dark .nav-sync-dropdown,
+html[data-color-mode="dark"] .nav-sync-dropdown {
+  background: var(--glass-popover-bg);
+  border-color: var(--glass-popover-border);
+  box-shadow: var(--glass-popover-shadow);
 }
 html.dark .nav-sync-header,
 html.dark .nav-sync-divider {
@@ -962,21 +990,23 @@ html.dark .nav-sync-item:hover .nav-sync-item-svg {
   animation: gearSpin 0.6s var(--ease-out);
 }
 
-/* ── 文字提示：滑过图标，右边浮出单行轻量胶囊 ── */
+/* ── 文字提示：滑过图标，右边浮出单行轻量液态玻璃胶囊 ── */
 .nav-tooltip {
   position: absolute;
   left: calc(100% + 12px);
   top: 50%;
   transform: translateY(-50%) translateX(-6px) scale(0.94);
-  background: var(--bg-card, #FFFFFF);
+  background: var(--glass-popover-bg);
+  backdrop-filter: var(--glass-popover-blur);
+  -webkit-backdrop-filter: var(--glass-popover-blur);
   color: var(--text-main, #1F2937);
   font-size: 12.5px;
   font-weight: 500;
   line-height: 1.25;
   padding: 6px 11px;
-  border-radius: 8px;
-  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.05);
-  border: 1px solid var(--border-subtle, #EDEDF0);
+  border-radius: 10px;
+  box-shadow: var(--glass-popover-shadow);
+  border: 1px solid var(--glass-popover-border);
   white-space: nowrap;
   opacity: 0;
   pointer-events: none;
@@ -987,8 +1017,8 @@ html.dark .nav-sync-item:hover .nav-sync-item-svg {
   align-items: center;
   gap: 6px;
 }
-.nav-target:hover .nav-tooltip,
-.nav-target:focus-visible .nav-tooltip {
+.nav-sidebar:not(.is-tooltip-suppressed) .nav-target:hover .nav-tooltip,
+.nav-sidebar:not(.is-tooltip-suppressed) .nav-target:focus-visible .nav-tooltip {
   opacity: 1;
   transform: translateY(-50%) translateX(0) scale(1);
   transition: opacity 0.14s var(--ease-glide) 220ms, transform 0.26s var(--ease-spring) 220ms;
@@ -1006,13 +1036,15 @@ html.dark .nav-sync-item:hover .nav-sync-item-svg {
   font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
-html.dark .nav-tooltip {
-  background: #242429;
-  border-color: rgba(255, 255, 255, 0.12);
+html.dark .nav-tooltip,
+html[data-color-mode="dark"] .nav-tooltip {
+  background: var(--glass-popover-bg);
+  border-color: var(--glass-popover-border);
   color: #F3F4F6;
-  box-shadow: 0 8px 24px -2px rgba(0, 0, 0, 0.5), 0 2px 6px -1px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--glass-popover-shadow);
 }
-html.dark .nav-tooltip-meta {
+html.dark .nav-tooltip-meta,
+html[data-color-mode="dark"] .nav-tooltip-meta {
   color: #9CA3AF;
 }
 </style>
