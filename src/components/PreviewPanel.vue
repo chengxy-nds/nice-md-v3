@@ -298,7 +298,24 @@ const handleCopyWeChat = async () => {
 const handleCopyZhihu = async () => {
   soundEngine.playChime();
   const rawHtml = parseMarkdownWithDocToc(props.markdown || '');
-  const cleanHtml = stripOssProcessFromHtml(rawHtml);
+  const preBlocks = [];
+  let cleanHtml = stripOssProcessFromHtml(rawHtml).replace(/<pre\b[\s\S]*?<\/pre>/gi, (m) => {
+    const idx = preBlocks.push(m) - 1;
+    return `__ZHIHU_COPY_PRE_${idx}__`;
+  });
+  cleanHtml = cleanHtml
+    .replace(/<li\b[^>]*>\s*<p\b[^>]*>([\s\S]*?)<\/p>\s*(?=<\/li>|<ul\b|<ol\b)/gi, '<li>$1')
+    .replace(/<blockquote\b[^>]*>([\s\S]*?)<\/blockquote>/gi, (_m, inner) => {
+      const flat = inner
+        .replace(/<\/p>\s*<p\b[^>]*>/gi, '<br/>')
+        .replace(/<\/?p\b[^>]*>/gi, '')
+        .trim();
+      return flat ? `<blockquote>${flat}</blockquote>` : '';
+    })
+    .replace(/<p\b[^>]*>(?:\s|&nbsp;|&#160;|&#8203;|\u200B|<br\s*\/?>)*<\/p>/gi, '')
+    .replace(/(<\/(?:p|h[1-6]|ul|ol|li|blockquote|figure|table|thead|tbody|tr|th|td|hr|pre)>)\s+(<)/gi, '$1$2')
+    .replace(/(>)\s+(<(?:p|h[1-6]|ul|ol|li|blockquote|figure|table|thead|tbody|tr|th|td|hr|pre)\b|__ZHIHU_COPY_PRE_\d+__)/gi, '$1$2')
+    .replace(/__ZHIHU_COPY_PRE_(\d+)__/g, (_m, idx) => preBlocks[Number(idx)] || '');
   const cleanMarkdown = stripOssProcessFromMarkdown(props.markdown || '');
   const htmlBlob = new Blob([cleanHtml], { type: 'text/html' });
   const textBlob = new Blob([cleanMarkdown], { type: 'text/plain' });

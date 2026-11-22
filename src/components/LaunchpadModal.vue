@@ -24,7 +24,7 @@ import {
   Maximize2
 } from '@lucide/vue';
 import { soundEngine } from '../utils/synthAudio';
-import { compileToWeChatHtml } from '../utils/wechatStyles';
+import { compileToWeChatHtml, stripOssProcessFromHtml } from '../utils/wechatStyles';
 import { fireConfetti } from '../utils/celebrate';
 import BrandLogo from './BrandLogo.vue';
 import { logger } from '../utils/logger.js';
@@ -1506,7 +1506,11 @@ const handleLaunch = async () => {
       return;
     }
 
-    const targetHtml = compileToWeChatHtml(props.html, props.themeId, props.codeThemeId, '', null, null, { isExport: true });
+    // 仅微信公众号等需要内联样式的 HTML 渠道使用 WeChat 排版编译；
+    // 知乎等平台（Draft.js / Markdown）需要干净的语义化 HTML，避免被微信 <section> 包装导致段落/行距异常
+    const targetHtml = plat.format === 'html'
+      ? compileToWeChatHtml(props.html, props.themeId, props.codeThemeId, '', null, null, { isExport: true })
+      : stripOssProcessFromHtml(props.html || '');
 
     // Dynamic Image Conversion Steps if images exist
     if (imgCount > 0) {
@@ -1611,7 +1615,7 @@ const copyPlatformContent = async (platform) => {
             platform: platform.id,
             title,
             markdown: props.markdown,
-            html: props.html
+            html: stripOssProcessFromHtml(props.html || '')
           }
         }, '*');
       } else {

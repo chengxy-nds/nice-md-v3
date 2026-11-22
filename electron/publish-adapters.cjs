@@ -1821,16 +1821,51 @@ class ZhihuAdapter extends CodeAdapter {
   }
 
   /**
-   * 知乎内容转换 - 适配 Draft.js 编辑器格式，去除可能导致服务端解析置空的内联 CSS 与无效属性
+   * 知乎内容转换 - 适配 Draft.js 编辑器格式，避免嵌套 <p>、块间换行、空段落与非法包裹导致行距/段距过大
    */
   transformZhihuHtml(html) {
     if (!html) return '';
     let result = html;
 
-    // 1. 去除 style 标签及内容
+    // 1. 去除 style 与 script 标签
     result = result.replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '');
+    result = result.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
 
-    // 2. 解构并重构 table 为知乎专属结构
+    // 2. 若输入来自微信排版 HTML，先剥离代码块外层容器与 Mac 三点装饰头，再还原标题/分割线
+    result = result.replace(
+      /<section\b[^>]*data-code-block=["']true["'][^>]*>[\s\S]*?(<pre\b[\s\S]*?<\/pre>)[\s\S]*?<\/section>/gi,
+      '$1'
+    );
+    result = result.replace(/<svg\b[^>]*>[\s\S]*?<\/svg>/gi, '');
+    result = result.replace(
+      /<section\b[^>]*data-heading=["'](h[1-6])["'][^>]*>([\s\S]*?)<\/section>/gi,
+      '<$1>$2</$1>'
+    );
+    result = result.replace(
+      /<section\b[^>]*border-top\s*:[^>]*>\s*<\/section>/gi,
+      '<hr/>'
+    );
+
+    // 3. 保护并规范化 <pre> 代码块（确保代码块内换行不受后续压缩影响）
+    const preBlocks = [];
+    result = result.replace(/<pre\b([^>]*)>([\s\S]*?)<\/pre>/gi, (_match, preAttrs, preInner) => {
+      const preLangMatch = preAttrs.match(/\b(?:lang|data-lang)=["']([^"']+)["']/i);
+      const codeLangMatch = preInner.match(/<code\b[^>]*class=["'][^"']*\blanguage-([a-z0-9_+-]+)/i);
+      const rawLang = (preLangMatch && preLangMatch[1]) || (codeLangMatch && codeLangMatch[1]) || 'text';
+      const lang = rawLang.trim().toLowerCase() || 'text';
+
+      let codeContent = preInner
+        .replace(/^[\s]*<code\b[^>]*>/i, '')
+        .replace(/<\/code>[\s]*$/i, '')
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<\/?(?:span|div|p|section)\b[^>]*>/gi, '');
+      codeContent = codeContent.replace(/^\r?\n/, '').replace(/\r?\n$/, '');
+
+      const idx = preBlocks.push(`<pre lang="${lang}">${codeContent}</pre>`) - 1;
+      return `__ZHIHU_PRE_${idx}__`;
+    });
+
+    // 4. 解构并重构 table 为知乎专属结构
     result = result.replace(/<figure[^>]*>\s*(<table[\s\S]*?<\/table>)\s*<\/figure>/gi, '$1');
     result = result.replace(/<table[^>]*>([\s\S]*?)<\/table>/gi, (_match, tableContent) => {
       const theadMatch = tableContent.match(/<thead[^>]*>([\s\S]*?)<\/thead>/i);
@@ -1852,28 +1887,102 @@ class ZhihuAdapter extends CodeAdapter {
           bodyRows = bodyRows.replace(firstRowMatch[0], '');
         }
       }
-      return `<table data-draft-node="block" data-draft-type="table" data-size="normal" data-row-style="normal"><tbody>${headerRows}${bodyRows}</tbody></table>`;
+      const cleanRows = `${headerRows}${bodyRows}`
+        .replace(/<(t[dh])\b[^>]*>([\s\S]*?)<\/\1>/gi, (_m, cellTag, cellInner) => {
+          const flat = cellInner
+            .replace(/<\/p>\s*<p\b[^>]*>/gi, '<br/>')
+            .replace(/<\/?p\b[^>]*>/gi, '')
+            .trim();
+          return `<${cellTag}>${flat}</${cellTag}>`;
+        });
+      return `<table data-draft-node="block" data-draft-type="table" data-size="normal" data-row-style="normal"><tbody>${cleanRows}</tbody></table>`;
     });
 
-    // 3. 将 section 与 div 转换为 p
-    result = result.replace(/<section\b[^>]*>/gi, '<p>').replace(/<\/section>/gi, '</p>');
-    result = result.replace(/<div\b[^>]*>/gi, '<p>').replace(/<\/div>/gi, '</p>');
+    // 5. 剔除内联 style 与非知乎 data-* 属性（保留 data-draft* / data-size / data-row-style / data-original）
+    result = result.replace(/\s*style=(?:"[^"]*"|'[^']*')/gi, '');
+    result = result.replace(/\s*data-(?!draft|size|row-style|original)[a-z0-9-]+=(?:"[^"]*"|'[^']*')/gi, '');
 
-    // 4. 图片使用 figure 包裹
-    result = result.replace(/<figure[^>]*>\s*(<img[^>]+>)\s*<\/figure>/gi, '$1');
-    result = result.replace(/<img([^>]+src=["'][^"']+["'][^>]*)>/gi, '<figure data-size="normal"><img$1/></figure>');
+    // 6. 安全拆解 <section> 与 <div>（从内到外：包含块级元素时直接解包，不再盲目替换成 <p> 造成嵌套 <p><p>）
+    const hasBlockChildRe = /<(?:p|h[1-6]|ul|ol|li|blockquote|table|figure|hr)\b|__ZHIHU_PRE_\d+__/i;
+    let prev;
+    let guard = 0;
+    do {
+      prev = result;
+      result = result.replace(/<(section|div)\b[^>]*>((?:(?!<(?:section|div)\b)[\s\S])*?)<\/\1>/gi, (_m, _tag, inner) => {
+        const trimmed = inner.trim();
+        if (!trimmed) return '';
+        if (hasBlockChildRe.test(trimmed)) {
+          return trimmed;
+        }
+        return `<p>${trimmed}</p>`;
+      });
+      guard++;
+    } while (result !== prev && guard < 12);
+    result = result.replace(/<\/?(?:section|div)\b[^>]*>/gi, '');
 
-    // 5. 代码块转换
-    result = result.replace(/<pre><code class="language-(\w+)">/gi, '<pre lang="$1"><code>');
+    // 7. 清理 <li> / <blockquote> / <h1-6> 内部的 <p> 嵌套（避免知乎 Draft.js 额外叠加段落间距）
+    result = result.replace(/<li\b[^>]*>((?:(?!<li\b|<ul\b|<ol\b)[\s\S])*?)<\/li>/gi, (_m, inner) => {
+      const flat = inner
+        .replace(/<\/p>\s*<p\b[^>]*>/gi, '<br/>')
+        .replace(/<\/?p\b[^>]*>/gi, '')
+        .trim();
+      return flat ? `<li>${flat}</li>` : '';
+    });
+    // 含嵌套子列表的 <li>：仅解包首层文本的 <p>
+    result = result.replace(/<li\b[^>]*>\s*<p\b[^>]*>([\s\S]*?)<\/p>\s*(?=<ul\b|<ol\b|<\/li>)/gi, '<li>$1');
 
-    // 6. 剔除所有内联 style 属性与非知乎 data-* 属性（防止被知乎 Draft.js 解析器拒绝或清空）
-    result = result.replace(/\s*style="[^"]*"/gi, '');
-    result = result.replace(/\s*data-(?!draft)[a-z0-9-]+="[^"]*"/gi, '');
+    result = result.replace(/<blockquote\b[^>]*>([\s\S]*?)<\/blockquote>/gi, (_m, inner) => {
+      const flat = inner
+        .replace(/<\/p>\s*<p\b[^>]*>/gi, '<br/>')
+        .replace(/<\/?p\b[^>]*>/gi, '')
+        .replace(/^(?:\s|<br\s*\/?>)+|(?:\s|<br\s*\/?>)+$/gi, '')
+        .trim();
+      return flat ? `<blockquote>${flat}</blockquote>` : '';
+    });
 
-    // 7. 去除连续空 p
-    result = result.replace(/<p>\s*<\/p>/gi, '');
+    result = result.replace(/<(h[1-6])\b[^>]*>([\s\S]*?)<\/\1>/gi, (_m, hTag, inner) => {
+      const flat = inner
+        .replace(/<\/p>\s*<p\b[^>]*>/gi, ' ')
+        .replace(/<\/?p\b[^>]*>/gi, '')
+        .trim();
+      return flat ? `<${hTag}>${flat}</${hTag}>` : '';
+    });
 
-    return result;
+    // 8. 规范化图片为顶层 <figure>（严禁把 <figure> 留在 <p> 内部，避免浏览器/Draft.js 拆出上下空段）
+    result = result.replace(/<figure\b[^>]*>\s*(<img\b[^>]+>)\s*<\/figure>/gi, '$1');
+    result = result.replace(/<img\b([^>]*\bsrc=["'][^"']+["'][^>]*?)\s*\/?>/gi, '<figure data-size="normal"><img$1/></figure>');
+    result = result.replace(/<p\b[^>]*>\s*(<figure\b[\s\S]*?<\/figure>)\s*<\/p>/gi, '$1');
+    result = result.replace(/<p\b[^>]*>([\s\S]*?<figure\b[\s\S]*?<\/figure>[\s\S]*?)<\/p>/gi, (_m, inner) => {
+      return inner
+        .split(/(<figure\b[\s\S]*?<\/figure>)/gi)
+        .map((part) => {
+          const t = part.trim();
+          if (!t) return '';
+          if (/^<figure\b/i.test(t)) return t;
+          const cleaned = t.replace(/^(?:\s|<br\s*\/?>)+|(?:\s|<br\s*\/?>)+$/gi, '');
+          return cleaned ? `<p>${cleaned}</p>` : '';
+        })
+        .join('');
+    });
+
+    // 9. 清理空 <span>、多余 <br>、空段落，以及块级标签之间的换行/空白（防止 Draft.js 解析出多余空行）
+    result = result.replace(/<span\b[^>]*>\s*<\/span>/gi, '');
+    result = result.replace(/(<(?:p|li|blockquote|h[1-6])\b[^>]*>)(?:\s|<br\s*\/?>)+/gi, '$1');
+    result = result.replace(/(?:\s|<br\s*\/?>)+(<\/(?:p|li|blockquote|h[1-6])>)/gi, '$1');
+    result = result.replace(/(?:<br\s*\/?>\s*){2,}/gi, '<br/>');
+    result = result.replace(/<p\b[^>]*>(?:\s|&nbsp;|&#160;|&#8203;|\u200B|\uFEFF|<br\s*\/?>)*<\/p>/gi, '');
+
+    const blockTags = 'p|h[1-6]|ul|ol|li|blockquote|figure|figcaption|table|thead|tbody|tr|th|td|hr|pre';
+    result = result.replace(new RegExp(`(<\\/(?:${blockTags})>)\\s+(<)`, 'gi'), '$1$2');
+    result = result.replace(new RegExp(`(>)\\s+(<(?:${blockTags})\\b|__ZHIHU_PRE_\\d+__)`, 'gi'), '$1$2');
+    result = result.replace(/(__ZHIHU_PRE_\d+__)\s+(<)/gi, '$1$2');
+    result = result.replace(/\r?\n+/g, ' ');
+    result = result.replace(/<p\b[^>]*>(?:\s|&nbsp;|&#160;|&#8203;|\u200B|\uFEFF|<br\s*\/?>)*<\/p>/gi, '');
+
+    // 10. 还原受保护的 <pre> 代码块
+    result = result.replace(/__ZHIHU_PRE_(\d+)__/g, (_m, idx) => preBlocks[Number(idx)] || '');
+
+    return result.trim();
   }
 }
 
