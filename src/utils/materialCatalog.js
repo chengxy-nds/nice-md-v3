@@ -440,12 +440,14 @@ export const materials = [
     tag: '双引号金句',
     styleCategory: 'business',
     title: '经典大型对话双引号框',
-    description: '包含优雅的放大双引号与微阴影圆角边框',
+    description: '对称双引号图标与柔和虚线卡片，单行多行皆工整',
     tags: ['经典金句', '双引号', '名言'],
-    html: `<blockquote style="margin: 20px 0; padding: 18px 22px; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 12px; color: #334155; font-size: 14.5px; line-height: 1.8; position: relative; word-break: break-word;" data-material="true">
-  <span style="font-size: 32px; color: #2563eb; font-family: Georgia, serif; line-height: 1; vertical-align: -8px; margin-right: 4px;">“</span>
-  能力增长并不是斜率不变的直线，而是呈现指数级上升的复利曲线。认准方向并持续做对的事，时间会给努力的人最好的答复。
-  <span style="font-size: 32px; color: #2563eb; font-family: Georgia, serif; line-height: 1; vertical-align: -8px; margin-left: 4px;">”</span>
+    html: `<blockquote style="margin: 20px 0; padding: 16px 20px; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 12px; color: #334155; font-size: 15px; line-height: 1.75; word-break: break-word; box-sizing: border-box;" data-material="true">
+  <section style="display: flex; align-items: flex-start; gap: 10px; box-sizing: border-box;">
+    <span style="display: inline-block; flex-shrink: 0; margin-top: 5px; line-height: 0;"><svg width="18" height="14" viewBox="0 0 24 18" fill="none" style="display: block;"><path d="M9.5 1.5C5.2 2.4 2.5 5.6 2.5 10.2V16.5H9.5V9.8H6.1C6.2 7.2 7.6 5.3 10.2 4.3L9.5 1.5ZM20.5 1.5C16.2 2.4 13.5 5.6 13.5 10.2V16.5H20.5V9.8H17.1C17.2 7.2 18.6 5.3 21.2 4.3L20.5 1.5Z" fill="#2563eb"/></svg></span>
+    <section style="flex: 1; min-width: 0; color: #334155; font-size: 15px; line-height: 1.75; word-break: break-word;">能力增长并不是斜率不变的直线，而是呈现指数级上升的复利曲线。认准方向并持续做对的事，时间会给努力的人最好的答复。</span>
+    <span style="display: inline-block; flex-shrink: 0; align-self: flex-end; margin-bottom: 5px; line-height: 0;"><svg width="18" height="14" viewBox="0 0 24 18" fill="none" style="display: block;"><path d="M14.5 16.5C18.8 15.6 21.5 12.4 21.5 7.8V1.5H14.5V8.2H17.9C17.8 10.8 16.4 12.7 13.8 13.7L14.5 16.5ZM3.5 16.5C7.8 15.6 10.5 12.4 10.5 7.8V1.5H3.5V8.2H6.9C6.8 10.8 5.4 12.7 2.8 13.7L3.5 16.5Z" fill="#60a5fa"/></svg></span>
+  </section>
 </blockquote>`
   },
   {

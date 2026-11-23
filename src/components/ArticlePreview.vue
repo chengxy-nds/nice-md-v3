@@ -1795,7 +1795,7 @@ html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-bod
   margin-bottom: var(--ct-p-margin-bottom, 12px);
 }
 
-.markdown-body :deep(blockquote) {
+.markdown-body :deep(blockquote:not([data-material="true"]):not(.material-block)) {
   padding: 14px 22px;
   margin: 0 0 1.3em 0;
   border-left: 4px solid var(--ct-bq-border, var(--accent-color));
@@ -1803,7 +1803,7 @@ html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-bod
   border-radius: 0 8px 8px 0;
 }
 
-.markdown-body :deep(blockquote p) {
+.markdown-body :deep(blockquote:not([data-material="true"]):not(.material-block) p) {
   color: var(--ct-bq-text, var(--text-muted));
   margin-bottom: 0;
 }
@@ -2267,7 +2267,6 @@ html.dark .phone-empty-title {
 .wechat-body :deep(#nice > :first-child),
 .wechat-body :deep(#nice > section:first-child) {
   margin-top: 0 !important;
-  padding-top: 0 !important;
 }
 
 .phone-title {

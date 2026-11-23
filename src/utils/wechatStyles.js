@@ -300,11 +300,41 @@ export function compileToWeChatHtml(htmlContent, themeId = 'raw-markdown', codeT
     const bqList = Array.from(root.querySelectorAll('blockquote')).sort((a, b) => getBqDepth(b) - getBqDepth(a));
     bqList.forEach(el => {
       if (isMaterialEl(el) || !el.parentNode) return;
-      let contentHtml = el.innerHTML.trim();
-      // If content is a single <p>...</p>, unwrap it to keep it inline with icons/quotes
-      const pMatch = contentHtml.match(/^<p(?:\s+[^>]*)?>([\s\S]*?)<\/p>$/i);
-      if (pMatch) {
-        contentHtml = pMatch[1].trim();
+      // Strip empty trailing paragraphs/breaks so trailing ">" lines do not create dead space
+      const tempBq = doc.createElement('div');
+      tempBq.innerHTML = el.innerHTML.trim();
+      const isEmptyNode = (node) => {
+        if (!node) return true;
+        if (node.nodeType === 3) return /^[\u200B-\u200D\uFEFF\u00A0\s]*$/.test(node.nodeValue || '');
+        if (node.nodeType === 1) {
+          if (node.tagName === 'BR') return true;
+          const hasMedia = node.querySelector('img, svg, iframe, video, audio, canvas, code, pre') !== null;
+          if (hasMedia) return false;
+          return /^[\u200B-\u200D\uFEFF\u00A0\s]*$/.test(node.textContent || '');
+        }
+        return false;
+      };
+      Array.from(tempBq.querySelectorAll('p')).forEach(p => {
+        if (isEmptyNode(p)) p.remove();
+      });
+      while (tempBq.lastChild && isEmptyNode(tempBq.lastChild)) {
+        tempBq.removeChild(tempBq.lastChild);
+      }
+
+      let contentHtml = tempBq.innerHTML.trim();
+      const childEls = Array.from(tempBq.children);
+      if (childEls.length > 0 && childEls.every(c => c.tagName === 'P')) {
+        // Keep content phrasing-safe across both <section> and <p>-based quote templates
+        contentHtml = childEls
+          .map(p => p.innerHTML.trim().replace(/(?:<br\s*\/?>\s*)+$/gi, ''))
+          .filter(Boolean)
+          .join('<span style="display: block; height: 8px;"></span>');
+      } else {
+        // Fallback: unwrap single <p>...</p> if surrounded only by whitespace
+        const pMatch = contentHtml.match(/^<p(?:\s+[^>]*)?>([\s\S]*?)<\/p>$/i);
+        if (pMatch) {
+          contentHtml = pMatch[1].trim();
+        }
       }
       const renderedHtml = tmpl.render ? tmpl.render(contentHtml) : null;
       if (renderedHtml) {
@@ -2394,7 +2424,7 @@ export function compileToWeChatHtml(htmlContent, themeId = 'raw-markdown', codeT
       el.setAttribute('style', cleanCss(cleaned + ' margin-top: 0 !important;'));
     };
     removeTopMargin(root.firstElementChild);
-    if (root.firstElementChild.firstElementChild) {
+    if (!isMaterialEl(root.firstElementChild) && root.firstElementChild.firstElementChild) {
       removeTopMargin(root.firstElementChild.firstElementChild);
     }
   }

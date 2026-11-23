@@ -96,3 +96,22 @@ test('h-orange-big-num renders stacked top-bottom layout without inline-table or
     );
   }
 });
+
+test('q-135-big-quote uses balanced flex SVG quotes with symmetric padding instead of floating inline spans', () => {
+  const catItem = materials.find((m) => m.id === 'q-135-big-quote');
+  const tplItem = quoteTemplates.find((t) => t.id === 'q-135-big-quote');
+
+  assert.ok(catItem, 'q-135-big-quote must exist in materialCatalog');
+  assert.ok(tplItem, 'q-135-big-quote must exist in quoteTemplates');
+
+  const rendered = tplItem!.render('我是陆离，琢磨怎么赚钱这事我上瘾，顺便写下来');
+  assert.ok(rendered.includes('我是陆离，琢磨怎么赚钱这事我上瘾，顺便写下来'));
+
+  for (const html of [catItem!.html, rendered]) {
+    assert.ok(html.includes('padding: 16px 20px'), 'card should have symmetric top/bottom padding');
+    assert.ok(html.includes('display: flex'), 'quote marks and content should align in a flex row');
+    assert.ok(html.includes('<svg'), 'quote glyphs should use SVG instead of OS-dependent Georgia text');
+    assert.ok(!html.includes('vertical-align: -8px'), 'must not use floating vertical-align: -8px spans');
+  }
+});
+
