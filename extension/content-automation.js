@@ -52,8 +52,8 @@ const SELECTORS = {
     format: 'text/plain'
   },
   sohu: {
-    title: '.title-input, [placeholder*="标题"], input',
-    editor: '.ProseMirror, [contenteditable="true"], .editor',
+    title: 'textarea[placeholder*="标题"], input[placeholder*="标题"], .title-input input, .title-input textarea, .title-input, [placeholder*="请输入标题"], [data-placeholder*="标题"]',
+    editor: '.ProseMirror[contenteditable="true"], .ql-editor[contenteditable="true"], .w-e-text-container [contenteditable="true"], .public-DraftEditor-content[contenteditable="true"], [contenteditable="true"], .editor',
     format: 'text/html'
   },
   yuque: {

@@ -785,3 +785,39 @@ test('Extension icons, Eastmoney unconditional migration, EasyMD URL, and popup 
   assert.match(popupJs, /chrome\.runtime\.getManifest/);
 });
 
+test('Sohu uses v4 addmoment URL without deprecated /mpbp/bp/article/write and falls back cleanly', async () => {
+  const settingsSrc = fs.readFileSync(path.join(ROOT, 'src/components/SettingsModal.vue'), 'utf8');
+  const manifestJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'extension/manifest.json'), 'utf8'));
+
+  assert.doesNotMatch(launchpadSrc, /mp\.sohu\.com\/mpbp\/bp\/article\/write/);
+  assert.doesNotMatch(settingsSrc, /mp\.sohu\.com\/mpbp\/bp\/article\/write/);
+  assert.doesNotMatch(backgroundSrc, /mp\.sohu\.com\/mpbp\/bp\/article\/write/);
+  assert.match(launchpadSrc, /https:\/\/mp\.sohu\.com\/mpfe\/v4\/contentManagement\/news\/addmoment/);
+  assert.match(settingsSrc, /https:\/\/mp\.sohu\.com\/mpfe\/v4\/contentManagement\/news\/addmoment/);
+  assert.match(backgroundSrc, /https:\/\/mp\.sohu\.com\/mpfe\/v4\/contentManagement\/news\/addmoment/);
+  assert.match(backgroundSrc, /if \(defaultPlat\.id === 'sohu'\)\s*\{\s*if \(match\.writeUrl !== defaultPlat\.writeUrl\)/);
+  assert.ok(manifestJson.content_scripts[1].matches.includes('https://mp.sohu.com/*'));
+
+  const { publishAdapters } = require(path.join(ROOT, 'electron/publish-adapters.cjs'));
+  const origFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => new Response('{}', { status: 404 });
+    const res = await publishAdapters.sohu.publish({
+      title: '搜狐号测试',
+      markdown: '正文',
+      html: '<p>正文</p>'
+    });
+    assert.equal(res.requiresTabFill, true);
+    assert.equal(res.postUrl, 'https://mp.sohu.com/mpfe/v4/contentManagement/news/addmoment');
+    assert.equal(res.title, '搜狐号测试');
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+
+  const appSrc = fs.readFileSync(path.join(ROOT, 'src/App.vue'), 'utf8');
+  assert.match(appSrc, /prependImportedRootDocument/);
+  const importHandlerMatch = appSrc.match(/NICEMD_GET_PENDING_IMPORT_RESPONSE[\s\S]{0,1500}soundEngine\.playChime/);
+  assert.ok(importHandlerMatch, 'App.vue must handle NICEMD_GET_PENDING_IMPORT_RESPONSE');
+  assert.doesNotMatch(importHandlerMatch[0], /markdownContent\.value\s*=/);
+});
+

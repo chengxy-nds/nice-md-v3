@@ -55,7 +55,7 @@
         "https://mp.eastmoney.com/*",
         "https://my.oschina.net/action/blog/write*",
         "https://my.oschina.net/u/*/blog/write*",
-        "https://mp.sohu.com/mpbp/bp/article/write*",
+        "https://mp.sohu.com/*",
         "https://www.yuque.com/*/markdown*",
         "https://blog.51cto.com/blogger/publish*",
         "https://www.douban.com/note/*",

@@ -143,12 +143,12 @@ const DEFAULT_PLATFORMS_CONFIG = [
     id: 'sohu',
     name: '搜狐号',
     color: '#e11d48',
-    writeUrl: 'https://mp.sohu.com/mpbp/bp/article/write',
+    writeUrl: 'https://mp.sohu.com/mpfe/v4/contentManagement/news/addmoment',
     matchHosts: ['mp.sohu.com'],
     silentEnabled: true,
     selectors: {
-      title: '.title-input, [placeholder*="标题"], input',
-      editor: '.ProseMirror, [contenteditable="true"], .editor',
+      title: 'textarea[placeholder*="标题"], input[placeholder*="标题"], .title-input input, .title-input textarea, .title-input, [placeholder*="请输入标题"], [data-placeholder*="标题"]',
+      editor: '.ProseMirror[contenteditable="true"], .ql-editor[contenteditable="true"], .w-e-text-container [contenteditable="true"], .public-DraftEditor-content[contenteditable="true"], [contenteditable="true"], .editor',
       format: 'text/html'
     }
   },
@@ -620,6 +620,16 @@ chrome.runtime.onInstalled.addListener(() => {
           }
           if (defaultPlat.id === 'smzdm') {
             if (!match.selectors || !String(match.selectors.title || '').includes('textarea') || !match.selectors.cover) {
+              match.selectors = { ...defaultPlat.selectors };
+              modified = true;
+            }
+          }
+          if (defaultPlat.id === 'sohu') {
+            if (match.writeUrl !== defaultPlat.writeUrl) {
+              match.writeUrl = defaultPlat.writeUrl;
+              modified = true;
+            }
+            if (!match.selectors || /(?:^|,)\s*input\s*$/.test(String(match.selectors.title || ''))) {
               match.selectors = { ...defaultPlat.selectors };
               modified = true;
             }

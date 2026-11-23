@@ -2936,36 +2936,55 @@ class SohuAdapter extends CodeAdapter {
   }
 
   async publish(article) {
-    const listRes = await this.fetch(`https://mp.sohu.com/mpbp/bp/account/list?_=${Date.now()}`);
-    const listJson = await listRes.json();
-    const account = listJson?.data?.data?.[0]?.accounts?.[0];
-    if (!account || !account.id) {
-      throw new Error('未检测到搜狐号登录账号');
+    const title = String(article?.title || '').trim();
+    const markdown = String(article?.markdown || '');
+    const html = String(article?.html || '');
+    const cover = String(article?.cover || '');
+
+    try {
+      const listRes = await this.fetch(`https://mp.sohu.com/mpbp/bp/account/list?_=${Date.now()}`);
+      if (listRes.ok) {
+        const listJson = await listRes.json();
+        const account = listJson?.data?.data?.[0]?.accounts?.[0];
+        if (account && account.id) {
+          const res = await this.fetch('https://mp.sohu.com/mpbp/bp/article/save', {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json'
+            },
+            body: JSON.stringify({
+              accountId: account.id,
+              title,
+              content: html || markdown,
+              originFlag: 0
+            })
+          });
+
+          if (res.ok) {
+            const json = await res.json();
+            if (json.code === 2000000 && json.data && json.data.id) {
+              return this.createResult(true, {
+                postId: String(json.data.id),
+                postUrl: `https://mp.sohu.com/mpfe/v3/main/news/edit/${json.data.id}`,
+                draftOnly: true
+              });
+            }
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('[NiceMD sohu] Direct API save failed, falling back to v4 addmoment editor:', err?.message || err);
     }
 
-    const res = await this.fetch('https://mp.sohu.com/mpbp/bp/article/save', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json'
-      },
-      body: JSON.stringify({
-        accountId: account.id,
-        title: article.title,
-        content: article.html || article.markdown,
-        originFlag: 0
-      })
+    return this.createResult(true, {
+      postUrl: 'https://mp.sohu.com/mpfe/v4/contentManagement/news/addmoment',
+      draftOnly: true,
+      requiresTabFill: true,
+      title,
+      markdown,
+      html,
+      cover
     });
-
-    const json = await res.json();
-    if (json.code === 2000000 && json.data && json.data.id) {
-      return this.createResult(true, {
-        postId: String(json.data.id),
-        postUrl: `https://mp.sohu.com/mpfe/v3/main/news/edit/${json.data.id}`,
-        draftOnly: true
-      });
-    }
-
-    throw new Error(json.msg || '搜狐号草稿保存失败');
   }
 }
 

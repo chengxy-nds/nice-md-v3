@@ -47,6 +47,7 @@ import {
   loadSidebarVisible, saveSidebarVisible,
   generateId
 } from './utils/docStorage';
+import { prependImportedRootDocument } from './utils/importedArticleDoc';
 import { applyFolderDrop } from './utils/groupTreeOrder';
 import {
   triggerAutoSyncDebounced,
@@ -3245,13 +3246,30 @@ onMounted(async () => {
       }
     }
 
-    // Pending import article retrieved
+    // Pending import article retrieved -> always create a brand new root-level document (never overwrite active doc)
     if (event.data && event.data.type === 'NICEMD_GET_PENDING_IMPORT_RESPONSE') {
       if (event.data.success && event.data.article) {
         const article = event.data.article;
         logger.info('[NiceMD App] Loaded pending import article:', article.title);
 
-        markdownContent.value = article.markdown;
+        const newId = generateId();
+        const { nextDocs, newDoc } = prependImportedRootDocument(documents.value, article, {
+          id: newId,
+          now: Date.now()
+        });
+        documents.value = nextDocs;
+        currentTheme.value = newDoc.themeId;
+        currentCodeTheme.value = newDoc.codeThemeId;
+        applyTheme(newDoc.themeId);
+        activeDocId.value = newDoc.id;
+        saveDocuments(documents.value);
+        saveActiveDocId(newDoc.id);
+        realtimeSyncDoc(newDoc);
+        currentView.value = 'editor';
+        nextTick(() => {
+          sidebarRef.value?.expandActiveGroup?.();
+        });
+        triggerAppToast(`已导入新文档「${newDoc.title}」`);
 
         soundEngine.playChime();
         void fireConfetti({
