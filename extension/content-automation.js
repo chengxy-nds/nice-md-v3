@@ -1051,6 +1051,51 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
     });
   });
 
+  if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
+    chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+      if (msg && msg.type === 'NICEMD_GET_X_PROFILE') {
+        try {
+          let screenName = '';
+          let displayName = '';
+          let avatar = '';
+          const switcher = document.querySelector('[data-testid="SideNav_AccountSwitcher_Button"]');
+          if (switcher) {
+            const img = switcher.querySelector('img[src]');
+            if (img && img.src) avatar = img.src;
+            const texts = Array.from(switcher.querySelectorAll('span'))
+              .map(s => (s.textContent || '').trim())
+              .filter(Boolean);
+            const handleText = texts.find(t => /^@[A-Za-z0-9_]{1,30}$/.test(t));
+            if (handleText) {
+              screenName = handleText.slice(1);
+            }
+            const nameText = texts.find(
+              t => t !== handleText && !t.startsWith('@') && t !== '···' && t !== '...'
+            );
+            if (nameText) {
+              displayName = nameText;
+            }
+          }
+          if (!screenName) {
+            const profileLink = document.querySelector('[data-testid="AppTabBar_Profile_Link"]');
+            const href = profileLink ? (profileLink.getAttribute('href') || '') : '';
+            const m = href.match(/^\/([A-Za-z0-9_]{1,30})(?:\/|$)/);
+            if (m) screenName = m[1];
+          }
+          sendResponse({
+            ok: Boolean(screenName || displayName),
+            screenName,
+            displayName,
+            avatar
+          });
+        } catch (e) {
+          sendResponse({ ok: false });
+        }
+        return true;
+      }
+    });
+  }
+
   function onMounted(fn) {
     if (document.readyState === 'complete' || document.readyState === 'interactive') {
       fn();

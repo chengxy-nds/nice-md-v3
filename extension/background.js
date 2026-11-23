@@ -1543,6 +1543,21 @@ async function registerNetRequestRules() {
         urlFilter: '||substack.com/api/',
         resourceTypes: ['xmlhttprequest', 'other']
       }
+    },
+    {
+      id: 47,
+      priority: 1,
+      action: {
+        type: 'modifyHeaders',
+        requestHeaders: [
+          { header: 'Origin', operation: 'set', value: 'https://x.com' },
+          { header: 'Referer', operation: 'set', value: 'https://x.com/' }
+        ]
+      },
+      condition: {
+        urlFilter: '||api.x.com/',
+        resourceTypes: ['xmlhttprequest', 'other']
+      }
     }
   ];
 
@@ -3200,61 +3215,213 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
     if (platformId === 'twitter') {
       try {
         const nowSec = Date.now() / 1000;
-        const [xCookies, twCookies] = await Promise.all([
+        const [xUrlCookies, xCookies, twCookies] = await Promise.all([
+          getCookiesSafe(cookieStoreId ? { url: 'https://x.com/', storeId: cookieStoreId } : { url: 'https://x.com/' }),
           getCookiesSafe(cookieStoreId ? { domain: 'x.com', storeId: cookieStoreId } : { domain: 'x.com' }),
           getCookiesSafe(cookieStoreId ? { domain: 'twitter.com', storeId: cookieStoreId } : { domain: 'twitter.com' })
         ]);
+        // Prioritize exact https://x.com/ cookies so stale subdomain/twitter.com cookies never override active session
         const cookieMap = new Map();
-        [...(twCookies || []), ...(xCookies || [])].forEach(c => {
-          if (c && c.name && c.value && (!c.expirationDate || c.expirationDate > nowSec)) {
-            cookieMap.set(c.name, c.value);
-          }
-        });
+        const mergeCookies = (list) => {
+          (list || []).forEach(c => {
+            if (c && c.name && c.value && (!c.expirationDate || c.expirationDate > nowSec)) {
+              cookieMap.set(c.name, c.value);
+            }
+          });
+        };
+        mergeCookies(twCookies);
+        mergeCookies(xCookies);
+        mergeCookies(xUrlCookies);
+
         // auth_token is HttpOnly and strictly issued only to authenticated X/Twitter sessions
         const authToken = cookieMap.get('auth_token') || '';
         if (authToken.trim().length < 16) {
           return { loggedIn: false };
         }
         const ct0 = cookieMap.get('ct0') || '';
-        const twidRaw = decodeURIComponent(cookieMap.get('twid') || '');
+        let twidRaw = cookieMap.get('twid') || '';
+        try { twidRaw = decodeURIComponent(twidRaw); } catch {}
         const uidMatch = twidRaw.match(/u=(\d+)/);
         const uid = uidMatch ? uidMatch[1] : '';
 
+        const formatXResult = (screenName, displayName, avatar) => {
+          const handle = String(screenName || '').replace(/^@/, '').trim();
+          const name = String(displayName || '').trim();
+          let label = 'X 已登录';
+          if (name && handle) {
+            label = name.toLowerCase() === handle.toLowerCase() ? `@${handle}` : `${name} (@${handle})`;
+          } else if (handle) {
+            label = `@${handle}`;
+          } else if (name) {
+            label = name;
+          }
+          return {
+            loggedIn: true,
+            userId: handle || uid,
+            username: label,
+            avatar: avatar || null
+          };
+        };
+
+        let explicitUnauthorized = false;
+        const bearerToken = 'Bearer AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA';
         if (ct0) {
+          const xHeaders = {
+            'accept': 'application/json',
+            'x-csrf-token': ct0,
+            'x-twitter-auth-type': 'OAuth2Session',
+            'x-twitter-active-user': 'yes',
+            'x-twitter-client-language': 'en',
+            'authorization': bearerToken
+          };
+
+          // 1. Try verify_credentials (returns name, screen_name, and avatar)
+          for (const credUrl of [
+            'https://x.com/i/api/1.1/account/verify_credentials.json?include_entities=false&skip_status=true',
+            'https://api.x.com/1.1/account/verify_credentials.json?include_entities=false&skip_status=true'
+          ]) {
+            try {
+              const res = await fetch(credUrl, {
+                method: 'GET',
+                credentials: 'include',
+                cache: 'no-store',
+                headers: xHeaders
+              });
+              if (res.ok) {
+                const json = await res.json().catch(() => null);
+                if (json && (json.screen_name || json.name)) {
+                  return formatXResult(json.screen_name, json.name, json.profile_image_url_https || null);
+                }
+              } else if (res.status === 401) {
+                explicitUnauthorized = true;
+              }
+            } catch (e) {}
+          }
+
+          // 2. Try multi/list.json (returns logged-in account switcher list)
+          try {
+            const multiRes = await fetch('https://x.com/i/api/1.1/account/multi/list.json', {
+              method: 'GET',
+              credentials: 'include',
+              cache: 'no-store',
+              headers: xHeaders
+            });
+            if (multiRes.ok) {
+              const multiJson = await multiRes.json().catch(() => null);
+              const users = Array.isArray(multiJson?.users) ? multiJson.users : [];
+              const matched = (uid && users.find(u => String(u.id_str || u.id) === uid)) || (users.length === 1 ? users[0] : null);
+              if (matched && (matched.screen_name || matched.name)) {
+                return formatXResult(matched.screen_name, matched.name, matched.profile_image_url_https || null);
+              }
+            }
+          } catch (e) {}
+
+          // 3. Try account/settings.json (returns screen_name)
           try {
             const res = await fetch('https://x.com/i/api/1.1/account/settings.json', {
               method: 'GET',
               credentials: 'include',
               cache: 'no-store',
-              headers: {
-                'accept': 'application/json',
-                'x-csrf-token': ct0,
-                'x-twitter-auth-type': 'OAuth2Session',
-                'x-twitter-active-user': 'yes',
-                'authorization': 'Bearer AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA'
-              }
+              headers: xHeaders
             });
             if (res.ok) {
               const json = await res.json().catch(() => null);
               if (json && json.screen_name) {
-                return {
-                  loggedIn: true,
-                  userId: json.screen_name,
-                  username: `@${json.screen_name}`,
-                  avatar: null
-                };
+                return formatXResult(json.screen_name, '', null);
               }
-            }
-            if (res.status === 401 || res.status === 403) {
-              return { loggedIn: false };
+            } else if (res.status === 401) {
+              explicitUnauthorized = true;
             }
           } catch (e) {}
         }
 
+        // 4. Parse SSR window.__INITIAL_STATE__ from https://x.com/home (matches active session user_id / twid uid)
+        try {
+          const homeRes = await fetch('https://x.com/home', {
+            method: 'GET',
+            credentials: 'include',
+            redirect: 'follow',
+            cache: 'no-store'
+          });
+          const finalUrl = homeRes.url || '';
+          if (finalUrl.includes('/i/flow/login') || finalUrl.includes('/login')) {
+            return { loggedIn: false };
+          }
+          if (homeRes.ok) {
+            const html = await homeRes.text();
+            const marker = 'window.__INITIAL_STATE__=';
+            const startIdx = html.indexOf(marker);
+            if (startIdx !== -1) {
+              const jsonStart = html.indexOf('{', startIdx + marker.length);
+              if (jsonStart !== -1) {
+                let depth = 0;
+                let inStr = false;
+                let esc = false;
+                let jsonEnd = -1;
+                const limit = Math.min(html.length, jsonStart + 400000);
+                for (let i = jsonStart; i < limit; i++) {
+                  const ch = html[i];
+                  if (inStr) {
+                    if (esc) { esc = false; }
+                    else if (ch === '\\') { esc = true; }
+                    else if (ch === '"') { inStr = false; }
+                  } else {
+                    if (ch === '"') { inStr = true; }
+                    else if (ch === '{') { depth++; }
+                    else if (ch === '}') {
+                      depth--;
+                      if (depth === 0) { jsonEnd = i + 1; break; }
+                    }
+                  }
+                }
+                if (jsonEnd !== -1) {
+                  const state = JSON.parse(html.slice(jsonStart, jsonEnd));
+                  const targetUid = String(state?.session?.user_id || uid || '');
+                  const userMap = state?.entities?.users?.entities || {};
+                  const u = targetUid ? userMap[targetUid] : null;
+                  if (u && (u.screen_name || u.name)) {
+                    return formatXResult(u.screen_name, u.name, u.profile_image_url_https || null);
+                  }
+                }
+              }
+            }
+          }
+        } catch (e) {}
+
+        // 5. Query any already-open x.com / twitter.com tab for its DOM account switcher info
+        try {
+          const xTabs = await new Promise((resolve) => {
+            chrome.tabs.query({ url: ['https://x.com/*', 'https://twitter.com/*'] }, (tabs) => {
+              resolve(Array.isArray(tabs) ? tabs : []);
+            });
+          });
+          for (const tab of xTabs) {
+            if (!tab || !tab.id) continue;
+            const tabRes = await new Promise((resolve) => {
+              try {
+                chrome.tabs.sendMessage(tab.id, { type: 'NICEMD_GET_X_PROFILE' }, (resp) => {
+                  if (chrome.runtime.lastError) resolve(null);
+                  else resolve(resp || null);
+                });
+              } catch (e) {
+                resolve(null);
+              }
+            });
+            if (tabRes && tabRes.ok && (tabRes.screenName || tabRes.displayName)) {
+              return formatXResult(tabRes.screenName, tabRes.displayName, tabRes.avatar || null);
+            }
+          }
+        } catch (e) {}
+
+        if (explicitUnauthorized) {
+          return { loggedIn: false };
+        }
+
+        // Never fabricate synthetic numeric usernames like "X 用户 1234"
         return {
           loggedIn: true,
           userId: uid,
-          username: uid ? `X 用户 ${uid.slice(-4)}` : 'X 已登录',
+          username: 'X 已登录',
           avatar: null
         };
       } catch (e) {}

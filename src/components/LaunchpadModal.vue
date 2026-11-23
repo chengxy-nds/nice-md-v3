@@ -1229,6 +1229,9 @@ const loadCachedLogins = () => {
     if (raw) {
       const cache = JSON.parse(raw);
       if (cache && cache.statuses) {
+        if (cache.statuses.twitter && /^X 用户 \d+$/.test(cache.statuses.twitter.username || '')) {
+          delete cache.statuses.twitter;
+        }
         applyStatusesToPlatforms(cache.statuses);
         const lastChecked = cache.lastChecked || 0;
         lastCheckedAt.value = lastChecked;
@@ -1527,8 +1530,13 @@ const getUserHomeUrl = (plat) => {
       return uid ? `https://sspai.com/u/${uid}/updates` : 'https://sspai.com/';
     case 'smzdm':
       return uid ? `https://zhiyou.smzdm.com/member/${uid}/` : 'https://zhiyou.smzdm.com/';
-    case 'twitter':
-      return uid && !/^\d+$/.test(uid) ? `https://x.com/${uid}` : 'https://x.com/home';
+    case 'twitter': {
+      const cleanId = uid.replace(/^@/, '');
+      if (!cleanId) return 'https://x.com/home';
+      return /^\d+$/.test(cleanId)
+        ? `https://x.com/intent/user?user_id=${cleanId}`
+        : `https://x.com/${encodeURIComponent(cleanId)}`;
+    }
     case 'instagram':
       return uid && !/^\d+$/.test(uid) ? `https://www.instagram.com/${uid}/` : 'https://www.instagram.com/';
     case 'medium':

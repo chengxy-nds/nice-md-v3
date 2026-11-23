@@ -14,14 +14,10 @@ import { soundEngine } from './utils/synthAudio';
 import { showConfirm } from './utils/confirmDialog';
 import EditorPanel from './components/EditorPanel.vue';
 import PreviewPanel from './components/PreviewPanel.vue';
-const LaunchpadModal = defineAsyncComponent(() => import('./components/LaunchpadModal.vue'));
-const SettingsModal = defineAsyncComponent(() => import('./components/SettingsModal.vue'));
 import ConfirmDialog from './components/ConfirmDialog.vue';
-const CoverCollageModal = defineAsyncComponent(() => import('./components/CoverCollageModal.vue'));
 import Sidebar from './components/Sidebar.vue';
 import NavSidebar from './components/NavSidebar.vue';
 import DocSaveStatus from './components/DocSaveStatus.vue';
-const DocHistoryModal = defineAsyncComponent(() => import('./components/DocHistoryModal.vue'));
 import { compileToWeChatHtml, cleanEmptyListItems, stripOssProcessFromMarkdown } from './utils/wechatStyles';
 import { getCompiledWeChatPreviewHtml } from './utils/previewCompiler';
 import { writeTextToClipboard } from './utils/clipboard';
@@ -37,8 +33,6 @@ import {
   filterMarkdownSyntaxCatalog
 } from './utils/markdownSyntaxCatalog';
 import SyntaxPreviewDrawer from './components/SyntaxPreviewDrawer.vue';
-const TemplateCenter = defineAsyncComponent(() => import('./components/TemplateCenter.vue'));
-const MaterialCenter = defineAsyncComponent(() => import('./components/MaterialCenter.vue'));
 import HomeLandingView from './components/HomeLandingView.vue';
 import BrandLogo from './components/BrandLogo.vue';
 import { createSnapshot, getAllDocSnapshots, saveAllDocSnapshots } from './utils/docHistory';
@@ -79,6 +73,45 @@ import { filterOutTombstonedEntities } from './utils/syncTombstones';
 import { getActiveStorageSummary, initStorageDefaultIfAvailable } from './utils/fileStorage';
 import { unlockSecureCredentials } from './utils/secureCredentials';
 import { logger } from './utils/logger.js';
+
+function defineResilientAsyncComponent(loader, maxRetries = 4) {
+  const loadWithRetry = async () => {
+    let lastErr;
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      try {
+        return await loader();
+      } catch (err) {
+        lastErr = err;
+        const msg = String(err?.message || err || '');
+        const isTransient = /fetch|import|chunk|network|loading|504/i.test(msg);
+        if (!isTransient || attempt >= maxRetries) {
+          throw err;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 300 * (attempt + 1)));
+      }
+    }
+    throw lastErr;
+  };
+
+  return defineAsyncComponent({
+    loader: loadWithRetry,
+    onError(error, retry, fail, attempts) {
+      const msg = String(error?.message || error || '');
+      if (attempts <= maxRetries && /fetch|import|chunk|network|loading|504/i.test(msg)) {
+        setTimeout(retry, 350 * attempts);
+      } else {
+        fail();
+      }
+    }
+  });
+}
+
+const LaunchpadModal = defineResilientAsyncComponent(() => import('./components/LaunchpadModal.vue'));
+const SettingsModal = defineResilientAsyncComponent(() => import('./components/SettingsModal.vue'));
+const CoverCollageModal = defineResilientAsyncComponent(() => import('./components/CoverCollageModal.vue'));
+const DocHistoryModal = defineResilientAsyncComponent(() => import('./components/DocHistoryModal.vue'));
+const TemplateCenter = defineResilientAsyncComponent(() => import('./components/TemplateCenter.vue'));
+const MaterialCenter = defineResilientAsyncComponent(() => import('./components/MaterialCenter.vue'));
 
 // ── view & document state ──
 const currentView = ref('editor'); // 'home' | 'editor' | 'templates' | 'materials'

@@ -210,3 +210,23 @@ test('manifest.json content-automation.js matches cover newly added & fixed edit
     assert.ok(joined.includes(host), `manifest.json content-automation.js missing match for ${host}`);
   }
 });
+
+test('App.vue wraps async modals with retry resilience and main.js handles preloadError', () => {
+  const appSrc = fs.readFileSync(path.join(ROOT, 'src/App.vue'), 'utf8');
+  const mainSrc = fs.readFileSync(path.join(ROOT, 'src/main.js'), 'utf8');
+  assert.match(appSrc, /function defineResilientAsyncComponent/);
+  assert.match(appSrc, /LaunchpadModal\s*=\s*defineResilientAsyncComponent/);
+  assert.match(appSrc, /SettingsModal\s*=\s*defineResilientAsyncComponent/);
+  assert.match(mainSrc, /vite:preloadError/);
+});
+
+test('X/Twitter login detection resolves real screen_name/display_name without synthetic numeric fallback', () => {
+  assert.doesNotMatch(backgroundSrc, /`X 用户 \$\{/);
+  assert.doesNotMatch(desktopBridgeSrc, /`X 用户 \$\{/);
+  assert.match(backgroundSrc, /verify_credentials\.json/);
+  assert.match(backgroundSrc, /window\.__INITIAL_STATE__=/);
+  assert.match(backgroundSrc, /NICEMD_GET_X_PROFILE/);
+  assert.match(automationSrc, /NICEMD_GET_X_PROFILE/);
+  assert.match(desktopBridgeSrc, /verify_credentials\.json/);
+  assert.match(desktopBridgeSrc, /window\.__INITIAL_STATE__=/);
+});

@@ -233,7 +233,12 @@ export default defineConfig({
     }
   ],
   optimizeDeps: {
-    entries: ['index.html', 'src/main.js'], // explicitly scan only these files for pre-bundling
+    entries: [
+      'index.html',
+      'src/main.js',
+      'src/components/LaunchpadModal.vue',
+      'src/components/SettingsModal.vue'
+    ], // explicitly scan entry and heavy async modals for pre-bundling
   },
   build: {
     // Item 6: the baseline build emitted a single 4.7MB index chunk (gzip

@@ -1672,41 +1672,140 @@ async function checkSingleLogin(platformId) {
     // 33. X / Twitter (twitter)
     if (platformId === 'twitter') {
       try {
-        const [xCookies, twCookies] = await Promise.all([
+        const [xUrlCookies, xCookies, twCookies] = await Promise.all([
+          getActiveCookies({ url: 'https://x.com/' }),
           getActiveCookies({ domain: 'x.com' }),
           getActiveCookies({ domain: 'twitter.com' })
         ]);
         const cookieMap = new Map();
-        [...twCookies, ...xCookies].forEach(c => cookieMap.set(c.name, c.value));
+        [...twCookies, ...xCookies, ...xUrlCookies].forEach(c => cookieMap.set(c.name, c.value));
         const authToken = cookieMap.get('auth_token') || '';
         if (authToken.trim().length < 16) return { loggedIn: false };
         const ct0 = cookieMap.get('ct0') || '';
-        const twidRaw = decodeURIComponent(cookieMap.get('twid') || '');
+        let twidRaw = cookieMap.get('twid') || '';
+        try { twidRaw = decodeURIComponent(twidRaw); } catch {}
         const uidMatch = twidRaw.match(/u=(\d+)/);
         const uid = uidMatch ? uidMatch[1] : '';
 
+        const formatXResult = (screenName, displayName, avatar) => {
+          const handle = String(screenName || '').replace(/^@/, '').trim();
+          const name = String(displayName || '').trim();
+          let label = 'X 已登录';
+          if (name && handle) {
+            label = name.toLowerCase() === handle.toLowerCase() ? `@${handle}` : `${name} (@${handle})`;
+          } else if (handle) {
+            label = `@${handle}`;
+          } else if (name) {
+            label = name;
+          }
+          return {
+            loggedIn: true,
+            userId: handle || uid,
+            username: label,
+            avatar: avatar || null
+          };
+        };
+
+        let explicitUnauthorized = false;
+        const bearerToken = 'Bearer AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA';
         if (ct0) {
-          try {
-            const res = await doFetch('https://x.com/i/api/1.1/account/settings.json', {
-              cache: 'no-store',
-              headers: {
-                'accept': 'application/json',
-                'x-csrf-token': ct0,
-                'x-twitter-auth-type': 'OAuth2Session',
-                'x-twitter-active-user': 'yes',
-                'authorization': 'Bearer AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA'
+          const xHeaders = {
+            'accept': 'application/json',
+            'x-csrf-token': ct0,
+            'x-twitter-auth-type': 'OAuth2Session',
+            'x-twitter-active-user': 'yes',
+            'x-twitter-client-language': 'en',
+            'authorization': bearerToken
+          };
+          for (const credUrl of [
+            'https://x.com/i/api/1.1/account/verify_credentials.json?include_entities=false&skip_status=true',
+            'https://api.x.com/1.1/account/verify_credentials.json?include_entities=false&skip_status=true'
+          ]) {
+            try {
+              const res = await doFetch(credUrl, { cache: 'no-store', headers: xHeaders });
+              if (res.ok) {
+                const json = await res.json().catch(() => null);
+                if (json && (json.screen_name || json.name)) {
+                  return formatXResult(json.screen_name, json.name, json.profile_image_url_https || null);
+                }
+              } else if (res.status === 401) {
+                explicitUnauthorized = true;
               }
-            });
+            } catch (e) {}
+          }
+          try {
+            const multiRes = await doFetch('https://x.com/i/api/1.1/account/multi/list.json', { cache: 'no-store', headers: xHeaders });
+            if (multiRes.ok) {
+              const multiJson = await multiRes.json().catch(() => null);
+              const users = Array.isArray(multiJson?.users) ? multiJson.users : [];
+              const matched = (uid && users.find(u => String(u.id_str || u.id) === uid)) || (users.length === 1 ? users[0] : null);
+              if (matched && (matched.screen_name || matched.name)) {
+                return formatXResult(matched.screen_name, matched.name, matched.profile_image_url_https || null);
+              }
+            }
+          } catch (e) {}
+          try {
+            const res = await doFetch('https://x.com/i/api/1.1/account/settings.json', { cache: 'no-store', headers: xHeaders });
             if (res.ok) {
               const json = await res.json().catch(() => null);
               if (json && json.screen_name) {
-                return { loggedIn: true, userId: json.screen_name, username: `@${json.screen_name}`, avatar: null };
+                return formatXResult(json.screen_name, '', null);
               }
+            } else if (res.status === 401) {
+              explicitUnauthorized = true;
             }
-            if (res.status === 401 || res.status === 403) return { loggedIn: false };
           } catch (e) {}
         }
-        return { loggedIn: true, userId: uid, username: uid ? `X 用户 ${uid.slice(-4)}` : 'X 已登录', avatar: null };
+
+        try {
+          const homeRes = await doFetch('https://x.com/home', { redirect: 'follow', cache: 'no-store' });
+          const finalUrl = homeRes.url || '';
+          if (finalUrl.includes('/i/flow/login') || finalUrl.includes('/login')) {
+            return { loggedIn: false };
+          }
+          if (homeRes.ok) {
+            const html = await homeRes.text();
+            const marker = 'window.__INITIAL_STATE__=';
+            const startIdx = html.indexOf(marker);
+            if (startIdx !== -1) {
+              const jsonStart = html.indexOf('{', startIdx + marker.length);
+              if (jsonStart !== -1) {
+                let depth = 0;
+                let inStr = false;
+                let esc = false;
+                let jsonEnd = -1;
+                const limit = Math.min(html.length, jsonStart + 400000);
+                for (let i = jsonStart; i < limit; i++) {
+                  const ch = html[i];
+                  if (inStr) {
+                    if (esc) { esc = false; }
+                    else if (ch === '\\') { esc = true; }
+                    else if (ch === '"') { inStr = false; }
+                  } else {
+                    if (ch === '"') { inStr = true; }
+                    else if (ch === '{') { depth++; }
+                    else if (ch === '}') {
+                      depth--;
+                      if (depth === 0) { jsonEnd = i + 1; break; }
+                    }
+                  }
+                }
+                if (jsonEnd !== -1) {
+                  const state = JSON.parse(html.slice(jsonStart, jsonEnd));
+                  const targetUid = String(state?.session?.user_id || uid || '');
+                  const userMap = state?.entities?.users?.entities || {};
+                  const u = targetUid ? userMap[targetUid] : null;
+                  if (u && (u.screen_name || u.name)) {
+                    return formatXResult(u.screen_name, u.name, u.profile_image_url_https || null);
+                  }
+                }
+              }
+            }
+          }
+        } catch (e) {}
+
+        if (explicitUnauthorized) return { loggedIn: false };
+        return { loggedIn: true, userId: uid, username: 'X 已登录', avatar: null };
       } catch (e) {}
       return { loggedIn: false };
     }
