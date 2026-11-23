@@ -553,7 +553,7 @@ const platforms = ref([
     category: 'media',
     iconUrl: './svg/网易号.svg',
     color: '#e12d2d',
-    writeUrl: 'https://mp.163.com/',
+    writeUrl: 'https://mp.163.com/subscribe_v3/index.html#/article-publish',
     status: 'idle',
     progress: 0,
     actionLabel: '复制并前往创作',
@@ -570,7 +570,7 @@ const platforms = ref([
     category: 'tech',
     iconUrl: './svg/51.svg',
     color: '#d0021b',
-    writeUrl: 'https://blog.51cto.com/',
+    writeUrl: 'https://blog.51cto.com/blogger/publish',
     status: 'idle',
     progress: 0,
     actionLabel: '复制并前往创作',
@@ -584,7 +584,7 @@ const platforms = ref([
   {
     id: 'twitter',
     name: 'X (Twitter)',
-    category: 'media',
+    category: 'global',
     iconUrl: './svg/推特.svg',
     color: '#000000',
     writeUrl: 'https://x.com/compose/post',
@@ -723,7 +723,7 @@ const platforms = ref([
     category: 'tech',
     iconUrl: './svg/牛客网.svg',
     color: '#00db99',
-    writeUrl: 'https://www.nowcoder.com/discuss/post/write',
+    writeUrl: 'https://www.nowcoder.com/creation/editor',
     status: 'idle',
     progress: 0,
     actionLabel: '复制并前往创作',
@@ -765,6 +765,159 @@ const platforms = ref([
     loginStatus: 'not_logged_in',
     selected: false,
     enabled: true,
+    username: '',
+    avatar: ''
+  },
+  {
+    id: 'douyin',
+    name: '抖音创作者',
+    category: 'media',
+    iconUrl: './svg/douyin.svg',
+    color: '#161823',
+    writeUrl: 'https://creator.douyin.com/creator-micro/content/post/image',
+    status: 'idle',
+    progress: 0,
+    actionLabel: '复制并前往发布',
+    format: 'md',
+    loginStatus: 'not_logged_in',
+    selected: false,
+    enabled: false,
+    username: '',
+    avatar: ''
+  },
+  {
+    id: 'kuaishou',
+    name: '快手创作者',
+    category: 'media',
+    iconUrl: './svg/kuaishou.svg',
+    color: '#ff4906',
+    writeUrl: 'https://cp.kuaishou.com/article/publish/pic',
+    status: 'idle',
+    progress: 0,
+    actionLabel: '复制并前往发布',
+    format: 'md',
+    loginStatus: 'not_logged_in',
+    selected: false,
+    enabled: false,
+    username: '',
+    avatar: ''
+  },
+  {
+    id: 'om',
+    name: '企鹅号',
+    category: 'media',
+    iconUrl: './svg/om.svg',
+    color: '#0052d9',
+    writeUrl: 'https://om.qq.com/article/articlePublish',
+    status: 'idle',
+    progress: 0,
+    actionLabel: '复制并前往创作',
+    format: 'html',
+    loginStatus: 'not_logged_in',
+    selected: false,
+    enabled: false,
+    username: '',
+    avatar: ''
+  },
+  {
+    id: 'sspai',
+    name: '少数派',
+    category: 'tech',
+    iconUrl: './svg/sspai.svg',
+    color: '#d71a1b',
+    writeUrl: 'https://sspai.com/write',
+    status: 'idle',
+    progress: 0,
+    actionLabel: '复制并前往创作',
+    format: 'md',
+    loginStatus: 'not_logged_in',
+    selected: false,
+    enabled: false,
+    username: '',
+    avatar: ''
+  },
+  {
+    id: 'smzdm',
+    name: '什么值得买',
+    category: 'media',
+    iconUrl: './svg/smzdm.svg',
+    color: '#e62828',
+    writeUrl: 'https://post.smzdm.com/tougao/',
+    status: 'idle',
+    progress: 0,
+    actionLabel: '复制并前往投稿',
+    format: 'html',
+    loginStatus: 'not_logged_in',
+    selected: false,
+    enabled: false,
+    username: '',
+    avatar: ''
+  },
+  {
+    id: 'instagram',
+    name: 'Instagram',
+    category: 'global',
+    iconUrl: './svg/instagram.svg',
+    color: '#e1306c',
+    writeUrl: 'https://www.instagram.com/',
+    status: 'idle',
+    progress: 0,
+    actionLabel: '前往 Instagram 发布',
+    format: 'md',
+    loginStatus: 'not_logged_in',
+    selected: false,
+    enabled: false,
+    username: '',
+    avatar: ''
+  },
+  {
+    id: 'medium',
+    name: 'Medium',
+    category: 'global',
+    iconUrl: './svg/medium.svg',
+    color: '#121212',
+    writeUrl: 'https://medium.com/new-story',
+    status: 'idle',
+    progress: 0,
+    actionLabel: '前往 Medium 写作',
+    format: 'html',
+    loginStatus: 'not_logged_in',
+    selected: false,
+    enabled: false,
+    username: '',
+    avatar: ''
+  },
+  {
+    id: 'devto',
+    name: 'Dev.to',
+    category: 'global',
+    iconUrl: './svg/devto.svg',
+    color: '#0a0a0a',
+    writeUrl: 'https://dev.to/new',
+    status: 'idle',
+    progress: 0,
+    actionLabel: '前往 Dev.to 写作',
+    format: 'md',
+    loginStatus: 'not_logged_in',
+    selected: false,
+    enabled: false,
+    username: '',
+    avatar: ''
+  },
+  {
+    id: 'substack',
+    name: 'Substack',
+    category: 'global',
+    iconUrl: './svg/substack.svg',
+    color: '#ff6719',
+    writeUrl: 'https://substack.com/publish/post',
+    status: 'idle',
+    progress: 0,
+    actionLabel: '前往 Substack 写作',
+    format: 'html',
+    loginStatus: 'not_logged_in',
+    selected: false,
+    enabled: false,
     username: '',
     avatar: ''
   },
@@ -840,7 +993,7 @@ const lastCheckedLabel = computed(() => {
 
 // ── Platform Display Management ──
 const showPlatformManageModal = ref(false);
-const manageTab = ref('all'); // 'all' | 'tech' | 'media'
+const manageTab = ref('all'); // 'all' | 'tech' | 'media' | 'global'
 const SAVED_ENABLED_KEY = 'nicemd_enabled_platforms_v2';
 
 const techPlatforms = computed(() => {
@@ -865,12 +1018,27 @@ const mediaPlatforms = computed(() => {
     });
 });
 
+const globalPlatforms = computed(() => {
+  return platforms.value
+    .filter(p => p.category === 'global')
+    .slice()
+    .sort((a, b) => {
+      const aLogged = a.loginStatus === 'logged_in' ? 1 : 0;
+      const bLogged = b.loginStatus === 'logged_in' ? 1 : 0;
+      return bLogged - aLogged;
+    });
+});
+
 const techEnabledCount = computed(() => {
   return techPlatforms.value.filter(p => p.enabled !== false && (p.loginStatus === 'logged_in' || p.id === 'zip-download')).length;
 });
 
 const mediaEnabledCount = computed(() => {
   return mediaPlatforms.value.filter(p => p.enabled !== false && (p.loginStatus === 'logged_in' || p.id === 'zip-download')).length;
+});
+
+const globalEnabledCount = computed(() => {
+  return globalPlatforms.value.filter(p => p.enabled !== false && p.loginStatus === 'logged_in').length;
 });
 
 const togglePlatformEnabled = (plat) => {
@@ -887,7 +1055,8 @@ const toggleCategoryPlatforms = (category, enable) => {
   soundEngine.playClick();
   platforms.value.forEach(p => {
     const isMatch = (category === 'tech' && p.category === 'tech') ||
-                    (category === 'media' && (p.category === 'media' || p.category === 'tool'));
+                    (category === 'media' && (p.category === 'media' || p.category === 'tool')) ||
+                    (category === 'global' && p.category === 'global');
     if (isMatch) {
       if (enable) {
         if (p.loginStatus === 'logged_in' || p.id === 'zip-download') {
@@ -1348,6 +1517,26 @@ const getUserHomeUrl = (plat) => {
       return 'https://mp.163.com/';
     case 'jianshu':
       return 'https://www.jianshu.com/';
+    case 'douyin':
+      return 'https://creator.douyin.com/';
+    case 'kuaishou':
+      return 'https://cp.kuaishou.com/article/manage/video';
+    case 'om':
+      return 'https://om.qq.com/';
+    case 'sspai':
+      return uid ? `https://sspai.com/u/${uid}/updates` : 'https://sspai.com/';
+    case 'smzdm':
+      return uid ? `https://zhiyou.smzdm.com/member/${uid}/` : 'https://zhiyou.smzdm.com/';
+    case 'twitter':
+      return uid && !/^\d+$/.test(uid) ? `https://x.com/${uid}` : 'https://x.com/home';
+    case 'instagram':
+      return uid && !/^\d+$/.test(uid) ? `https://www.instagram.com/${uid}/` : 'https://www.instagram.com/';
+    case 'medium':
+      return uid ? `https://medium.com/@${uid.replace(/^@/, '')}` : 'https://medium.com/';
+    case 'devto':
+      return uid ? `https://dev.to/${uid}` : 'https://dev.to/dashboard';
+    case 'substack':
+      return uid ? `https://substack.com/@${uid.replace(/^@/, '')}` : 'https://substack.com/publish/home';
     default:
       return plat.writeUrl || '';
   }
@@ -1535,10 +1724,11 @@ const handleLaunch = async () => {
       if (response.success) {
         plat.status = 'success';
         plat.progress = 100;
-        plat.syncMessage = '同步成功 100%';
+        plat.syncMessage = response.tabOpened ? '已打开并自动填充' : '同步成功 100%';
         if (response.postUrl) {
           plat.draftUrl = response.postUrl;
-          if (isOpenDraftsAfterSync.value) {
+          // 避免扩展端已自动打开的辅助发布标签页被重复打开
+          if (isOpenDraftsAfterSync.value && !response.tabOpened) {
             window.open(response.postUrl, '_blank');
           }
         }
@@ -2163,6 +2353,14 @@ onUnmounted(() => {
               <span class="nav-btn-name">媒体平台</span>
               <span class="nav-btn-counter" :class="{ 'has-active': mediaEnabledCount > 0 }">{{ mediaEnabledCount }}/{{ mediaPlatforms.length }}</span>
             </button>
+            <button 
+              class="manage-side-nav-btn" 
+              :class="{ active: manageTab === 'global' }"
+              @click="manageTab = 'global'"
+            >
+              <span class="nav-btn-name">海外平台</span>
+              <span class="nav-btn-counter" :class="{ 'has-active': globalEnabledCount > 0 }">{{ globalEnabledCount }}/{{ globalPlatforms.length }}</span>
+            </button>
           </aside>
 
           <!-- Right: Scrollable Content Grid -->
@@ -2284,6 +2482,69 @@ onUnmounted(() => {
                       :title="plat.id === 'zip-download' ? '' : '点击前往该平台个人主页'"
                     >
                       {{ plat.username || (plat.id === 'zip-download' ? '离线导出' : '已登录') }}
+                    </span>
+                    <span v-else class="manage-item-tag is-unlogged-tag">
+                      去登录 >
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Section 3: 海外平台与国际社区 -->
+            <div v-if="manageTab === 'all' || manageTab === 'global'" class="manage-category-group">
+              <div class="manage-category-header">
+                <div class="manage-category-title-wrap">
+                  <span class="manage-category-name">海外平台与国际社区</span>
+                  <span class="manage-category-count">{{ globalEnabledCount }} / {{ globalPlatforms.length }} 已开启</span>
+                </div>
+                <div class="manage-category-actions">
+                  <button class="btn-group-toggle" @click="toggleCategoryPlatforms('global', true)">本组全选</button>
+                  <button class="btn-group-toggle" @click="toggleCategoryPlatforms('global', false)">本组取消</button>
+                </div>
+              </div>
+
+              <div class="manage-platforms-grid">
+                <div 
+                  v-for="plat in globalPlatforms" 
+                  :key="plat.id"
+                  class="manage-platform-item"
+                  :class="{ 
+                    'is-enabled': plat.enabled !== false && plat.loginStatus === 'logged_in',
+                    'is-unlogged-manage': plat.loginStatus !== 'logged_in'
+                  }"
+                  @click="togglePlatformEnabled(plat)"
+                  :title="plat.loginStatus !== 'logged_in' ? '未登录渠道暂不支持展示，点击前往登录' : (plat.enabled !== false ? '点击取消展示' : '点击开启展示')"
+                >
+                  <div class="manage-item-checkbox">
+                    <div 
+                      class="row-select-checkbox" 
+                      :class="{ 
+                        'is-checked': plat.enabled !== false && plat.loginStatus === 'logged_in',
+                        'is-disabled': plat.loginStatus !== 'logged_in'
+                      }"
+                    >
+                      <Check 
+                        v-if="plat.enabled !== false && plat.loginStatus === 'logged_in'" 
+                        size="9" 
+                        class="check-svg" 
+                      />
+                    </div>
+                  </div>
+                  <div class="manage-item-icon">
+                    <img v-if="plat.iconUrl" :src="plat.iconUrl" :alt="plat.name" />
+                    <span v-else class="fallback-icon-letter">{{ plat.name.charAt(0) }}</span>
+                    <span v-if="plat.loginStatus === 'logged_in'" class="icon-online-dot"></span>
+                  </div>
+                  <div class="manage-item-info">
+                    <span class="manage-item-name">{{ plat.name }}</span>
+                    <span 
+                      v-if="plat.loginStatus === 'logged_in'" 
+                      class="manage-item-tag is-logged-tag is-clickable-user"
+                      @click.stop="openUserHome(plat, $event)"
+                      title="点击前往该平台个人主页"
+                    >
+                      {{ plat.username || '已登录' }}
                     </span>
                     <span v-else class="manage-item-tag is-unlogged-tag">
                       去登录 >

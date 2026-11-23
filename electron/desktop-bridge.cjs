@@ -64,6 +64,41 @@ function setupWebRequestRules() {
         requestHeaders['Referer'] = 'https://cloud.tencent.com/developer/article/write';
       } else if (host.includes('developer.aliyun.com')) {
         requestHeaders['Referer'] = 'https://developer.aliyun.com/article/new';
+      } else if (host.includes('jianshu.com')) {
+        requestHeaders['Origin'] = 'https://www.jianshu.com';
+        requestHeaders['Referer'] = 'https://www.jianshu.com/writer';
+      } else if (host.includes('mp.163.com')) {
+        requestHeaders['Origin'] = 'https://mp.163.com';
+        requestHeaders['Referer'] = 'https://mp.163.com/';
+      } else if (host.includes('xie.infoq.cn')) {
+        requestHeaders['Origin'] = 'https://xie.infoq.cn';
+        requestHeaders['Referer'] = 'https://xie.infoq.cn/';
+      } else if (host.includes('creator.douyin.com')) {
+        requestHeaders['Origin'] = 'https://creator.douyin.com';
+        requestHeaders['Referer'] = 'https://creator.douyin.com/';
+      } else if (host.includes('douyin.com')) {
+        requestHeaders['Origin'] = 'https://www.douyin.com';
+        requestHeaders['Referer'] = 'https://www.douyin.com/';
+      } else if (host.includes('cp.kuaishou.com')) {
+        requestHeaders['Origin'] = 'https://cp.kuaishou.com';
+        requestHeaders['Referer'] = 'https://cp.kuaishou.com/';
+      } else if (host.includes('om.qq.com')) {
+        requestHeaders['Origin'] = 'https://om.qq.com';
+        requestHeaders['Referer'] = 'https://om.qq.com/';
+      } else if (host.includes('sspai.com')) {
+        requestHeaders['Origin'] = 'https://sspai.com';
+        requestHeaders['Referer'] = 'https://sspai.com/';
+      } else if (host.includes('smzdm.com')) {
+        requestHeaders['Referer'] = 'https://www.smzdm.com/';
+      } else if (host.includes('instagram.com')) {
+        requestHeaders['Origin'] = 'https://www.instagram.com';
+        requestHeaders['Referer'] = 'https://www.instagram.com/';
+      } else if (host.includes('x.com') || host.includes('twitter.com')) {
+        requestHeaders['Origin'] = 'https://x.com';
+        requestHeaders['Referer'] = 'https://x.com/';
+      } else if (host.includes('substack.com')) {
+        requestHeaders['Origin'] = 'https://substack.com';
+        requestHeaders['Referer'] = 'https://substack.com/';
       }
 
       // Auto-inject session cookies for cross-origin API calls from renderer
@@ -178,9 +213,32 @@ async function doFetch(url, options = {}, timeoutMs = 3500) {
 async function getCookieValue(domain, name) {
   try {
     const cookies = await session.defaultSession.cookies.get({ domain, name });
-    return cookies && cookies.length > 0 ? cookies[0].value : null;
+    const nowSec = Date.now() / 1000;
+    const valid = (cookies || []).find(c => c && c.value && (!c.expirationDate || c.expirationDate > nowSec));
+    return valid ? valid.value : null;
   } catch (e) {
     return null;
+  }
+}
+
+async function getCookieVal(url, name) {
+  try {
+    const cookies = await session.defaultSession.cookies.get({ url, name });
+    const nowSec = Date.now() / 1000;
+    const valid = (cookies || []).find(c => c && c.value && (!c.expirationDate || c.expirationDate > nowSec));
+    return valid ? valid.value : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+async function getActiveCookies(filter) {
+  try {
+    const cookies = await session.defaultSession.cookies.get(filter);
+    const nowSec = Date.now() / 1000;
+    return (cookies || []).filter(c => c && c.name && c.value && (!c.expirationDate || c.expirationDate > nowSec));
+  } catch (e) {
+    return [];
   }
 }
 
@@ -228,17 +286,32 @@ const PLATFORM_NAMES = {
   aliyun: '阿里云开发者社区',
   leetcode: '力扣',
   xiaohongshu: '小红书',
-  xhs: '小红书'
+  xhs: '小红书',
+  netease: '网易号',
+  douyin: '抖音创作者',
+  kuaishou: '快手创作者',
+  om: '企鹅号',
+  sspai: '少数派',
+  smzdm: '什么值得买',
+  twitter: 'X (Twitter)',
+  instagram: 'Instagram',
+  medium: 'Medium',
+  devto: 'Dev.to',
+  substack: 'Substack'
 };
 
 function inferPlatformId(url, platformId) {
   if (platformId && PLATFORM_NAMES[platformId]) return platformId;
   const lower = (url || '').toLowerCase();
+  if (lower.includes('weixin.qq.com') || lower.includes('mp.weixin')) return 'wechat';
+  if (lower.includes('om.qq.com')) return 'om';
+  if (lower.includes('mp.163.com')) return 'netease';
+  if (lower.includes('x.com') || lower.includes('twitter.com')) return 'twitter';
+  if (lower.includes('dev.to')) return 'devto';
+  if (lower.includes('baidu.com')) return 'baijiahao';
   for (const key of Object.keys(PLATFORM_NAMES)) {
     if (lower.includes(key)) return key;
   }
-  if (lower.includes('weixin.qq.com') || lower.includes('mp.weixin')) return 'wechat';
-  if (lower.includes('baidu.com')) return 'baijiahao';
   return 'unknown';
 }
 
@@ -433,7 +506,16 @@ const PLATFORM_COOKIE_DOMAINS = {
   tencentcloud: ['tencent.com'],
   nowcoder: ['nowcoder.com'],
   aliyun: ['aliyun.com'],
-  leetcode: ['leetcode.cn']
+  leetcode: ['leetcode.cn'],
+  douyin: ['douyin.com'],
+  kuaishou: ['kuaishou.com'],
+  om: ['om.qq.com', 'qq.com'],
+  sspai: ['sspai.com'],
+  smzdm: ['smzdm.com'],
+  instagram: ['instagram.com'],
+  medium: ['medium.com'],
+  devto: ['dev.to'],
+  substack: ['substack.com']
 };
 
 async function hasAnyPlatformCookies(platformId) {
@@ -578,18 +660,21 @@ async function checkSingleLogin(platformId) {
 
     // 2. 东方财富 (eastmoney)
     if (platformId === 'eastmoney') {
-      const ct = await getCookieValue('mp.eastmoney.com', 'ct');
-      const ut = await getCookieValue('mp.eastmoney.com', 'ut');
+      const emCookies = await getActiveCookies({ domain: 'eastmoney.com' });
+      const ct = emCookies.find(c => c.name === 'ct')?.value || await getCookieVal('https://mp.eastmoney.com', 'ct');
+      const ut = emCookies.find(c => c.name === 'ut')?.value || await getCookieVal('https://mp.eastmoney.com', 'ut');
       if (!ct || !ut) return { loggedIn: false };
 
-      const response = await doFetch(`https://caifuhaoapi.eastmoney.com/api/v2/getauthorinfo?platform=&ctoken=${encodeURIComponent(ct)}&utoken=${encodeURIComponent(ut)}`);
-      const json = await response.json();
+      const response = await doFetch(`https://caifuhaoapi.eastmoney.com/api/v2/getauthorinfo?platform=&ctoken=${encodeURIComponent(ct)}&utoken=${encodeURIComponent(ut)}`, {
+        cache: 'no-store'
+      });
+      const json = await response.json().catch(() => null);
       if (json && json.Success === 1 && json.Result && json.Result.accountId) {
         return {
           loggedIn: true,
-          userId: json.Result.accountId,
-          username: json.Result.accountName,
-          avatar: json.Result.portrait
+          userId: String(json.Result.accountId),
+          username: json.Result.accountName || '东方财富创作者',
+          avatar: json.Result.portrait || null
         };
       }
       return { loggedIn: false };
@@ -597,13 +682,34 @@ async function checkSingleLogin(platformId) {
 
     // 3. 语雀 (yuque)
     if (platformId === 'yuque') {
-      const ctoken = await getCookieValue('yuque.com', 'yuque_ctoken');
+      const yqCookies = await getActiveCookies({ domain: 'yuque.com' });
+      const ctoken = yqCookies.find(c => c.name === 'yuque_ctoken')?.value || await getCookieVal('https://www.yuque.com', 'yuque_ctoken');
       if (!ctoken) return { loggedIn: false };
 
+      try {
+        const mineRes = await doFetch('https://www.yuque.com/api/mine', {
+          cache: 'no-store',
+          headers: { 'x-csrf-token': ctoken, 'accept': 'application/json' }
+        });
+        if (mineRes.ok) {
+          const mineJson = await mineRes.json().catch(() => null);
+          const u = mineJson?.data;
+          if (u && (u.id || u.login)) {
+            return {
+              loggedIn: true,
+              userId: String(u.id || u.login),
+              username: u.name || u.login || '语雀创作者',
+              avatar: u.avatar_url || null
+            };
+          }
+        }
+      } catch (e) {}
+
       const response = await doFetch('https://www.yuque.com/api/mine/common_used', {
+        cache: 'no-store',
         headers: { 'x-csrf-token': ctoken }
       });
-      const json = await response.json();
+      const json = await response.json().catch(() => null);
       if (json && json.data && Array.isArray(json.data.books) && json.data.books.length > 0) {
         const book = json.data.books[0];
         if (book && book.user) {
@@ -653,113 +759,113 @@ async function checkSingleLogin(platformId) {
       try {
         const webSession = await getCookieVal('https://creator.xiaohongshu.com', 'web_session')
           || await getCookieVal('https://www.xiaohongshu.com', 'web_session')
-          || await getCookieVal('https://xiaohongshu.com', 'web_session');
-        const creatorSession = await getCookieVal('https://creator.xiaohongshu.com', 'galaxy_creator_session')
-          || await getCookieVal('https://creator.xiaohongshu.com', 'galaxy.creator.session');
+          || await getCookieVal('https://xiaohongshu.com', 'web_session')
+          || '';
+        const creatorSession = await getCookieVal('https://creator.xiaohongshu.com', 'access-token-creator.xiaohongshu.com')
+          || await getCookieVal('https://creator.xiaohongshu.com', 'galaxy_creator_session_id')
+          || await getCookieVal('https://creator.xiaohongshu.com', 'galaxy_creator_session')
+          || await getCookieVal('https://creator.xiaohongshu.com', 'galaxy.creator.session')
+          || await getCookieVal('https://creator.xiaohongshu.com', 'customer-sso-sid')
+          || '';
 
-        if (!((webSession && webSession.trim().length > 15) || (creatorSession && creatorSession.trim().length > 15))) {
+        if (!webSession && !creatorSession) {
           return { loggedIn: false };
         }
 
-        const extractUser = (json) => {
+        const extractUser = (json, isCreatorApi = false) => {
           if (!json) return null;
           if (json.code !== 0 && json.success !== true) return null;
           const d = json.data;
-          if (!d) return null;
+          if (!d || typeof d !== 'object') return null;
+          if (d.guest === true || d.isGuest === true || d.is_guest === true || d.loggedIn === false || d.logged_in === false) {
+            return null;
+          }
           const u = d.userInfo || d.user || d.creatorInfo || d.creator || d.personalInfo || d.userPageData || d;
-          const nickname = u.nickname || u.userName || u.user_name || u.name || u.nickName || d.nickname || d.userName || '';
-          const userId = u.user_id || u.userId || u.id || d.user_id || d.userId || '';
-          const avatar = u.avatar || u.image || u.head_img || u.avatar_url || d.avatar || d.image || null;
+          if (!u || typeof u !== 'object') return null;
+          if (u.guest === true || u.isGuest === true || u.is_guest === true || u.loggedIn === false || u.logged_in === false) {
+            return null;
+          }
+          const nickname = String(u.nickname || u.userName || u.user_name || u.name || u.nickName || d.nickname || d.userName || '').trim();
+          const userId = String(u.user_id || u.userId || u.redId || u.red_id || u.id || d.user_id || d.userId || '').trim();
+          const avatar = u.avatar || u.userAvatar || u.images || u.imageb || u.image || u.head_img || u.avatar_url || d.avatar || d.userAvatar || d.images || null;
 
+          if (!isCreatorApi && !nickname && d.guest !== false && u.guest !== false) {
+            return null;
+          }
           if (nickname || userId) {
             return {
               loggedIn: true,
-              userId: String(userId),
-              username: nickname || `小红书用户${userId ? String(userId).slice(-4) : ''}`,
-              avatar: avatar
+              userId,
+              username: nickname || `小红书用户${userId ? userId.slice(-4) : ''}`,
+              avatar
             };
           }
           return null;
         };
 
-        // 1. Try Creator APIs
-        const creatorEndpoints = [
-          'https://creator.xiaohongshu.com/api/galaxy/creator/user/info',
-          'https://creator.xiaohongshu.com/api/galaxy/user/info',
-          'https://creator.xiaohongshu.com/api/galaxy/creator/home/personal_info',
-          'https://creator.xiaohongshu.com/api/galaxy/creator/home/info'
-        ];
-
-        for (const endpoint of creatorEndpoints) {
+        let explicitGuest = false;
+        const fetchJsonCheck = async (url, isCreatorApi) => {
           try {
-            const response = await doFetch(endpoint, {
+            const response = await doFetch(url, {
               headers: {
                 'accept': 'application/json, text/plain, */*',
-                'referer': 'https://creator.xiaohongshu.com/'
+                'referer': isCreatorApi ? 'https://creator.xiaohongshu.com/' : 'https://www.xiaohongshu.com/'
               }
             });
-            if (response.ok) {
-              const json = await response.json();
-              const user = extractUser(json);
-              if (user) return user;
+            if (!response.ok) return null;
+            const json = await response.json().catch(() => null);
+            if (!json) return null;
+            if (!isCreatorApi && json.data && (json.data.guest === true || json.data.isGuest === true || json.data.is_guest === true)) {
+              explicitGuest = true;
+              return null;
             }
-          } catch (e) {}
-        }
+            return extractUser(json, isCreatorApi);
+          } catch (e) {
+            return null;
+          }
+        };
 
-        // 2. Try Edith Self Info API (Main Web)
-        const edithEndpoints = [
-          'https://edith.xiaohongshu.com/api/sns/web/v1/user/selfinfo',
-          'https://www.xiaohongshu.com/api/sns/web/v1/user/selfinfo',
-          'https://edith.xiaohongshu.com/api/sns/web/v2/user/me'
-        ];
+        const results = await Promise.all([
+          fetchJsonCheck('https://creator.xiaohongshu.com/api/galaxy/user/info', true),
+          fetchJsonCheck('https://creator.xiaohongshu.com/api/galaxy/creator/user/info', true),
+          fetchJsonCheck('https://creator.xiaohongshu.com/api/galaxy/creator/home/personal_info', true),
+          fetchJsonCheck('https://edith.xiaohongshu.com/api/sns/web/v2/user/me', false),
+          fetchJsonCheck('https://www.xiaohongshu.com/api/sns/web/v2/user/me', false),
+          fetchJsonCheck('https://edith.xiaohongshu.com/api/sns/web/v1/user/selfinfo', false)
+        ]);
+        const verified = results.find(r => r && r.loggedIn);
+        if (verified) return verified;
 
-        for (const endpoint of edithEndpoints) {
+        if (!explicitGuest && webSession.trim().length > 15) {
           try {
-            const resEdith = await doFetch(endpoint, {
+            const respExplore = await doFetch('https://www.xiaohongshu.com/explore', {
               headers: {
-                'accept': 'application/json, text/plain, */*',
+                'accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
                 'referer': 'https://www.xiaohongshu.com/'
               }
             });
-            if (resEdith.ok) {
-              const json = await resEdith.json();
-              const user = extractUser(json);
-              if (user) return user;
+            const html = await respExplore.text();
+            const m = html.match(/window\.__INITIAL_STATE__\s*=\s*(\{[\s\S]*?\})\s*(?:;|<\/script>)/);
+            if (m) {
+              const state = JSON.parse(m[1].replace(/:\s*undefined\b/g, ':null'));
+              const userSlice = state && state.user;
+              if (userSlice && userSlice.loggedIn === true) {
+                const u = userSlice.userInfo || userSlice.userPageData || userSlice;
+                if (u && u.guest !== true) {
+                  const nickname = String(u.nickname || u.userName || '').trim();
+                  const userId = String(u.userId || u.user_id || u.redId || '').trim();
+                  if (nickname || userId) {
+                    return {
+                      loggedIn: true,
+                      userId,
+                      username: nickname || `小红书用户${userId.slice(-4)}`,
+                      avatar: u.images || u.avatar || u.image || null
+                    };
+                  }
+                }
+              }
             }
           } catch (e) {}
-        }
-
-        // 3. Try Creator Home HTML parse
-        try {
-          const respHome = await doFetch('https://creator.xiaohongshu.com/creator/home', {
-            headers: {
-              'accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-              'referer': 'https://creator.xiaohongshu.com/'
-            }
-          });
-          const html = await respHome.text();
-          const stateMatch = html.match(/window\.__INITIAL_STATE__\s*=\s*(\{[\s\S]*?\});/);
-          if (stateMatch) {
-            try {
-              const state = JSON.parse(stateMatch[1]);
-              const user = extractUser({ code: 0, success: true, data: state.user || state.userInfo || state });
-              if (user) return user;
-            } catch (e) {}
-          }
-          const nickMatch = html.match(/"nickname":\s*"([^"]+)"/) || html.match(/"userName":\s*"([^"]+)"/);
-          if (nickMatch && nickMatch[1]) {
-            return {
-              loggedIn: true,
-              username: nickMatch[1]
-            };
-          }
-        } catch (e) {}
-
-        if ((webSession && webSession.length > 30) || (creatorSession && creatorSession.length > 30)) {
-          return {
-            loggedIn: true,
-            username: '小红书已登录'
-          };
         }
       } catch (e) {}
       return { loggedIn: false };
@@ -913,7 +1019,11 @@ async function checkSingleLogin(platformId) {
 
     // 13. 博客园 (cnblogs)
     if (platformId === 'cnblogs') {
-      const response = await doFetch('https://home.cnblogs.com/user/CurrentUserInfo');
+      const response = await doFetch('https://home.cnblogs.com/user/CurrentUserInfo', { cache: 'no-store' });
+      const finalUrl = response.url || '';
+      if (!response.ok || finalUrl.includes('account.cnblogs.com')) {
+        return { loggedIn: false };
+      }
       const html = await response.text();
       const uidMatch = html.match(/href="\/u\/([^\/]+)\/"/);
       if (uidMatch) {
@@ -931,7 +1041,11 @@ async function checkSingleLogin(platformId) {
 
     // 14. 51CTO (51cto)
     if (platformId === '51cto') {
-      const response = await doFetch('https://blog.51cto.com/blogger/publish');
+      const response = await doFetch('https://blog.51cto.com/blogger/publish', { redirect: 'follow', cache: 'no-store' });
+      const finalUrl = response.url || '';
+      if (!response.ok || finalUrl.includes('home.51cto.com/index') || finalUrl.includes('/login')) {
+        return { loggedIn: false };
+      }
       const html = await response.text();
       const userMatch = html.match(/<li class="more user">\s*<a[^>]*href="([^"]+)"[^>]*>\s*<img[^>]*src="([^"]+)"/);
       if (userMatch) {
@@ -946,32 +1060,58 @@ async function checkSingleLogin(platformId) {
           avatar: avatar
         };
       }
-      return { loggedIn: false };
-    }
-
-    // 15. 豆瓣 (douban)
-    if (platformId === 'douban') {
-      const response = await doFetch('https://www.douban.com/note/create');
-      const html = await response.text();
-      const userMatch = html.match(/_USER_NAME\s*=\s*['"]([^'"]+)['"]/);
-      const noteMatch = html.match(/name="note_id"\s+value="(\d+)"/);
-      const ckMatch = html.match(/name="ck"\s+value="([^"]+)"/);
-      if (userMatch && noteMatch && ckMatch) {
-        const username = userMatch[1];
-        const avatarMatch = html.match(/_USER_AVATAR\s*=\s*['"]([^'"]+)['"]/);
+      const altUidMatch = html.match(/blog\.51cto\.com\/(u_\d+)/) || html.match(/"user_id"\s*:\s*"?([1-9]\d+)"?/);
+      const altNameMatch = html.match(/"nickname"\s*:\s*"([^"]+)"/) || html.match(/"username"\s*:\s*"([^"]+)"/);
+      if (altUidMatch && !html.includes('请登录') && !html.includes('扫码登录')) {
         return {
           loggedIn: true,
-          userId: username,
-          username: username,
-          avatar: avatarMatch ? avatarMatch[1] : null
+          userId: altUidMatch[1],
+          username: (altNameMatch && altNameMatch[1]) || altUidMatch[1],
+          avatar: null
         };
       }
       return { loggedIn: false };
     }
 
+    // 15. 豆瓣 (douban)
+    if (platformId === 'douban') {
+      try {
+        const dbcl2 = await getCookieVal('https://www.douban.com', 'dbcl2');
+        if (!dbcl2) return { loggedIn: false };
+        const uidFromCookie = (dbcl2.replace(/^"|"$/g, '').split(':')[0] || '').trim();
+        const response = await doFetch('https://www.douban.com/mine/');
+        const finalUrl = response.url || '';
+        if (finalUrl.includes('accounts.douban.com') || finalUrl.includes('/login')) {
+          return { loggedIn: false };
+        }
+        const html = await response.text();
+        const peopleMatch = finalUrl.match(/\/people\/([^/?#]+)/);
+        const uid = (peopleMatch && peopleMatch[1]) || uidFromCookie;
+        const navNameMatch =
+          html.match(/class="nav-user-account"[\s\S]*?<span>([^<]+?)的帐号<\/span>/i) ||
+          html.match(/<title>\s*([^<\n]+?)\s*<\/title>/i);
+        const avatarMatch =
+          html.match(/class="userface"[^>]*src="([^"]+)"/i) ||
+          html.match(/src="(https:\/\/img\d+\.doubanio\.com\/icon\/u[^"]+)"/i);
+        if (peopleMatch || (navNameMatch && navNameMatch[1] && !navNameMatch[1].includes('登录'))) {
+          return {
+            loggedIn: true,
+            userId: uid || '',
+            username: (navNameMatch && navNameMatch[1] ? navNameMatch[1].trim() : '') || uid || '豆瓣用户',
+            avatar: avatarMatch ? avatarMatch[1] : null
+          };
+        }
+      } catch (e) {}
+      return { loggedIn: false };
+    }
+
     // 16. 思否 (segmentfault)
     if (platformId === 'segmentfault') {
-      const response = await doFetch('https://segmentfault.com/user/settings');
+      const response = await doFetch('https://segmentfault.com/user/settings', { redirect: 'follow', cache: 'no-store' });
+      const finalUrl = response.url || '';
+      if (!response.ok || finalUrl.includes('/user/login')) {
+        return { loggedIn: false };
+      }
       const html = await response.text();
       const uidMatch = html.match(/href="\/u\/([^"]+)"/);
       if (uidMatch) {
@@ -989,7 +1129,11 @@ async function checkSingleLogin(platformId) {
 
     // 17. 微博 (weibo)
     if (platformId === 'weibo') {
-      const response = await doFetch('https://card.weibo.com/article/v5/editor');
+      const response = await doFetch('https://card.weibo.com/article/v5/editor', { redirect: 'follow', cache: 'no-store' });
+      const finalUrl = response.url || '';
+      if (!response.ok || finalUrl.includes('passport.weibo.com') || finalUrl.includes('/login')) {
+        return { loggedIn: false };
+      }
       const html = await response.text();
       const configMatch = html.match(/config:\s*JSON\.parse\('(.+?)'\)/);
       if (configMatch) {
@@ -1010,7 +1154,11 @@ async function checkSingleLogin(platformId) {
 
     // 18. 雪球 (xueqiu)
     if (platformId === 'xueqiu') {
-      const response = await doFetch('https://mp.xueqiu.com/writeV2');
+      const response = await doFetch('https://mp.xueqiu.com/writeV2', { redirect: 'follow', cache: 'no-store' });
+      const finalUrl = response.url || '';
+      if (!response.ok || finalUrl.includes('/login')) {
+        return { loggedIn: false };
+      }
       const html = await response.text();
       const userMatch = html.match(/window\.UOM_CURRENTUSER\s*=\s*(\{[\s\S]*?\})\s*<\/script>/);
       if (userMatch) {
@@ -1080,13 +1228,38 @@ async function checkSingleLogin(platformId) {
     // 20. InfoQ (infoq)
     if (platformId === 'infoq') {
       try {
-        const response = await doFetch('https://xie.infoq.cn/article/draft/new');
+        const apiRes = await doFetch('https://xie.infoq.cn/public/v1/user/get_user', {
+          method: 'POST',
+          cache: 'no-store',
+          headers: { 'content-type': 'application/json', 'accept': 'application/json' },
+          body: '{}'
+        });
+        if (apiRes.ok) {
+          const json = await apiRes.json().catch(() => null);
+          if (json && json.code === 0 && json.data && (json.data.uid || json.data.nickname)) {
+            return {
+              loggedIn: true,
+              userId: String(json.data.uid || ''),
+              username: json.data.nickname || json.data.username || 'InfoQ 创作者',
+              avatar: json.data.avatar || null
+            };
+          }
+          if (json && json.code !== 0) {
+            return { loggedIn: false };
+          }
+        }
+      } catch (e) {}
+
+      try {
+        const response = await doFetch('https://xie.infoq.cn/article/draft/new', { redirect: 'follow', cache: 'no-store' });
+        const finalUrl = response.url || '';
+        if (!response.ok || finalUrl.includes('login') || finalUrl.includes('signin')) {
+          return { loggedIn: false };
+        }
         const html = await response.text();
-        const userMatch = html.match(/"nickname":\s*"([^"]+)"/) || 
-                          html.match(/"userName":\s*"([^"]+)"/) ||
-                          html.match(/"nickName":\s*"([^"]+)"/);
-        if (userMatch && userMatch[1] && userMatch[1] !== 'null') {
-          return { loggedIn: true, username: userMatch[1] };
+        if (html.includes('"isLogin":true') || html.includes('isLogin: true')) {
+          const userMatch = html.match(/"nickname":\s*"([^"]+)"/) || html.match(/"nickName":\s*"([^"]+)"/);
+          return { loggedIn: true, username: (userMatch && userMatch[1] && userMatch[1] !== 'null') ? userMatch[1] : 'InfoQ 创作者' };
         }
       } catch (e) {}
       return { loggedIn: false };
@@ -1095,7 +1268,7 @@ async function checkSingleLogin(platformId) {
     // 21. LearnKu (learnku)
     if (platformId === 'learnku') {
       try {
-        const response = await doFetch('https://learnku.com/');
+        const response = await doFetch('https://learnku.com/', { cache: 'no-store' });
         const html = await response.text();
         const navItemMatch = html.match(/class="[^"]*nav-user-item[^"]*"[^>]*>([\s\S]*?)<div class="ui menu/);
         if (navItemMatch) {
@@ -1124,11 +1297,30 @@ async function checkSingleLogin(platformId) {
     // 22. 腾讯云 (tencentcloud)
     if (platformId === 'tencentcloud' || platformId === 'tencent-cloud') {
       try {
-        const response = await doFetch('https://cloud.tencent.com/developer/article/write');
-        const html = await response.text();
-        const nickMatch = html.match(/"nickName":\s*"([^"]+)"/) || html.match(/"username":\s*"([^"]+)"/);
-        if (nickMatch && nickMatch[1]) {
-          return { loggedIn: true, username: nickMatch[1] };
+        const active = await getActiveCookies({ domain: 'tencent.com' });
+        const skeyCookie = active.find(c => c.name === 'skey' && c.value.trim().length > 4);
+        const uinCookie = active.find(c => c.name === 'uin' && c.value && c.value !== 'o0' && c.value !== '0');
+
+        const response = await doFetch('https://cloud.tencent.com/developer/article/write', { redirect: 'follow', cache: 'no-store' });
+        const finalUrl = response.url || '';
+        if (response.ok && !finalUrl.includes('/login') && !finalUrl.includes('cloud.tencent.com/login')) {
+          const html = await response.text();
+          const nickMatch = html.match(/"nickName":\s*"([^"]+)"/) || html.match(/"username":\s*"([^"]+)"/);
+          const uidMatch = html.match(/"uin":\s*"?(\d{5,})"?/) || html.match(/"uid":\s*"?(\d{4,})"?/);
+          if (nickMatch && nickMatch[1] && nickMatch[1] !== 'null') {
+            return {
+              loggedIn: true,
+              userId: uidMatch ? uidMatch[1] : (uinCookie ? uinCookie.value.replace(/^o0*/, '') : ''),
+              username: nickMatch[1]
+            };
+          }
+          if (skeyCookie && uinCookie) {
+            return {
+              loggedIn: true,
+              userId: uinCookie.value.replace(/^o0*/, ''),
+              username: '腾讯云创作者'
+            };
+          }
         }
       } catch (e) {}
       return { loggedIn: false };
@@ -1137,26 +1329,55 @@ async function checkSingleLogin(platformId) {
     // 23. 牛客网 (nowcoder)
     if (platformId === 'nowcoder') {
       try {
-        const response = await doFetch('https://www.nowcoder.com/creation/editor');
+        const active = await getActiveCookies({ domain: 'nowcoder.com' });
+        const uidCookie = active.find(c => (c.name === 'NOWCODERUID' || c.name === 'nowcoder_uid') && c.value && c.value !== '0');
+        const userCookie = active.find(c => c.name === 'NOWCODERUSER' || c.name === 'userName');
+
+        try {
+          const apiRes = await doFetch('https://www.nowcoder.com/np-api/u/user/get-login-user', {
+            cache: 'no-store',
+            headers: { 'accept': 'application/json' }
+          });
+          if (apiRes.ok) {
+            const json = await apiRes.json().catch(() => null);
+            if (json && json.code === 0 && json.data && (json.data.uid || json.data.userId || json.data.nickname)) {
+              const d = json.data;
+              return {
+                loggedIn: true,
+                userId: String(d.uid || d.userId || ''),
+                username: d.nickname || d.userName || '牛客创作者',
+                avatar: d.headImgUrl || d.headUrl || d.avatar || null
+              };
+            }
+            if (json && (json.code === 401 || json.code === 999 || json.data === null)) {
+              return { loggedIn: false };
+            }
+          }
+        } catch (e) {}
+
+        const response = await doFetch('https://www.nowcoder.com/creation/editor', { redirect: 'follow', cache: 'no-store' });
         const finalUrl = response.url || '';
         const html = await response.text();
-
         const isRedirectedToLogin = finalUrl.includes('/login') || finalUrl.includes('unlogin');
         const hasLoginBtn = html.includes('loginRegisterBtn') || html.includes('登录 / 注册');
-
-        const nameMatch = html.match(/"userName":\s*"([^"]+)"/) ||
-                          html.match(/"nickname":\s*"([^"]+)"/) ||
-                          html.match(/class="[^"]*user-name[^"]*"[^>]*>([^<]+)</);
-
-        const avatarMatch = html.match(/"headUrl":\s*"([^"]+)"/) ||
-                            html.match(/"avatar":\s*"([^"]+)"/);
-
-        if (!isRedirectedToLogin && !hasLoginBtn && nameMatch && nameMatch[1]) {
-          return {
-            loggedIn: true,
-            username: nameMatch[1].trim(),
-            avatar: avatarMatch ? avatarMatch[1] : null
-          };
+        if (!isRedirectedToLogin && !hasLoginBtn) {
+          const nameMatch = html.match(/"userName":\s*"([^"]+)"/) ||
+                            html.match(/"nickname":\s*"([^"]+)"/) ||
+                            html.match(/class="[^"]*user-name[^"]*"[^>]*>([^<]+)</);
+          const avatarMatch = html.match(/"headUrl":\s*"([^"]+)"/) || html.match(/"avatar":\s*"([^"]+)"/);
+          let cookieUsername = '';
+          if (userCookie && userCookie.value) {
+            try { cookieUsername = decodeURIComponent(userCookie.value); } catch { cookieUsername = userCookie.value; }
+          }
+          const detectedName = (nameMatch && nameMatch[1]) ? nameMatch[1].trim() : cookieUsername;
+          if (detectedName || uidCookie) {
+            return {
+              loggedIn: true,
+              userId: uidCookie ? uidCookie.value : '',
+              username: detectedName || `牛客用户${uidCookie ? uidCookie.value : ''}`,
+              avatar: avatarMatch ? avatarMatch[1] : null
+            };
+          }
         }
       } catch (e) {}
       return { loggedIn: false };
@@ -1165,11 +1386,26 @@ async function checkSingleLogin(platformId) {
     // 24. 阿里云 (aliyun)
     if (platformId === 'aliyun') {
       try {
-        const response = await doFetch('https://developer.aliyun.com/article/new');
+        const active = await getActiveCookies({ domain: 'aliyun.com' });
+        const hasTicket = active.some(c =>
+          (c.name === 'login_aliyunid_ticket' || c.name === 'aliyun_session' || c.name === 'login_aliyunid_pk') && c.value.trim().length > 10
+        );
+        const userCookie = active.find(c => c.name === 'login_aliyunid' && c.value);
+
+        const response = await doFetch('https://developer.aliyun.com/article/new', { redirect: 'follow', cache: 'no-store' });
+        const finalUrl = response.url || '';
+        if (!response.ok || finalUrl.includes('account.aliyun.com') || finalUrl.includes('/login')) {
+          return { loggedIn: false };
+        }
         const html = await response.text();
         const nickMatch = html.match(/"nickName":\s*"([^"]+)"/) || html.match(/"account":\s*"([^"]+)"/);
-        if (nickMatch && nickMatch[1]) {
+        if (nickMatch && nickMatch[1] && nickMatch[1] !== 'null') {
           return { loggedIn: true, username: nickMatch[1] };
+        }
+        if (hasTicket && userCookie) {
+          let name = userCookie.value;
+          try { name = decodeURIComponent(name); } catch {}
+          return { loggedIn: true, username: name };
         }
       } catch (e) {}
       return { loggedIn: false };
@@ -1178,22 +1414,414 @@ async function checkSingleLogin(platformId) {
     // 25. 力扣 (leetcode)
     if (platformId === 'leetcode') {
       try {
+        const csrfToken = await getCookieVal('https://leetcode.cn', 'csrftoken');
+        const sessionCookie = await getCookieVal('https://leetcode.cn', 'LEETCODE_SESSION');
+        const headers = {
+          'content-type': 'application/json',
+          'origin': 'https://leetcode.cn',
+          'referer': 'https://leetcode.cn/'
+        };
+        if (csrfToken) {
+          headers['x-csrftoken'] = csrfToken;
+        }
         const response = await doFetch('https://leetcode.cn/graphql/', {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          cache: 'no-store',
+          headers,
           body: JSON.stringify({
             query: "query userStatus { userStatus { isSignedIn username userSlug avatar } }"
           })
         });
-        const json = await response.json();
-        if (json && json.data && json.data.userStatus && json.data.userStatus.isSignedIn) {
-          const u = json.data.userStatus;
-          return {
-            loggedIn: true,
-            userId: u.userSlug || u.username,
-            username: u.username,
-            avatar: u.avatar
-          };
+        if (response.ok) {
+          const json = await response.json().catch(() => null);
+          if (json && json.data && json.data.userStatus) {
+            const u = json.data.userStatus;
+            if (u.isSignedIn === true) {
+              return {
+                loggedIn: true,
+                userId: u.userSlug || u.username || '',
+                username: u.username || u.userSlug || '力扣用户',
+                avatar: u.avatar || null
+              };
+            }
+            return { loggedIn: false };
+          }
+        }
+        if (sessionCookie && sessionCookie.trim().length > 20) {
+          return { loggedIn: true, username: '力扣创作者' };
+        }
+      } catch (e) {}
+      return { loggedIn: false };
+    }
+
+    // 26. 简书 (jianshu)
+    if (platformId === 'jianshu') {
+      try {
+        const res = await doFetch('https://www.jianshu.com/author/notebooks', {
+          cache: 'no-store',
+          headers: { 'accept': 'application/json' }
+        });
+        if (res.ok) {
+          const notebooks = await res.json().catch(() => null);
+          if (Array.isArray(notebooks)) {
+            let username = '简书创作者';
+            let avatar = null;
+            try {
+              const profileRes = await doFetch('https://www.jianshu.com/settings/basic.json', {
+                cache: 'no-store',
+                headers: { 'accept': 'application/json' }
+              });
+              if (profileRes.ok) {
+                const profile = await profileRes.json().catch(() => null);
+                const data = profile?.data || profile;
+                if (data?.nickname) username = data.nickname;
+                if (data?.avatar) avatar = data.avatar;
+              }
+            } catch (e) {}
+            return { loggedIn: true, userId: '', username, avatar };
+          }
+        }
+      } catch (e) {}
+      return { loggedIn: false };
+    }
+
+    // 27. 网易号 (netease)
+    if (platformId === 'netease') {
+      try {
+        const res = await doFetch('https://mp.163.com/wemedia/navinfo.do', {
+          cache: 'no-store',
+          headers: { 'accept': 'application/json' }
+        });
+        if (res.ok) {
+          const json = await res.json().catch(() => null);
+          if (json && (json.code === 1 || json.code === 200 || json.code === 0) && json.data && (json.data.wemediaId || json.data.tname)) {
+            return {
+              loggedIn: true,
+              userId: String(json.data.wemediaId || ''),
+              username: json.data.tname || json.data.name || '网易号创作者',
+              avatar: json.data.icon || json.data.avatar || null
+            };
+          }
+        }
+      } catch (e) {}
+      return { loggedIn: false };
+    }
+
+    // 28. 抖音创作者 (douyin)
+    if (platformId === 'douyin') {
+      try {
+        const [dyCookies, creatorCookies] = await Promise.all([
+          getActiveCookies({ domain: 'douyin.com' }),
+          getActiveCookies({ domain: 'creator.douyin.com' })
+        ]);
+        const cookieMap = new Map();
+        [...dyCookies, ...creatorCookies].forEach(c => cookieMap.set(c.name, c.value));
+        const hasSession = !!(
+          (cookieMap.get('sessionid') && cookieMap.get('sessionid').length > 10) ||
+          (cookieMap.get('sessionid_ss') && cookieMap.get('sessionid_ss').length > 10) ||
+          (cookieMap.get('sid_tt') && cookieMap.get('sid_tt').length > 10)
+        );
+        if (!hasSession) return { loggedIn: false };
+
+        let authoritativeNotLogged = false;
+        try {
+          const creatorRes = await doFetch('https://creator.douyin.com/web/api/media/user/info/', {
+            cache: 'no-store',
+            headers: { 'accept': 'application/json' }
+          });
+          if (creatorRes.ok) {
+            const json = await creatorRes.json().catch(() => null);
+            const u = json?.user || json?.data?.user || json?.data;
+            if (json && (json.status_code === 0 || json.code === 0) && u && (u.nickname || u.uid || u.sec_uid)) {
+              return {
+                loggedIn: true,
+                userId: String(u.uid || u.sec_uid || ''),
+                username: u.nickname || '抖音创作者',
+                avatar: u.avatar_larger?.url_list?.[0] || u.avatar_thumb?.url_list?.[0] || u.avatar || null
+              };
+            }
+            if (json && (json.status_code === 8 || json.status_code === 20003 || json.code === 401)) {
+              authoritativeNotLogged = true;
+            }
+          }
+        } catch (e) {}
+
+        if (!authoritativeNotLogged) {
+          try {
+            const selfRes = await doFetch('https://www.douyin.com/aweme/v1/web/user/profile/self/', {
+              cache: 'no-store',
+              headers: { 'accept': 'application/json' }
+            });
+            if (selfRes.ok) {
+              const json = await selfRes.json().catch(() => null);
+              const u = json?.user;
+              if (json && json.status_code === 0 && u && (u.uid || u.nickname)) {
+                return {
+                  loggedIn: true,
+                  userId: String(u.uid || u.sec_uid || ''),
+                  username: u.nickname || '抖音创作者',
+                  avatar: u.avatar_thumb?.url_list?.[0] || null
+                };
+              }
+            }
+          } catch (e) {}
+        }
+      } catch (e) {}
+      return { loggedIn: false };
+    }
+
+    // 29. 快手创作者 (kuaishou)
+    if (platformId === 'kuaishou') {
+      try {
+        const res = await doFetch('https://cp.kuaishou.com/rest/pc/authority/account/current', {
+          method: 'POST',
+          cache: 'no-store',
+          headers: { 'content-type': 'application/json', 'accept': 'application/json' },
+          body: '{}'
+        });
+        if (res.ok) {
+          const json = await res.json().catch(() => null);
+          const d = json?.data;
+          if (json && json.result === 1 && d && (d.userId || d.userName)) {
+            return {
+              loggedIn: true,
+              userId: String(d.userId || ''),
+              username: d.userName || '快手创作者',
+              avatar: d.headUrl || null
+            };
+          }
+        }
+      } catch (e) {}
+      return { loggedIn: false };
+    }
+
+    // 30. 企鹅号 (om)
+    if (platformId === 'om') {
+      try {
+        const res = await doFetch('https://om.qq.com/userAuth/getUserInfo', {
+          cache: 'no-store',
+          headers: { 'accept': 'application/json' }
+        });
+        if (res.ok) {
+          const json = await res.json().catch(() => null);
+          const d = json?.data;
+          if (json && (json.code === 0 || json.ret === 0) && d && (d.mediaId || d.mediaName || d.nick)) {
+            return {
+              loggedIn: true,
+              userId: String(d.mediaId || d.uin || ''),
+              username: d.mediaName || d.nick || '企鹅号创作者',
+              avatar: d.header || d.headImg || null
+            };
+          }
+        }
+      } catch (e) {}
+      return { loggedIn: false };
+    }
+
+    // 31. 少数派 (sspai)
+    if (platformId === 'sspai') {
+      try {
+        const cookies = await getActiveCookies({ domain: 'sspai.com' });
+        const jwt = cookies.find(c => c.name === 'jwt')?.value || '';
+        const headers = { 'accept': 'application/json' };
+        if (jwt) headers['Authorization'] = `Bearer ${jwt}`;
+        const res = await doFetch('https://sspai.com/api/v1/user/info/get', { cache: 'no-store', headers });
+        if (res.ok) {
+          const json = await res.json().catch(() => null);
+          const d = json?.data;
+          if (json && json.error === 0 && d && (d.id || d.nickname)) {
+            const avatar = d.avatar
+              ? (d.avatar.startsWith('http') ? d.avatar : `https://cdnfile.sspai.com/${d.avatar.replace(/^\/+/, '')}`)
+              : null;
+            return {
+              loggedIn: true,
+              userId: String(d.slug || d.id || ''),
+              username: d.nickname || '少数派创作者',
+              avatar
+            };
+          }
+        }
+      } catch (e) {}
+      return { loggedIn: false };
+    }
+
+    // 32. 什么值得买 (smzdm)
+    if (platformId === 'smzdm') {
+      try {
+        const cookies = await getActiveCookies({ domain: 'smzdm.com' });
+        const hasSess = cookies.some(c => c.name === 'sess');
+        if (!hasSess) return { loggedIn: false };
+        const res = await doFetch('https://zhiyou.smzdm.com/user/info/jsonp_get_current', { cache: 'no-store' });
+        if (res.ok) {
+          const text = await res.text();
+          const cleaned = text.trim().replace(/^[^(]*\(/, '').replace(/\)[^)]*$/, '');
+          const json = JSON.parse(cleaned);
+          if (json && Number(json.smzdm_id) > 0) {
+            return {
+              loggedIn: true,
+              userId: String(json.smzdm_id),
+              username: json.nickname || '什么值得买创作者',
+              avatar: json.avatar || null
+            };
+          }
+        }
+      } catch (e) {}
+      return { loggedIn: false };
+    }
+
+    // 33. X / Twitter (twitter)
+    if (platformId === 'twitter') {
+      try {
+        const [xCookies, twCookies] = await Promise.all([
+          getActiveCookies({ domain: 'x.com' }),
+          getActiveCookies({ domain: 'twitter.com' })
+        ]);
+        const cookieMap = new Map();
+        [...twCookies, ...xCookies].forEach(c => cookieMap.set(c.name, c.value));
+        const authToken = cookieMap.get('auth_token') || '';
+        if (authToken.trim().length < 16) return { loggedIn: false };
+        const ct0 = cookieMap.get('ct0') || '';
+        const twidRaw = decodeURIComponent(cookieMap.get('twid') || '');
+        const uidMatch = twidRaw.match(/u=(\d+)/);
+        const uid = uidMatch ? uidMatch[1] : '';
+
+        if (ct0) {
+          try {
+            const res = await doFetch('https://x.com/i/api/1.1/account/settings.json', {
+              cache: 'no-store',
+              headers: {
+                'accept': 'application/json',
+                'x-csrf-token': ct0,
+                'x-twitter-auth-type': 'OAuth2Session',
+                'x-twitter-active-user': 'yes',
+                'authorization': 'Bearer AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA'
+              }
+            });
+            if (res.ok) {
+              const json = await res.json().catch(() => null);
+              if (json && json.screen_name) {
+                return { loggedIn: true, userId: json.screen_name, username: `@${json.screen_name}`, avatar: null };
+              }
+            }
+            if (res.status === 401 || res.status === 403) return { loggedIn: false };
+          } catch (e) {}
+        }
+        return { loggedIn: true, userId: uid, username: uid ? `X 用户 ${uid.slice(-4)}` : 'X 已登录', avatar: null };
+      } catch (e) {}
+      return { loggedIn: false };
+    }
+
+    // 34. Instagram (instagram)
+    if (platformId === 'instagram') {
+      try {
+        const cookies = await getActiveCookies({ domain: 'instagram.com' });
+        const cookieMap = new Map();
+        cookies.forEach(c => cookieMap.set(c.name, c.value));
+        const sessionId = cookieMap.get('sessionid') || '';
+        const dsUserId = cookieMap.get('ds_user_id') || '';
+        if (sessionId.trim().length < 10 || !dsUserId) return { loggedIn: false };
+        const csrf = cookieMap.get('csrftoken') || '';
+        try {
+          const res = await doFetch('https://www.instagram.com/api/v1/accounts/current_user/?edit=true', {
+            cache: 'no-store',
+            headers: {
+              'accept': 'application/json',
+              'x-ig-app-id': '936619743392459',
+              'x-requested-with': 'XMLHttpRequest',
+              ...(csrf ? { 'x-csrftoken': csrf } : {})
+            }
+          });
+          if (res.ok) {
+            const json = await res.json().catch(() => null);
+            const u = json?.user;
+            if (u && (u.username || u.full_name)) {
+              return {
+                loggedIn: true,
+                userId: u.username || dsUserId,
+                username: u.username ? `@${u.username}` : u.full_name,
+                avatar: u.profile_pic_url || null
+              };
+            }
+          }
+          if (res.status === 401) return { loggedIn: false };
+        } catch (e) {}
+        return { loggedIn: true, userId: dsUserId, username: `Instagram (${dsUserId.slice(-4)})`, avatar: null };
+      } catch (e) {}
+      return { loggedIn: false };
+    }
+
+    // 35. Medium (medium)
+    if (platformId === 'medium') {
+      try {
+        const cookies = await getActiveCookies({ domain: 'medium.com' });
+        const cookieMap = new Map();
+        cookies.forEach(c => cookieMap.set(c.name, c.value));
+        if (!cookieMap.get('sid') || !cookieMap.get('uid')) return { loggedIn: false };
+        const res = await doFetch('https://medium.com/me?format=json', {
+          cache: 'no-store',
+          headers: { 'accept': 'application/json' }
+        });
+        if (res.ok) {
+          const raw = await res.text();
+          const cleaned = raw.replace(/^\)\]\}\}while\(1\);<\/x>/, '');
+          const json = JSON.parse(cleaned);
+          const u = json?.payload?.value;
+          if (u && (u.userId || u.username || u.name)) {
+            return {
+              loggedIn: true,
+              userId: u.username || u.userId || '',
+              username: u.name || (u.username ? `@${u.username}` : 'Medium Writer'),
+              avatar: u.imageId ? `https://miro.medium.com/v2/resize:fill:88:88/${u.imageId}` : null
+            };
+          }
+        }
+      } catch (e) {}
+      return { loggedIn: false };
+    }
+
+    // 36. Dev.to (devto)
+    if (platformId === 'devto') {
+      try {
+        const res = await doFetch('https://dev.to/new', { redirect: 'follow', cache: 'no-store' });
+        const finalUrl = res.url || '';
+        if (!res.ok || finalUrl.includes('/enter')) return { loggedIn: false };
+        const html = await res.text();
+        const dataUserMatch = html.match(/data-user="([^"]+)"/);
+        if (dataUserMatch && dataUserMatch[1]) {
+          const decoded = dataUserMatch[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#39;/g, "'");
+          const u = JSON.parse(decoded);
+          if (u && (u.id || u.username)) {
+            return {
+              loggedIn: true,
+              userId: u.username || String(u.id),
+              username: u.name || u.username || 'Dev.to Author',
+              avatar: u.profile_image_90 || null
+            };
+          }
+        }
+      } catch (e) {}
+      return { loggedIn: false };
+    }
+
+    // 37. Substack (substack)
+    if (platformId === 'substack') {
+      try {
+        const cookies = await getActiveCookies({ domain: 'substack.com' });
+        if (!cookies.some(c => c.name === 'substack.sid')) return { loggedIn: false };
+        const res = await doFetch('https://substack.com/api/v1/user', {
+          cache: 'no-store',
+          headers: { 'accept': 'application/json' }
+        });
+        if (res.ok) {
+          const u = await res.json().catch(() => null);
+          if (u && (u.id || u.name || u.handle)) {
+            return {
+              loggedIn: true,
+              userId: u.handle || String(u.id || ''),
+              username: u.name || u.handle || 'Substack Writer',
+              avatar: u.photo_url || null
+            };
+          }
         }
       } catch (e) {}
       return { loggedIn: false };

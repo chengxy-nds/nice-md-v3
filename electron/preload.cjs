@@ -74,12 +74,22 @@ window.addEventListener('message', async (event) => {
           isOriginal
         });
 
+        const postUrl = result ? (result.postUrl || result.draftUrl) : null;
+        const requiresTabFill = !!(result && result.requiresTabFill);
+        let tabOpened = false;
+        if (requiresTabFill && postUrl) {
+          ipcRenderer.invoke('nicemd-open-login-window', { url: postUrl, platformId: platform }).catch(() => {});
+          tabOpened = true;
+        }
+
         window.postMessage({
           type: 'NICEMD_PUBLISH_RESPONSE',
           success: true,
           platform,
-          postUrl: result ? (result.postUrl || result.draftUrl) : null,
-          postId: result ? result.postId : null
+          postUrl,
+          postId: result ? result.postId : null,
+          requiresTabFill,
+          tabOpened
         }, '*');
       } else {
         window.postMessage({

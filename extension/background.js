@@ -324,7 +324,7 @@ const DEFAULT_PLATFORMS_CONFIG = [
     id: 'nowcoder',
     name: '牛客网',
     color: '#00db99',
-    writeUrl: 'https://www.nowcoder.com/discuss/post/write',
+    writeUrl: 'https://www.nowcoder.com/creation/editor',
     matchHosts: ['nowcoder.com', 'www.nowcoder.com'],
     silentEnabled: true,
     selectors: {
@@ -357,6 +357,149 @@ const DEFAULT_PLATFORMS_CONFIG = [
       title: 'input[placeholder*="标题"], .topic-title-input',
       editor: '.cm-content, [contenteditable="true"], textarea',
       format: 'text/plain'
+    }
+  },
+  {
+    id: 'netease',
+    name: '网易号',
+    color: '#e12d2d',
+    writeUrl: 'https://mp.163.com/subscribe_v3/index.html#/article-publish',
+    matchHosts: ['mp.163.com'],
+    silentEnabled: true,
+    selectors: {
+      title: '.ne-editor-title input, input[placeholder*="请输入标题"], input[placeholder*="标题"]',
+      editor: '.ProseMirror, .ql-editor, [contenteditable="true"], textarea',
+      format: 'text/html'
+    }
+  },
+  {
+    id: 'douyin',
+    name: '抖音创作者',
+    color: '#161823',
+    writeUrl: 'https://creator.douyin.com/creator-micro/content/post/image',
+    matchHosts: ['creator.douyin.com', 'www.douyin.com'],
+    silentEnabled: true,
+    selectors: {
+      title: 'input[placeholder*="填写作品标题"], input[placeholder*="添加作品标题"], input[placeholder*="标题"]',
+      editor: '.zone-container, [data-slate-editor="true"], [contenteditable="true"], textarea',
+      format: 'text/plain'
+    }
+  },
+  {
+    id: 'kuaishou',
+    name: '快手创作者',
+    color: '#ff4906',
+    writeUrl: 'https://cp.kuaishou.com/article/publish/pic',
+    matchHosts: ['cp.kuaishou.com'],
+    silentEnabled: true,
+    selectors: {
+      title: 'input[placeholder*="填写标题"], input[placeholder*="作品标题"], input[placeholder*="标题"]',
+      editor: '[data-slate-editor="true"], .ql-editor, [contenteditable="true"], textarea',
+      format: 'text/plain'
+    }
+  },
+  {
+    id: 'om',
+    name: '企鹅号',
+    color: '#0052d9',
+    writeUrl: 'https://om.qq.com/article/articlePublish',
+    matchHosts: ['om.qq.com'],
+    silentEnabled: true,
+    selectors: {
+      title: 'input[placeholder*="请输入标题"], textarea[placeholder*="请输入标题"], .article-title input',
+      editor: '.ProseMirror, .ql-editor, .edui-body-container, [contenteditable="true"], textarea',
+      format: 'text/html'
+    }
+  },
+  {
+    id: 'sspai',
+    name: '少数派',
+    color: '#d71a1b',
+    writeUrl: 'https://sspai.com/write',
+    matchHosts: ['sspai.com'],
+    silentEnabled: true,
+    selectors: {
+      title: 'textarea[placeholder*="标题"], input[placeholder*="标题"], .article-title textarea',
+      editor: '.ProseMirror, .wangEditor-txt, .cm-content, [contenteditable="true"], textarea',
+      format: 'text/plain'
+    }
+  },
+  {
+    id: 'smzdm',
+    name: '什么值得买',
+    color: '#e62828',
+    writeUrl: 'https://post.smzdm.com/tougao/',
+    matchHosts: ['post.smzdm.com', 'www.smzdm.com'],
+    silentEnabled: true,
+    selectors: {
+      title: 'input[placeholder*="标题"], #title, .title-input',
+      editor: '.ProseMirror, .ql-editor, .edui-body-container, [contenteditable="true"], textarea',
+      format: 'text/html'
+    }
+  },
+  {
+    id: 'twitter',
+    name: 'X (Twitter)',
+    color: '#000000',
+    writeUrl: 'https://x.com/compose/post',
+    matchHosts: ['x.com', 'twitter.com'],
+    silentEnabled: true,
+    selectors: {
+      title: '',
+      editor: '[data-testid="tweetTextarea_0"], div[role="textbox"][contenteditable="true"]',
+      format: 'text/plain'
+    }
+  },
+  {
+    id: 'instagram',
+    name: 'Instagram',
+    color: '#e1306c',
+    writeUrl: 'https://www.instagram.com/',
+    matchHosts: ['www.instagram.com', 'instagram.com'],
+    silentEnabled: true,
+    selectors: {
+      title: '',
+      editor: '[aria-label*="Write a caption"], [aria-label*="撰写说明"], div[role="textbox"][contenteditable="true"]',
+      format: 'text/plain'
+    }
+  },
+  {
+    id: 'medium',
+    name: 'Medium',
+    color: '#121212',
+    writeUrl: 'https://medium.com/new-story',
+    matchHosts: ['medium.com'],
+    silentEnabled: true,
+    selectors: {
+      title: 'h3[data-testid="editorTitleParagraph"], h3.graf--title',
+      editor: 'p[data-testid="editorParagraphText"], .section-inner .graf--p, [role="textbox"][contenteditable="true"]',
+      format: 'text/html'
+    }
+  },
+  {
+    id: 'devto',
+    name: 'Dev.to',
+    color: '#0a0a0a',
+    writeUrl: 'https://dev.to/new',
+    matchHosts: ['dev.to'],
+    silentEnabled: true,
+    selectors: {
+      title: '#article-form-title, textarea[placeholder*="New post title"]',
+      editor: '#article_body_markdown, textarea[placeholder*="Write your post content"]',
+      format: 'text/plain'
+    }
+  },
+  {
+    id: 'substack',
+    name: 'Substack',
+    color: '#ff6719',
+    writeUrl: 'https://substack.com/publish/post',
+    matchHosts: ['substack.com'],
+    silentEnabled: true,
+    selectors: {
+      title: 'textarea[placeholder*="Title"], .page-title textarea, h1[contenteditable="true"]',
+      editor: '.ProseMirror, [contenteditable="true"]',
+      format: 'text/html'
     }
   },
   {
@@ -426,7 +569,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.type === 'PING') {
-    sendResponse({ status: 'PONG', version: '1.2.1' });
+    sendResponse({ status: 'PONG', version: '1.3.0' });
     return;
   }
 
@@ -462,14 +605,36 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         adapter.publish({ title, markdown, html, cover, isScheduled, scheduledTime, isOriginal }).then((result) => {
           if (result.localOnly) {
             sendResponse({ success: true, localOnly: true });
-          } else {
-            // Save payload for any platform navigating to an edit/create page
+          } else if (result.requiresTabFill && result.postUrl) {
+            // Tab-assisted platform: save payload and open editor tab so content-automation.js injects immediately
             chrome.storage.local.set({
               [`pending_publish_${platform}`]: {
                 title,
                 markdown: result.markdown || markdown,
-                html,
-                cover,
+                html: result.html || html,
+                cover: result.cover !== undefined ? result.cover : cover,
+                timestamp: Date.now()
+              }
+            }, () => {
+              chrome.tabs.create({ url: result.postUrl }, (tab) => {
+                sendResponse({
+                  success: true,
+                  postUrl: result.postUrl,
+                  postId: result.postId,
+                  tabId: tab ? tab.id : null,
+                  tabOpened: true,
+                  requiresTabFill: true
+                });
+              });
+            });
+          } else {
+            // Direct API draft saved: store payload as backup and return server draft URL
+            chrome.storage.local.set({
+              [`pending_publish_${platform}`]: {
+                title,
+                markdown: result.markdown || markdown,
+                html: result.html || html,
+                cover: result.cover !== undefined ? result.cover : cover,
                 timestamp: Date.now()
               }
             }, () => {
@@ -774,7 +939,7 @@ async function registerNetRequestRules() {
         type: 'modifyHeaders',
         requestHeaders: [
           { header: 'Origin', operation: 'set', value: 'https://mp.eastmoney.com' },
-          { header: 'Host', operation: 'set', value: 'mp.eastmoney.com' }
+          { header: 'Referer', operation: 'set', value: 'https://mp.eastmoney.com/' }
         ]
       },
       condition: {
@@ -1139,6 +1304,245 @@ async function registerNetRequestRules() {
         urlFilter: '||mp.weixin.qq.com/cgi-bin/home',
         resourceTypes: ['xmlhttprequest', 'other']
       }
+    },
+    {
+      id: 31,
+      priority: 1,
+      action: {
+        type: 'modifyHeaders',
+        requestHeaders: [
+          { header: 'Origin', operation: 'set', value: 'https://leetcode.cn' },
+          { header: 'Referer', operation: 'set', value: 'https://leetcode.cn/' }
+        ]
+      },
+      condition: {
+        urlFilter: '||leetcode.cn/graphql',
+        resourceTypes: ['xmlhttprequest', 'other']
+      }
+    },
+    {
+      id: 32,
+      priority: 1,
+      action: {
+        type: 'modifyHeaders',
+        requestHeaders: [
+          { header: 'Origin', operation: 'set', value: 'https://www.xiaohongshu.com' },
+          { header: 'Referer', operation: 'set', value: 'https://www.xiaohongshu.com/' }
+        ]
+      },
+      condition: {
+        urlFilter: '||www.xiaohongshu.com/api/',
+        resourceTypes: ['xmlhttprequest', 'other']
+      }
+    },
+    {
+      id: 33,
+      priority: 1,
+      action: {
+        type: 'modifyHeaders',
+        requestHeaders: [
+          { header: 'Origin', operation: 'set', value: 'https://mp.toutiao.com' },
+          { header: 'Referer', operation: 'set', value: 'https://mp.toutiao.com/profile_v4/index' }
+        ]
+      },
+      condition: {
+        urlFilter: '||mp.toutiao.com/mp/agw/',
+        resourceTypes: ['xmlhttprequest', 'other']
+      }
+    },
+    {
+      id: 34,
+      priority: 1,
+      action: {
+        type: 'modifyHeaders',
+        requestHeaders: [
+          { header: 'Origin', operation: 'set', value: 'https://www.toutiao.com' },
+          { header: 'Referer', operation: 'set', value: 'https://www.toutiao.com/' }
+        ]
+      },
+      condition: {
+        urlFilter: '||www.toutiao.com/api/',
+        resourceTypes: ['xmlhttprequest', 'other']
+      }
+    },
+    {
+      id: 35,
+      priority: 1,
+      action: {
+        type: 'modifyHeaders',
+        requestHeaders: [
+          { header: 'Origin', operation: 'set', value: 'https://www.jianshu.com' },
+          { header: 'Referer', operation: 'set', value: 'https://www.jianshu.com/writer' }
+        ]
+      },
+      condition: {
+        urlFilter: '||www.jianshu.com/author/',
+        resourceTypes: ['xmlhttprequest', 'other']
+      }
+    },
+    {
+      id: 36,
+      priority: 1,
+      action: {
+        type: 'modifyHeaders',
+        requestHeaders: [
+          { header: 'Origin', operation: 'set', value: 'https://mp.163.com' },
+          { header: 'Referer', operation: 'set', value: 'https://mp.163.com/' }
+        ]
+      },
+      condition: {
+        urlFilter: '||mp.163.com/',
+        resourceTypes: ['xmlhttprequest', 'other']
+      }
+    },
+    {
+      id: 37,
+      priority: 1,
+      action: {
+        type: 'modifyHeaders',
+        requestHeaders: [
+          { header: 'Origin', operation: 'set', value: 'https://xie.infoq.cn' },
+          { header: 'Referer', operation: 'set', value: 'https://xie.infoq.cn/' }
+        ]
+      },
+      condition: {
+        urlFilter: '||xie.infoq.cn/',
+        resourceTypes: ['xmlhttprequest', 'other']
+      }
+    },
+    {
+      id: 38,
+      priority: 1,
+      action: {
+        type: 'modifyHeaders',
+        requestHeaders: [
+          { header: 'Origin', operation: 'set', value: 'https://creator.douyin.com' },
+          { header: 'Referer', operation: 'set', value: 'https://creator.douyin.com/' }
+        ]
+      },
+      condition: {
+        urlFilter: '||creator.douyin.com/web/api/',
+        resourceTypes: ['xmlhttprequest', 'other']
+      }
+    },
+    {
+      id: 39,
+      priority: 1,
+      action: {
+        type: 'modifyHeaders',
+        requestHeaders: [
+          { header: 'Origin', operation: 'set', value: 'https://www.douyin.com' },
+          { header: 'Referer', operation: 'set', value: 'https://www.douyin.com/' }
+        ]
+      },
+      condition: {
+        urlFilter: '||www.douyin.com/aweme/v1/',
+        resourceTypes: ['xmlhttprequest', 'other']
+      }
+    },
+    {
+      id: 40,
+      priority: 1,
+      action: {
+        type: 'modifyHeaders',
+        requestHeaders: [
+          { header: 'Origin', operation: 'set', value: 'https://cp.kuaishou.com' },
+          { header: 'Referer', operation: 'set', value: 'https://cp.kuaishou.com/' }
+        ]
+      },
+      condition: {
+        urlFilter: '||cp.kuaishou.com/rest/',
+        resourceTypes: ['xmlhttprequest', 'other']
+      }
+    },
+    {
+      id: 41,
+      priority: 1,
+      action: {
+        type: 'modifyHeaders',
+        requestHeaders: [
+          { header: 'Origin', operation: 'set', value: 'https://om.qq.com' },
+          { header: 'Referer', operation: 'set', value: 'https://om.qq.com/' }
+        ]
+      },
+      condition: {
+        urlFilter: '||om.qq.com/',
+        resourceTypes: ['xmlhttprequest', 'other']
+      }
+    },
+    {
+      id: 42,
+      priority: 1,
+      action: {
+        type: 'modifyHeaders',
+        requestHeaders: [
+          { header: 'Origin', operation: 'set', value: 'https://sspai.com' },
+          { header: 'Referer', operation: 'set', value: 'https://sspai.com/' }
+        ]
+      },
+      condition: {
+        urlFilter: '||sspai.com/api/',
+        resourceTypes: ['xmlhttprequest', 'other']
+      }
+    },
+    {
+      id: 43,
+      priority: 1,
+      action: {
+        type: 'modifyHeaders',
+        requestHeaders: [
+          { header: 'Referer', operation: 'set', value: 'https://www.smzdm.com/' }
+        ]
+      },
+      condition: {
+        urlFilter: '||zhiyou.smzdm.com/',
+        resourceTypes: ['xmlhttprequest', 'other']
+      }
+    },
+    {
+      id: 44,
+      priority: 1,
+      action: {
+        type: 'modifyHeaders',
+        requestHeaders: [
+          { header: 'Origin', operation: 'set', value: 'https://www.instagram.com' },
+          { header: 'Referer', operation: 'set', value: 'https://www.instagram.com/' }
+        ]
+      },
+      condition: {
+        urlFilter: '||www.instagram.com/api/',
+        resourceTypes: ['xmlhttprequest', 'other']
+      }
+    },
+    {
+      id: 45,
+      priority: 1,
+      action: {
+        type: 'modifyHeaders',
+        requestHeaders: [
+          { header: 'Origin', operation: 'set', value: 'https://x.com' },
+          { header: 'Referer', operation: 'set', value: 'https://x.com/' }
+        ]
+      },
+      condition: {
+        urlFilter: '||x.com/i/api/',
+        resourceTypes: ['xmlhttprequest', 'other']
+      }
+    },
+    {
+      id: 46,
+      priority: 1,
+      action: {
+        type: 'modifyHeaders',
+        requestHeaders: [
+          { header: 'Origin', operation: 'set', value: 'https://substack.com' },
+          { header: 'Referer', operation: 'set', value: 'https://substack.com/' }
+        ]
+      },
+      condition: {
+        urlFilter: '||substack.com/api/',
+        resourceTypes: ['xmlhttprequest', 'other']
+      }
     }
   ];
 
@@ -1222,7 +1626,16 @@ const PLATFORM_COOKIE_DOMAINS = {
   tencentcloud: ['tencent.com'],
   nowcoder: ['nowcoder.com'],
   aliyun: ['aliyun.com'],
-  leetcode: ['leetcode.cn']
+  leetcode: ['leetcode.cn'],
+  douyin: ['douyin.com'],
+  kuaishou: ['kuaishou.com'],
+  om: ['om.qq.com', 'qq.com'],
+  sspai: ['sspai.com'],
+  smzdm: ['smzdm.com'],
+  instagram: ['instagram.com'],
+  medium: ['medium.com'],
+  devto: ['dev.to'],
+  substack: ['substack.com']
 };
 
 function getCookiesSafe(details) {
@@ -1341,43 +1754,78 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
     }
 
     if (platformId === 'eastmoney') {
-      const ct = await getCookieValue('https://mp.eastmoney.com', 'ct');
-      const ut = await getCookieValue('https://mp.eastmoney.com', 'ut');
+      const nowSec = Date.now() / 1000;
+      const emCookies = await getCookiesSafe(
+        cookieStoreId ? { domain: 'eastmoney.com', storeId: cookieStoreId } : { domain: 'eastmoney.com' }
+      ) || [];
+      const activeEm = emCookies.filter(c => c && c.name && c.value && (!c.expirationDate || c.expirationDate > nowSec));
+      const ct = activeEm.find(c => c.name === 'ct')?.value || await getCookieValue('https://mp.eastmoney.com', 'ct');
+      const ut = activeEm.find(c => c.name === 'ut')?.value || await getCookieValue('https://mp.eastmoney.com', 'ut');
       if (!ct || !ut) {
         return { loggedIn: false };
       }
       const response = await fetch(`https://caifuhaoapi.eastmoney.com/api/v2/getauthorinfo?platform=&ctoken=${encodeURIComponent(ct)}&utoken=${encodeURIComponent(ut)}`, {
         method: 'GET',
-        credentials: 'include'
+        credentials: 'include',
+        cache: 'no-store'
       });
-      const json = await response.json();
-      if (json.Success === 1 && json.Result && json.Result.accountId) {
+      const json = await response.json().catch(() => null);
+      if (json && json.Success === 1 && json.Result && json.Result.accountId) {
         return {
           loggedIn: true,
-          userId: json.Result.accountId,
-          username: json.Result.accountName,
-          avatar: json.Result.portrait
+          userId: String(json.Result.accountId),
+          username: json.Result.accountName || '东方财富创作者',
+          avatar: json.Result.portrait || null
         };
       }
       return { loggedIn: false };
     }
 
     if (platformId === 'yuque') {
-      const ctoken = await getCookieValue('https://www.yuque.com', 'yuque_ctoken');
+      const nowSec = Date.now() / 1000;
+      const yqCookies = await getCookiesSafe(
+        cookieStoreId ? { domain: 'yuque.com', storeId: cookieStoreId } : { domain: 'yuque.com' }
+      ) || [];
+      const ctoken = yqCookies.find(c => c && c.name === 'yuque_ctoken' && c.value && (!c.expirationDate || c.expirationDate > nowSec))?.value
+        || await getCookieValue('https://www.yuque.com', 'yuque_ctoken');
       if (!ctoken) {
         return { loggedIn: false };
       }
+      // 1. Primary authoritative user endpoint (works even for fresh accounts with 0 books)
+      try {
+        const mineRes = await fetch('https://www.yuque.com/api/mine', {
+          method: 'GET',
+          credentials: 'include',
+          cache: 'no-store',
+          headers: { 'x-csrf-token': ctoken, 'accept': 'application/json' }
+        });
+        if (mineRes.ok) {
+          const mineJson = await mineRes.json().catch(() => null);
+          const u = mineJson?.data;
+          if (u && (u.id || u.login)) {
+            return {
+              loggedIn: true,
+              userId: String(u.id || u.login),
+              username: u.name || u.login || '语雀创作者',
+              avatar: u.avatar_url || null
+            };
+          }
+        }
+      } catch (e) {}
+
+      // 2. Fallback to common_used
       const response = await fetch('https://www.yuque.com/api/mine/common_used', {
         method: 'GET',
         credentials: 'include',
+        cache: 'no-store',
         headers: {
           'x-csrf-token': ctoken
         }
       });
-      const json = await response.json();
-      if (json.data && Array.isArray(json.data.books) && json.data.books.length > 0) {
+      const json = await response.json().catch(() => null);
+      if (json && json.data && Array.isArray(json.data.books) && json.data.books.length > 0) {
         const book = json.data.books[0];
-        if (book.user) {
+        if (book && book.user) {
           return {
             loggedIn: true,
             userId: String(book.user.id),
@@ -1425,189 +1873,188 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
 
     if (platformId === 'xiaohongshu' || platformId === 'xhs') {
       try {
-        // Step 1: Strict Cookie Verification (Only real auth session tokens)
+        const nowSec = Date.now() / 1000;
         const [xhsCookies, creatorCookies] = await Promise.all([
-          chrome.cookies.getAll({ domain: 'xiaohongshu.com' }).catch(() => []),
-          chrome.cookies.getAll({ domain: 'creator.xiaohongshu.com' }).catch(() => [])
+          getCookiesSafe(cookieStoreId ? { domain: 'xiaohongshu.com', storeId: cookieStoreId } : { domain: 'xiaohongshu.com' }),
+          getCookiesSafe(cookieStoreId ? { domain: 'creator.xiaohongshu.com', storeId: cookieStoreId } : { domain: 'creator.xiaohongshu.com' })
         ]);
 
         const cookieMap = new Map();
-        [...xhsCookies, ...creatorCookies].forEach(c => {
-          if (c && c.name && c.value) {
+        [...(xhsCookies || []), ...(creatorCookies || [])].forEach(c => {
+          if (c && c.name && c.value && (!c.expirationDate || c.expirationDate > nowSec)) {
             cookieMap.set(c.name, c.value);
           }
         });
 
-        // ONLY web_session and galaxy_creator_session represent logged-in user tokens.
-        // Guest/device tracking cookies (customerClientId, a1, webId, etc.) MUST NEVER be used as auth flags.
-        const webSession = cookieMap.get('web_session');
-        const creatorSession = cookieMap.get('galaxy_creator_session') || cookieMap.get('galaxy.creator.session');
-
-        const hasValidSession = !!(
-          (webSession && webSession.trim().length > 15) ||
-          (creatorSession && creatorSession.trim().length > 15)
-        );
-
-        if (!hasValidSession) {
+        if (cookieMap.size === 0) {
           return { loggedIn: false };
         }
 
-        // Helper to extract user info from various API response formats
-        const extractUser = (json) => {
+        const webSession = cookieMap.get('web_session') || '';
+        const creatorToken =
+          cookieMap.get('access-token-creator.xiaohongshu.com') ||
+          cookieMap.get('galaxy_creator_session_id') ||
+          cookieMap.get('galaxy_creator_session') ||
+          cookieMap.get('galaxy.creator.session') ||
+          cookieMap.get('customer-sso-sid') ||
+          '';
+        const hasCreatorAuthCookie = creatorToken.trim().length > 10;
+
+        // Strictly reject guest responses (www.xiaohongshu.com issues guest web_session + { guest: true, user_id: "..." })
+        const extractUser = (json, isCreatorApi = false) => {
           if (!json) return null;
           if (json.code !== 0 && json.success !== true) return null;
           const d = json.data;
-          if (!d) return null;
-          
+          if (!d || typeof d !== 'object') return null;
+          if (d.guest === true || d.isGuest === true || d.is_guest === true || d.loggedIn === false || d.logged_in === false) {
+            return null;
+          }
+
           const u = d.userInfo || d.user || d.creatorInfo || d.creator || d.personalInfo || d.userPageData || d;
-          const nickname = u.nickname || u.userName || u.user_name || u.name || u.nickName || d.nickname || d.userName || '';
-          const userId = u.user_id || u.userId || u.id || d.user_id || d.userId || '';
-          const avatar = u.avatar || u.image || u.head_img || u.avatar_url || d.avatar || d.image || null;
+          if (!u || typeof u !== 'object') return null;
+          if (u.guest === true || u.isGuest === true || u.is_guest === true || u.loggedIn === false || u.logged_in === false) {
+            return null;
+          }
+
+          const nickname = String(
+            u.nickname || u.userName || u.user_name || u.name || u.nickName || d.nickname || d.userName || ''
+          ).trim();
+          const userId = String(
+            u.user_id || u.userId || u.redId || u.red_id || u.id || d.user_id || d.userId || ''
+          ).trim();
+          const avatar = u.avatar || u.userAvatar || u.images || u.imageb || u.image || u.head_img || u.avatar_url || d.avatar || d.userAvatar || d.images || null;
+
+          // Main-site /v2/user/me MUST have a non-empty nickname or explicit guest === false
+          if (!isCreatorApi && !nickname && d.guest !== false && u.guest !== false) {
+            return null;
+          }
 
           if (nickname || userId) {
             return {
               loggedIn: true,
-              userId: String(userId),
-              username: nickname || `小红书用户${userId ? String(userId).slice(-4) : ''}`,
-              avatar: avatar
+              userId,
+              username: nickname || `小红书用户${userId ? userId.slice(-4) : ''}`,
+              avatar
             };
           }
           return null;
         };
 
-        // Step 2: Try Creator User Info endpoints
-        const creatorEndpoints = [
-          'https://creator.xiaohongshu.com/api/galaxy/creator/user/info',
-          'https://creator.xiaohongshu.com/api/galaxy/user/info',
-          'https://creator.xiaohongshu.com/api/galaxy/creator/home/personal_info',
-          'https://creator.xiaohongshu.com/api/galaxy/creator/home/info'
-        ];
+        let explicitGuest = false;
+        let creatorExplicitUnauth = false;
 
-        for (const endpoint of creatorEndpoints) {
+        const fetchJsonCheck = async (url, isCreatorApi) => {
           try {
-            const resp = await fetch(endpoint, {
+            const resp = await fetch(url, {
               method: 'GET',
               credentials: 'include',
-              headers: {
-                'Accept': 'application/json, text/plain, */*',
-                'Referer': 'https://creator.xiaohongshu.com/'
-              },
-              cache: 'no-cache'
+              headers: { 'Accept': 'application/json, text/plain, */*' },
+              cache: 'no-store'
             });
-            if (resp.ok) {
-              const json = await resp.json();
-              const user = extractUser(json);
-              if (user) return user;
+            if (resp.status === 401 || resp.status === 403) {
+              if (isCreatorApi) creatorExplicitUnauth = true;
+              return null;
             }
-          } catch (e) {}
-        }
+            if (!resp.ok) return null;
+            const json = await resp.json().catch(() => null);
+            if (!json) return null;
+            if (!isCreatorApi && json.data && (json.data.guest === true || json.data.isGuest === true || json.data.is_guest === true)) {
+              explicitGuest = true;
+              return null;
+            }
+            if (isCreatorApi && (json.code === -100 || json.code === 401 || json.success === false)) {
+              creatorExplicitUnauth = true;
+            }
+            return extractUser(json, isCreatorApi);
+          } catch (e) {
+            return null;
+          }
+        };
 
-        // Step 3: Try Edith Main Site API
-        const edithEndpoints = [
-          'https://edith.xiaohongshu.com/api/sns/web/v1/user/selfinfo',
-          'https://www.xiaohongshu.com/api/sns/web/v1/user/selfinfo',
-          'https://edith.xiaohongshu.com/api/sns/web/v2/user/me'
+        // Run primary Creator + Main-site APIs in parallel to avoid 6s timeout
+        const parallelChecks = [
+          fetchJsonCheck('https://creator.xiaohongshu.com/api/galaxy/user/info', true),
+          fetchJsonCheck('https://creator.xiaohongshu.com/api/galaxy/creator/user/info', true),
+          fetchJsonCheck('https://creator.xiaohongshu.com/api/galaxy/creator/home/personal_info', true),
+          fetchJsonCheck('https://edith.xiaohongshu.com/api/sns/web/v2/user/me', false),
+          fetchJsonCheck('https://www.xiaohongshu.com/api/sns/web/v2/user/me', false),
+          fetchJsonCheck('https://edith.xiaohongshu.com/api/sns/web/v1/user/selfinfo', false)
         ];
 
-        for (const endpoint of edithEndpoints) {
+        const results = await Promise.all(parallelChecks);
+        const verified = results.find(r => r && r.loggedIn);
+        if (verified) return verified;
+
+        const parseInitialState = (html) => {
+          const m = html.match(/window\.__INITIAL_STATE__\s*=\s*(\{[\s\S]*?\})\s*(?:;|<\/script>)/);
+          if (!m) return null;
           try {
-            const resp = await fetch(endpoint, {
+            // Xiaohongshu SSR embeds `:undefined` in __INITIAL_STATE__
+            const sanitized = m[1].replace(/:\s*undefined\b/g, ':null');
+            return JSON.parse(sanitized);
+          } catch (e) {
+            return null;
+          }
+        };
+
+        // Fallback 1: Creator home SSR state (only when creator auth cookie exists and wasn't explicitly rejected)
+        if (hasCreatorAuthCookie && !creatorExplicitUnauth) {
+          try {
+            const respHome = await fetch('https://creator.xiaohongshu.com/creator/home', {
               method: 'GET',
               credentials: 'include',
-              headers: {
-                'Accept': 'application/json, text/plain, */*',
-                'Referer': 'https://www.xiaohongshu.com/'
-              },
-              cache: 'no-cache'
+              headers: { 'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' },
+              cache: 'no-store'
             });
-            if (resp.ok) {
-              const json = await resp.json();
-              const user = extractUser(json);
-              if (user) return user;
-            }
-          } catch (e) {}
-        }
-
-        // Step 4: Try fetching Creator Home HTML page to parse window.__INITIAL_STATE__
-        try {
-          const respHome = await fetch('https://creator.xiaohongshu.com/creator/home', {
-            method: 'GET',
-            credentials: 'include',
-            headers: {
-              'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-              'Referer': 'https://creator.xiaohongshu.com/'
-            },
-            cache: 'no-cache'
-          });
-          const finalUrl = respHome.url || '';
-          if (!finalUrl.includes('/login') && !finalUrl.includes('unlogin')) {
-            const html = await respHome.text();
-            const stateMatch = html.match(/window\.__INITIAL_STATE__\s*=\s*(\{[\s\S]*?\});/);
-            if (stateMatch) {
-              try {
-                const state = JSON.parse(stateMatch[1]);
-                const user = extractUser({ code: 0, success: true, data: state.user || state.userInfo || state });
+            const finalUrl = respHome.url || '';
+            if (respHome.ok && !finalUrl.includes('/login') && !finalUrl.includes('unlogin')) {
+              const html = await respHome.text();
+              const state = parseInitialState(html);
+              if (state) {
+                const user = extractUser({ code: 0, success: true, data: state.user || state.userInfo || state }, true);
                 if (user) return user;
-              } catch (e) {}
-            }
-            const nickMatch = html.match(/"nickname":\s*"([^"]+)"/) || html.match(/"userName":\s*"([^"]+)"/);
-            const avatarMatch = html.match(/"avatar":\s*"([^"]+)"/) || html.match(/"image":\s*"([^"]+)"/);
-            const uidMatch = html.match(/"userId":\s*"([^"]+)"/) || html.match(/"user_id":\s*"([^"]+)"/);
-            if (nickMatch && nickMatch[1]) {
-              return {
-                loggedIn: true,
-                userId: uidMatch ? uidMatch[1] : '',
-                username: nickMatch[1],
-                avatar: avatarMatch ? avatarMatch[1] : null
-              };
-            }
-          }
-        } catch (e) {}
-
-        // Step 5: Try fetching Main Site Explore HTML page to parse window.__INITIAL_STATE__
-        try {
-          const respExplore = await fetch('https://www.xiaohongshu.com/explore', {
-            method: 'GET',
-            credentials: 'include',
-            headers: {
-              'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-              'Referer': 'https://www.xiaohongshu.com/'
-            },
-            cache: 'no-cache'
-          });
-          const html = await respExplore.text();
-          const stateMatch = html.match(/window\.__INITIAL_STATE__\s*=\s*(\{[\s\S]*?\});/);
-          if (stateMatch) {
-            try {
-              const state = JSON.parse(stateMatch[1]);
-              const u = state.user && (state.user.userPageData || state.user.userInfo || state.user);
-              if (u && (u.nickname || u.userName)) {
-                return {
-                  loggedIn: true,
-                  userId: u.userId || u.user_id || '',
-                  username: u.nickname || u.userName,
-                  avatar: u.avatar || u.image || null
-                };
               }
-            } catch (e) {}
-          }
-          const nickMatch = html.match(/"nickname":\s*"([^"]+)"/);
-          if (nickMatch && nickMatch[1]) {
-            return {
-              loggedIn: true,
-              username: nickMatch[1]
-            };
-          }
-        } catch (e) {}
-
-        // If we reach here, we have a valid web_session token (>30 chars), return logged in
-        if ((webSession && webSession.length > 30) || (creatorSession && creatorSession.length > 30)) {
-          return {
-            loggedIn: true,
-            username: '小红书已登录'
-          };
+            }
+          } catch (e) {}
         }
 
+        // Fallback 2: Main site explore SSR state — strictly check state.user.loggedIn === true (never match feed nicknames!)
+        if (!explicitGuest && webSession.trim().length > 15) {
+          try {
+            const respExplore = await fetch('https://www.xiaohongshu.com/explore', {
+              method: 'GET',
+              credentials: 'include',
+              headers: { 'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' },
+              cache: 'no-store'
+            });
+            if (respExplore.ok) {
+              const html = await respExplore.text();
+              const state = parseInitialState(html);
+              const userSlice = state && state.user;
+              if (userSlice && userSlice.loggedIn === true) {
+                const u = userSlice.userInfo || userSlice.userPageData || userSlice;
+                if (u && u.guest !== true) {
+                  const nickname = String(u.nickname || u.userName || '').trim();
+                  const userId = String(u.userId || u.user_id || u.redId || '').trim();
+                  if (nickname || userId) {
+                    return {
+                      loggedIn: true,
+                      userId,
+                      username: nickname || `小红书用户${userId.slice(-4)}`,
+                      avatar: u.images || u.avatar || u.image || null
+                    };
+                  }
+                }
+              }
+              // Explicit loggedIn:false in SSR state
+              if (userSlice && userSlice.loggedIn === false) {
+                return { loggedIn: false };
+              }
+            }
+          } catch (e) {}
+        }
+
+        // Never treat guest web_session as logged in
         return { loggedIn: false };
       } catch (err) {
         console.warn('[NiceMD Check Login] Xiaohongshu check error:', err);
@@ -1883,8 +2330,13 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
     if (platformId === 'cnblogs') {
       const response = await fetch('https://home.cnblogs.com/user/CurrentUserInfo', {
         method: 'GET',
-        credentials: 'include'
+        credentials: 'include',
+        cache: 'no-store'
       });
+      const finalUrl = response.url || '';
+      if (!response.ok || finalUrl.includes('account.cnblogs.com')) {
+        return { loggedIn: false };
+      }
       const html = await response.text();
       const uidMatch = html.match(/href="\/u\/([^\/]+)\/"/);
       if (uidMatch) {
@@ -1903,8 +2355,14 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
     if (platformId === '51cto') {
       const response = await fetch('https://blog.51cto.com/blogger/publish', {
         method: 'GET',
-        credentials: 'include'
+        credentials: 'include',
+        redirect: 'follow',
+        cache: 'no-store'
       });
+      const finalUrl = response.url || '';
+      if (!response.ok || finalUrl.includes('home.51cto.com/index') || finalUrl.includes('/login')) {
+        return { loggedIn: false };
+      }
       const html = await response.text();
       const userMatch = html.match(/<li class="more user">\s*<a[^>]*href="([^"]+)"[^>]*>\s*<img[^>]*src="([^"]+)"/);
       if (userMatch) {
@@ -1919,36 +2377,71 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
           avatar: avatar
         };
       }
+      const altUidMatch = html.match(/blog\.51cto\.com\/(u_\d+)/) || html.match(/"user_id"\s*:\s*"?([1-9]\d+)"?/);
+      const altNameMatch = html.match(/"nickname"\s*:\s*"([^"]+)"/) || html.match(/"username"\s*:\s*"([^"]+)"/);
+      if (altUidMatch && !html.includes('请登录') && !html.includes('扫码登录')) {
+        return {
+          loggedIn: true,
+          userId: altUidMatch[1],
+          username: (altNameMatch && altNameMatch[1]) || altUidMatch[1],
+          avatar: null
+        };
+      }
       return { loggedIn: false };
     }
 
     if (platformId === 'douban') {
-      const response = await fetch('https://www.douban.com/note/create', {
-        method: 'GET',
-        credentials: 'include'
-      });
-      const html = await response.text();
-      const userMatch = html.match(/_USER_NAME\s*=\s*['"]([^'"]+)['"]/);
-      const noteMatch = html.match(/name="note_id"\s+value="(\d+)"/);
-      const ckMatch = html.match(/name="ck"\s+value="([^"]+)"/);
-      if (userMatch && noteMatch && ckMatch) {
-        const username = userMatch[1];
-        const avatarMatch = html.match(/_USER_AVATAR\s*=\s*['"]([^'"]+)['"]/);
-        return {
-          loggedIn: true,
-          userId: username,
-          username: username,
-          avatar: avatarMatch ? avatarMatch[1] : null
-        };
-      }
+      try {
+        const nowSec = Date.now() / 1000;
+        const dbCookies = await getCookiesSafe(cookieStoreId ? { domain: 'douban.com', storeId: cookieStoreId } : { domain: 'douban.com' }) || [];
+        const dbcl2 = dbCookies.find(c => c && c.name === 'dbcl2' && c.value && (!c.expirationDate || c.expirationDate > nowSec));
+        if (!dbcl2) {
+          return { loggedIn: false };
+        }
+        const uidFromCookie = (dbcl2.value.replace(/^"|"$/g, '').split(':')[0] || '').trim();
+
+        const response = await fetch('https://www.douban.com/mine/', {
+          method: 'GET',
+          credentials: 'include',
+          redirect: 'follow',
+          cache: 'no-store'
+        });
+        const finalUrl = response.url || '';
+        if (finalUrl.includes('accounts.douban.com') || finalUrl.includes('/login')) {
+          return { loggedIn: false };
+        }
+        const html = await response.text();
+        const peopleMatch = finalUrl.match(/\/people\/([^/?#]+)/);
+        const uid = (peopleMatch && peopleMatch[1]) || uidFromCookie;
+        const navNameMatch =
+          html.match(/class="nav-user-account"[\s\S]*?<span>([^<]+?)的帐号<\/span>/i) ||
+          html.match(/<title>\s*([^<\n]+?)\s*<\/title>/i);
+        const avatarMatch =
+          html.match(/class="userface"[^>]*src="([^"]+)"/i) ||
+          html.match(/src="(https:\/\/img\d+\.doubanio\.com\/icon\/u[^"]+)"/i);
+        if (peopleMatch || (navNameMatch && navNameMatch[1] && !navNameMatch[1].includes('登录'))) {
+          return {
+            loggedIn: true,
+            userId: uid || '',
+            username: (navNameMatch && navNameMatch[1] ? navNameMatch[1].trim() : '') || uid || '豆瓣用户',
+            avatar: avatarMatch ? avatarMatch[1] : null
+          };
+        }
+      } catch (e) {}
       return { loggedIn: false };
     }
 
     if (platformId === 'segmentfault') {
       const response = await fetch('https://segmentfault.com/user/settings', {
         method: 'GET',
-        credentials: 'include'
+        credentials: 'include',
+        redirect: 'follow',
+        cache: 'no-store'
       });
+      const finalUrl = response.url || '';
+      if (!response.ok || finalUrl.includes('/user/login')) {
+        return { loggedIn: false };
+      }
       const html = await response.text();
       const uidMatch = html.match(/href="\/u\/([^"]+)"/);
       if (uidMatch) {
@@ -1967,8 +2460,14 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
     if (platformId === 'weibo') {
       const response = await fetch('https://card.weibo.com/article/v5/editor', {
         method: 'GET',
-        credentials: 'include'
+        credentials: 'include',
+        redirect: 'follow',
+        cache: 'no-store'
       });
+      const finalUrl = response.url || '';
+      if (!response.ok || finalUrl.includes('passport.weibo.com') || finalUrl.includes('/login')) {
+        return { loggedIn: false };
+      }
       const html = await response.text();
       const configMatch = html.match(/config:\s*JSON\.parse\('(.+?)'\)/);
       if (configMatch) {
@@ -1990,8 +2489,14 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
     if (platformId === 'xueqiu') {
       const response = await fetch('https://mp.xueqiu.com/writeV2', {
         method: 'GET',
-        credentials: 'include'
+        credentials: 'include',
+        redirect: 'follow',
+        cache: 'no-store'
       });
+      const finalUrl = response.url || '';
+      if (!response.ok || finalUrl.includes('/login')) {
+        return { loggedIn: false };
+      }
       const html = await response.text();
       const userMatch = html.match(/window\.UOM_CURRENTUSER\s*=\s*(\{[\s\S]*?\})\s*<\/script>/);
       if (userMatch) {
@@ -2015,151 +2520,128 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
 
     if (platformId === 'toutiao') {
       try {
-        // 1. 全域 Cookie 聚合（包含 mp.toutiao.com 与 www.toutiao.com 的 host 及 domain 级别的 Cookie）
+        const nowSec = Date.now() / 1000;
         const [mpCookies, wwwCookies, rootCookies] = await Promise.all([
-          chrome.cookies.getAll({ url: 'https://mp.toutiao.com/' }).catch(() => []),
-          chrome.cookies.getAll({ url: 'https://www.toutiao.com/' }).catch(() => []),
-          chrome.cookies.getAll({ domain: 'toutiao.com' }).catch(() => [])
+          getCookiesSafe(cookieStoreId ? { url: 'https://mp.toutiao.com/', storeId: cookieStoreId } : { url: 'https://mp.toutiao.com/' }),
+          getCookiesSafe(cookieStoreId ? { url: 'https://www.toutiao.com/', storeId: cookieStoreId } : { url: 'https://www.toutiao.com/' }),
+          getCookiesSafe(cookieStoreId ? { domain: 'toutiao.com', storeId: cookieStoreId } : { domain: 'toutiao.com' })
         ]);
 
         const cookieMap = new Map();
-        [...mpCookies, ...wwwCookies, ...rootCookies].forEach(c => {
-          if (c && c.name && c.value) {
+        [...(mpCookies || []), ...(wwwCookies || []), ...(rootCookies || [])].forEach(c => {
+          if (c && c.name && c.value && (!c.expirationDate || c.expirationDate > nowSec)) {
             cookieMap.set(c.name, c.value);
           }
         });
 
         const hasSession = !!(
-          (cookieMap.get('sessionid_ss') && cookieMap.get('sessionid_ss').length > 5) ||
-          (cookieMap.get('sessionid') && cookieMap.get('sessionid').length > 5) ||
-          (cookieMap.get('sid_tt') && cookieMap.get('sid_tt').length > 5) ||
-          (cookieMap.get('sid_guard') && cookieMap.get('sid_guard').length > 5) ||
-          cookieMap.get('passport_auth_status') === '1' ||
-          cookieMap.get('passport_auth_status_ss') === '1' ||
-          cookieMap.get('login_flag') === '1'
+          (cookieMap.get('sessionid_ss') && cookieMap.get('sessionid_ss').length > 10) ||
+          (cookieMap.get('sessionid') && cookieMap.get('sessionid').length > 10) ||
+          (cookieMap.get('sid_tt') && cookieMap.get('sid_tt').length > 10) ||
+          (cookieMap.get('sid_guard') && cookieMap.get('sid_guard').length > 10)
         );
+        const detectedUid = cookieMap.get('uid_tt_ss') || cookieMap.get('uid_tt') || cookieMap.get('user_id') || '';
 
-        let detectedUid = cookieMap.get('user_id') || cookieMap.get('uid_tt') || cookieMap.get('uid_tt_ss') || '';
-        let detectedName = '';
-        let detectedAvatar = null;
-
-        const rawNick = cookieMap.get('user_name') || cookieMap.get('user_name_ss') || cookieMap.get('screen_name') || '';
-        if (rawNick) {
-          try { detectedName = decodeURIComponent(rawNick); } catch (e) { detectedName = rawNick; }
-        }
-
-        // Fast-exit when no auth session cookie exists (avoids 4 sequential fallback fetches)
         if (!hasSession && !detectedUid) {
           return { loggedIn: false };
         }
 
-        // 2. 尝试 mp.toutiao.com 创作者信息接口 (author_info)
-        try {
-          const resAuthor = await fetch('https://mp.toutiao.com/mp/agw/creator/home/author_info', {
-            method: 'GET',
-            credentials: 'include',
-            headers: {
-              'Accept': 'application/json, text/plain, */*',
-              'Referer': 'https://mp.toutiao.com/profile_v4/index'
-            },
-            cache: 'no-cache'
-          });
-          const jsonAuthor = await resAuthor.json();
-          if (jsonAuthor && (jsonAuthor.code === 0 || jsonAuthor.message === 'success') && jsonAuthor.data) {
-            const d = jsonAuthor.data;
+        let anyAuthoritativeResponse = false;
+
+        const checkToutiaoApi = async (url, extractor) => {
+          try {
+            const resp = await fetch(url, {
+              method: 'GET',
+              credentials: 'include',
+              headers: { 'Accept': 'application/json, text/plain, */*' },
+              cache: 'no-store'
+            });
+            if (resp.status === 401 || resp.status === 403) {
+              anyAuthoritativeResponse = true;
+              return null;
+            }
+            if (!resp.ok) return null;
+            const json = await resp.json().catch(() => null);
+            if (!json) return null;
+            anyAuthoritativeResponse = true;
+            return extractor(json);
+          } catch (e) {
+            return null;
+          }
+        };
+
+        const [authorRes, basicRes, mainRes] = await Promise.all([
+          checkToutiaoApi('https://mp.toutiao.com/mp/agw/creator/home/author_info', (json) => {
+            const d = json && (json.code === 0 || json.message === 'success') ? json.data : null;
+            if (!d || d.is_login === false) return null;
+            const uid = d.user_id || d.author_id || '';
+            const name = String(d.author_name || d.user_name || d.name || '').trim();
+            if (!uid && !name) return null;
             return {
               loggedIn: true,
-              userId: d.user_id ? String(d.user_id) : (d.author_id ? String(d.author_id) : detectedUid),
-              username: d.author_name || d.user_name || d.name || detectedName || '今日头条创作者',
+              userId: String(uid || detectedUid),
+              username: name || '今日头条创作者',
               avatar: d.avatar_url || d.avatar || null
             };
-          }
-        } catch (e) {}
-
-        // 3. 尝试 mp.toutiao.com 图文基础信息接口 (basic_info)
-        try {
-          const response = await fetch('https://mp.toutiao.com/mp/agw/article_meta/basic_info', {
-            method: 'GET',
-            credentials: 'include',
-            headers: {
-              'Accept': 'application/json, text/plain, */*',
-              'Referer': 'https://mp.toutiao.com/profile_v4/graphic/publish'
-            },
-            cache: 'no-cache'
-          });
-          const json = await response.json();
-          if (json && (json.code === 0 || json.message === 'success') && json.data) {
-            const d = json.data;
+          }),
+          checkToutiaoApi('https://mp.toutiao.com/mp/agw/article_meta/basic_info', (json) => {
+            const d = json && (json.code === 0 || json.message === 'success') ? json.data : null;
+            if (!d || d.is_login === false) return null;
+            const uid = d.user_id || d.media_id || '';
+            const name = String(d.user_name || d.screen_name || d.name || '').trim();
+            if (!uid && !name) return null;
             return {
               loggedIn: true,
-              userId: d.user_id ? String(d.user_id) : (d.media_id ? String(d.media_id) : detectedUid),
-              username: d.user_name || d.name || d.screen_name || detectedName || '今日头条创作者',
+              userId: String(uid || detectedUid),
+              username: name || '今日头条创作者',
               avatar: d.avatar_url || d.user_avatar || null
             };
-          }
-        } catch (e) {}
+          }),
+          checkToutiaoApi('https://www.toutiao.com/api/pc/user/info', (json) => {
+            const d = json && (json.code === 0 || json.message === 'success') ? json.data : null;
+            if (!d || d.is_login === false) return null;
+            const uid = d.user_id && String(d.user_id) !== '0' ? String(d.user_id) : '';
+            const name = String(d.name || d.screen_name || '').trim();
+            if (!uid && !name) return null;
+            return {
+              loggedIn: true,
+              userId: uid || detectedUid,
+              username: name || '今日头条创作者',
+              avatar: d.avatar_url || null
+            };
+          })
+        ]);
 
-        // 4. 尝试 www.toutiao.com 用户信息接口 (user/info)
-        try {
-          const resMain = await fetch('https://www.toutiao.com/api/pc/user/info', {
-            method: 'GET',
-            credentials: 'include',
-            headers: {
-              'Accept': 'application/json, text/plain, */*',
-              'Referer': 'https://www.toutiao.com/'
-            },
-            cache: 'no-cache'
-          });
-          const jsonMain = await resMain.json();
-          if (jsonMain && (jsonMain.code === 0 || jsonMain.message === 'success') && jsonMain.data) {
-            const d = jsonMain.data;
-            if (d.user_id || d.name || d.screen_name) {
-              return {
-                loggedIn: true,
-                userId: d.user_id ? String(d.user_id) : detectedUid,
-                username: d.name || d.screen_name || detectedName || '今日头条创作者',
-                avatar: d.avatar_url || null
-              };
-            }
-          }
-        } catch (e) {}
+        const verified = authorRes || basicRes || mainRes;
+        if (verified) return verified;
 
-        // 5. 尝试拉取 mp 发布页检测重定向与内嵌数据
+        if (anyAuthoritativeResponse) {
+          return { loggedIn: false };
+        }
+
         try {
           const resPage = await fetch('https://mp.toutiao.com/profile_v4/graphic/publish', {
             method: 'GET',
             credentials: 'include',
             redirect: 'follow',
-            cache: 'no-cache'
+            cache: 'no-store'
           });
           const finalUrl = resPage.url || '';
           if (resPage.ok && !finalUrl.includes('/login') && !finalUrl.includes('/auth/page')) {
             const html = await resPage.text();
-            const userMatch = html.match(/"user_name":\s*"([^"]+)"/) || 
-                              html.match(/"screen_name":\s*"([^"]+)"/) ||
-                              html.match(/"name":\s*"([^"]+)"/);
-            const avatarMatch = html.match(/"avatar_url":\s*"([^"]+)"/);
-            const uidMatch = html.match(/"user_id":\s*"?(\d+)"?/);
-            if (userMatch || uidMatch || html.includes('byte-input')) {
+            const userMatch = html.match(/"user_name":\s*"([^"]+)"/) || html.match(/"screen_name":\s*"([^"]+)"/);
+            const uidMatch = html.match(/"user_id":\s*"?([1-9]\d{4,})"?/);
+            if (userMatch || uidMatch) {
+              const avatarMatch = html.match(/"avatar_url":\s*"([^"]+)"/);
               return {
                 loggedIn: true,
                 userId: uidMatch ? uidMatch[1] : detectedUid,
-                username: userMatch ? userMatch[1] : (detectedName || '今日头条创作者'),
+                username: userMatch ? userMatch[1] : '今日头条创作者',
                 avatar: avatarMatch ? avatarMatch[1] : null
               };
             }
           }
         } catch (e) {}
-
-        // 6. Cookie 判定兜底
-        if (hasSession) {
-          return {
-            loggedIn: true,
-            userId: detectedUid,
-            username: detectedName || '今日头条创作者',
-            avatar: null
-          };
-        }
 
         return { loggedIn: false };
       } catch (e) {
@@ -2170,21 +2652,44 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
 
     if (platformId === 'infoq') {
       try {
+        const apiRes = await fetch('https://xie.infoq.cn/public/v1/user/get_user', {
+          method: 'POST',
+          credentials: 'include',
+          cache: 'no-store',
+          headers: { 'content-type': 'application/json', 'accept': 'application/json' },
+          body: '{}'
+        });
+        if (apiRes.ok) {
+          const json = await apiRes.json().catch(() => null);
+          if (json && json.code === 0 && json.data && (json.data.uid || json.data.nickname)) {
+            return {
+              loggedIn: true,
+              userId: String(json.data.uid || ''),
+              username: json.data.nickname || json.data.username || 'InfoQ 创作者',
+              avatar: json.data.avatar || null
+            };
+          }
+          if (json && json.code !== 0) {
+            return { loggedIn: false };
+          }
+        }
+      } catch (e) {}
+
+      try {
         const response = await fetch('https://xie.infoq.cn/article/draft/new', {
           method: 'GET',
           credentials: 'include',
-          cache: 'no-cache'
+          redirect: 'follow',
+          cache: 'no-store'
         });
-        const html = await response.text();
-        const userMatch = html.match(/"nickname":\s*"([^"]+)"/) || 
-                          html.match(/"userName":\s*"([^"]+)"/) ||
-                          html.match(/"nickName":\s*"([^"]+)"/);
-        if (userMatch && userMatch[1] && userMatch[1] !== 'null') {
-          return { loggedIn: true, username: userMatch[1] };
+        const finalUrl = response.url || '';
+        if (!response.ok || finalUrl.includes('login') || finalUrl.includes('signin')) {
+          return { loggedIn: false };
         }
-        // Check if page redirected or has login prompt
+        const html = await response.text();
         if (html.includes('"isLogin":true') || html.includes('isLogin: true')) {
-          return { loggedIn: true, username: 'InfoQ 创作者' };
+          const userMatch = html.match(/"nickname":\s*"([^"]+)"/) || html.match(/"nickName":\s*"([^"]+)"/);
+          return { loggedIn: true, username: (userMatch && userMatch[1] && userMatch[1] !== 'null') ? userMatch[1] : 'InfoQ 创作者' };
         }
       } catch (e) {}
       return { loggedIn: false };
@@ -2195,7 +2700,7 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
         const response = await fetch('https://learnku.com/', {
           method: 'GET',
           credentials: 'include',
-          cache: 'no-cache'
+          cache: 'no-store'
         });
         const html = await response.text();
 
@@ -2252,20 +2757,39 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
 
     if (platformId === 'tencentcloud' || platformId === 'tencent-cloud') {
       try {
+        const nowSec = Date.now() / 1000;
+        const cookies = await getCookiesSafe(
+          cookieStoreId ? { domain: 'tencent.com', storeId: cookieStoreId } : { domain: 'tencent.com' }
+        ) || [];
+        const active = cookies.filter(c => c && c.name && c.value && (!c.expirationDate || c.expirationDate > nowSec));
+        const skeyCookie = active.find(c => c.name === 'skey' && c.value.trim().length > 4);
+        const uinCookie = active.find(c => c.name === 'uin' && c.value && c.value !== 'o0' && c.value !== '0');
+
         const response = await fetch('https://cloud.tencent.com/developer/article/write', {
           method: 'GET',
           credentials: 'include',
-          cache: 'no-cache'
+          redirect: 'follow',
+          cache: 'no-store'
         });
-        const html = await response.text();
-        const nickMatch = html.match(/"nickName":\s*"([^"]+)"/) || html.match(/"username":\s*"([^"]+)"/);
-        if (nickMatch && nickMatch[1]) {
-          return { loggedIn: true, username: nickMatch[1] };
-        }
-        const cookies = await chrome.cookies.getAll({ domain: 'tencent.com' });
-        const uinCookie = cookies.find(c => (c.name === 'uin' || c.name === 'o_cookie') && c.value && c.value !== 'o0');
-        if (uinCookie) {
-          return { loggedIn: true, username: '腾讯云创作者' };
+        const finalUrl = response.url || '';
+        if (response.ok && !finalUrl.includes('/login') && !finalUrl.includes('cloud.tencent.com/login')) {
+          const html = await response.text();
+          const nickMatch = html.match(/"nickName":\s*"([^"]+)"/) || html.match(/"username":\s*"([^"]+)"/);
+          const uidMatch = html.match(/"uin":\s*"?(\d{5,})"?/) || html.match(/"uid":\s*"?(\d{4,})"?/);
+          if (nickMatch && nickMatch[1] && nickMatch[1] !== 'null') {
+            return {
+              loggedIn: true,
+              userId: uidMatch ? uidMatch[1] : (uinCookie ? uinCookie.value.replace(/^o0*/, '') : ''),
+              username: nickMatch[1]
+            };
+          }
+          if (skeyCookie && uinCookie) {
+            return {
+              loggedIn: true,
+              userId: uinCookie.value.replace(/^o0*/, ''),
+              username: '腾讯云创作者'
+            };
+          }
         }
       } catch (e) {}
       return { loggedIn: false };
@@ -2273,71 +2797,69 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
 
     if (platformId === 'nowcoder') {
       try {
-        // 1. Inspect cookies for Nowcoder
-        const cookies = await chrome.cookies.getAll({ domain: 'nowcoder.com' });
-        const userCookie = cookies.find(c => c.name === 'NOWCODERUSER' || c.name === 'userName' || c.name === 'nickname');
-        const uidCookie = cookies.find(c => c.name === 'NOWCODERUID' || c.name === 'nowcoder_uid' || c.name === 'userId');
-        const tokenCookie = cookies.find(c => c.name === 't' || c.name === 'nowcoder_token');
+        const nowSec = Date.now() / 1000;
+        const cookies = await getCookiesSafe(
+          cookieStoreId ? { domain: 'nowcoder.com', storeId: cookieStoreId } : { domain: 'nowcoder.com' }
+        ) || [];
+        const active = cookies.filter(c => c && c.name && c.value && (!c.expirationDate || c.expirationDate > nowSec));
+        const uidCookie = active.find(c => (c.name === 'NOWCODERUID' || c.name === 'nowcoder_uid') && c.value && c.value !== '0');
+        const userCookie = active.find(c => c.name === 'NOWCODERUSER' || c.name === 'userName');
 
-        let cookieUsername = '';
-        if (userCookie && userCookie.value) {
-          try {
-            cookieUsername = decodeURIComponent(userCookie.value);
-          } catch (e) {
-            cookieUsername = userCookie.value;
+        // 1. Primary authoritative API check
+        try {
+          const apiRes = await fetch('https://www.nowcoder.com/np-api/u/user/get-login-user', {
+            method: 'GET',
+            credentials: 'include',
+            cache: 'no-store',
+            headers: { 'accept': 'application/json' }
+          });
+          if (apiRes.ok) {
+            const json = await apiRes.json().catch(() => null);
+            if (json && json.code === 0 && json.data && (json.data.uid || json.data.userId || json.data.nickname)) {
+              const d = json.data;
+              return {
+                loggedIn: true,
+                userId: String(d.uid || d.userId || ''),
+                username: d.nickname || d.userName || '牛客创作者',
+                avatar: d.headImgUrl || d.headUrl || d.avatar || null
+              };
+            }
+            if (json && (json.code === 401 || json.code === 999 || json.data === null)) {
+              return { loggedIn: false };
+            }
           }
-        }
+        } catch (e) {}
 
-        // 2. Fetch Nowcoder creation editor or profile
+        // 2. Fallback: creation editor page (strictly reject login redirects & guest pages; never trust `t` cookie alone)
         const response = await fetch('https://www.nowcoder.com/creation/editor', {
           method: 'GET',
           credentials: 'include',
-          cache: 'no-cache'
+          redirect: 'follow',
+          cache: 'no-store'
         });
         const finalUrl = response.url || '';
         const html = await response.text();
-
         const isRedirectedToLogin = finalUrl.includes('/login') || finalUrl.includes('unlogin');
         const hasLoginBtn = html.includes('loginRegisterBtn') || html.includes('登录 / 注册');
-
-        const nameMatch = html.match(/"userName":\s*"([^"]+)"/) ||
-                          html.match(/"nickname":\s*"([^"]+)"/) ||
-                          html.match(/class="[^"]*user-name[^"]*"[^>]*>([^<]+)</) ||
-                          html.match(/class="[^"]*nav-avatar[^"]*"[^>]*alt="([^"]+)"/);
-
-        const avatarMatch = html.match(/"headUrl":\s*"([^"]+)"/) ||
-                            html.match(/"avatar":\s*"([^"]+)"/) ||
-                            html.match(/class="[^"]*nav-avatar[^"]*"[^>]*src="([^"]+)"/);
-
-        const detectedName = (nameMatch && nameMatch[1]) ? nameMatch[1].trim() : (cookieUsername || (uidCookie ? `牛客用户${uidCookie.value}` : ''));
-
-        if (!isRedirectedToLogin && !hasLoginBtn && (detectedName || (tokenCookie && tokenCookie.value))) {
-          return {
-            loggedIn: true,
-            userId: uidCookie ? uidCookie.value : '',
-            username: detectedName || '牛客创作者',
-            avatar: avatarMatch ? avatarMatch[1] : null
-          };
-        }
-
-        // 3. Check profile page fallback
-        if (tokenCookie && tokenCookie.value && tokenCookie.value.length > 5) {
-          const profRes = await fetch('https://www.nowcoder.com/user/profile', {
-            method: 'GET',
-            credentials: 'include',
-            cache: 'no-cache'
-          });
-          const profHtml = await profRes.text();
-          if (!profHtml.includes('loginRegisterBtn') && !profRes.url.includes('login')) {
-            const profNameMatch = profHtml.match(/class="[^"]*user-name[^"]*"[^>]*>([^<]+)</) ||
-                                  profHtml.match(/"userName":\s*"([^"]+)"/);
+        if (!isRedirectedToLogin && !hasLoginBtn) {
+          const nameMatch = html.match(/"userName":\s*"([^"]+)"/) ||
+                            html.match(/"nickname":\s*"([^"]+)"/) ||
+                            html.match(/class="[^"]*user-name[^"]*"[^>]*>([^<]+)</);
+          const avatarMatch = html.match(/"headUrl":\s*"([^"]+)"/) || html.match(/"avatar":\s*"([^"]+)"/);
+          let cookieUsername = '';
+          if (userCookie && userCookie.value) {
+            try { cookieUsername = decodeURIComponent(userCookie.value); } catch { cookieUsername = userCookie.value; }
+          }
+          const detectedName = (nameMatch && nameMatch[1]) ? nameMatch[1].trim() : cookieUsername;
+          if (detectedName || uidCookie) {
             return {
               loggedIn: true,
-              username: profNameMatch ? profNameMatch[1].trim() : (detectedName || '牛客创作者')
+              userId: uidCookie ? uidCookie.value : '',
+              username: detectedName || `牛客用户${uidCookie ? uidCookie.value : ''}`,
+              avatar: avatarMatch ? avatarMatch[1] : null
             };
           }
         }
-
         return { loggedIn: false };
       } catch (e) {
         console.warn('[NiceMD Check Login] Nowcoder check error:', e);
@@ -2347,49 +2869,556 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
 
     if (platformId === 'aliyun') {
       try {
+        const nowSec = Date.now() / 1000;
+        const cookies = await getCookiesSafe(
+          cookieStoreId ? { domain: 'aliyun.com', storeId: cookieStoreId } : { domain: 'aliyun.com' }
+        ) || [];
+        const active = cookies.filter(c => c && c.name && c.value && (!c.expirationDate || c.expirationDate > nowSec));
+        const hasTicket = active.some(c =>
+          (c.name === 'login_aliyunid_ticket' || c.name === 'aliyun_session' || c.name === 'login_aliyunid_pk') && c.value.trim().length > 10
+        );
+        const userCookie = active.find(c => c.name === 'login_aliyunid' && c.value);
+
         const response = await fetch('https://developer.aliyun.com/article/new', {
           method: 'GET',
           credentials: 'include',
-          cache: 'no-cache'
+          redirect: 'follow',
+          cache: 'no-store'
         });
+        const finalUrl = response.url || '';
+        if (!response.ok || finalUrl.includes('account.aliyun.com') || finalUrl.includes('/login')) {
+          return { loggedIn: false };
+        }
         const html = await response.text();
         const nickMatch = html.match(/"nickName":\s*"([^"]+)"/) || html.match(/"account":\s*"([^"]+)"/);
-        if (nickMatch && nickMatch[1]) {
+        if (nickMatch && nickMatch[1] && nickMatch[1] !== 'null') {
           return { loggedIn: true, username: nickMatch[1] };
         }
-        const cookies = await chrome.cookies.getAll({ domain: 'aliyun.com' });
-        const userCookie = cookies.find(c => c.name === 'login_aliyunid' && c.value);
-        if (userCookie) {
-          return { loggedIn: true, username: decodeURIComponent(userCookie.value) };
+        // Only trust remembered login_aliyunid cookie when an active session ticket cookie also exists
+        if (hasTicket && userCookie) {
+          let name = userCookie.value;
+          try { name = decodeURIComponent(name); } catch {}
+          return { loggedIn: true, username: name };
         }
       } catch (e) {}
       return { loggedIn: false };
     }
 
     if (platformId === 'leetcode') {
+      const nowSec = Date.now() / 1000;
+      const cookies = await getCookiesSafe(
+        cookieStoreId ? { domain: 'leetcode.cn', storeId: cookieStoreId } : { domain: 'leetcode.cn' }
+      ) || [];
+      const activeCookies = cookies.filter(c => c && c.name && c.value && (!c.expirationDate || c.expirationDate > nowSec));
+      const csrfCookie = activeCookies.find(c => c.name === 'csrftoken');
+      const sessionCookie = activeCookies.find(c => c.name === 'LEETCODE_SESSION' && c.value.trim().length > 20);
+
       try {
+        const headers = {
+          'content-type': 'application/json',
+          'accept': 'application/json'
+        };
+        if (csrfCookie && csrfCookie.value) {
+          headers['x-csrftoken'] = csrfCookie.value;
+        }
         const response = await fetch('https://leetcode.cn/graphql/', {
           method: 'POST',
           credentials: 'include',
-          headers: { 'content-type': 'application/json' },
+          headers,
+          cache: 'no-store',
           body: JSON.stringify({
             query: "query userStatus { userStatus { isSignedIn username userSlug avatar } }"
           })
         });
-        const json = await response.json();
-        if (json && json.data && json.data.userStatus && json.data.userStatus.isSignedIn) {
-          const u = json.data.userStatus;
-          return {
-            loggedIn: true,
-            userId: u.userSlug || u.username,
-            username: u.username,
-            avatar: u.avatar
-          };
+        if (response.ok) {
+          const json = await response.json().catch(() => null);
+          if (json && json.data && json.data.userStatus) {
+            const u = json.data.userStatus;
+            if (u.isSignedIn === true) {
+              return {
+                loggedIn: true,
+                userId: u.userSlug || u.username || '',
+                username: u.username || u.userSlug || '力扣用户',
+                avatar: u.avatar || null
+              };
+            }
+            // Authoritative response: user is NOT signed in (never fall back to cookies!)
+            return { loggedIn: false };
+          }
         }
       } catch (e) {}
-      const cookies = await chrome.cookies.getAll({ domain: 'leetcode.cn' });
-      const hasAuth = cookies.some(c => c.name.includes('LEETCODE_SESSION') || c.name.includes('csrftoken'));
-      return { loggedIn: hasAuth, username: hasAuth ? '力扣创作者' : '' };
+
+      // Network/WAF fallback ONLY: strictly require LEETCODE_SESSION (NEVER csrftoken, which guests always have!)
+      if (sessionCookie) {
+        return { loggedIn: true, username: '力扣创作者' };
+      }
+      return { loggedIn: false };
+    }
+
+    if (platformId === 'jianshu') {
+      try {
+        const res = await fetch('https://www.jianshu.com/author/notebooks', {
+          method: 'GET',
+          credentials: 'include',
+          cache: 'no-store',
+          headers: { 'accept': 'application/json' }
+        });
+        if (res.ok) {
+          const notebooks = await res.json().catch(() => null);
+          if (Array.isArray(notebooks)) {
+            let username = '简书创作者';
+            let avatar = null;
+            try {
+              const profileRes = await fetch('https://www.jianshu.com/settings/basic.json', {
+                method: 'GET',
+                credentials: 'include',
+                cache: 'no-store',
+                headers: { 'accept': 'application/json' }
+              });
+              if (profileRes.ok) {
+                const profile = await profileRes.json().catch(() => null);
+                const data = profile?.data || profile;
+                if (data?.nickname) username = data.nickname;
+                if (data?.avatar) avatar = data.avatar;
+              }
+            } catch (e) {}
+            return { loggedIn: true, userId: '', username, avatar };
+          }
+        }
+      } catch (e) {}
+      return { loggedIn: false };
+    }
+
+    if (platformId === 'netease') {
+      try {
+        const res = await fetch('https://mp.163.com/wemedia/navinfo.do', {
+          method: 'GET',
+          credentials: 'include',
+          cache: 'no-store',
+          headers: { 'accept': 'application/json' }
+        });
+        if (res.ok) {
+          const json = await res.json().catch(() => null);
+          if (json && (json.code === 1 || json.code === 200 || json.code === 0) && json.data && (json.data.wemediaId || json.data.tname)) {
+            return {
+              loggedIn: true,
+              userId: String(json.data.wemediaId || ''),
+              username: json.data.tname || json.data.name || '网易号创作者',
+              avatar: json.data.icon || json.data.avatar || null
+            };
+          }
+        }
+      } catch (e) {}
+      return { loggedIn: false };
+    }
+
+    if (platformId === 'douyin') {
+      try {
+        const nowSec = Date.now() / 1000;
+        const [dyCookies, creatorCookies] = await Promise.all([
+          getCookiesSafe(cookieStoreId ? { domain: 'douyin.com', storeId: cookieStoreId } : { domain: 'douyin.com' }),
+          getCookiesSafe(cookieStoreId ? { domain: 'creator.douyin.com', storeId: cookieStoreId } : { domain: 'creator.douyin.com' })
+        ]);
+        const cookieMap = new Map();
+        [...(dyCookies || []), ...(creatorCookies || [])].forEach(c => {
+          if (c && c.name && c.value && (!c.expirationDate || c.expirationDate > nowSec)) {
+            cookieMap.set(c.name, c.value);
+          }
+        });
+        const hasSession = !!(
+          (cookieMap.get('sessionid') && cookieMap.get('sessionid').length > 10) ||
+          (cookieMap.get('sessionid_ss') && cookieMap.get('sessionid_ss').length > 10) ||
+          (cookieMap.get('sid_tt') && cookieMap.get('sid_tt').length > 10)
+        );
+        if (!hasSession) return { loggedIn: false };
+
+        let authoritativeNotLogged = false;
+        try {
+          const creatorRes = await fetch('https://creator.douyin.com/web/api/media/user/info/', {
+            method: 'GET',
+            credentials: 'include',
+            cache: 'no-store',
+            headers: { 'accept': 'application/json' }
+          });
+          if (creatorRes.ok) {
+            const json = await creatorRes.json().catch(() => null);
+            const u = json?.user || json?.data?.user || json?.data;
+            if (json && (json.status_code === 0 || json.code === 0) && u && (u.nickname || u.uid || u.sec_uid)) {
+              return {
+                loggedIn: true,
+                userId: String(u.uid || u.sec_uid || ''),
+                username: u.nickname || '抖音创作者',
+                avatar: u.avatar_larger?.url_list?.[0] || u.avatar_thumb?.url_list?.[0] || u.avatar || null
+              };
+            }
+            if (json && (json.status_code === 8 || json.status_code === 20003 || json.code === 401)) {
+              authoritativeNotLogged = true;
+            }
+          }
+        } catch (e) {}
+
+        if (!authoritativeNotLogged) {
+          try {
+            const selfRes = await fetch('https://www.douyin.com/aweme/v1/web/user/profile/self/', {
+              method: 'GET',
+              credentials: 'include',
+              cache: 'no-store',
+              headers: { 'accept': 'application/json' }
+            });
+            if (selfRes.ok) {
+              const json = await selfRes.json().catch(() => null);
+              const u = json?.user;
+              if (json && json.status_code === 0 && u && (u.uid || u.nickname)) {
+                return {
+                  loggedIn: true,
+                  userId: String(u.uid || u.sec_uid || ''),
+                  username: u.nickname || '抖音创作者',
+                  avatar: u.avatar_thumb?.url_list?.[0] || null
+                };
+              }
+            }
+          } catch (e) {}
+        }
+      } catch (e) {}
+      return { loggedIn: false };
+    }
+
+    if (platformId === 'kuaishou') {
+      try {
+        const res = await fetch('https://cp.kuaishou.com/rest/pc/authority/account/current', {
+          method: 'POST',
+          credentials: 'include',
+          cache: 'no-store',
+          headers: { 'content-type': 'application/json', 'accept': 'application/json' },
+          body: '{}'
+        });
+        if (res.ok) {
+          const json = await res.json().catch(() => null);
+          const d = json?.data;
+          if (json && json.result === 1 && d && (d.userId || d.userName)) {
+            return {
+              loggedIn: true,
+              userId: String(d.userId || ''),
+              username: d.userName || '快手创作者',
+              avatar: d.headUrl || null
+            };
+          }
+        }
+      } catch (e) {}
+      return { loggedIn: false };
+    }
+
+    if (platformId === 'om') {
+      try {
+        const res = await fetch('https://om.qq.com/userAuth/getUserInfo', {
+          method: 'GET',
+          credentials: 'include',
+          cache: 'no-store',
+          headers: { 'accept': 'application/json' }
+        });
+        if (res.ok) {
+          const json = await res.json().catch(() => null);
+          const d = json?.data;
+          if (json && (json.code === 0 || json.ret === 0) && d && (d.mediaId || d.mediaName || d.nick)) {
+            return {
+              loggedIn: true,
+              userId: String(d.mediaId || d.uin || ''),
+              username: d.mediaName || d.nick || '企鹅号创作者',
+              avatar: d.header || d.headImg || null
+            };
+          }
+        }
+      } catch (e) {}
+      return { loggedIn: false };
+    }
+
+    if (platformId === 'sspai') {
+      try {
+        const nowSec = Date.now() / 1000;
+        const cookies = await getCookiesSafe(
+          cookieStoreId ? { domain: 'sspai.com', storeId: cookieStoreId } : { domain: 'sspai.com' }
+        ) || [];
+        const jwt = cookies.find(c => c && c.name === 'jwt' && c.value && (!c.expirationDate || c.expirationDate > nowSec))?.value || '';
+        const headers = { 'accept': 'application/json' };
+        if (jwt) headers['Authorization'] = `Bearer ${jwt}`;
+        const res = await fetch('https://sspai.com/api/v1/user/info/get', {
+          method: 'GET',
+          credentials: 'include',
+          cache: 'no-store',
+          headers
+        });
+        if (res.ok) {
+          const json = await res.json().catch(() => null);
+          const d = json?.data;
+          if (json && json.error === 0 && d && (d.id || d.nickname)) {
+            const avatar = d.avatar
+              ? (d.avatar.startsWith('http') ? d.avatar : `https://cdnfile.sspai.com/${d.avatar.replace(/^\/+/, '')}`)
+              : null;
+            return {
+              loggedIn: true,
+              userId: String(d.slug || d.id || ''),
+              username: d.nickname || '少数派创作者',
+              avatar
+            };
+          }
+        }
+      } catch (e) {}
+      return { loggedIn: false };
+    }
+
+    if (platformId === 'smzdm') {
+      try {
+        const nowSec = Date.now() / 1000;
+        const cookies = await getCookiesSafe(
+          cookieStoreId ? { domain: 'smzdm.com', storeId: cookieStoreId } : { domain: 'smzdm.com' }
+        ) || [];
+        const hasSess = cookies.some(c => c && c.name === 'sess' && c.value && (!c.expirationDate || c.expirationDate > nowSec));
+        if (!hasSess) return { loggedIn: false };
+
+        const res = await fetch('https://zhiyou.smzdm.com/user/info/jsonp_get_current', {
+          method: 'GET',
+          credentials: 'include',
+          cache: 'no-store'
+        });
+        if (res.ok) {
+          const text = await res.text();
+          const cleaned = text.trim().replace(/^[^(]*\(/, '').replace(/\)[^)]*$/, '');
+          const json = JSON.parse(cleaned);
+          if (json && Number(json.smzdm_id) > 0) {
+            return {
+              loggedIn: true,
+              userId: String(json.smzdm_id),
+              username: json.nickname || '什么值得买创作者',
+              avatar: json.avatar || null
+            };
+          }
+        }
+      } catch (e) {}
+      return { loggedIn: false };
+    }
+
+    if (platformId === 'twitter') {
+      try {
+        const nowSec = Date.now() / 1000;
+        const [xCookies, twCookies] = await Promise.all([
+          getCookiesSafe(cookieStoreId ? { domain: 'x.com', storeId: cookieStoreId } : { domain: 'x.com' }),
+          getCookiesSafe(cookieStoreId ? { domain: 'twitter.com', storeId: cookieStoreId } : { domain: 'twitter.com' })
+        ]);
+        const cookieMap = new Map();
+        [...(twCookies || []), ...(xCookies || [])].forEach(c => {
+          if (c && c.name && c.value && (!c.expirationDate || c.expirationDate > nowSec)) {
+            cookieMap.set(c.name, c.value);
+          }
+        });
+        // auth_token is HttpOnly and strictly issued only to authenticated X/Twitter sessions
+        const authToken = cookieMap.get('auth_token') || '';
+        if (authToken.trim().length < 16) {
+          return { loggedIn: false };
+        }
+        const ct0 = cookieMap.get('ct0') || '';
+        const twidRaw = decodeURIComponent(cookieMap.get('twid') || '');
+        const uidMatch = twidRaw.match(/u=(\d+)/);
+        const uid = uidMatch ? uidMatch[1] : '';
+
+        if (ct0) {
+          try {
+            const res = await fetch('https://x.com/i/api/1.1/account/settings.json', {
+              method: 'GET',
+              credentials: 'include',
+              cache: 'no-store',
+              headers: {
+                'accept': 'application/json',
+                'x-csrf-token': ct0,
+                'x-twitter-auth-type': 'OAuth2Session',
+                'x-twitter-active-user': 'yes',
+                'authorization': 'Bearer AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA'
+              }
+            });
+            if (res.ok) {
+              const json = await res.json().catch(() => null);
+              if (json && json.screen_name) {
+                return {
+                  loggedIn: true,
+                  userId: json.screen_name,
+                  username: `@${json.screen_name}`,
+                  avatar: null
+                };
+              }
+            }
+            if (res.status === 401 || res.status === 403) {
+              return { loggedIn: false };
+            }
+          } catch (e) {}
+        }
+
+        return {
+          loggedIn: true,
+          userId: uid,
+          username: uid ? `X 用户 ${uid.slice(-4)}` : 'X 已登录',
+          avatar: null
+        };
+      } catch (e) {}
+      return { loggedIn: false };
+    }
+
+    if (platformId === 'instagram') {
+      try {
+        const nowSec = Date.now() / 1000;
+        const cookies = await getCookiesSafe(
+          cookieStoreId ? { domain: 'instagram.com', storeId: cookieStoreId } : { domain: 'instagram.com' }
+        ) || [];
+        const cookieMap = new Map();
+        cookies.forEach(c => {
+          if (c && c.name && c.value && (!c.expirationDate || c.expirationDate > nowSec)) {
+            cookieMap.set(c.name, c.value);
+          }
+        });
+        // sessionid is HttpOnly and only exists when logged into Instagram
+        const sessionId = cookieMap.get('sessionid') || '';
+        const dsUserId = cookieMap.get('ds_user_id') || '';
+        if (sessionId.trim().length < 10 || !dsUserId) {
+          return { loggedIn: false };
+        }
+        const csrf = cookieMap.get('csrftoken') || '';
+        try {
+          const res = await fetch('https://www.instagram.com/api/v1/accounts/current_user/?edit=true', {
+            method: 'GET',
+            credentials: 'include',
+            cache: 'no-store',
+            headers: {
+              'accept': 'application/json',
+              'x-ig-app-id': '936619743392459',
+              'x-requested-with': 'XMLHttpRequest',
+              ...(csrf ? { 'x-csrftoken': csrf } : {})
+            }
+          });
+          if (res.ok) {
+            const json = await res.json().catch(() => null);
+            const u = json?.user;
+            if (u && (u.username || u.full_name)) {
+              return {
+                loggedIn: true,
+                userId: u.username || dsUserId,
+                username: u.username ? `@${u.username}` : u.full_name,
+                avatar: u.profile_pic_url || null
+              };
+            }
+          }
+          if (res.status === 401) {
+            return { loggedIn: false };
+          }
+        } catch (e) {}
+
+        return {
+          loggedIn: true,
+          userId: dsUserId,
+          username: `Instagram (${dsUserId.slice(-4)})`,
+          avatar: null
+        };
+      } catch (e) {}
+      return { loggedIn: false };
+    }
+
+    if (platformId === 'medium') {
+      try {
+        const nowSec = Date.now() / 1000;
+        const cookies = await getCookiesSafe(
+          cookieStoreId ? { domain: 'medium.com', storeId: cookieStoreId } : { domain: 'medium.com' }
+        ) || [];
+        const cookieMap = new Map();
+        cookies.forEach(c => {
+          if (c && c.name && c.value && (!c.expirationDate || c.expirationDate > nowSec)) {
+            cookieMap.set(c.name, c.value);
+          }
+        });
+        if (!cookieMap.get('sid') || !cookieMap.get('uid')) {
+          return { loggedIn: false };
+        }
+        const res = await fetch('https://medium.com/me?format=json', {
+          method: 'GET',
+          credentials: 'include',
+          cache: 'no-store',
+          headers: { 'accept': 'application/json' }
+        });
+        if (res.ok) {
+          const raw = await res.text();
+          const cleaned = raw.replace(/^\)\]\}\}while\(1\);<\/x>/, '');
+          const json = JSON.parse(cleaned);
+          const u = json?.payload?.value;
+          if (u && (u.userId || u.username || u.name)) {
+            return {
+              loggedIn: true,
+              userId: u.username || u.userId || '',
+              username: u.name || (u.username ? `@${u.username}` : 'Medium Writer'),
+              avatar: u.imageId ? `https://miro.medium.com/v2/resize:fill:88:88/${u.imageId}` : null
+            };
+          }
+        }
+      } catch (e) {}
+      return { loggedIn: false };
+    }
+
+    if (platformId === 'devto') {
+      try {
+        const res = await fetch('https://dev.to/new', {
+          method: 'GET',
+          credentials: 'include',
+          redirect: 'follow',
+          cache: 'no-store'
+        });
+        const finalUrl = res.url || '';
+        if (!res.ok || finalUrl.includes('/enter')) {
+          return { loggedIn: false };
+        }
+        const html = await res.text();
+        const dataUserMatch = html.match(/data-user="([^"]+)"/);
+        if (dataUserMatch && dataUserMatch[1]) {
+          const decoded = dataUserMatch[1]
+            .replace(/&quot;/g, '"')
+            .replace(/&amp;/g, '&')
+            .replace(/&#39;/g, "'");
+          const u = JSON.parse(decoded);
+          if (u && (u.id || u.username)) {
+            return {
+              loggedIn: true,
+              userId: u.username || String(u.id),
+              username: u.name || u.username || 'Dev.to Author',
+              avatar: u.profile_image_90 || null
+            };
+          }
+        }
+      } catch (e) {}
+      return { loggedIn: false };
+    }
+
+    if (platformId === 'substack') {
+      try {
+        const nowSec = Date.now() / 1000;
+        const cookies = await getCookiesSafe(
+          cookieStoreId ? { domain: 'substack.com', storeId: cookieStoreId } : { domain: 'substack.com' }
+        ) || [];
+        const hasSid = cookies.some(c => c && c.name === 'substack.sid' && c.value && (!c.expirationDate || c.expirationDate > nowSec));
+        if (!hasSid) return { loggedIn: false };
+
+        const res = await fetch('https://substack.com/api/v1/user', {
+          method: 'GET',
+          credentials: 'include',
+          cache: 'no-store',
+          headers: { 'accept': 'application/json' }
+        });
+        if (res.ok) {
+          const u = await res.json().catch(() => null);
+          if (u && (u.id || u.name || u.handle)) {
+            return {
+              loggedIn: true,
+              userId: u.handle || String(u.id || ''),
+              username: u.name || u.handle || 'Substack Writer',
+              avatar: u.photo_url || null
+            };
+          }
+        }
+      } catch (e) {}
+      return { loggedIn: false };
     }
 
     return { loggedIn: false };
@@ -2428,7 +3457,7 @@ function fallbackToTabPublishWithUrl(url, platform, title, markdown, html, cover
     // Open target write page
     chrome.tabs.create({ url }, (tab) => {
       const tabId = tab ? tab.id : null;
-      sendResponse({ success: true, tabId: tabId, fallback: true });
+      sendResponse({ success: true, postUrl: url, tabId: tabId, tabOpened: true, requiresTabFill: true, fallback: true });
     });
   });
 }

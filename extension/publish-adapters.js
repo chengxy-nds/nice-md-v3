@@ -1360,15 +1360,32 @@ class YuqueAdapter extends CodeAdapter {
       throw new Error('语雀未登录');
     }
 
-    // Step 1: Get mine books
-    const mineRes = await this.fetch('https://www.yuque.com/api/mine/common_used', {
-      headers: { 'x-csrf-token': ctoken }
-    });
-    const mineJson = await mineRes.json();
-    if (!mineJson.data || !Array.isArray(mineJson.data.books) || mineJson.data.books.length === 0) {
-      throw new Error('语雀知识库拉取失败');
+    // Step 1: Get mine books (common_used first, fallback to personal user_books for fresh accounts)
+    let bookId = null;
+    try {
+      const mineRes = await this.fetch('https://www.yuque.com/api/mine/common_used', {
+        headers: { 'x-csrf-token': ctoken }
+      });
+      const mineJson = await mineRes.json();
+      if (mineJson.data && Array.isArray(mineJson.data.books) && mineJson.data.books.length > 0) {
+        bookId = mineJson.data.books[0].target_id || mineJson.data.books[0].id;
+      }
+    } catch (e) {}
+
+    if (!bookId) {
+      const booksRes = await this.fetch('https://www.yuque.com/api/mine/user_books?offset=0&limit=20', {
+        headers: { 'x-csrf-token': ctoken }
+      });
+      const booksJson = await booksRes.json();
+      const bookList = Array.isArray(booksJson.data) ? booksJson.data : (booksJson.data?.books || []);
+      if (bookList.length > 0) {
+        bookId = bookList[0].id || bookList[0].target_id;
+      }
     }
-    const bookId = mineJson.data.books[0].target_id;
+
+    if (!bookId) {
+      throw new Error('语雀知识库拉取失败，请先在语雀创建一个知识库');
+    }
 
     // Step 2: Create blank doc
     const createRes = await this.fetch('https://www.yuque.com/api/docs', {
@@ -2119,7 +2136,8 @@ class BaijiahaoAdapter extends CodeAdapter {
 
     return this.createResult(true, {
       postUrl: 'https://baijiahao.baidu.com/builder/rc/write/article',
-      draftOnly: true
+      draftOnly: true,
+      requiresTabFill: true
     });
   }
 }
@@ -2689,7 +2707,11 @@ class ToutiaoAdapter extends CodeAdapter {
   async publish(article) {
     return this.createResult(true, {
       postUrl: 'https://mp.toutiao.com/profile_v4/graphic/publish',
-      draftOnly: true
+      draftOnly: true,
+      requiresTabFill: true,
+      html: article?.html,
+      markdown: article?.markdown,
+      cover: article?.cover
     });
   }
 }
@@ -2716,7 +2738,10 @@ class InfoqAdapter extends CodeAdapter {
   async publish(article) {
     return this.createResult(true, {
       postUrl: 'https://xie.infoq.cn/article/draft/new',
-      draftOnly: true
+      draftOnly: true,
+      requiresTabFill: true,
+      markdown: article?.markdown,
+      cover: article?.cover
     });
   }
 }
@@ -2823,6 +2848,7 @@ class LearnkuAdapter extends CodeAdapter {
     return this.createResult(true, {
       postUrl: 'https://learnku.com/articles/create',
       draftOnly: true,
+      requiresTabFill: true,
       markdown: markdown
     });
   }
@@ -3073,6 +3099,7 @@ class TencentCloudAdapter extends CodeAdapter {
     }
 
     let targetUrl = 'https://cloud.tencent.com/developer/article/write';
+    let createdArticleId = '';
 
     // 3. 调用腾讯云官方草稿保存接口
     try {
@@ -3122,6 +3149,7 @@ class TencentCloudAdapter extends CodeAdapter {
           console.log('[Tencent Cloud Publish] Draft created result:', draftData);
           const articleId = draftData?.data?.articleId || draftData?.data?.id || draftData?.articleId;
           if (articleId) {
+            createdArticleId = String(articleId);
             targetUrl = `https://cloud.tencent.com/developer/article/write?articleId=${articleId}`;
           }
         }
@@ -3131,8 +3159,10 @@ class TencentCloudAdapter extends CodeAdapter {
     }
 
     return this.createResult(true, {
+      postId: createdArticleId || undefined,
       postUrl: targetUrl,
       draftOnly: true,
+      requiresTabFill: !createdArticleId,
       markdown: markdown,
       title: title,
       cover: coverUrl
@@ -3148,8 +3178,11 @@ class NowcoderAdapter extends CodeAdapter {
 
   async publish(article) {
     return this.createResult(true, {
-      postUrl: 'https://www.nowcoder.com/discuss/post/write',
-      draftOnly: true
+      postUrl: 'https://www.nowcoder.com/creation/editor',
+      draftOnly: true,
+      requiresTabFill: true,
+      markdown: article?.markdown,
+      cover: article?.cover
     });
   }
 }
@@ -3342,10 +3375,25 @@ class AliyunAdapter extends CodeAdapter {
     return this.createResult(true, {
       postUrl: 'https://developer.aliyun.com/article/new',
       draftOnly: true,
+      requiresTabFill: true,
       markdown: markdown,
       cover: coverUrl
     });
   }
+}
+
+// Helper: Convert Markdown to clean readable plain text for social / short-form channels
+function markdownToPlainSocialText(markdown, maxLength = 2000) {
+  const plain = (markdown || '')
+    .replace(/```[\s\S]*?```/g, (m) => m.replace(/```[a-z0-9_-]*\n?/gi, '').trim())
+    .replace(/!\[[^\]]*\]\([^)]+\)/g, '')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '$1 ($2)')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/[*_~`>]+/g, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  if (plain.length <= maxLength) return plain;
+  return `${plain.slice(0, maxLength - 1).trim()}…`;
 }
 
 // 28. LeetCode Adapter
@@ -3357,7 +3405,10 @@ class LeetcodeAdapter extends CodeAdapter {
   async publish(article) {
     return this.createResult(true, {
       postUrl: 'https://leetcode.cn/circle/discuss/create/',
-      draftOnly: true
+      draftOnly: true,
+      requiresTabFill: true,
+      markdown: article?.markdown,
+      cover: article?.cover
     });
   }
 }
@@ -3369,13 +3420,211 @@ class XiaohongshuAdapter extends CodeAdapter {
   }
 
   async publish(article) {
-    const { title, markdown, html, cover } = article || {};
+    const { markdown, html, cover } = article || {};
     return this.createResult(true, {
       postUrl: 'https://creator.xiaohongshu.com/publish/publish?source=official',
       draftOnly: true,
+      requiresTabFill: true,
       markdown,
       html,
       cover
+    });
+  }
+}
+
+// 30. Netease (网易号) Adapter
+class NeteaseAdapter extends CodeAdapter {
+  constructor() {
+    super('netease');
+  }
+
+  async publish(article) {
+    return this.createResult(true, {
+      postUrl: 'https://mp.163.com/subscribe_v3/index.html#/article-publish',
+      draftOnly: true,
+      requiresTabFill: true,
+      markdown: article?.markdown,
+      html: article?.html,
+      cover: article?.cover
+    });
+  }
+}
+
+// 31. Douyin (抖音创作者图文) Adapter
+class DouyinAdapter extends CodeAdapter {
+  constructor() {
+    super('douyin');
+  }
+
+  async publish(article) {
+    return this.createResult(true, {
+      postUrl: 'https://creator.douyin.com/creator-micro/content/post/image',
+      draftOnly: true,
+      requiresTabFill: true,
+      markdown: markdownToPlainSocialText(article?.markdown, 1000),
+      html: article?.html,
+      cover: article?.cover
+    });
+  }
+}
+
+// 32. Kuaishou (快手创作者图文) Adapter
+class KuaishouAdapter extends CodeAdapter {
+  constructor() {
+    super('kuaishou');
+  }
+
+  async publish(article) {
+    return this.createResult(true, {
+      postUrl: 'https://cp.kuaishou.com/article/publish/pic',
+      draftOnly: true,
+      requiresTabFill: true,
+      markdown: markdownToPlainSocialText(article?.markdown, 1000),
+      html: article?.html,
+      cover: article?.cover
+    });
+  }
+}
+
+// 33. Tencent OM (企鹅号) Adapter
+class OmAdapter extends CodeAdapter {
+  constructor() {
+    super('om');
+  }
+
+  async publish(article) {
+    return this.createResult(true, {
+      postUrl: 'https://om.qq.com/article/articlePublish',
+      draftOnly: true,
+      requiresTabFill: true,
+      markdown: article?.markdown,
+      html: article?.html,
+      cover: article?.cover
+    });
+  }
+}
+
+// 34. SSPAI (少数派) Adapter
+class SspaiAdapter extends CodeAdapter {
+  constructor() {
+    super('sspai');
+  }
+
+  async publish(article) {
+    return this.createResult(true, {
+      postUrl: 'https://sspai.com/write',
+      draftOnly: true,
+      requiresTabFill: true,
+      markdown: article?.markdown,
+      html: article?.html,
+      cover: article?.cover
+    });
+  }
+}
+
+// 35. SMZDM (什么值得买) Adapter
+class SmzdmAdapter extends CodeAdapter {
+  constructor() {
+    super('smzdm');
+  }
+
+  async publish(article) {
+    return this.createResult(true, {
+      postUrl: 'https://post.smzdm.com/tougao/',
+      draftOnly: true,
+      requiresTabFill: true,
+      markdown: article?.markdown,
+      html: article?.html,
+      cover: article?.cover
+    });
+  }
+}
+
+// 36. X (Twitter) Adapter
+class TwitterAdapter extends CodeAdapter {
+  constructor() {
+    super('twitter');
+  }
+
+  async publish(article) {
+    const socialText = markdownToPlainSocialText(article?.markdown, 260);
+    return this.createResult(true, {
+      postUrl: 'https://x.com/compose/post',
+      draftOnly: true,
+      requiresTabFill: true,
+      markdown: socialText,
+      cover: article?.cover
+    });
+  }
+}
+
+// 37. Instagram Adapter
+class InstagramAdapter extends CodeAdapter {
+  constructor() {
+    super('instagram');
+  }
+
+  async publish(article) {
+    const caption = markdownToPlainSocialText(article?.markdown, 2000);
+    return this.createResult(true, {
+      postUrl: 'https://www.instagram.com/',
+      draftOnly: true,
+      requiresTabFill: true,
+      markdown: caption,
+      cover: article?.cover
+    });
+  }
+}
+
+// 38. Medium Adapter
+class MediumAdapter extends CodeAdapter {
+  constructor() {
+    super('medium');
+  }
+
+  async publish(article) {
+    return this.createResult(true, {
+      postUrl: 'https://medium.com/new-story',
+      draftOnly: true,
+      requiresTabFill: true,
+      markdown: article?.markdown,
+      html: article?.html,
+      cover: article?.cover
+    });
+  }
+}
+
+// 39. Dev.to Adapter
+class DevtoAdapter extends CodeAdapter {
+  constructor() {
+    super('devto');
+  }
+
+  async publish(article) {
+    return this.createResult(true, {
+      postUrl: 'https://dev.to/new',
+      draftOnly: true,
+      requiresTabFill: true,
+      markdown: article?.markdown,
+      cover: article?.cover
+    });
+  }
+}
+
+// 40. Substack Adapter
+class SubstackAdapter extends CodeAdapter {
+  constructor() {
+    super('substack');
+  }
+
+  async publish(article) {
+    return this.createResult(true, {
+      postUrl: 'https://substack.com/publish/post',
+      draftOnly: true,
+      requiresTabFill: true,
+      markdown: article?.markdown,
+      html: article?.html,
+      cover: article?.cover
     });
   }
 }
@@ -3391,6 +3640,11 @@ const publishAdapters = {
   bilibili: new BilibiliAdapter(),
   xiaohongshu: new XiaohongshuAdapter(),
   xhs: new XiaohongshuAdapter(), // alias
+  douyin: new DouyinAdapter(),
+  kuaishou: new KuaishouAdapter(),
+  om: new OmAdapter(),
+  sspai: new SspaiAdapter(),
+  smzdm: new SmzdmAdapter(),
   cnblogs: new CnblogsAdapter(),
   yuque: new YuqueAdapter(),
   segmentfault: new SegmentfaultAdapter(),
@@ -3404,6 +3658,7 @@ const publishAdapters = {
   woshipm: new WoshipmAdapter(),
   eastmoney: new EastmoneyAdapter(),
   jianshu: new JianshuAdapter(),
+  netease: new NeteaseAdapter(),
   toutiao: new ToutiaoAdapter(),
   infoq: new InfoqAdapter(),
   learnku: new LearnkuAdapter(),
@@ -3412,6 +3667,11 @@ const publishAdapters = {
   nowcoder: new NowcoderAdapter(),
   aliyun: new AliyunAdapter(),
   leetcode: new LeetcodeAdapter(),
+  twitter: new TwitterAdapter(),
+  instagram: new InstagramAdapter(),
+  medium: new MediumAdapter(),
+  devto: new DevtoAdapter(),
+  substack: new SubstackAdapter(),
   'zip-download': new ZipDownloadAdapter()
 };
 
@@ -3427,4 +3687,4 @@ if (typeof globalThis !== 'undefined') {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { publishAdapters };
 }
-console.log('[NiceMD Adapters] Registry initialized with 28+ platforms.');
+console.log('[NiceMD Adapters] Registry initialized with 39 platforms.');

@@ -58,13 +58,30 @@ window.addEventListener('message', (event) => {
     const sent = safeSendMessage({
       type: 'LAUNCH_PUBLISH',
       payload: { platform, title, markdown, html, cover, themeId, isScheduled, scheduledTime, isOriginal }
-    }, (response) => {
+    }, (response, errMsg) => {
       if (response) {
-        window.postMessage({ type: 'NICEMD_PUBLISH_RESPONSE', success: response.success, platform, postUrl: response.postUrl, postId: response.postId }, '*');
+        window.postMessage({
+          type: 'NICEMD_PUBLISH_RESPONSE',
+          success: !!response.success,
+          platform,
+          postUrl: response.postUrl,
+          postId: response.postId,
+          tabOpened: !!response.tabOpened,
+          requiresTabFill: !!response.requiresTabFill,
+          fallback: !!response.fallback,
+          error: response.error
+        }, '*');
+      } else {
+        window.postMessage({
+          type: 'NICEMD_PUBLISH_RESPONSE',
+          success: false,
+          platform,
+          error: errMsg || '扩展后台无响应'
+        }, '*');
       }
     }, 0);
     if (!sent) {
-      window.postMessage({ type: 'NICEMD_PUBLISH_RESPONSE', success: false, error: 'Extension context invalidated' }, '*');
+      window.postMessage({ type: 'NICEMD_PUBLISH_RESPONSE', success: false, platform, error: 'Extension context invalidated' }, '*');
     }
   }
 

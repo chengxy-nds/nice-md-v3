@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="200" height="200">
+  <defs>
+    <linearGradient id="ksGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF6B1A"/>
+      <stop offset="100%" stop-color="#FF3B00"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="1024" height="1024" rx="236" fill="url(#ksGrad)"/>
+  <circle cx="380" cy="340" r="102" fill="#FFFFFF"/>
+  <circle cx="596" cy="340" r="102" fill="#FFFFFF"/>
+  <circle cx="380" cy="340" r="40" fill="#FF4906"/>
+  <circle cx="596" cy="340" r="40" fill="#FF4906"/>
+  <rect x="260" y="476" width="420" height="296" rx="84" fill="#FFFFFF"/>
+  <path d="M676 558l128-64c22-11 48 5 48 30v198c0 25-26 41-48 30l-128-64V558z" fill="#FFFFFF"/>
+</svg>

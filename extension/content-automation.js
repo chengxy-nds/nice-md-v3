@@ -131,11 +131,77 @@ const SELECTORS = {
     cover: '.byte-upload input[type="file"], .upload-box input[type="file"], .s-cover-uploader input[type="file"], input[type="file"]',
     format: 'text/html'
   },
+  jianshu: {
+    title: '._24i7u, input[placeholder*="请输入标题"], input.title, input[type="text"]',
+    editor: '#kalamu-editor, .kalamu-area, [contenteditable="true"], textarea',
+    format: 'text/plain'
+  },
+  netease: {
+    title: '.ne-editor-title input, input[placeholder*="请输入标题"], input[placeholder*="标题"], .title-input input, .article-title input',
+    editor: '.ProseMirror, .ql-editor, .public-DraftEditor-content, .w-e-text, [contenteditable="true"], textarea',
+    format: 'text/html'
+  },
   xiaohongshu: {
     title: '.titleInput input, input.d-input__inner, [placeholder*="填写标题"], input[placeholder*="标题"], .c-input_inner, .title-input',
     editor: '.post-content, .ql-editor, .notranslate[contenteditable="true"], [contenteditable="true"], .content-input textarea, textarea[placeholder*="正文"], textarea[placeholder*="填写正文"]',
     cover: '.upload-input, input[type="file"][accept*="image"], .upload-wrapper input[type="file"], input[type="file"]',
     format: 'text/plain'
+  },
+  douyin: {
+    title: 'input[placeholder*="填写作品标题"], input[placeholder*="添加作品标题"], input[placeholder*="标题"], .semi-input',
+    editor: '.zone-container, .ace-line, [data-slate-editor="true"], [contenteditable="true"], textarea[placeholder*="作品简介"], textarea[placeholder*="添加描述"]',
+    cover: 'input[type="file"][accept*="image"], input[type="file"]',
+    format: 'text/plain'
+  },
+  kuaishou: {
+    title: 'input[placeholder*="填写标题"], input[placeholder*="作品标题"], input[placeholder*="标题"]',
+    editor: '[data-slate-editor="true"], .ql-editor, [contenteditable="true"], textarea[placeholder*="描述"], textarea[placeholder*="简介"]',
+    cover: 'input[type="file"][accept*="image"], input[type="file"]',
+    format: 'text/plain'
+  },
+  om: {
+    title: 'input[placeholder*="请输入标题"], textarea[placeholder*="请输入标题"], .article-title input, .title-input',
+    editor: '.ProseMirror, .ql-editor, .edui-body-container, [contenteditable="true"], textarea',
+    format: 'text/html'
+  },
+  sspai: {
+    title: 'textarea[placeholder*="标题"], input[placeholder*="标题"], .article-title textarea, .title-input',
+    editor: '.ProseMirror, .wangEditor-txt, .cm-content, [contenteditable="true"], textarea',
+    format: 'text/plain'
+  },
+  smzdm: {
+    title: 'input[placeholder*="标题"], #title, .title-input, input[name="title"]',
+    editor: '.ProseMirror, .ql-editor, .edui-body-container, [contenteditable="true"], textarea',
+    format: 'text/html'
+  },
+  twitter: {
+    title: '',
+    editor: '[data-testid="tweetTextarea_0"], [data-testid="tweetTextarea_0RichTextInputContainer"] [contenteditable="true"], div[role="textbox"][contenteditable="true"]',
+    cover: 'input[data-testid="fileInput"], input[type="file"][accept*="image"]',
+    format: 'text/plain',
+    singleBoxSocial: true
+  },
+  instagram: {
+    title: '',
+    editor: '[aria-label*="Write a caption"], [aria-label*="撰写说明"], [aria-label*="添加说明"], div[role="textbox"][contenteditable="true"], textarea[aria-label*="caption"]',
+    cover: 'input[type="file"][accept*="image"]',
+    format: 'text/plain',
+    singleBoxSocial: true
+  },
+  medium: {
+    title: 'h3[data-testid="editorTitleParagraph"], h3.graf--title, [data-testid="editorTitleParagraph"]',
+    editor: 'p[data-testid="editorParagraphText"], .section-inner .graf--p, [role="textbox"][contenteditable="true"]',
+    format: 'text/html'
+  },
+  devto: {
+    title: '#article-form-title, textarea[placeholder*="New post title"], textarea[name="article[title]"]',
+    editor: '#article_body_markdown, textarea[placeholder*="Write your post content"], textarea[name="article[body_markdown]"]',
+    format: 'text/plain'
+  },
+  substack: {
+    title: 'textarea[placeholder*="Title"], textarea[placeholder*="Enter a title"], .page-title textarea, h1[contenteditable="true"]',
+    editor: '.ProseMirror, [data-testid="editor"] [contenteditable="true"], [contenteditable="true"]',
+    format: 'text/html'
   }
 };
 
@@ -149,6 +215,11 @@ function getPlatformKey() {
   if (host.includes('baidu.com')) return 'baijiahao';
   if (host.includes('bilibili.com')) return 'bilibili';
   if (host.includes('xiaohongshu.com')) return 'xiaohongshu';
+  if (host.includes('douyin.com')) return 'douyin';
+  if (host.includes('kuaishou.com')) return 'kuaishou';
+  if (host.includes('om.qq.com')) return 'om';
+  if (host.includes('sspai.com')) return 'sspai';
+  if (host.includes('smzdm.com')) return 'smzdm';
   if (host.includes('eastmoney.com')) return 'eastmoney';
   if (host.includes('oschina.net')) return 'oschina';
   if (host.includes('sohu.com')) return 'sohu';
@@ -160,6 +231,8 @@ function getPlatformKey() {
   if (host.includes('xueqiu.com')) return 'xueqiu';
   if (host.includes('imooc.com')) return 'imooc';
   if (host.includes('woshipm.com')) return 'woshipm';
+  if (host.includes('jianshu.com')) return 'jianshu';
+  if (host.includes('mp.163.com') || host.includes('163.com')) return 'netease';
   if (host.includes('infoq.cn')) return 'infoq';
   if (host.includes('learnku.com')) return 'learnku';
   if (host.includes('cloud.tencent.com') || host.includes('tencentcloud')) return 'tencentcloud';
@@ -167,6 +240,11 @@ function getPlatformKey() {
   if (host.includes('developer.aliyun.com') || host.includes('aliyun.com')) return 'aliyun';
   if (host.includes('leetcode.cn')) return 'leetcode';
   if (host.includes('toutiao.com') || host.includes('snssdk.com')) return 'toutiao';
+  if (host === 'x.com' || host.endsWith('.x.com') || host.includes('twitter.com')) return 'twitter';
+  if (host.includes('instagram.com')) return 'instagram';
+  if (host.includes('medium.com')) return 'medium';
+  if (host.includes('dev.to')) return 'devto';
+  if (host.includes('substack.com')) return 'substack';
   return null;
 }
 
@@ -394,17 +472,22 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
       }
     }
 
-    let titleDone = false;
+    let titleDone = !config.title || !!config.singleBoxSocial;
     let bodyDone = false;
     let coverDone = false;
     let coverStarted = false;
     let attempts = 0;
-    
+
+    // For single-box social platforms (X / Instagram), fold title into body text cleanly
+    if (config.singleBoxSocial && payload.title && payload.markdown && !payload.markdown.startsWith(payload.title)) {
+      payload.markdown = `${payload.title}\n\n${payload.markdown}`;
+    }
+
     const interval = setInterval(async () => {
       attempts++;
-      
+
       // 1. Find and fill all matching title inputs
-      if (!titleDone && payload.title) {
+      if (!titleDone && payload.title && config.title) {
         try {
           const allTitleEls = document.querySelectorAll(config.title);
           allTitleEls.forEach((el) => {
@@ -916,34 +999,35 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
     
     const storageKey = `pending_publish_${platform}`;
     
-    // CRITICAL CHECK: Only skip injection if this is an already created draft from server
+    // CRITICAL CHECK: Only skip injection if this is an already-saved server draft URL
+    // (Avoid matching /posts/edit, /article/v5/editor, /creation/editor, /editor/drafts/new, etc.)
     const searchStr = window.location.search || '';
     const pathStr = window.location.pathname || '';
-    
-    const hasDraftParam = searchStr.includes('draftId=') || 
-                          searchStr.includes('draft_id=') || 
-                          searchStr.includes('article_id=') || 
-                          searchStr.includes('postId=') ||
-                          searchStr.includes('post_id=') ||
-                          searchStr.includes('id=');
 
-    const hasDraftPath = pathStr.includes('/edit') || 
-                         /\/drafts\/\d+/.test(pathStr) || 
-                         (pathStr.includes('/editor/drafts/') && !pathStr.includes('/editor/drafts/new'));
+    const hasDraftParam = /[?&](?:draftId|draft_id|article_id|articleId|postId|post_id|aid|blog_id|id)=\w+/i.test(searchStr);
+
+    const hasDraftPath =
+      /\/p\/\d+\/edit/i.test(pathStr) ||
+      /\/go\/doc\/\d+\/edit/i.test(pathStr) ||
+      /\/articles\/edit;postId=/i.test(pathStr) ||
+      /\/news\/edit\/\d+/i.test(pathStr) ||
+      /\/blog\/write\/draft\/\d+/i.test(pathStr) ||
+      /\/drafts\/\d+/i.test(pathStr) ||
+      /\/note\/\d+\/create/i.test(pathStr);
 
     const isExistingDraftUrl = hasDraftParam || hasDraftPath;
-                               
+
     if (isExistingDraftUrl) {
       console.log(`[NiceMD Automation] Opening existing draft URL for ${platform} (${window.location.href}), skipping DOM injection to avoid duplicate content.`);
       chrome.storage.local.remove(storageKey);
       return;
     }
-    
+
     chrome.storage.local.get([storageKey, 'platforms_config'], (res) => {
       const payload = res[storageKey];
       const platformsConfig = res.platforms_config || [];
       const activePlatform = platformsConfig.find(p => p.id === platform);
-      
+
       if (payload) {
         const age = Date.now() - payload.timestamp;
         if (age < 5 * 60 * 1000) {
@@ -951,10 +1035,11 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
           const builtIn = SELECTORS[platform] || {};
           const custom = activePlatform ? (activePlatform.selectors || {}) : {};
           const mergedConfig = {
-            title: [builtIn.title, custom.title].filter(Boolean).join(', '),
+            title: builtIn.singleBoxSocial ? '' : [builtIn.title, custom.title].filter(Boolean).join(', '),
             editor: [builtIn.editor, custom.editor].filter(Boolean).join(', '),
             format: custom.format || builtIn.format || 'text/plain',
-            cover: custom.cover || builtIn.cover
+            cover: custom.cover || builtIn.cover,
+            singleBoxSocial: !!builtIn.singleBoxSocial
           };
           chrome.storage.local.remove(storageKey); // Consume payload immediately
           injectContent(platform, payload, mergedConfig);
