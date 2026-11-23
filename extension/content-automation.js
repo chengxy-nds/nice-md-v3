@@ -122,7 +122,7 @@ const SELECTORS = {
   },
   leetcode: {
     title: 'textarea[placeholder*="标题"], input[placeholder*="标题"], .topic-title-input, [placeholder*="Title"], input[type="text"]',
-    editor: '.ProseMirror, .cm-content, [role="textbox"][contenteditable="true"], [contenteditable="true"], textarea',
+    editor: '[data-slate-editor="true"][contenteditable="true"], [data-slate-node="value"][contenteditable="true"], [role="textbox"][data-slate-editor="true"]',
     format: 'text/plain'
   },
   toutiao: {
@@ -267,31 +267,70 @@ function isElementValidTextEditable(el) {
   return true;
 }
 
-// Helper to query element from main document and child iframes, excluding invalid inputs (file, hidden, etc.)
-function findElement(selector) {
-  // 1. Try main document
-  try {
-    const els = document.querySelectorAll(selector);
-    for (const el of els) {
-      if (isElementValidTextEditable(el)) return el;
+// Split comma-separated CSS selectors respecting brackets, parens, and quotes
+function splitSelectorList(selector) {
+  if (!selector || typeof selector !== 'string') return [];
+  const parts = [];
+  let cur = '';
+  let depthBracket = 0;
+  let depthParen = 0;
+  let quote = '';
+  for (let i = 0; i < selector.length; i++) {
+    const ch = selector[i];
+    if (quote) {
+      cur += ch;
+      if (ch === quote && selector[i - 1] !== '\\') quote = '';
+      continue;
     }
-  } catch (e) {
-    // Ignore invalid selectors
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      cur += ch;
+      continue;
+    }
+    if (ch === '[') depthBracket++;
+    else if (ch === ']' && depthBracket > 0) depthBracket--;
+    else if (ch === '(') depthParen++;
+    else if (ch === ')' && depthParen > 0) depthParen--;
+    else if (ch === ',' && depthBracket === 0 && depthParen === 0) {
+      if (cur.trim()) parts.push(cur.trim());
+      cur = '';
+      continue;
+    }
+    cur += ch;
   }
-  
-  // 2. Try nested accessible iframes
+  if (cur.trim()) parts.push(cur.trim());
+  return parts;
+}
+
+// Helper to query element in selector priority order across main document and child iframes
+function findElement(selector) {
+  const selectors = splitSelectorList(selector);
   const iframes = document.querySelectorAll('iframe');
-  for (const iframe of iframes) {
+
+  for (const singleSel of selectors) {
+    // 1. Try main document
     try {
-      const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
-      if (iframeDoc) {
-        const subEls = iframeDoc.querySelectorAll(selector);
-        for (const el of subEls) {
-          if (isElementValidTextEditable(el)) return el;
-        }
+      const els = document.querySelectorAll(singleSel);
+      for (const el of els) {
+        if (isElementValidTextEditable(el)) return el;
       }
     } catch (e) {
-      // Ignore cross-origin security warnings
+      // Ignore invalid selectors
+    }
+
+    // 2. Try nested accessible iframes
+    for (const iframe of iframes) {
+      try {
+        const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
+        if (iframeDoc) {
+          const subEls = iframeDoc.querySelectorAll(singleSel);
+          for (const el of subEls) {
+            if (isElementValidTextEditable(el)) return el;
+          }
+        }
+      } catch (e) {
+        // Ignore cross-origin security warnings
+      }
     }
   }
   return null;
@@ -400,9 +439,88 @@ function simulatePaste(target, markdown, html, format = 'text/plain') {
     return;
   }
 
-  // 2. For Contenteditable elements & CodeMirror 6 textareas
+  // 2. For Slate editors (e.g. LeetCode post-editor) where selection must settle inside a leaf node
+  const isSlateEditor = target.hasAttribute('data-slate-editor') || target.getAttribute('data-slate-node') === 'value';
   const targetDoc = target.ownerDocument || document;
 
+  if (isSlateEditor) {
+    const placeSlateSelection = () => {
+      try {
+        target.focus();
+        const leaf = target.querySelector('[data-slate-string], [data-slate-zero-width], [data-slate-leaf], [data-slate-node="text"]') || target;
+        if (leaf && typeof leaf.dispatchEvent === 'function') {
+          leaf.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+          leaf.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true }));
+          leaf.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+        }
+        const selection = targetDoc.getSelection();
+        if (selection) {
+          const range = targetDoc.createRange();
+          const textNode = leaf.firstChild && leaf.firstChild.nodeType === Node.TEXT_NODE ? leaf.firstChild : null;
+          if (textNode) {
+            range.setStart(textNode, 0);
+            range.collapse(true);
+          } else {
+            range.selectNodeContents(leaf);
+            range.collapse(true);
+          }
+          selection.removeAllRanges();
+          selection.addRange(range);
+        }
+        targetDoc.dispatchEvent(new Event('selectionchange'));
+      } catch (e) {}
+    };
+
+    const getSlateCleanText = () => (target.textContent || '').replace(/\uFEFF/g, '').trim();
+    const buildDt = () => {
+      const dt = new DataTransfer();
+      dt.setData('text/plain', markdown);
+      if (format === 'text/html' && html) {
+        dt.setData('text/html', html);
+      }
+      return dt;
+    };
+
+    placeSlateSelection();
+    setTimeout(() => {
+      placeSlateSelection();
+      try {
+        const pasteEv = new ClipboardEvent('paste', {
+          bubbles: true,
+          cancelable: true,
+          clipboardData: buildDt()
+        });
+        target.dispatchEvent(pasteEv);
+      } catch (e) {}
+
+      setTimeout(() => {
+        if (getSlateCleanText().length === 0) {
+          placeSlateSelection();
+          try {
+            const beforeInputEv = new InputEvent('beforeinput', {
+              inputType: 'insertFromPaste',
+              dataTransfer: buildDt(),
+              bubbles: true,
+              cancelable: true
+            });
+            target.dispatchEvent(beforeInputEv);
+          } catch (e) {}
+        }
+
+        setTimeout(() => {
+          if (getSlateCleanText().length === 0) {
+            placeSlateSelection();
+            try {
+              targetDoc.execCommand('insertText', false, markdown);
+            } catch (e) {}
+          }
+        }, 150);
+      }, 160);
+    }, 80);
+    return;
+  }
+
+  // 3. For Contenteditable elements & CodeMirror 6 textareas
   // Clear existing content & select all
   try {
     const selection = targetDoc.getSelection();
@@ -1044,8 +1162,10 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
           const custom = activePlatform ? (activePlatform.selectors || {}) : {};
           const mergedConfig = {
             title: builtIn.singleBoxSocial ? '' : [builtIn.title, custom.title].filter(Boolean).join(', '),
-            editor: [builtIn.editor, custom.editor].filter(Boolean).join(', '),
-            format: custom.format || builtIn.format || 'text/plain',
+            editor: platform === 'leetcode'
+              ? builtIn.editor
+              : [builtIn.editor, custom.editor].filter(Boolean).join(', '),
+            format: platform === 'leetcode' ? (builtIn.format || 'text/plain') : (custom.format || builtIn.format || 'text/plain'),
             cover: custom.cover || builtIn.cover,
             singleBoxSocial: !!builtIn.singleBoxSocial
           };

@@ -261,9 +261,11 @@ test('Dev.to, Substack, Facebook login checks and LeetCode writeUrl use live end
 
   // LeetCode uses real post-editor discuss create URL across UI, background, and adapters
   assert.doesNotMatch(launchpadSrc, /circle\/discuss\/create/);
-  assert.doesNotMatch(backgroundSrc, /circle\/discuss\/create/);
+  assert.doesNotMatch(backgroundSrc, /writeUrl:\s*'[^']*circle\/discuss\/create/);
   assert.doesNotMatch(extAdaptersSrc, /circle\/discuss\/create/);
   assert.match(launchpadSrc, /https:\/\/leetcode\.cn\/post-editor\/discuss\/create\//);
   assert.match(backgroundSrc, /https:\/\/leetcode\.cn\/post-editor\/discuss\/create\//);
+  assert.match(automationSrc, /\[data-slate-editor="true"\]/);
+  assert.match(automationSrc, /insertFromPaste/);
 });
 

@@ -355,7 +355,7 @@ const DEFAULT_PLATFORMS_CONFIG = [
     silentEnabled: true,
     selectors: {
       title: 'textarea[placeholder*="标题"], input[placeholder*="标题"], .topic-title-input',
-      editor: '.ProseMirror, .cm-content, [role="textbox"][contenteditable="true"], [contenteditable="true"], textarea',
+      editor: '[data-slate-editor="true"][contenteditable="true"], [data-slate-node="value"][contenteditable="true"], [role="textbox"][data-slate-editor="true"]',
       format: 'text/plain'
     }
   },
@@ -552,6 +552,17 @@ chrome.runtime.onInstalled.addListener(() => {
           for (const key in defaultPlat) {
             if (match[key] === undefined) {
               match[key] = defaultPlat[key];
+              modified = true;
+            }
+          }
+          // Migrate stale LeetCode post URL & generic textarea editor selector on upgrade
+          if (defaultPlat.id === 'leetcode') {
+            if ((match.writeUrl || '').includes('circle/discuss/create')) {
+              match.writeUrl = defaultPlat.writeUrl;
+              modified = true;
+            }
+            if (!match.selectors || !String(match.selectors.editor || '').includes('data-slate-editor')) {
+              match.selectors = { ...defaultPlat.selectors };
               modified = true;
             }
           }
