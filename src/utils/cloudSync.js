@@ -19,7 +19,9 @@ import {
   deleteGroupInTidb,
   deleteHistoryInTidb,
   clearDocHistoriesInTidb,
-  deleteCustomThemeInTidb
+  deleteCustomThemeInTidb,
+  syncSingleCustomPlatformToTidb,
+  deleteCustomPlatformInTidb
 } from './tidbStorage';
 
 import {
@@ -42,7 +44,9 @@ import {
   deleteGroupInNeon,
   deleteHistoryInNeon,
   clearDocHistoriesInNeon,
-  deleteCustomThemeInNeon
+  deleteCustomThemeInNeon,
+  syncSingleCustomPlatformToNeon,
+  deleteCustomPlatformInNeon
 } from './neonStorage';
 
 import {
@@ -95,6 +99,7 @@ import {
   recordDeletedTombstone,
   recordDeletedTombstonesBatch
 } from './syncTombstones';
+import { loadCustomPlatforms } from './customPlatforms';
 
 import {
   buildAvailableCloudChannels,
@@ -153,16 +158,17 @@ const PROVIDER_ADAPTERS = {
     setLastSyncTime: setTidbLastSyncTime,
     canAutoSync: (cfg) => Boolean(cfg.autoSync && cfg.connectionString?.trim()),
     testConnection: (cfgOrConn) => testTidbConnection(asConnStr(cfgOrConn, getTidbConfig())),
-    pushAll: (cfgOrConn, docs, groups, histories, themes) =>
-      pushAllToTidb(asConnStr(cfgOrConn, getTidbConfig()), docs, groups, histories, themes),
+    pushAll: (cfgOrConn, docs, groups, histories, themes, platforms) =>
+      pushAllToTidb(asConnStr(cfgOrConn, getTidbConfig()), docs, groups, histories, themes, platforms),
     pull: (cfgOrConn) => pullFromTidb(asConnStr(cfgOrConn, getTidbConfig())),
-    syncBidirectional: (cfgOrConn, docs, groups, histories, themes) =>
-      syncTidbBidirectional(asConnStr(cfgOrConn, getTidbConfig()), docs, groups, histories, themes),
+    syncBidirectional: (cfgOrConn, docs, groups, histories, themes, platforms) =>
+      syncTidbBidirectional(asConnStr(cfgOrConn, getTidbConfig()), docs, groups, histories, themes, platforms),
     getSyncArg: (cfg) => cfg.connectionString,
     syncDoc: (cfg, doc) => syncSingleDocToTidb(cfg.connectionString, doc),
     syncGroup: (cfg, group) => syncSingleGroupToTidb(cfg.connectionString, group),
     syncHistory: (cfg, history) => syncSingleHistoryToTidb(cfg.connectionString, history),
     syncTheme: (cfg, theme) => syncSingleCustomThemeToTidb(cfg.connectionString, theme),
+    syncPlatform: (cfg, platform) => syncSingleCustomPlatformToTidb(cfg.connectionString, platform),
     deleteDoc: (cfg, docId) => deleteDocInTidb(cfg.connectionString, docId),
     permanentDeleteDoc: (cfg, docId) => permanentDeleteDocInTidb(cfg.connectionString, docId),
     permanentDeleteDocsBatch: (cfg, docIds) => permanentDeleteDocsInTidb(cfg.connectionString, docIds),
@@ -170,6 +176,7 @@ const PROVIDER_ADAPTERS = {
     deleteHistory: (cfg, historyId) => deleteHistoryInTidb(cfg.connectionString, historyId),
     clearDocHistories: (cfg, docId) => clearDocHistoriesInTidb(cfg.connectionString, docId),
     deleteTheme: (cfg, themeId) => deleteCustomThemeInTidb(cfg.connectionString, themeId),
+    deletePlatform: (cfg, platformId) => deleteCustomPlatformInTidb(cfg.connectionString, platformId),
   },
   neon: {
     getConfig: getNeonConfig,
@@ -180,16 +187,17 @@ const PROVIDER_ADAPTERS = {
     setLastSyncTime: setNeonLastSyncTime,
     canAutoSync: (cfg) => Boolean(cfg.autoSync && cfg.connectionString?.trim()),
     testConnection: (cfgOrConn) => testNeonConnection(asConnStr(cfgOrConn, getNeonConfig())),
-    pushAll: (cfgOrConn, docs, groups, histories, themes) =>
-      pushAllToNeon(asConnStr(cfgOrConn, getNeonConfig()), docs, groups, histories, themes),
+    pushAll: (cfgOrConn, docs, groups, histories, themes, platforms) =>
+      pushAllToNeon(asConnStr(cfgOrConn, getNeonConfig()), docs, groups, histories, themes, platforms),
     pull: (cfgOrConn) => pullFromNeon(asConnStr(cfgOrConn, getNeonConfig())),
-    syncBidirectional: (cfgOrConn, docs, groups, histories, themes) =>
-      syncNeonBidirectional(asConnStr(cfgOrConn, getNeonConfig()), docs, groups, histories, themes),
+    syncBidirectional: (cfgOrConn, docs, groups, histories, themes, platforms) =>
+      syncNeonBidirectional(asConnStr(cfgOrConn, getNeonConfig()), docs, groups, histories, themes, platforms),
     getSyncArg: (cfg) => cfg.connectionString,
     syncDoc: (cfg, doc) => syncSingleDocToNeon(cfg.connectionString, doc),
     syncGroup: (cfg, group) => syncSingleGroupToNeon(cfg.connectionString, group),
     syncHistory: (cfg, history) => syncSingleHistoryToNeon(cfg.connectionString, history),
     syncTheme: (cfg, theme) => syncSingleCustomThemeToNeon(cfg.connectionString, theme),
+    syncPlatform: (cfg, platform) => syncSingleCustomPlatformToNeon(cfg.connectionString, platform),
     deleteDoc: (cfg, docId) => deleteDocInNeon(cfg.connectionString, docId),
     permanentDeleteDoc: (cfg, docId) => permanentDeleteDocInNeon(cfg.connectionString, docId),
     permanentDeleteDocsBatch: (cfg, docIds) => permanentDeleteDocsInNeon(cfg.connectionString, docIds),
@@ -197,6 +205,7 @@ const PROVIDER_ADAPTERS = {
     deleteHistory: (cfg, historyId) => deleteHistoryInNeon(cfg.connectionString, historyId),
     clearDocHistories: (cfg, docId) => clearDocHistoriesInNeon(cfg.connectionString, docId),
     deleteTheme: (cfg, themeId) => deleteCustomThemeInNeon(cfg.connectionString, themeId),
+    deletePlatform: (cfg, platformId) => deleteCustomPlatformInNeon(cfg.connectionString, platformId),
   },
   github: {
     getConfig: getGithubConfig,
@@ -207,17 +216,18 @@ const PROVIDER_ADAPTERS = {
     setLastSyncTime: setGithubLastSyncTime,
     canAutoSync: (cfg) => Boolean(cfg.autoSync && hasGithubCredentials(cfg)),
     testConnection: (cfgOrConn) => testGithubConnection(asGithubCfg(cfgOrConn)),
-    pushAll: (cfgOrConn, docs, groups, histories, themes) =>
-      pushAllToGithub(asGithubCfg(cfgOrConn), docs, groups, histories, themes),
+    pushAll: (cfgOrConn, docs, groups, histories, themes, platforms) =>
+      pushAllToGithub(asGithubCfg(cfgOrConn), docs, groups, histories, themes, platforms),
     pull: (cfgOrConn) => pullFromGithub(asGithubCfg(cfgOrConn)),
-    syncBidirectional: (cfgOrConn, docs, groups, histories, themes) =>
-      syncGithubBidirectional(asGithubCfg(cfgOrConn), docs, groups, histories, themes),
+    syncBidirectional: (cfgOrConn, docs, groups, histories, themes, platforms) =>
+      syncGithubBidirectional(asGithubCfg(cfgOrConn), docs, groups, histories, themes, platforms),
     getSyncArg: (cfg) => cfg,
     // Docs/groups changes are handled by App.vue's debounced watch -> syncBidirectional so typing never spams commits.
     syncDoc: () => {},
     syncGroup: () => {},
     syncHistory: () => scheduleGithubRealtimeSync(),
     syncTheme: () => scheduleGithubRealtimeSync(),
+    syncPlatform: () => scheduleGithubRealtimeSync(),
     deleteDoc: () => {},
     permanentDeleteDoc: (_cfg, docId) => recordGithubTombstone('docs', docId),
     permanentDeleteDocsBatch: (_cfg, docIds) => recordDeletedTombstonesBatch('docs', docIds),
@@ -234,6 +244,10 @@ const PROVIDER_ADAPTERS = {
       recordGithubTombstone('themes', themeId);
       scheduleGithubRealtimeSync();
     },
+    deletePlatform: (_cfg, platformId) => {
+      recordGithubTombstone('platforms', platformId);
+      scheduleGithubRealtimeSync();
+    },
   },
   oss: {
     getConfig: getOssSyncConfig,
@@ -244,16 +258,17 @@ const PROVIDER_ADAPTERS = {
     setLastSyncTime: setOssLastSyncTime,
     canAutoSync: (cfg) => Boolean(cfg.autoSync && hasOssSyncCredentials(cfg)),
     testConnection: (cfgOrConn) => testOssSyncConnection(asOssCfg(cfgOrConn)),
-    pushAll: (cfgOrConn, docs, groups, histories, themes) =>
-      pushAllToOss(asOssCfg(cfgOrConn), docs, groups, histories, themes),
+    pushAll: (cfgOrConn, docs, groups, histories, themes, platforms) =>
+      pushAllToOss(asOssCfg(cfgOrConn), docs, groups, histories, themes, platforms),
     pull: (cfgOrConn) => pullFromOss(asOssCfg(cfgOrConn)),
-    syncBidirectional: (cfgOrConn, docs, groups, histories, themes) =>
-      syncOssBidirectional(asOssCfg(cfgOrConn), docs, groups, histories, themes),
+    syncBidirectional: (cfgOrConn, docs, groups, histories, themes, platforms) =>
+      syncOssBidirectional(asOssCfg(cfgOrConn), docs, groups, histories, themes, platforms),
     getSyncArg: (cfg) => cfg,
     syncDoc: () => {},
     syncGroup: () => {},
     syncHistory: () => scheduleOssRealtimeSync(),
     syncTheme: () => scheduleOssRealtimeSync(),
+    syncPlatform: () => scheduleOssRealtimeSync(),
     deleteDoc: () => {},
     permanentDeleteDoc: (_cfg, docId) => recordOssTombstone('docs', docId),
     permanentDeleteDocsBatch: (_cfg, docIds) => recordDeletedTombstonesBatch('docs', docIds),
@@ -268,6 +283,10 @@ const PROVIDER_ADAPTERS = {
     },
     deleteTheme: (_cfg, themeId) => {
       recordOssTombstone('themes', themeId);
+      scheduleOssRealtimeSync();
+    },
+    deletePlatform: (_cfg, platformId) => {
+      recordOssTombstone('platforms', platformId);
       scheduleOssRealtimeSync();
     },
   },
@@ -287,34 +306,37 @@ const PROVIDER_ADAPTERS = {
             providerId,
             cfgOrConn && typeof cfgOrConn === 'object' ? cfgOrConn : getObjectStorageSyncConfig(providerId)
           ),
-        pushAll: (cfgOrConn, docs, groups, histories, themes) =>
+        pushAll: (cfgOrConn, docs, groups, histories, themes, platforms) =>
           pushAllToObjectStorage(
             providerId,
             cfgOrConn && typeof cfgOrConn === 'object' ? cfgOrConn : getObjectStorageSyncConfig(providerId),
             docs,
             groups,
             histories,
-            themes
+            themes,
+            platforms
           ),
         pull: (cfgOrConn) =>
           pullFromObjectStorage(
             providerId,
             cfgOrConn && typeof cfgOrConn === 'object' ? cfgOrConn : getObjectStorageSyncConfig(providerId)
           ),
-        syncBidirectional: (cfgOrConn, docs, groups, histories, themes) =>
+        syncBidirectional: (cfgOrConn, docs, groups, histories, themes, platforms) =>
           syncObjectStorageBidirectional(
             providerId,
             cfgOrConn && typeof cfgOrConn === 'object' ? cfgOrConn : getObjectStorageSyncConfig(providerId),
             docs,
             groups,
             histories,
-            themes
+            themes,
+            platforms
           ),
         getSyncArg: (cfg) => cfg,
         syncDoc: () => {},
         syncGroup: () => {},
         syncHistory: () => scheduleObjectStorageRealtimeSync(providerId),
         syncTheme: () => scheduleObjectStorageRealtimeSync(providerId),
+        syncPlatform: () => scheduleObjectStorageRealtimeSync(providerId),
         deleteDoc: () => {},
         permanentDeleteDoc: (_cfg, docId) => recordObjectStorageTombstone('docs', docId),
         permanentDeleteDocsBatch: (_cfg, docIds) => recordDeletedTombstonesBatch('docs', docIds),
@@ -329,6 +351,10 @@ const PROVIDER_ADAPTERS = {
         },
         deleteTheme: (_cfg, themeId) => {
           recordObjectStorageTombstone('themes', themeId);
+          scheduleObjectStorageRealtimeSync(providerId);
+        },
+        deletePlatform: (_cfg, platformId) => {
+          recordObjectStorageTombstone('platforms', platformId);
           scheduleObjectStorageRealtimeSync(providerId);
         },
       },
@@ -602,11 +628,12 @@ export async function testCloudConnection(provider, credentialsOrConn) {
 /**
  * Push all local data to active cloud provider
  */
-export async function pushAllToCloud(credentialsOrConn, docs, groups, histories, customThemes, provider = null) {
+export async function pushAllToCloud(credentialsOrConn, docs, groups, histories, customThemes, provider = null, customPlatforms = null) {
   cancelPendingAutoSync();
   await waitForPendingMutations();
   const targetProvider = provider || getActiveCloudProvider();
-  const res = await getAdapter(targetProvider).pushAll(credentialsOrConn, docs, groups, histories, customThemes);
+  const platformsPayload = Array.isArray(customPlatforms) ? customPlatforms : loadCustomPlatforms();
+  const res = await getAdapter(targetProvider).pushAll(credentialsOrConn, docs, groups, histories, customThemes, platformsPayload);
   recordCloudConnectionVerified(targetProvider, resolveProviderConfigForVerification(targetProvider, credentialsOrConn));
   window.dispatchEvent(new CustomEvent('nicemd-cloud-sync-config-updated', { detail: { provider: targetProvider } }));
   return res;
@@ -628,11 +655,12 @@ export async function pullFromCloud(credentialsOrConn, provider = null) {
 /**
  * Bi-directional Sync with active cloud provider
  */
-export async function syncCloudBidirectional(credentialsOrConn, localDocs, localGroups, localHistories, localThemes, provider = null) {
+export async function syncCloudBidirectional(credentialsOrConn, localDocs, localGroups, localHistories, localThemes, provider = null, localPlatforms = null) {
   cancelPendingAutoSync();
   await waitForPendingMutations();
   const targetProvider = provider || getActiveCloudProvider();
-  const res = await getAdapter(targetProvider).syncBidirectional(credentialsOrConn, localDocs, localGroups, localHistories, localThemes);
+  const platformsPayload = Array.isArray(localPlatforms) ? localPlatforms : loadCustomPlatforms();
+  const res = await getAdapter(targetProvider).syncBidirectional(credentialsOrConn, localDocs, localGroups, localHistories, localThemes, platformsPayload);
   recordCloudConnectionVerified(targetProvider, resolveProviderConfigForVerification(targetProvider, credentialsOrConn));
   window.dispatchEvent(new CustomEvent('nicemd-cloud-sync-config-updated', { detail: { provider: targetProvider } }));
   return res;
@@ -647,7 +675,7 @@ export async function syncCloudBidirectional(credentialsOrConn, localDocs, local
 // inactivity; flushPendingRealtimeSync() forces the pending writes out
 // (used by the beforeunload handler in App.vue so no edit is lost).
 const REALTIME_DEBOUNCE_MS = 1200;
-const DEBOUNCED_REALTIME_ACTIONS = new Set(['syncDoc', 'syncGroup', 'syncTheme', 'syncHistory']);
+const DEBOUNCED_REALTIME_ACTIONS = new Set(['syncDoc', 'syncGroup', 'syncTheme', 'syncHistory', 'syncPlatform']);
 const pendingRealtime = new Map(); // key -> { action, payload, timer, resolvers }
 
 function realtimeKey(action, payload) {
@@ -717,6 +745,7 @@ export const realtimeSyncDoc = (doc) => dispatchRealtime('syncDoc', doc);
 export const realtimeSyncGroup = (group) => dispatchRealtime('syncGroup', group);
 export const realtimeSyncHistory = (history) => dispatchRealtime('syncHistory', history);
 export const realtimeSyncCustomTheme = (theme) => dispatchRealtime('syncTheme', theme);
+export const realtimeSyncCustomPlatform = (platform) => dispatchRealtime('syncPlatform', platform);
 
 export const realtimeDeleteDoc = (docId) => {
   if (!docId) return;
@@ -763,6 +792,12 @@ export const realtimeDeleteCustomTheme = (themeId) => {
   if (!themeId) return;
   recordDeletedTombstone('themes', themeId);
   return dispatchRealtime('deleteTheme', themeId);
+};
+
+export const realtimeDeleteCustomPlatform = (platformId) => {
+  if (!platformId) return;
+  recordDeletedTombstone('platforms', platformId);
+  return dispatchRealtime('deletePlatform', platformId);
 };
 
 // Background auto sync debounce & Auth error guard
@@ -824,7 +859,7 @@ export function triggerAutoSyncDebounced(docs, groups, histories = [], customThe
     const myGen = syncGeneration;
     try {
       if (typeof onSyncStart === 'function') onSyncStart();
-      const res = await adapter.syncBidirectional(adapter.getSyncArg(config), docs, groups, histories, customThemes);
+      const res = await adapter.syncBidirectional(adapter.getSyncArg(config), docs, groups, histories, customThemes, loadCustomPlatforms());
       if (myGen !== syncGeneration) {
         if (typeof onSyncEnd === 'function') onSyncEnd(null, null);
         return;
@@ -864,7 +899,7 @@ export async function triggerAutoSyncImmediate(docs, groups, histories = [], cus
   const myGen = syncGeneration;
   try {
     if (typeof onSyncStart === 'function') onSyncStart();
-    const res = await adapter.syncBidirectional(adapter.getSyncArg(config), docs, groups, histories, customThemes);
+    const res = await adapter.syncBidirectional(adapter.getSyncArg(config), docs, groups, histories, customThemes, loadCustomPlatforms());
     if (myGen !== syncGeneration) {
       if (typeof onSyncEnd === 'function') onSyncEnd(null, null);
       return;

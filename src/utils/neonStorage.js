@@ -1,5 +1,6 @@
 import { neon } from '@neondatabase/serverless';
 import { builtInThemeIds } from './themePresets.js';
+import { isCustomPlatform, normalizeCustomPlatform, loadCustomPlatforms } from './customPlatforms.js';
 import {
   loadSyncTombstones,
   recordEntityTimestamps,
@@ -170,6 +171,21 @@ export async function initNeonTables(connectionString) {
     );
   `;
 
+  // 5. Custom Platforms Table (自建发布平台)
+  await sql`
+    CREATE TABLE IF NOT EXISTS nicemd_custom_platforms (
+      id VARCHAR(64) PRIMARY KEY,
+      name VARCHAR(255) NOT NULL,
+      color VARCHAR(32) DEFAULT '#0ea5e9',
+      write_url TEXT DEFAULT '',
+      match_hosts TEXT DEFAULT '[]',
+      selectors TEXT DEFAULT '{}',
+      created_at BIGINT NOT NULL,
+      updated_at BIGINT NOT NULL,
+      is_deleted BOOLEAN DEFAULT FALSE
+    );
+  `;
+
   // Migration / compatibility columns
   try {
     await sql`ALTER TABLE nicemd_documents ADD COLUMN IF NOT EXISTS custom_styles TEXT DEFAULT '{}';`;
@@ -193,6 +209,7 @@ export async function initNeonTables(connectionString) {
   await sql`CREATE INDEX IF NOT EXISTS idx_histories_doc_id ON nicemd_doc_histories(doc_id);`;
   await sql`CREATE INDEX IF NOT EXISTS idx_histories_created_at ON nicemd_doc_histories(created_at);`;
   await sql`CREATE INDEX IF NOT EXISTS idx_custom_themes_updated_at ON nicemd_custom_themes(updated_at);`;
+  await sql`CREATE INDEX IF NOT EXISTS idx_custom_platforms_updated_at ON nicemd_custom_platforms(updated_at);`;
 
   // Clean up any built-in preset theme ids that might have been accidentally inserted in earlier versions
   await sql`
@@ -238,6 +255,7 @@ export async function testNeonConnection(connectionString) {
       'vue-emerald', 'nordic-ice', 'typora-dark', 'default'
     );
   `;
+  const platformCountRes = await sql`SELECT count(*)::int as count FROM nicemd_custom_platforms WHERE is_deleted = FALSE;`;
 
   return {
     ok: true,
@@ -246,12 +264,13 @@ export async function testNeonConnection(connectionString) {
     docCount: docCountRes[0]?.count || 0,
     groupCount: groupCountRes[0]?.count || 0,
     historyCount: historyCountRes[0]?.count || 0,
-    themeCount: themeCountRes[0]?.count || 0
+    themeCount: themeCountRes[0]?.count || 0,
+    platformCount: platformCountRes[0]?.count || 0
   };
 }
 
 /**
- * Pull all documents, groups, histories & custom themes from Neon Cloud
+ * Pull all documents, groups, histories, custom themes & custom platforms from Neon Cloud
  */
 export async function pullFromNeon(connectionString) {
   if (!connectionString) throw new Error('数据库连接串为空');
@@ -287,6 +306,14 @@ export async function pullFromNeon(connectionString) {
     FROM nicemd_custom_themes
     WHERE is_deleted = FALSE
     ORDER BY updated_at DESC;
+  `;
+
+  // 5. Custom Platforms
+  const platformRows = await sql`
+    SELECT id, name, color, write_url, match_hosts, selectors, created_at, updated_at
+    FROM nicemd_custom_platforms
+    WHERE is_deleted = FALSE
+    ORDER BY created_at ASC;
   `;
 
   const docs = docsRows.map(r => {
@@ -375,14 +402,38 @@ export async function pullFromNeon(connectionString) {
     };
   }).filter(t => t && t.id && !builtInThemeIds.has(t.id));
 
-  recordEntityTimestamps(docs, groups, histories, customThemes);
-  return { docs, groups, histories, customThemes };
+  const customPlatforms = (platformRows || [])
+    .map(r => {
+      let matchHosts = [];
+      let selectors = {};
+      try {
+        matchHosts = typeof r.match_hosts === 'string' ? JSON.parse(r.match_hosts) : (r.match_hosts || []);
+      } catch (e) {}
+      try {
+        selectors = typeof r.selectors === 'string' ? JSON.parse(r.selectors) : (r.selectors || {});
+      } catch (e) {}
+      return normalizeCustomPlatform({
+        id: r.id,
+        name: r.name,
+        color: r.color,
+        writeUrl: r.write_url,
+        matchHosts,
+        selectors,
+        isCustom: true,
+        createdAt: Number(r.created_at) || Date.now(),
+        updatedAt: Number(r.updated_at) || Date.now()
+      });
+    })
+    .filter(Boolean);
+
+  recordEntityTimestamps(docs, groups, histories, customThemes, customPlatforms);
+  return { docs, groups, histories, customThemes, customPlatforms };
 }
 
 /**
- * Full Push: Backup all local groups, documents, histories & custom themes to Neon Cloud
+ * Full Push: Backup all local groups, documents, histories, custom themes & custom platforms to Neon Cloud
  */
-export async function pushAllToNeon(connectionString, localDocs = [], localGroups = [], localHistories = [], localCustomThemes = []) {
+export async function pushAllToNeon(connectionString, localDocs = [], localGroups = [], localHistories = [], localCustomThemes = [], localCustomPlatforms = null) {
   if (!connectionString) throw new Error('数据库连接串为空');
   const sql = neon(connectionString.trim());
   await initNeonTables(connectionString);
@@ -522,17 +573,51 @@ export async function pushAllToNeon(connectionString, localDocs = [], localGroup
     `;
   }
 
+  // 5. Push Custom Platforms
+  const rawPlatforms = Array.isArray(localCustomPlatforms) ? localCustomPlatforms : loadCustomPlatforms();
+  const validCustomPlatforms = rawPlatforms
+    .filter(isCustomPlatform)
+    .map((p) => normalizeCustomPlatform(p))
+    .filter(Boolean);
+  for (const p of validCustomPlatforms) {
+    await sql`
+      INSERT INTO nicemd_custom_platforms (
+        id, name, color, write_url, match_hosts, selectors, created_at, updated_at, is_deleted
+      )
+      VALUES (
+        ${p.id},
+        ${p.name || '自建平台'},
+        ${p.color || '#0ea5e9'},
+        ${p.writeUrl || ''},
+        ${JSON.stringify(p.matchHosts || [])},
+        ${JSON.stringify(p.selectors || {})},
+        ${p.createdAt || Date.now()},
+        ${p.updatedAt || Date.now()},
+        FALSE
+      )
+      ON CONFLICT (id) DO UPDATE SET
+        name = EXCLUDED.name,
+        color = EXCLUDED.color,
+        write_url = EXCLUDED.write_url,
+        match_hosts = EXCLUDED.match_hosts,
+        selectors = EXCLUDED.selectors,
+        updated_at = EXCLUDED.updated_at,
+        is_deleted = FALSE;
+    `;
+  }
+
   setLastSyncTime();
   return {
     pushedDocs: localDocs.length,
     pushedGroups: localGroups.length,
     pushedHistories: localHistories.length,
-    pushedThemes: localCustomThemes.length
+    pushedThemes: localCustomThemes.length,
+    pushedPlatforms: validCustomPlatforms.length
   };
 }
 
 /**
- * Intelligent Two-Way Incremental Sync across all 4 entities
+ * Intelligent Two-Way Incremental Sync across all entities
  * Reconciles local and cloud data based on unique ID + updatedAt timestamps.
  */
 export async function syncNeonBidirectional(
@@ -540,7 +625,8 @@ export async function syncNeonBidirectional(
   localDocs = [],
   localGroups = [],
   localHistories = [],
-  localCustomThemes = []
+  localCustomThemes = [],
+  localCustomPlatforms = null
 ) {
   if (!connectionString) throw new Error('数据库连接串为空');
   const sql = neon(connectionString.trim());
@@ -552,7 +638,8 @@ export async function syncNeonBidirectional(
     docs: cloudDocs,
     groups: cloudGroups,
     histories: cloudHistories,
-    customThemes: cloudThemes
+    customThemes: cloudThemes,
+    customPlatforms: cloudPlatforms = []
   } = await pullFromNeon(connectionString);
 
   // ── Reconcile Groups ──
@@ -689,6 +776,48 @@ export async function syncNeonBidirectional(
     }
   }
 
+  // ── Reconcile Custom Platforms ──
+  const rawLocalPlatforms = Array.isArray(localCustomPlatforms) ? localCustomPlatforms : loadCustomPlatforms();
+  const validLocalPlatforms = rawLocalPlatforms
+    .filter(isCustomPlatform)
+    .map((p) => normalizeCustomPlatform(p))
+    .filter(Boolean);
+  const validCloudPlatforms = (cloudPlatforms || [])
+    .filter(isCustomPlatform)
+    .map((p) => normalizeCustomPlatform(p))
+    .filter(Boolean);
+
+  const localPlatformsMap = new Map(validLocalPlatforms.map(p => [p.id, p]));
+  const cloudPlatformsMap = new Map(validCloudPlatforms.map(p => [p.id, p]));
+  const mergedPlatforms = [];
+  const platformsToUpload = [];
+  const platformIdsToDeleteInCloud = [];
+  const allPlatformIds = new Set([...localPlatformsMap.keys(), ...cloudPlatformsMap.keys()]);
+
+  for (const id of allPlatformIds) {
+    const local = localPlatformsMap.get(id);
+    const cloud = cloudPlatformsMap.get(id);
+    const localDeletedAt = Number(tombstones.platforms?.[id]) || 0;
+    if (local && cloud) {
+      if ((local.updatedAt || 0) >= (cloud.updatedAt || 0)) {
+        mergedPlatforms.push(local);
+        if ((local.updatedAt || 0) > (cloud.updatedAt || 0)) platformsToUpload.push(local);
+      } else {
+        mergedPlatforms.push(cloud);
+      }
+    } else if (local && !cloud) {
+      mergedPlatforms.push(local);
+      platformsToUpload.push(local);
+    } else if (!local && cloud) {
+      const cloudTs = Number(cloud.updatedAt || cloud.createdAt) || 0;
+      if (localDeletedAt >= cloudTs) {
+        platformIdsToDeleteInCloud.push(id);
+        continue;
+      }
+      mergedPlatforms.push(cloud);
+    }
+  }
+
   // 1.5 Clean up stale cloud items matched by local permanent deletion tombstones
   if (docIdsToDeleteInCloud.length > 0) {
     await sql`DELETE FROM nicemd_documents WHERE id = ANY(${docIdsToDeleteInCloud});`;
@@ -701,6 +830,9 @@ export async function syncNeonBidirectional(
   }
   if (themeIdsToDeleteInCloud.length > 0) {
     await sql`UPDATE nicemd_custom_themes SET is_deleted = TRUE, updated_at = ${Date.now()} WHERE id = ANY(${themeIdsToDeleteInCloud});`;
+  }
+  if (platformIdsToDeleteInCloud.length > 0) {
+    await sql`UPDATE nicemd_custom_platforms SET is_deleted = TRUE, updated_at = ${Date.now()} WHERE id = ANY(${platformIdsToDeleteInCloud});`;
   }
 
   // 2. Upload newer local items to cloud
@@ -834,7 +966,34 @@ export async function syncNeonBidirectional(
     `;
   }
 
-  recordEntityTimestamps(mergedDocs, mergedGroups, mergedHistories, mergedThemes);
+  for (const p of platformsToUpload) {
+    await sql`
+      INSERT INTO nicemd_custom_platforms (
+        id, name, color, write_url, match_hosts, selectors, created_at, updated_at, is_deleted
+      )
+      VALUES (
+        ${p.id},
+        ${p.name || '自建平台'},
+        ${p.color || '#0ea5e9'},
+        ${p.writeUrl || ''},
+        ${JSON.stringify(p.matchHosts || [])},
+        ${JSON.stringify(p.selectors || {})},
+        ${p.createdAt || Date.now()},
+        ${p.updatedAt || Date.now()},
+        FALSE
+      )
+      ON CONFLICT (id) DO UPDATE SET
+        name = EXCLUDED.name,
+        color = EXCLUDED.color,
+        write_url = EXCLUDED.write_url,
+        match_hosts = EXCLUDED.match_hosts,
+        selectors = EXCLUDED.selectors,
+        updated_at = EXCLUDED.updated_at,
+        is_deleted = FALSE;
+    `;
+  }
+
+  recordEntityTimestamps(mergedDocs, mergedGroups, mergedHistories, mergedThemes, mergedPlatforms);
   setLastSyncTime();
 
   return {
@@ -842,15 +1001,18 @@ export async function syncNeonBidirectional(
     groups: mergedGroups,
     histories: mergedHistories,
     customThemes: mergedThemes,
+    customPlatforms: mergedPlatforms,
     stats: {
       uploadedDocs: docsToUpload.length,
       uploadedGroups: groupsToUpload.length,
       uploadedHistories: historiesToUpload.length,
       uploadedThemes: themesToUpload.length,
+      uploadedPlatforms: platformsToUpload.length,
       totalDocs: mergedDocs.length,
       totalGroups: mergedGroups.length,
       totalHistories: mergedHistories.length,
-      totalThemes: mergedThemes.length
+      totalThemes: mergedThemes.length,
+      totalPlatforms: mergedPlatforms.length
     }
   };
 }
@@ -1246,6 +1408,60 @@ export async function deleteCustomThemeInNeon(connectionString, themeId) {
     `;
   } catch (e) {
     logger.warn('[Neon Sync] Failed to delete custom theme in cloud:', e);
+  }
+}
+
+export async function syncSingleCustomPlatformToNeon(connectionString, platform) {
+  if (!connectionString || !isCustomPlatform(platform)) return;
+  const p = normalizeCustomPlatform(platform);
+  if (!p) return;
+  try {
+    await ensureNeonTables(connectionString);
+    const sql = neon(connectionString.trim());
+    await sql`
+      INSERT INTO nicemd_custom_platforms (
+        id, name, color, write_url, match_hosts, selectors, created_at, updated_at, is_deleted
+      )
+      VALUES (
+        ${p.id},
+        ${p.name || '自建平台'},
+        ${p.color || '#0ea5e9'},
+        ${p.writeUrl || ''},
+        ${JSON.stringify(p.matchHosts || [])},
+        ${JSON.stringify(p.selectors || {})},
+        ${p.createdAt || Date.now()},
+        ${p.updatedAt || Date.now()},
+        FALSE
+      )
+      ON CONFLICT (id) DO UPDATE SET
+        name = EXCLUDED.name,
+        color = EXCLUDED.color,
+        write_url = EXCLUDED.write_url,
+        match_hosts = EXCLUDED.match_hosts,
+        selectors = EXCLUDED.selectors,
+        updated_at = EXCLUDED.updated_at,
+        is_deleted = FALSE;
+    `;
+    setLastSyncTime();
+  } catch (e) {
+    logger.warn('[Neon Sync] Failed to upsert custom platform in cloud:', e);
+  }
+}
+
+export async function deleteCustomPlatformInNeon(connectionString, platformId) {
+  if (!platformId) return;
+  recordDeletedTombstone('platforms', platformId);
+  if (!connectionString) return;
+  try {
+    await ensureNeonTables(connectionString);
+    const sql = neon(connectionString.trim());
+    await sql`
+      UPDATE nicemd_custom_platforms 
+      SET is_deleted = TRUE, updated_at = ${Date.now()}
+      WHERE id = ${platformId};
+    `;
+  } catch (e) {
+    logger.warn('[Neon Sync] Failed to delete custom platform in cloud:', e);
   }
 }
 

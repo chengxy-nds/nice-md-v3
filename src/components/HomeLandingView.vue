@@ -74,7 +74,6 @@ const channelCategories = [
       { id: 'yuque', name: '语雀知识库', icon: '/svg/语雀.svg', tag: '专业知识管理', desc: '阿里沉淀的企业级结构化知识库' },
       { id: 'nowcoder', name: '牛客网', icon: '/svg/nowcoder.svg', tag: '求职与技术面试', desc: '程序员笔试面试交流与经验贴' },
       { id: 'leetcode', name: '力扣 LeetCode', icon: '/svg/leetcode.svg', tag: '算法题解', desc: '刷题题解与算法思路高清呈现' },
-      { id: 'learnku', name: 'LearnKu', icon: '/svg/learnku.svg', tag: '现代 Web 生态', desc: '高质量开发者生态技术圈' },
       { id: 'woshipm', name: '人人都是产品经理', icon: '/svg/woshipm.svg', tag: '产品 / 运营', desc: '互联网产品设计深度思考' },
       { id: 'xueqiu', name: '雪球财经', icon: '/svg/xueqiu.svg', tag: '投资研究笔记', desc: '聪明投资者社区与深度研报' },
     ]

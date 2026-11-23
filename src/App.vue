@@ -37,6 +37,7 @@ import HomeLandingView from './components/HomeLandingView.vue';
 import BrandLogo from './components/BrandLogo.vue';
 import { createSnapshot, getAllDocSnapshots, saveAllDocSnapshots } from './utils/docHistory';
 import { loadCustomThemes, saveCustomThemes, mergeCustomThemes } from './utils/themePresets';
+import { loadCustomPlatforms, mergeCustomPlatforms } from './utils/customPlatforms';
 import { attachMobileLiquidRipples, getDropletGlideDirection } from './utils/liquidDroplet';
 import {
   loadDocuments, saveDocuments, normalizeDoc,
@@ -1237,6 +1238,9 @@ function handleSyncComplete(payload) {
   if (payload.customThemes && Array.isArray(payload.customThemes)) {
     mergeCustomThemes(payload.customThemes);
     themeCatalogVersion.value++;
+  }
+  if (payload.customPlatforms && Array.isArray(payload.customPlatforms)) {
+    mergeCustomPlatforms(payload.customPlatforms);
   }
   const activeDocs = documents.value.filter(d => !d.isDeleted && !d.is_deleted);
   if (activeDocs.length > 0) {
@@ -2801,6 +2805,7 @@ async function handleSidebarCloudSync(action) {
     const localGroups = groups.value;
     const localHistories = getAllDocSnapshots();
     const localThemes = loadCustomThemes();
+    const localPlatforms = loadCustomPlatforms();
 
     if (action === 'push') {
       const res = await pushAllToCloud(
@@ -2809,7 +2814,8 @@ async function handleSidebarCloudSync(action) {
         localGroups,
         localHistories,
         localThemes,
-        provider
+        provider,
+        localPlatforms
       );
       docCloudSyncState.value = 'synced';
       refreshCloudSyncMeta();
@@ -2834,7 +2840,8 @@ async function handleSidebarCloudSync(action) {
       localGroups,
       localHistories,
       localThemes,
-      provider
+      provider,
+      localPlatforms
     );
     handleSyncComplete(res);
     docCloudSyncState.value = 'synced';

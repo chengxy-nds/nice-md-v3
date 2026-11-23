@@ -2667,29 +2667,21 @@ class EastmoneyAdapter extends CodeAdapter {
   }
 
   async publish(article) {
-    const res = await this.fetch('https://mp.eastmoney.com/NewWrite/Article/Save', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json'
-      },
-      body: JSON.stringify({
-        Title: article.title,
-        Content: article.html || article.markdown,
-        IsDraft: true
-      })
+    const title = (article.title || '').trim().slice(0, 64);
+    const html = article.html || '';
+    const markdown = article.markdown || '';
+    const cover = article.cover || '';
+
+    // 东方财富新版长文编辑器地址（旧 /NewWrite/Article 已 404）
+    return this.createResult(true, {
+      postUrl: 'https://mp.eastmoney.com/collect/pc_article/index.html#/',
+      draftOnly: true,
+      requiresTabFill: true,
+      title,
+      markdown,
+      html,
+      cover
     });
-
-    const json = await res.json();
-    if (json.Result === 0 || (json.Data && json.Data.ArticleId)) {
-      const artId = json.Data?.ArticleId || '';
-      return this.createResult(true, {
-        postId: String(artId),
-        postUrl: `https://mp.eastmoney.com/NewWrite/Article?id=${artId}`,
-        draftOnly: true
-      });
-    }
-
-    throw new Error(json.Message || '东方财富草稿保存失败');
   }
 }
 
@@ -2960,114 +2952,6 @@ class InfoqAdapter extends CodeAdapter {
       html: article?.html,
       markdown: article?.markdown,
       cover: article?.cover
-    });
-  }
-}
-
-// 24. LearnKu Adapter
-class LearnkuAdapter extends CodeAdapter {
-  constructor() {
-    super('learnku');
-  }
-
-  async getPageFormData() {
-    const res = await this.fetch('https://learnku.com/articles/create', {
-      method: 'GET'
-    });
-    if (!res.ok) {
-      throw new Error(`无法访问 LearnKu 发布页面: ${res.status}`);
-    }
-    const html = await res.text();
-    
-    // Extract CSRF _token
-    let token = '';
-    const tokenMatch = html.match(/name="_token"\s+value="([^"]+)"/i) || 
-                       html.match(/name="csrf-token"\s+content="([^"]+)"/i) ||
-                       html.match(/'csrfToken':\s*'([^']+)'/i);
-    if (tokenMatch) {
-      token = tokenMatch[1];
-    }
-
-    // Extract editor_unique_id
-    let editorUniqueId = 'articles-create_article_content_';
-    const editorIdMatch = html.match(/name="editor_unique_id"\s+value="([^"]+)"/i);
-    if (editorIdMatch) {
-      editorUniqueId = editorIdMatch[1];
-    }
-
-    // Extract default category_id
-    let categoryId = '8';
-    const catMatch = html.match(/<select[^>]*name="category_id"[^>]*>[\s\S]*?<option[^>]*value="(\d+)"[^>]*selected/i) ||
-                     html.match(/<select[^>]*name="category_id"[^>]*>[\s\S]*?<option[^>]*value="(\d+)"/i);
-    if (catMatch) {
-      categoryId = catMatch[1];
-    }
-
-    // Extract default community_id
-    let communityId = '19';
-    const commMatch = html.match(/name="community_id"\s+value="(\d+)"/i) ||
-                      html.match(/<select[^>]*name="community_id"[^>]*>[\s\S]*?<option[^>]*value="(\d+)"/i);
-    if (commMatch) {
-      communityId = commMatch[1];
-    }
-
-    if (!token) {
-      throw new Error('未获取到 LearnKu CSRF Token，请确认是否已在浏览器中登录 LearnKu');
-    }
-
-    return { token, editorUniqueId, categoryId, communityId };
-  }
-
-  async uploadImage(blob, src) {
-    const formData = new FormData();
-    const filename = (src && src.split('/').pop().split('?')[0]) || 'image.png';
-    const finalFilename = filename.match(/\.(png|jpe?g|gif|webp|bmp|svg)$/i) ? filename : `${filename}.png`;
-    formData.append('file', blob, finalFilename);
-
-    const guid = Date.now();
-    const response = await this.fetch(`https://learnku.com/courses/upload_image?guid=${guid}`, {
-      method: 'POST',
-      headers: {
-        'x-requested-with': 'XMLHttpRequest'
-      },
-      body: formData
-    });
-
-    if (!response.ok) {
-      throw new Error(`LearnKu 图片上传失败: ${response.status}`);
-    }
-
-    const resJson = await response.json();
-    const uploadedUrl = resJson.file_path || resJson.url || resJson.link || resJson.data?.url || resJson.data?.file_path || resJson.image_url;
-    if (!uploadedUrl) {
-      throw new Error('LearnKu 图片上传未返回有效图片地址');
-    }
-    return uploadedUrl;
-  }
-
-  async publish(article) {
-    // 1. 获取创建文章页面的 CSRF Token 和默认表单参数
-    const formData = await this.getPageFormData();
-
-    // 2. 图片转存
-    let markdown = article.markdown || '';
-    if (markdown) {
-      try {
-        markdown = await this.processImages(
-          markdown,
-          (blob, src) => this.uploadImage(blob, src),
-          { skipPatterns: ['learnku.com', 'cdn.learnku.com', 'iocaff.com'] }
-        );
-      } catch (e) {
-        console.warn('[LearnKu Publish] Image conversion warning:', e.message);
-      }
-    }
-
-    return this.createResult(true, {
-      postUrl: 'https://learnku.com/articles/create',
-      draftOnly: true,
-      requiresTabFill: true,
-      markdown: markdown
     });
   }
 }
@@ -3720,8 +3604,8 @@ class AliyunAdapter extends CodeAdapter {
       const payload = {
         title: article.title || '未命名文档',
         content: markdown,
-        contentRender: '',
-        format: null,
+        contentRender: article.html || '',
+        format: 'markdown',
         aid: null,
         productTags: [],
         freeTierVOS: []
@@ -3755,9 +3639,12 @@ class AliyunAdapter extends CodeAdapter {
           console.log('[Aliyun Publish] Direct draft save success, aid:', aid);
           return this.createResult(true, {
             postUrl: `https://developer.aliyun.com/article/new?aid=${aid}`,
-            postId: aid,
+            postId: String(aid),
             draftOnly: true,
+            requiresTabFill: true,
+            title: article.title || '',
             markdown: markdown,
+            html: article.html || '',
             cover: coverUrl
           });
         }
@@ -3865,24 +3752,6 @@ class DouyinAdapter extends CodeAdapter {
   }
 }
 
-// 32. Kuaishou (快手创作者图文) Adapter
-class KuaishouAdapter extends CodeAdapter {
-  constructor() {
-    super('kuaishou');
-  }
-
-  async publish(article) {
-    return this.createResult(true, {
-      postUrl: 'https://cp.kuaishou.com/article/publish/pic',
-      draftOnly: true,
-      requiresTabFill: true,
-      markdown: markdownToPlainSocialText(article?.markdown, 1000),
-      html: article?.html,
-      cover: article?.cover
-    });
-  }
-}
-
 // 33. Tencent OM (企鹅号) Adapter
 class OmAdapter extends CodeAdapter {
   constructor() {
@@ -3926,10 +3795,45 @@ class SmzdmAdapter extends CodeAdapter {
   }
 
   async publish(article) {
+    let postUrl = 'https://post.smzdm.com/tougao/';
+    let postId = null;
+    try {
+      const res = await this.fetch('https://post.smzdm.com/tougao/', {
+        method: 'GET',
+        redirect: 'follow'
+      });
+      const finalUrl = res.url || '';
+      if (/zhiyou\.smzdm\.com\/user\/login|\/user\/login/i.test(finalUrl)) {
+        throw new Error('请先在浏览器中登录什么值得买 (post.smzdm.com)');
+      }
+      const editMatch = finalUrl.match(/^https?:\/\/post\.smzdm\.com\/edit\/([a-z0-9]+)/i);
+      if (editMatch) {
+        postUrl = finalUrl;
+        postId = editMatch[1];
+      } else if (res.ok) {
+        const html = await res.text().catch(() => '');
+        const htmlEditMatch = html.match(/https?:\/\/post\.smzdm\.com\/edit\/([a-z0-9]+)/i) ||
+          html.match(/['"](\/edit\/([a-z0-9]{6,}))['"]/i);
+        if (htmlEditMatch) {
+          postId = htmlEditMatch[2] || htmlEditMatch[1];
+          postUrl = htmlEditMatch[0].startsWith('http')
+            ? htmlEditMatch[0]
+            : `https://post.smzdm.com/edit/${postId}`;
+        }
+      }
+    } catch (e) {
+      if (String(e?.message || '').includes('请先在浏览器中登录')) {
+        throw e;
+      }
+      console.warn('[SMZDM Publish] Resolve /tougao/ redirect warning:', e?.message);
+    }
+
     return this.createResult(true, {
-      postUrl: 'https://post.smzdm.com/tougao/',
+      postId,
+      postUrl,
       draftOnly: true,
       requiresTabFill: true,
+      title: article?.title,
       markdown: article?.markdown,
       html: article?.html,
       cover: article?.cover
@@ -4056,7 +3960,6 @@ const publishAdapters = {
   xiaohongshu: new XiaohongshuAdapter(),
   xhs: new XiaohongshuAdapter(), // alias
   douyin: new DouyinAdapter(),
-  kuaishou: new KuaishouAdapter(),
   om: new OmAdapter(),
   sspai: new SspaiAdapter(),
   smzdm: new SmzdmAdapter(),
@@ -4076,7 +3979,6 @@ const publishAdapters = {
   netease: new NeteaseAdapter(),
   toutiao: new ToutiaoAdapter(),
   infoq: new InfoqAdapter(),
-  learnku: new LearnkuAdapter(),
   tencentcloud: new TencentCloudAdapter(),
   'tencent-cloud': new TencentCloudAdapter(),
   nowcoder: new NowcoderAdapter(),
@@ -4103,4 +4005,4 @@ if (typeof globalThis !== 'undefined') {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { publishAdapters };
 }
-console.log('[NiceMD Adapters] Registry initialized with 40 platforms.');
+console.log('[NiceMD Adapters] Registry initialized with 38 platforms.');

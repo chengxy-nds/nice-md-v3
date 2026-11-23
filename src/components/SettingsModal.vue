@@ -79,7 +79,9 @@ import {
   disableAllCloudSync,
   recordCloudConnectionVerified,
   markCloudConnectionFailed,
-  clearCloudConnectionVerified
+  clearCloudConnectionVerified,
+  realtimeSyncCustomPlatform,
+  realtimeDeleteCustomPlatform
 } from '../utils/cloudSync';
 import {
   getTidbConfig,
@@ -145,6 +147,15 @@ import {
 } from '../utils/secureCredentials';
 import { getAllDocSnapshots, saveAllDocSnapshots } from '../utils/docHistory';
 import { loadCustomThemes, saveCustomThemes, mergeCustomThemes } from '../utils/themePresets';
+import {
+  CUSTOM_PLATFORMS_UPDATED_EVENT,
+  isCustomPlatform,
+  createDefaultCustomPlatform,
+  loadCustomPlatforms,
+  saveCustomPlatforms,
+  mergeCustomPlatforms,
+  mergeWithBuiltInPlatforms
+} from '../utils/customPlatforms';
 
 const props = defineProps({
   isOpen: {
@@ -259,11 +270,11 @@ const defaultFallbackConfig = [
     id: 'eastmoney',
     name: '东方财富',
     color: '#f59e0b',
-    writeUrl: 'https://mp.eastmoney.com/NewWrite/Article',
+    writeUrl: 'https://mp.eastmoney.com/collect/pc_article/index.html#/',
     matchHosts: ['mp.eastmoney.com'],
     selectors: {
-      title: '.title-input, [placeholder*="标题"], #txtTitle',
-      editor: '[contenteditable="true"], .editor-content, textarea',
+      title: '.title_area input[placeholder*="标题"], input[placeholder="标题(1-64字)"], .title_area input, [placeholder*="标题"], .title-input',
+      editor: '#editorAreaID .ProseMirror[contenteditable="true"], .editor_area .ProseMirror[contenteditable="true"], #editorAreaID [contenteditable="true"], .ProseMirror[contenteditable="true"], [contenteditable="true"]',
       format: 'text/html'
     }
   },
@@ -405,7 +416,8 @@ const defaultFallbackConfig = [
 ];
 
 const isExtensionConnected = ref(false);
-const platforms = ref(JSON.parse(JSON.stringify(defaultFallbackConfig)));
+const builtInPlatforms = ref(JSON.parse(JSON.stringify(defaultFallbackConfig)));
+const customPlatforms = ref(loadCustomPlatforms());
 const saveStatus = ref(''); // '', 'saving', 'success', 'error'
 
 // ── File Storage (图床) state ──
@@ -624,11 +636,11 @@ const CLOUD_PROVIDER_OPS = {
         hasCredentials: (cfg) => hasObjectStorageSyncCredentials(id, cfg),
         getCredentialArg: (cfg) => ({ ...cfg }),
         testFn: (arg) => testObjectStorageSyncConnection(id, arg),
-        pushFn: (arg, docs, groups, histories, themes) =>
-          pushAllToObjectStorage(id, arg, docs, groups, histories, themes),
+        pushFn: (arg, docs, groups, histories, themes, platforms) =>
+          pushAllToObjectStorage(id, arg, docs, groups, histories, themes, platforms),
         pullFn: (arg) => pullFromObjectStorage(id, arg),
-        syncFn: (arg, docs, groups, histories, themes) =>
-          syncObjectStorageBidirectional(id, arg, docs, groups, histories, themes),
+        syncFn: (arg, docs, groups, histories, themes, platforms) =>
+          syncObjectStorageBidirectional(id, arg, docs, groups, histories, themes, platforms),
       },
     ])
   ),
@@ -1020,6 +1032,15 @@ function handleClearCloudProvider(p) {
   notifyToast(`已清空 ${meta.name} 配置`, 'warning');
 }
 
+function syncCustomPlatformsWithExtension() {
+  if (!isExtensionConnected.value) return;
+  const fullConfig = mergeWithBuiltInPlatforms(builtInPlatforms.value, customPlatforms.value);
+  window.postMessage({
+    type: 'NICEMD_SAVE_CONFIG',
+    config: JSON.parse(JSON.stringify(fullConfig))
+  }, '*');
+}
+
 function applySyncedPayload(res) {
   saveDocuments(res.docs || []);
   saveGroups(res.groups || []);
@@ -1029,11 +1050,17 @@ function applySyncedPayload(res) {
   if (res.customThemes && res.customThemes.length > 0) {
     mergeCustomThemes(res.customThemes);
   }
+  if (Array.isArray(res.customPlatforms)) {
+    const mergedPlatforms = mergeCustomPlatforms(res.customPlatforms);
+    customPlatforms.value = mergedPlatforms;
+    syncCustomPlatformsWithExtension();
+  }
   emit('sync-complete', {
     docs: res.docs || [],
     groups: res.groups || [],
     histories: res.histories || [],
     customThemes: res.customThemes || [],
+    customPlatforms: Array.isArray(res.customPlatforms) ? res.customPlatforms : loadCustomPlatforms(),
   });
 }
 
@@ -1048,7 +1075,7 @@ async function handlePushCloudProvider(p) {
 
   const ok = await showConfirm({
     title: `全量备份到 ${meta.targetLabel}`,
-    message: `确认将本地全部文档、分组、历史版本和自定义主题完整备份至 ${meta.name} 吗？云端已有记录将被更新。`,
+    message: `确认将本地全部文档、分组、历史版本、自定义主题及自建平台完整备份至 ${meta.name} 吗？云端已有记录将被更新。`,
     confirmText: '开始备份',
   });
   if (!ok) return;
@@ -1060,15 +1087,18 @@ async function handlePushCloudProvider(p) {
     const localGroups = loadGroups();
     const localHistories = getAllDocSnapshots();
     const localThemes = loadCustomThemes();
+    const localPlatforms = loadCustomPlatforms();
     const res = await ops.pushFn(
       ops.getCredentialArg(cloudConfigs[p]),
       localDocs,
       localGroups,
       localHistories,
-      localThemes
+      localThemes,
+      localPlatforms
     );
+    const pushedPlatforms = res.pushedPlatforms ?? localPlatforms.length;
     ui.syncResult = 'success';
-    ui.syncMsg = `备份完成：${res.pushedDocs} 篇文档 · ${res.pushedGroups} 个分组 · ${res.pushedHistories} 条历史 · ${res.pushedThemes} 个主题。`;
+    ui.syncMsg = `备份完成：${res.pushedDocs} 篇文档 · ${res.pushedGroups} 个分组 · ${res.pushedHistories} 条历史 · ${res.pushedThemes} 个主题 · ${pushedPlatforms} 个自建平台。`;
     recordCloudConnectionVerified(p, cloudConfigs[p]);
     window.dispatchEvent(new CustomEvent('nicemd-cloud-sync-config-updated', { detail: { provider: p } }));
     soundEngine.playChime();
@@ -1078,6 +1108,7 @@ async function handlePushCloudProvider(p) {
       groups: localGroups,
       histories: localHistories,
       customThemes: localThemes,
+      customPlatforms: localPlatforms,
     });
   } catch (err) {
     ui.syncResult = 'error';
@@ -1097,7 +1128,7 @@ async function handlePullCloudProvider(p) {
 
   const ok = await showConfirm({
     title: `从 ${meta.targetLabel} 还原数据`,
-    message: `此操作将从 ${meta.name} 拉取所有云端文档、分组、历史版本及自定义主题并更新本地，确定继续吗？`,
+    message: `此操作将从 ${meta.name} 拉取所有云端文档、分组、历史版本、自定义主题及自建平台并更新本地，确定继续吗？`,
     confirmText: '立即拉取',
     danger: true,
   });
@@ -1108,8 +1139,9 @@ async function handlePullCloudProvider(p) {
   try {
     const res = await ops.pullFn(ops.getCredentialArg(cloudConfigs[p]));
     applySyncedPayload(res);
+    const pulledPlatforms = Array.isArray(res.customPlatforms) ? res.customPlatforms.length : 0;
     ui.syncResult = 'success';
-    ui.syncMsg = `还原完成：${res.docs.length} 篇文档 · ${res.groups.length} 个分组 · ${res.histories.length} 条历史 · ${res.customThemes.length} 个主题。`;
+    ui.syncMsg = `还原完成：${res.docs.length} 篇文档 · ${res.groups.length} 个分组 · ${res.histories.length} 条历史 · ${res.customThemes.length} 个主题 · ${pulledPlatforms} 个自建平台。`;
     recordCloudConnectionVerified(p, cloudConfigs[p]);
     window.dispatchEvent(new CustomEvent('nicemd-cloud-sync-config-updated', { detail: { provider: p } }));
     soundEngine.playChime();
@@ -1137,16 +1169,19 @@ async function handleTwoWaySyncProvider(p) {
     const localGroups = loadGroups();
     const localHistories = getAllDocSnapshots();
     const localThemes = loadCustomThemes();
+    const localPlatforms = loadCustomPlatforms();
     const res = await ops.syncFn(
       ops.getCredentialArg(cloudConfigs[p]),
       localDocs,
       localGroups,
       localHistories,
-      localThemes
+      localThemes,
+      localPlatforms
     );
     applySyncedPayload(res);
+    const syncedPlatforms = Array.isArray(res.customPlatforms) ? res.customPlatforms.length : localPlatforms.length;
     ui.syncResult = 'success';
-    ui.syncMsg = `同步完成：${res.docs.length} 篇文档 · ${res.groups.length} 个分组 · ${res.histories.length} 条历史 · ${res.customThemes.length} 个主题。`;
+    ui.syncMsg = `同步完成：${res.docs.length} 篇文档 · ${res.groups.length} 个分组 · ${res.histories.length} 条历史 · ${res.customThemes.length} 个主题 · ${syncedPlatforms} 个自建平台。`;
     recordCloudConnectionVerified(p, cloudConfigs[p]);
     window.dispatchEvent(new CustomEvent('nicemd-cloud-sync-config-updated', { detail: { provider: p } }));
     soundEngine.playChime();
@@ -1159,6 +1194,7 @@ async function handleTwoWaySyncProvider(p) {
 }
 
 const loadConfigFromExtension = () => {
+  customPlatforms.value = loadCustomPlatforms();
   if (!props.isOpen) return;
   
   window.postMessage({ type: 'NICEMD_GET_CONFIG' }, '*');
@@ -1174,22 +1210,37 @@ onMounted(() => {
     refreshCloudState();
   }).catch(() => {});
 
+  window.addEventListener(CUSTOM_PLATFORMS_UPDATED_EVENT, () => {
+    customPlatforms.value = loadCustomPlatforms();
+    if (isPlatformTabActive.value && activeTab.value !== 'platforms' && !customPlatforms.value.some((p) => p.id === activeTab.value)) {
+      activeTab.value = customPlatforms.value[0]?.id || 'platforms';
+    }
+  });
+
   window.addEventListener('message', (event) => {
     if (event.source !== window) return;
     
     // Config retrieved
     if (event.data && event.data.type === 'NICEMD_GET_CONFIG_RESPONSE') {
       isExtensionConnected.value = event.data.success;
-      if (event.data.success && event.data.config) {
-        // Deep clone configs
-        platforms.value = JSON.parse(JSON.stringify(event.data.config));
+      if (event.data.success && Array.isArray(event.data.config)) {
+        const cloned = JSON.parse(JSON.stringify(event.data.config));
+        builtInPlatforms.value = cloned.filter((p) => p && p.id && !isCustomPlatform(p));
+        const extCustom = cloned.filter((p) => isCustomPlatform(p));
+        if (extCustom.length > 0) {
+          customPlatforms.value = mergeCustomPlatforms(extCustom);
+        } else {
+          customPlatforms.value = loadCustomPlatforms();
+        }
       } else {
-        platforms.value = JSON.parse(JSON.stringify(defaultFallbackConfig));
+        builtInPlatforms.value = JSON.parse(JSON.stringify(defaultFallbackConfig));
+        customPlatforms.value = loadCustomPlatforms();
       }
     }
     
     // Config saved
     if (event.data && event.data.type === 'NICEMD_SAVE_CONFIG_RESPONSE') {
+      if (saveStatus.value !== 'saving') return;
       if (event.data.success) {
         saveStatus.value = 'success';
         soundEngine.playChime();
@@ -1383,8 +1434,8 @@ const selectPlatform = (id) => {
 };
 
 const openPlatformManagement = () => {
-  const currentIsPlatform = platforms.value.some(platform => platform.id === activeTab.value);
-  selectPlatform(currentIsPlatform ? activeTab.value : (platforms.value[0]?.id || 'wechat'));
+  const currentIsCustom = customPlatforms.value.some(platform => platform.id === activeTab.value);
+  selectPlatform(currentIsCustom ? activeTab.value : (customPlatforms.value[0]?.id || 'platforms'));
 };
 
 function getCurrentSaveToastLabel() {
@@ -1395,7 +1446,7 @@ function getCurrentSaveToastLabel() {
     return `已保存 ${providerLabel} 同步配置`;
   }
   const plat = getActivePlatform();
-  return plat?.name ? `已保存「${plat.name}」平台配置` : '配置已保存';
+  return plat?.name ? `已保存「${plat.name}」自建平台` : '配置已保存';
 }
 
 const handleSave = async () => {
@@ -1428,11 +1479,23 @@ const handleSave = async () => {
   }
   refreshCredentialSecurity();
 
+  const currentCustom = getActivePlatform();
+  if (currentCustom) {
+    currentCustom.updatedAt = Date.now();
+  }
+  const persistedCustomPlatforms = saveCustomPlatforms(customPlatforms.value);
+  customPlatforms.value = persistedCustomPlatforms;
+  if (currentCustom) {
+    const latest = persistedCustomPlatforms.find((p) => p.id === currentCustom.id);
+    if (latest) realtimeSyncCustomPlatform(latest);
+  }
+
   if (isExtensionConnected.value) {
-    // Send to extension via message bridge
+    // Send built-in + custom platforms merged config to extension
+    const fullConfig = mergeWithBuiltInPlatforms(builtInPlatforms.value, persistedCustomPlatforms);
     window.postMessage({
       type: 'NICEMD_SAVE_CONFIG',
-      config: JSON.parse(JSON.stringify(platforms.value))
+      config: JSON.parse(JSON.stringify(fullConfig))
     }, '*');
   } else {
     // Save locally if extension is not present
@@ -1506,57 +1569,59 @@ const handleReset = async () => {
     }
     return;
   }
+  const currentCustom = getActivePlatform();
+  if (!currentCustom) {
+    notifyToast('暂无可重置的自建平台', 'warning');
+    return;
+  }
   const ok = await showConfirm({
-    title: '恢复默认配置',
-    message: '确认恢复默认平台选择器配置吗？所有自定义修改都将被覆盖。',
+    title: '重置自建平台模板',
+    message: `确认将「${currentCustom.name || '自建平台'}」的选择器配置恢复为默认模板吗？`,
     confirmText: '恢复默认',
     danger: true
   });
   if (ok) {
-    platforms.value = JSON.parse(JSON.stringify(defaultFallbackConfig));
-    if (!platforms.value.some(p => p.id === activeTab.value)) {
-      activeTab.value = platforms.value[0]?.id || 'wechat';
-    }
-    notifyToast('已恢复默认平台配置', 'warning');
+    currentCustom.selectors = {
+      title: 'input.title, [placeholder*="标题"]',
+      editor: '[contenteditable="true"], textarea',
+      format: 'text/plain'
+    };
+    currentCustom.updatedAt = Date.now();
+    customPlatforms.value = saveCustomPlatforms(customPlatforms.value);
+    realtimeSyncCustomPlatform(currentCustom);
+    syncCustomPlatformsWithExtension();
+    notifyToast('已重置自建平台模板', 'warning');
   }
 };
 
 const addCustomPlatform = () => {
   soundEngine.playClick();
-  const id = 'custom_' + Date.now().toString(36);
-  const newPlat = {
-    id,
-    name: '自建平台',
-    color: '#a855f7',
-    writeUrl: 'https://example.com/write',
-    matchHosts: ['example.com'],
-    selectors: {
-      title: 'input.title, [placeholder*="标题"]',
-      editor: '[contenteditable="true"], textarea',
-      format: 'text/plain'
-    }
-  };
-  
-  platforms.value.push(newPlat);
-  activeTab.value = id;
+  const newPlat = createDefaultCustomPlatform();
+  customPlatforms.value = saveCustomPlatforms([...customPlatforms.value, newPlat]);
+  activeTab.value = newPlat.id;
+  realtimeSyncCustomPlatform(newPlat);
+  syncCustomPlatformsWithExtension();
   notifyToast('已添加自建平台', 'success');
 };
 
 const deletePlatform = async (id) => {
   soundEngine.playClick('backspace');
   const ok = await showConfirm({
-    title: '删除平台',
-    message: '确定删除此平台吗？此操作无法撤销。',
+    title: '删除自建平台',
+    message: '确定删除此自建平台吗？删除后也会同步到云端备份。',
     confirmText: '删除',
     danger: true
   });
   if (ok) {
-    const idx = platforms.value.findIndex(p => p.id === id);
+    const idx = customPlatforms.value.findIndex(p => p.id === id);
     if (idx !== -1) {
-      const removedName = platforms.value[idx]?.name || '平台';
-      platforms.value.splice(idx, 1);
+      const removedName = customPlatforms.value[idx]?.name || '自建平台';
+      const nextList = customPlatforms.value.filter(p => p.id !== id);
+      customPlatforms.value = saveCustomPlatforms(nextList);
+      realtimeDeleteCustomPlatform(id);
+      syncCustomPlatformsWithExtension();
       if (activeTab.value === id) {
-        activeTab.value = platforms.value[0]?.id || '';
+        activeTab.value = customPlatforms.value[0]?.id || 'platforms';
       }
       notifyToast(`已删除「${removedName}」`, 'warning');
     }
@@ -1564,15 +1629,12 @@ const deletePlatform = async (id) => {
 };
 
 const getActivePlatform = () => {
-  return platforms.value.find(p => p.id === activeTab.value) || null;
+  return customPlatforms.value.find(p => p.id === activeTab.value) || null;
 };
 
 // Cached computed for template bindings — avoids repeated O(n) find() calls
 const activePlatform = computed(() => getActivePlatform());
-
-const supportsSilent = (id) => {
-  return ['wechat', 'weixin', 'juejin', 'csdn', 'cnblogs', 'bilibili', 'oschina', 'yuque'].includes(id);
-};
+const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || Boolean(activePlatform.value));
 </script>
 
 <template>
@@ -1642,7 +1704,7 @@ const supportsSilent = (id) => {
             <button
               type="button"
               class="platform-tab-btn platform-management-btn"
-              :class="{ 'is-active': !!activePlatform }"
+              :class="{ 'is-active': isPlatformTabActive }"
               @click="openPlatformManagement"
             >
               <Globe size="14" />
@@ -2228,6 +2290,10 @@ const supportsSilent = (id) => {
                     <span>{{ currentCloudUi.info.historyCount }} 条历史</span>
                     <span>·</span>
                     <span>{{ currentCloudUi.info.themeCount }} 个主题</span>
+                    <template v-if="typeof currentCloudUi.info.platformCount === 'number'">
+                      <span>·</span>
+                      <span>{{ currentCloudUi.info.platformCount }} 个自建平台</span>
+                    </template>
                     <template v-if="currentCloudUi.info.objectKey">
                       <span>·</span>
                       <span class="metric-mono">{{ currentCloudUi.info.objectKey }}</span>
@@ -2339,130 +2405,135 @@ const supportsSilent = (id) => {
           </div>
         </div>
 
-        <!-- Platform Config View -->
-        <div class="settings-main-form publishing-settings-main" v-else-if="activePlatform">
+        <!-- Custom Platform Config View (Only User-Created Platforms) -->
+        <div class="settings-main-form publishing-settings-main" v-else-if="isPlatformTabActive">
           <div class="publishing-settings-layout">
-            <div class="publishing-platform-nav" aria-label="发布平台列表">
-              <div class="publishing-platform-heading">平台列表</div>
-            <button
-              v-for="plat in platforms"
-              :key="plat.id"
-              class="publishing-platform-tab"
-              :class="{ 'is-active': activeTab === plat.id }"
-              @click="selectPlatform(plat.id)"
-            >
-              <span class="color-indicator" :style="{ backgroundColor: plat.color }"></span>
-              <span class="tab-label">{{ plat.name }}</span>
-            </button>
-            <button @click="addCustomPlatform" class="btn-add-platform">
-              <Plus size="14" />
-              <span>自建平台通道</span>
-            </button>
+            <div class="publishing-platform-nav" aria-label="自建平台列表">
+              <div class="publishing-platform-heading">自建平台</div>
+              <button
+                v-for="plat in customPlatforms"
+                :key="plat.id"
+                type="button"
+                class="publishing-platform-tab"
+                :class="{ 'is-active': activeTab === plat.id }"
+                @click="selectPlatform(plat.id)"
+              >
+                <span class="color-indicator" :style="{ backgroundColor: plat.color }"></span>
+                <span class="tab-label">{{ plat.name || '自建平台' }}</span>
+              </button>
+              <button type="button" @click="addCustomPlatform" class="btn-add-platform">
+                <Plus size="14" />
+                <span>自建平台通道</span>
+              </button>
+            </div>
+
+            <div class="publishing-config-form" v-if="activePlatform">
+              <div class="publishing-config-actions">
+                <button
+                  type="button"
+                  @click="deletePlatform(activePlatform.id)"
+                  class="btn-delete-plat"
+                  title="删除自建平台"
+                >
+                  <Trash2 size="14" />
+                  <span>删除</span>
+                </button>
+              </div>
+
+              <div class="form-grid">
+                <!-- Platform Display Name -->
+                <div class="form-group">
+                  <label>平台展示名称</label>
+                  <div class="input-with-icon">
+                    <Sliders class="input-icon" size="14" />
+                    <input type="text" v-model="activePlatform.name" placeholder="例如：独立博客 / 内部知识库" />
+                  </div>
+                </div>
+
+                <!-- Platform Accent Color -->
+                <div class="form-group">
+                  <label>品牌标识色</label>
+                  <div class="color-picker-group">
+                    <input type="color" v-model="activePlatform.color" class="color-input-picker" />
+                    <input type="text" v-model="activePlatform.color" placeholder="#0ea5e9" class="color-text-input" />
+                  </div>
+                </div>
+
+                <!-- Launch URL -->
+                <div class="form-group span-2">
+                  <label>编辑器创作页面</label>
+                  <div class="input-with-icon">
+                    <Globe class="input-icon" size="14" />
+                    <input type="text" v-model="activePlatform.writeUrl" placeholder="https://..." />
+                  </div>
+                  <small class="help-text">点击一键发布时，浏览器插件会自动在新标签页中打开此 URL</small>
+                </div>
+
+                <!-- Target Match Hosts -->
+                <div class="form-group span-2">
+                  <label>注入域名白名单</label>
+                  <div class="input-with-icon">
+                    <Globe class="input-icon" size="14" />
+                    <input
+                      type="text"
+                      :value="(activePlatform.matchHosts || []).join(', ')"
+                      @input="e => activePlatform.matchHosts = e.target.value.split(',').map(s => s.trim()).filter(Boolean)"
+                      placeholder="blog.example.com, cms.example.com"
+                    />
+                  </div>
+                  <small class="help-text">匹配这些域名的网页打开时，插件才会自动运行内容填装逻辑（逗号分隔）</small>
+                </div>
+
+                <!-- Title Selector -->
+                <div class="form-group span-2">
+                  <label>文章标题 DOM 选择器</label>
+                  <div class="input-with-icon">
+                    <Code class="input-icon" size="14" />
+                    <input type="text" v-model="activePlatform.selectors.title" placeholder="input#title, .title-input" />
+                  </div>
+                  <small class="help-text">CSS 选择器，用于精确定位标题输入框，可使用逗号指定备选选择器</small>
+                </div>
+
+                <!-- Editor Selector -->
+                <div class="form-group span-2">
+                  <label>编辑器主体 DOM 选择器</label>
+                  <div class="input-with-icon">
+                    <Code class="input-icon" size="14" />
+                    <input type="text" v-model="activePlatform.selectors.editor" placeholder=".ProseMirror, [contenteditable='true'], textarea" />
+                  </div>
+                  <small class="help-text">用于匹配富文本或 Markdown 编辑框的主编辑区域</small>
+                </div>
+
+                <!-- Inject Format -->
+                <div class="form-group">
+                  <label>填装格式</label>
+                  <select v-model="activePlatform.selectors.format" class="format-select">
+                    <option value="text/plain">纯文本 / Markdown (Paste text/plain)</option>
+                    <option value="text/html">富文本 / HTML (Paste text/html)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="publishing-config-form publishing-empty-state" v-else>
+              <div class="publishing-empty-card">
+                <div class="publishing-empty-icon">
+                  <Globe size="22" />
+                </div>
+                <h3>暂无自建平台通道</h3>
+                <p>内置渠道已在发布面板中开箱即用。如需接入独立博客或内部 CMS，点击下方新建自建平台，保存后将随云端同步一同备份。</p>
+                <button type="button" @click="addCustomPlatform" class="btn-create-custom-platform">
+                  <Plus size="15" />
+                  <span>新建自建平台通道</span>
+                </button>
+              </div>
+            </div>
           </div>
-          <div class="publishing-config-form">
-          <div v-if="activePlatform.id.startsWith('custom_')" class="publishing-config-actions">
-            <button 
-              @click="deletePlatform(activePlatform.id)"
-              class="btn-delete-plat"
-              title="删除自建平台"
-            >
-              <Trash2 size="14" />
-              <span>删除</span>
-            </button>
-          </div>
-
-          <div class="form-grid">
-            <!-- Platform Display Name -->
-            <div class="form-group">
-              <label>平台展示名称</label>
-              <div class="input-with-icon">
-                <Sliders class="input-icon" size="14" />
-                <input type="text" v-model="activePlatform.name" placeholder="例如：掘金专栏" />
-              </div>
-            </div>
-
-            <!-- Platform Accent Color -->
-            <div class="form-group">
-              <label>品牌标识色</label>
-              <div class="color-picker-group">
-                <input type="color" v-model="activePlatform.color" class="color-input-picker" />
-                <input type="text" v-model="activePlatform.color" placeholder="#ffffff" class="color-text-input" />
-              </div>
-            </div>
-
-            <!-- Launch URL -->
-            <div class="form-group span-2">
-              <label>编辑器创作页面</label>
-              <div class="input-with-icon">
-                <Globe class="input-icon" size="14" />
-                <input type="text" v-model="activePlatform.writeUrl" placeholder="https://..." />
-              </div>
-              <small class="help-text">点击一键发布时，浏览器插件会自动在新标签页中打开此 URL</small>
-            </div>
-
-            <!-- Target Match Hosts -->
-            <div class="form-group span-2">
-              <label>注入域名白名单</label>
-              <div class="input-with-icon">
-                <Globe class="input-icon" size="14" />
-                <input 
-                  type="text" 
-                  :value="activePlatform.matchHosts.join(', ')" 
-                  @input="e => activePlatform.matchHosts = e.target.value.split(',').map(s => s.trim()).filter(Boolean)"
-                  placeholder="juejin.cn, editor.csdn.net" 
-                />
-              </div>
-              <small class="help-text">匹配这些域名的网页打开时，插件才会自动运行内容填装逻辑（逗号分隔）</small>
-            </div>
-
-            <!-- Title Selector -->
-            <div class="form-group span-2">
-              <label>文章标题 DOM 选择器</label>
-              <div class="input-with-icon">
-                <Code class="input-icon" size="14" />
-                <input type="text" v-model="activePlatform.selectors.title" placeholder="input#title, .title-input" />
-              </div>
-              <small class="help-text">CSS 选择器，用于精确定位标题输入框，可使用逗号指定备选选择器</small>
-            </div>
-
-            <!-- Editor Selector -->
-            <div class="form-group span-2">
-              <label>编辑器主体 DOM 选择器</label>
-              <div class="input-with-icon">
-                <Code class="input-icon" size="14" />
-                <input type="text" v-model="activePlatform.selectors.editor" placeholder=".public-DraftEditor-content, textarea" />
-              </div>
-              <small class="help-text">用于匹配富文本或 Markdown 编辑框的主编辑区域</small>
-            </div>
-
-            <!-- Inject Format -->
-            <div class="form-group">
-              <label>填装格式</label>
-              <select v-model="activePlatform.selectors.format" class="format-select">
-                <option value="text/plain">纯文本 / Markdown (Paste text/plain)</option>
-                <option value="text/html">富文本 / HTML (Paste text/html)</option>
-              </select>
-            </div>
-
-            <!-- Silent Publish Toggle -->
-            <div class="form-group span-2" v-if="supportsSilent(activePlatform.id)">
-              <label>分发静默设置</label>
-              <label class="checkbox-container">
-                <input type="checkbox" v-model="activePlatform.silentEnabled" />
-                <span class="checkbox-label-text">开启后台 API 静默分发（无需弹出浏览器页签）</span>
-              </label>
-              <small class="help-text">
-                开启后，EasyMD 将直接通过后台 API 默默创建草稿并返回编辑链接，完全不在浏览器中打开任何新窗口。如果关闭，则使用原来的方式：在新标签页拉起页面并模拟手动填装。
-              </small>
-            </div>
-          </div>
-          </div>
-        </div>
         </div>
 
         <div class="settings-main-form empty-form-state" v-else>
           <Info size="24" />
-          <p>请在左侧选择或添加一个发布平台进行配置</p>
+          <p>请在左侧选择配置项</p>
         </div>
       </div>
 

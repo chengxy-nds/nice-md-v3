@@ -6,6 +6,7 @@
 
 import md5 from 'js-md5';
 import { builtInThemeIds } from './themePresets.js';
+import { isCustomPlatform, normalizeCustomPlatform, loadCustomPlatforms } from './customPlatforms.js';
 import {
   mergeAllTombstones,
   loadSyncTombstones as loadLocalTombstones,
@@ -324,7 +325,8 @@ function emptyWorkspaceState() {
     groups: [],
     histories: [],
     customThemes: [],
-    tombstones: { docs: {}, groups: {}, histories: {}, themes: {}, clearedHistoryDocs: {} },
+    customPlatforms: [],
+    tombstones: { docs: {}, groups: {}, histories: {}, themes: {}, platforms: {}, clearedHistoryDocs: {} },
   };
 }
 
@@ -342,10 +344,13 @@ function parseWorkspaceText(providerLabel, text) {
     groups: Array.isArray(data.groups) ? data.groups : [],
     histories: Array.isArray(data.histories) ? data.histories : [],
     customThemes: Array.isArray(data.customThemes) ? data.customThemes : [],
+    customPlatforms: Array.isArray(data.customPlatforms)
+      ? data.customPlatforms.filter(isCustomPlatform).map((p) => normalizeCustomPlatform(p)).filter(Boolean)
+      : [],
     tombstones:
       data.tombstones && typeof data.tombstones === 'object'
         ? data.tombstones
-        : { docs: {}, groups: {}, histories: {}, themes: {}, clearedHistoryDocs: {} },
+        : { docs: {}, groups: {}, histories: {}, themes: {}, platforms: {}, clearedHistoryDocs: {} },
   };
 }
 
@@ -717,6 +722,7 @@ async function writeRemoteWorkspace(ctx, payload) {
       groups: payload.groups || [],
       histories: payload.histories || [],
       customThemes: payload.customThemes || [],
+      customPlatforms: payload.customPlatforms || [],
       tombstones: payload.tombstones || {},
     },
     null,
@@ -746,19 +752,21 @@ export async function testObjectStorageSyncConnection(providerId, rawConfig) {
     groupCount: state.groups.length,
     historyCount: state.histories.length,
     themeCount: state.customThemes.length,
+    platformCount: state.customPlatforms.length,
   };
 }
 
 export async function pullFromObjectStorage(providerId, rawConfig) {
   const ctx = buildContext(providerId, rawConfig);
   const state = await readRemoteWorkspace(ctx);
-  recordKnownTimestamps(state.docs, state.groups, state.histories, state.customThemes);
+  recordKnownTimestamps(state.docs, state.groups, state.histories, state.customThemes, state.customPlatforms);
   setObjectStorageLastSyncTime(providerId);
   return {
     docs: state.docs,
     groups: state.groups,
     histories: state.histories,
     customThemes: state.customThemes,
+    customPlatforms: state.customPlatforms,
   };
 }
 
@@ -768,7 +776,8 @@ export function pushAllToObjectStorage(
   localDocs = [],
   localGroups = [],
   localHistories = [],
-  localCustomThemes = []
+  localCustomThemes = [],
+  localCustomPlatforms = null
 ) {
   return enqueueProviderTask(providerId, async () => {
     const ctx = buildContext(providerId, rawConfig);
@@ -778,16 +787,22 @@ export function pushAllToObjectStorage(
     const validThemes = (localCustomThemes || []).filter(
       (t) => t && t.id && !builtInThemeIds.has(t.id) && (t.isCustom || String(t.id).startsWith('custom-'))
     );
+    const rawPlatforms = Array.isArray(localCustomPlatforms) ? localCustomPlatforms : loadCustomPlatforms();
+    const validPlatforms = rawPlatforms
+      .filter(isCustomPlatform)
+      .map((p) => normalizeCustomPlatform(p))
+      .filter(Boolean);
 
     await writeRemoteWorkspace(ctx, {
       docs: localDocs,
       groups: localGroups,
       histories: localHistories,
       customThemes: validThemes,
+      customPlatforms: validPlatforms,
       tombstones,
     });
 
-    recordKnownTimestamps(localDocs, localGroups, localHistories, validThemes);
+    recordKnownTimestamps(localDocs, localGroups, localHistories, validThemes, validPlatforms);
     saveLocalTombstones(tombstones);
     setObjectStorageLastSyncTime(providerId);
 
@@ -796,6 +811,7 @@ export function pushAllToObjectStorage(
       pushedGroups: localGroups.length,
       pushedHistories: localHistories.length,
       pushedThemes: validThemes.length,
+      pushedPlatforms: validPlatforms.length,
     };
   });
 }
@@ -855,7 +871,8 @@ export function syncObjectStorageBidirectional(
   localDocs = [],
   localGroups = [],
   localHistories = [],
-  localCustomThemes = []
+  localCustomThemes = [],
+  localCustomPlatforms = null
 ) {
   return enqueueProviderTask(providerId, async () => {
     const ctx = buildContext(providerId, rawConfig);
@@ -866,6 +883,11 @@ export function syncObjectStorageBidirectional(
     const validLocalThemes = (localCustomThemes || []).filter(
       (t) => t && t.id && !builtInThemeIds.has(t.id) && (t.isCustom || String(t.id).startsWith('custom-'))
     );
+    const rawLocalPlatforms = Array.isArray(localCustomPlatforms) ? localCustomPlatforms : loadCustomPlatforms();
+    const validLocalPlatforms = rawLocalPlatforms
+      .filter(isCustomPlatform)
+      .map((p) => normalizeCustomPlatform(p))
+      .filter(Boolean);
 
     const groupRes = reconcileEntities(localGroups, remoteState.groups, localTombstones.groups, remoteState.tombstones.groups);
     const docRes = reconcileEntities(localDocs, remoteState.docs, localTombstones.docs, remoteState.tombstones.docs);
@@ -885,13 +907,20 @@ export function syncObjectStorageBidirectional(
       }
     );
     const themeRes = reconcileEntities(validLocalThemes, remoteState.customThemes, localTombstones.themes, remoteState.tombstones.themes);
+    const platformRes = reconcileEntities(
+      validLocalPlatforms,
+      remoteState.customPlatforms,
+      localTombstones.platforms,
+      remoteState.tombstones.platforms
+    );
 
     const needsUpload =
       remoteState.isEmpty ||
       groupRes.hasUploadNeed ||
       docRes.hasUploadNeed ||
       historyRes.hasUploadNeed ||
-      themeRes.hasUploadNeed;
+      themeRes.hasUploadNeed ||
+      platformRes.hasUploadNeed;
 
     if (needsUpload) {
       await writeRemoteWorkspace(ctx, {
@@ -899,12 +928,13 @@ export function syncObjectStorageBidirectional(
         groups: groupRes.merged,
         histories: historyRes.merged,
         customThemes: themeRes.merged,
+        customPlatforms: platformRes.merged,
         tombstones: mergedTombstones,
       });
     }
 
     saveLocalTombstones(mergedTombstones);
-    recordKnownTimestamps(docRes.merged, groupRes.merged, historyRes.merged, themeRes.merged);
+    recordKnownTimestamps(docRes.merged, groupRes.merged, historyRes.merged, themeRes.merged, platformRes.merged);
     setObjectStorageLastSyncTime(providerId);
 
     return {
@@ -912,11 +942,13 @@ export function syncObjectStorageBidirectional(
       groups: groupRes.merged,
       histories: historyRes.merged,
       customThemes: themeRes.merged,
+      customPlatforms: platformRes.merged,
       stats: {
         totalDocs: docRes.merged.length,
         totalGroups: groupRes.merged.length,
         totalHistories: historyRes.merged.length,
         totalThemes: themeRes.merged.length,
+        totalPlatforms: platformRes.merged.length,
       },
     };
   });

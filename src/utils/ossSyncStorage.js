@@ -5,6 +5,7 @@
  */
 
 import { builtInThemeIds } from './themePresets.js';
+import { isCustomPlatform, normalizeCustomPlatform, loadCustomPlatforms } from './customPlatforms.js';
 import {
   mergeAllTombstones,
   loadSyncTombstones as loadLocalTombstones,
@@ -263,7 +264,8 @@ async function readRemoteWorkspace(ctx) {
       groups: [],
       histories: [],
       customThemes: [],
-      tombstones: { docs: {}, groups: {}, histories: {}, themes: {}, clearedHistoryDocs: {} },
+      customPlatforms: [],
+      tombstones: { docs: {}, groups: {}, histories: {}, themes: {}, platforms: {}, clearedHistoryDocs: {} },
     };
   }
 
@@ -277,7 +279,8 @@ async function readRemoteWorkspace(ctx) {
         groups: [],
         histories: [],
         customThemes: [],
-        tombstones: { docs: {}, groups: {}, histories: {}, themes: {}, clearedHistoryDocs: {} },
+        customPlatforms: [],
+        tombstones: { docs: {}, groups: {}, histories: {}, themes: {}, platforms: {}, clearedHistoryDocs: {} },
       };
     }
     throw new Error(`OSS 读取失败 (${response.status}): ${parsedErr || response.statusText}`);
@@ -291,7 +294,8 @@ async function readRemoteWorkspace(ctx) {
       groups: [],
       histories: [],
       customThemes: [],
-      tombstones: { docs: {}, groups: {}, histories: {}, themes: {}, clearedHistoryDocs: {} },
+      customPlatforms: [],
+      tombstones: { docs: {}, groups: {}, histories: {}, themes: {}, platforms: {}, clearedHistoryDocs: {} },
     };
   }
 
@@ -308,9 +312,12 @@ async function readRemoteWorkspace(ctx) {
     groups: Array.isArray(data.groups) ? data.groups : [],
     histories: Array.isArray(data.histories) ? data.histories : [],
     customThemes: Array.isArray(data.customThemes) ? data.customThemes : [],
+    customPlatforms: Array.isArray(data.customPlatforms)
+      ? data.customPlatforms.filter(isCustomPlatform).map((p) => normalizeCustomPlatform(p)).filter(Boolean)
+      : [],
     tombstones: data.tombstones && typeof data.tombstones === 'object'
       ? data.tombstones
-      : { docs: {}, groups: {}, histories: {}, themes: {}, clearedHistoryDocs: {} },
+      : { docs: {}, groups: {}, histories: {}, themes: {}, platforms: {}, clearedHistoryDocs: {} },
   };
 }
 
@@ -366,6 +373,7 @@ async function writeRemoteWorkspace(ctx, payload) {
       groups: payload.groups || [],
       histories: payload.histories || [],
       customThemes: payload.customThemes || [],
+      customPlatforms: payload.customPlatforms || [],
       tombstones: payload.tombstones || {},
     },
     null,
@@ -401,34 +409,37 @@ export async function testOssSyncConnection(rawConfig) {
     groupCount: state.groups.length,
     historyCount: state.histories.length,
     themeCount: state.customThemes.length,
+    platformCount: state.customPlatforms.length,
   };
 }
 
 /**
- * Pull all documents, groups, histories & custom themes from Aliyun OSS bucket.
+ * Pull all documents, groups, histories, custom themes & custom platforms from Aliyun OSS bucket.
  */
 export async function pullFromOss(rawConfig) {
   const ctx = buildOssContext(rawConfig || getOssSyncConfig());
   const state = await readRemoteWorkspace(ctx);
-  recordKnownTimestamps(state.docs, state.groups, state.histories, state.customThemes);
+  recordKnownTimestamps(state.docs, state.groups, state.histories, state.customThemes, state.customPlatforms);
   setOssLastSyncTime();
   return {
     docs: state.docs,
     groups: state.groups,
     histories: state.histories,
     customThemes: state.customThemes,
+    customPlatforms: state.customPlatforms,
   };
 }
 
 /**
- * Push all local documents, groups, histories & custom themes to Aliyun OSS bucket.
+ * Push all local documents, groups, histories, custom themes & custom platforms to Aliyun OSS bucket.
  */
 export function pushAllToOss(
   rawConfig,
   localDocs = [],
   localGroups = [],
   localHistories = [],
-  localCustomThemes = []
+  localCustomThemes = [],
+  localCustomPlatforms = null
 ) {
   return enqueueOssTask(async () => {
     const ctx = buildOssContext(rawConfig || getOssSyncConfig());
@@ -438,16 +449,22 @@ export function pushAllToOss(
     const validThemes = (localCustomThemes || []).filter(
       t => t && t.id && !builtInThemeIds.has(t.id) && (t.isCustom || String(t.id).startsWith('custom-'))
     );
+    const rawPlatforms = Array.isArray(localCustomPlatforms) ? localCustomPlatforms : loadCustomPlatforms();
+    const validPlatforms = rawPlatforms
+      .filter(isCustomPlatform)
+      .map((p) => normalizeCustomPlatform(p))
+      .filter(Boolean);
 
     await writeRemoteWorkspace(ctx, {
       docs: localDocs,
       groups: localGroups,
       histories: localHistories,
       customThemes: validThemes,
+      customPlatforms: validPlatforms,
       tombstones,
     });
 
-    recordKnownTimestamps(localDocs, localGroups, localHistories, validThemes);
+    recordKnownTimestamps(localDocs, localGroups, localHistories, validThemes, validPlatforms);
     saveLocalTombstones(tombstones);
     setOssLastSyncTime();
 
@@ -456,6 +473,7 @@ export function pushAllToOss(
       pushedGroups: localGroups.length,
       pushedHistories: localHistories.length,
       pushedThemes: validThemes.length,
+      pushedPlatforms: validPlatforms.length,
     };
   });
 }
@@ -517,7 +535,8 @@ export function syncOssBidirectional(
   localDocs = [],
   localGroups = [],
   localHistories = [],
-  localCustomThemes = []
+  localCustomThemes = [],
+  localCustomPlatforms = null
 ) {
   return enqueueOssTask(async () => {
     const ctx = buildOssContext(rawConfig || getOssSyncConfig());
@@ -528,6 +547,11 @@ export function syncOssBidirectional(
     const validLocalThemes = (localCustomThemes || []).filter(
       t => t && t.id && !builtInThemeIds.has(t.id) && (t.isCustom || String(t.id).startsWith('custom-'))
     );
+    const rawLocalPlatforms = Array.isArray(localCustomPlatforms) ? localCustomPlatforms : loadCustomPlatforms();
+    const validLocalPlatforms = rawLocalPlatforms
+      .filter(isCustomPlatform)
+      .map((p) => normalizeCustomPlatform(p))
+      .filter(Boolean);
 
     const groupRes = reconcileEntities(localGroups, remoteState.groups, localTombstones.groups, remoteState.tombstones.groups);
     const docRes = reconcileEntities(localDocs, remoteState.docs, localTombstones.docs, remoteState.tombstones.docs);
@@ -546,18 +570,26 @@ export function syncOssBidirectional(
       }
     );
     const themeRes = reconcileEntities(validLocalThemes, remoteState.customThemes, localTombstones.themes, remoteState.tombstones.themes);
+    const platformRes = reconcileEntities(
+      validLocalPlatforms,
+      remoteState.customPlatforms,
+      localTombstones.platforms,
+      remoteState.tombstones.platforms
+    );
 
     const mergedGroups = groupRes.merged;
     const mergedDocs = docRes.merged;
     const mergedHistories = historyRes.merged;
     const mergedThemes = themeRes.merged;
+    const mergedPlatforms = platformRes.merged;
 
     const needsUpload =
       remoteState.isEmpty ||
       groupRes.hasUploadNeed ||
       docRes.hasUploadNeed ||
       historyRes.hasUploadNeed ||
-      themeRes.hasUploadNeed;
+      themeRes.hasUploadNeed ||
+      platformRes.hasUploadNeed;
 
     if (needsUpload) {
       await writeRemoteWorkspace(ctx, {
@@ -565,12 +597,13 @@ export function syncOssBidirectional(
         groups: mergedGroups,
         histories: mergedHistories,
         customThemes: mergedThemes,
+        customPlatforms: mergedPlatforms,
         tombstones: mergedTombstones,
       });
     }
 
     saveLocalTombstones(mergedTombstones);
-    recordKnownTimestamps(mergedDocs, mergedGroups, mergedHistories, mergedThemes);
+    recordKnownTimestamps(mergedDocs, mergedGroups, mergedHistories, mergedThemes, mergedPlatforms);
     setOssLastSyncTime();
 
     return {
@@ -578,11 +611,13 @@ export function syncOssBidirectional(
       groups: mergedGroups,
       histories: mergedHistories,
       customThemes: mergedThemes,
+      customPlatforms: mergedPlatforms,
       stats: {
         totalDocs: mergedDocs.length,
         totalGroups: mergedGroups.length,
         totalHistories: mergedHistories.length,
         totalThemes: mergedThemes.length,
+        totalPlatforms: mergedPlatforms.length,
       },
     };
   });

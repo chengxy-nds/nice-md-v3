@@ -116,12 +116,13 @@ const DEFAULT_PLATFORMS_CONFIG = [
     id: 'eastmoney',
     name: '东方财富',
     color: '#f59e0b',
-    writeUrl: 'https://mp.eastmoney.com/NewWrite/Article',
+    writeUrl: 'https://mp.eastmoney.com/collect/pc_article/index.html#/',
     matchHosts: ['mp.eastmoney.com'],
     silentEnabled: true,
     selectors: {
-      title: '.title-input, [placeholder*="标题"], #txtTitle',
-      editor: '[contenteditable="true"], .editor-content, textarea',
+      title: '.title_area input[placeholder*="标题"], input[placeholder="标题(1-64字)"], .title_area input, [placeholder*="标题"], .title-input',
+      editor: '#editorAreaID .ProseMirror[contenteditable="true"], .editor_area .ProseMirror[contenteditable="true"], #editorAreaID [contenteditable="true"], .ProseMirror[contenteditable="true"], [contenteditable="true"]',
+      cover: '#addCoverFunc input[type="file"], .cover_container input[type="file"], input[type="file"][accept*="image"]',
       format: 'text/html'
     }
   },
@@ -297,19 +298,6 @@ const DEFAULT_PLATFORMS_CONFIG = [
     }
   },
   {
-    id: 'learnku',
-    name: 'LearnKu',
-    color: '#00c875',
-    writeUrl: 'https://learnku.com/articles/create',
-    matchHosts: ['learnku.com'],
-    silentEnabled: true,
-    selectors: {
-      title: '#title-field, input[name="title"], input.form-control, #article-title, [placeholder*="标题"]',
-      editor: '.CodeMirror, #editor, textarea[name="body"], #body-field, .CodeMirror-code, [contenteditable="true"], textarea',
-      format: 'text/plain'
-    }
-  },
-  {
     id: 'tencentcloud',
     name: '腾讯云开发者',
     color: '#0052d9',
@@ -389,19 +377,6 @@ const DEFAULT_PLATFORMS_CONFIG = [
     }
   },
   {
-    id: 'kuaishou',
-    name: '快手创作者',
-    color: '#ff4906',
-    writeUrl: 'https://cp.kuaishou.com/article/publish/pic',
-    matchHosts: ['cp.kuaishou.com'],
-    silentEnabled: true,
-    selectors: {
-      title: 'input[placeholder*="填写标题"], input[placeholder*="作品标题"], input[placeholder*="标题"]',
-      editor: '[data-slate-editor="true"], .ql-editor, [contenteditable="true"], textarea',
-      format: 'text/plain'
-    }
-  },
-  {
     id: 'om',
     name: '企鹅号',
     color: '#0052d9',
@@ -436,8 +411,9 @@ const DEFAULT_PLATFORMS_CONFIG = [
     matchHosts: ['post.smzdm.com', 'www.smzdm.com'],
     silentEnabled: true,
     selectors: {
-      title: 'input[placeholder*="标题"], #title, .title-input',
-      editor: '.ProseMirror, .ql-editor, .edui-body-container, [contenteditable="true"], textarea',
+      title: 'textarea[placeholder*="标题"], input[placeholder*="标题"], #title, .title-input input, .title-input textarea, .title-input, input[name="title"]',
+      editor: '.ProseMirror[contenteditable="true"], .ql-editor[contenteditable="true"], .edui-body-container[contenteditable="true"], .w-e-text-container [contenteditable="true"], .public-DraftEditor-content[contenteditable="true"], [data-slate-editor="true"], [contenteditable="true"]',
+      cover: '.cover-upload input[type="file"], [class*="cover"] input[type="file"], [class*="Cover"] input[type="file"], input[type="file"][accept*="image"]',
       format: 'text/html'
     }
   },
@@ -543,9 +519,10 @@ chrome.runtime.onInstalled.addListener(() => {
         console.log('[NiceMD Background] Initialized default platforms configuration.');
       });
     } else {
-      // Merge missing default platforms and properties (so upgrades preserve configurations)
-      const existing = res.platforms_config;
-      let modified = false;
+      // Merge missing default platforms and remove retired channels
+      const removedChannelIds = new Set(['kuaishou', 'learnku']);
+      const existing = res.platforms_config.filter(p => p && !removedChannelIds.has(p.id));
+      let modified = existing.length !== res.platforms_config.length;
       DEFAULT_PLATFORMS_CONFIG.forEach(defaultPlat => {
         const match = existing.find(p => p.id === defaultPlat.id);
         if (!match) {
@@ -626,6 +603,22 @@ chrome.runtime.onInstalled.addListener(() => {
             }
           }
           if (defaultPlat.id === 'netease') {
+            if (!match.selectors || !String(match.selectors.title || '').includes('textarea') || !match.selectors.cover) {
+              match.selectors = { ...defaultPlat.selectors };
+              modified = true;
+            }
+          }
+          if (defaultPlat.id === 'eastmoney') {
+            if ((match.writeUrl || '').includes('/NewWrite/Article')) {
+              match.writeUrl = defaultPlat.writeUrl;
+              modified = true;
+            }
+            if (!match.selectors || !String(match.selectors.editor || '').includes('#editorAreaID')) {
+              match.selectors = { ...defaultPlat.selectors };
+              modified = true;
+            }
+          }
+          if (defaultPlat.id === 'smzdm') {
             if (!match.selectors || !String(match.selectors.title || '').includes('textarea') || !match.selectors.cover) {
               match.selectors = { ...defaultPlat.selectors };
               modified = true;
@@ -1360,21 +1353,6 @@ async function registerNetRequestRules() {
       }
     },
     {
-      id: 25,
-      priority: 1,
-      action: {
-        type: 'modifyHeaders',
-        requestHeaders: [
-          { header: 'Origin', operation: 'set', value: 'https://learnku.com' },
-          { header: 'Referer', operation: 'set', value: 'https://learnku.com/articles/create' }
-        ]
-      },
-      condition: {
-        urlFilter: '||learnku.com/',
-        resourceTypes: ['xmlhttprequest', 'other']
-      }
-    },
-    {
       id: 26,
       priority: 1,
       action: {
@@ -1599,21 +1577,6 @@ async function registerNetRequestRules() {
       }
     },
     {
-      id: 40,
-      priority: 1,
-      action: {
-        type: 'modifyHeaders',
-        requestHeaders: [
-          { header: 'Origin', operation: 'set', value: 'https://cp.kuaishou.com' },
-          { header: 'Referer', operation: 'set', value: 'https://cp.kuaishou.com/' }
-        ]
-      },
-      condition: {
-        urlFilter: '||cp.kuaishou.com/rest/',
-        resourceTypes: ['xmlhttprequest', 'other']
-      }
-    },
-    {
       id: 41,
       priority: 1,
       action: {
@@ -1654,6 +1617,21 @@ async function registerNetRequestRules() {
       },
       condition: {
         urlFilter: '||zhiyou.smzdm.com/',
+        resourceTypes: ['xmlhttprequest', 'other']
+      }
+    },
+    {
+      id: 52,
+      priority: 1,
+      action: {
+        type: 'modifyHeaders',
+        requestHeaders: [
+          { header: 'Origin', operation: 'set', value: 'https://post.smzdm.com' },
+          { header: 'Referer', operation: 'set', value: 'https://post.smzdm.com/' }
+        ]
+      },
+      condition: {
+        urlFilter: '||post.smzdm.com/',
         resourceTypes: ['xmlhttprequest', 'other']
       }
     },
@@ -1840,13 +1818,11 @@ const PLATFORM_COOKIE_DOMAINS = {
   eastmoney: ['eastmoney.com'],
   woshipm: ['woshipm.com'],
   infoq: ['infoq.cn'],
-  learnku: ['learnku.com'],
   tencentcloud: ['tencent.com'],
   nowcoder: ['nowcoder.com'],
   aliyun: ['aliyun.com'],
   leetcode: ['leetcode.cn'],
   douyin: ['douyin.com'],
-  kuaishou: ['kuaishou.com'],
   om: ['om.qq.com', 'qq.com'],
   sspai: ['sspai.com'],
   smzdm: ['smzdm.com'],
@@ -2338,28 +2314,75 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
     }
 
     if (platformId === 'sohu') {
-      const response = await fetch(`https://mp.sohu.com/mpbp/bp/account/list?_=${Date.now()}`, {
-        method: 'GET',
-        credentials: 'include'
-      });
-      const json = await response.json();
-      if (json.code === 2000000 && json.data && Array.isArray(json.data.data)) {
-        let accounts = [];
-        for (const group of json.data.data) {
-          if (group && Array.isArray(group.accounts)) {
-            accounts.push(...group.accounts);
+      const nowSec = Date.now() / 1000;
+      const sohuCookies = await getCookiesSafe(
+        cookieStoreId ? { domain: 'sohu.com', storeId: cookieStoreId } : { domain: 'sohu.com' }
+      ) || [];
+      const activeSohu = sohuCookies.filter(c => c && c.name && c.value && (!c.expirationDate || c.expirationDate > nowSec));
+      const mpToken = await getCookieValue('https://mp.sohu.com', 'mpToken')
+        || activeSohu.find(c => c.name === 'mpToken')?.value || '';
+      const mpCv = await getCookieValue('https://mp.sohu.com', 'mp-cv')
+        || activeSohu.find(c => c.name === 'mp-cv')?.value || '';
+
+      const sohuHeaders = {
+        accept: 'application/json, text/plain, */*',
+        'x-requested-with': 'XMLHttpRequest'
+      };
+      if (mpToken) sohuHeaders['mpToken'] = mpToken;
+      if (mpCv) sohuHeaders['mp-cv'] = mpCv;
+
+      const parseSohuAccounts = (json) => {
+        if (!json || typeof json !== 'object') return [];
+        const isOk = json.code === 2000000 || json.code === 0 || json.code === 200 || json.success === true;
+        if (!isOk) return [];
+        const d = json.data;
+        if (!d) return [];
+        const accounts = [];
+        const list = Array.isArray(d) ? d : (Array.isArray(d.data) ? d.data : null);
+        if (list) {
+          for (const item of list) {
+            if (item && Array.isArray(item.accounts)) {
+              accounts.push(...item.accounts.filter(Boolean));
+            } else if (item && (item.id || item.accountId || item.nickName || item.name)) {
+              accounts.push(item);
+            }
           }
+        } else if (typeof d === 'object' && (d.id || d.accountId || d.nickName || d.name)) {
+          accounts.push(d);
         }
-        if (accounts.length > 0) {
-          const mainAcc = accounts[0];
-          const username = mainAcc.nickName + (accounts.length > 1 ? ` (共${accounts.length}个子账号)` : '');
-          return {
-            loggedIn: true,
-            userId: String(mainAcc.id),
-            username: username,
-            avatar: mainAcc.avatar
-          };
-        }
+        return accounts;
+      };
+
+      const endpoints = [
+        `https://mp.sohu.com/mpbp/bp/account/listV2?_=${Date.now()}`,
+        `https://mp.sohu.com/mpbp/bp/account/list?_=${Date.now()}`,
+        `https://mp.sohu.com/mpbp/bp/account/info?_=${Date.now()}`
+      ];
+
+      for (const url of endpoints) {
+        try {
+          const response = await fetch(url, {
+            method: 'GET',
+            credentials: 'include',
+            cache: 'no-store',
+            headers: sohuHeaders
+          });
+          if (!response.ok) continue;
+          const json = await response.json().catch(() => null);
+          const accounts = parseSohuAccounts(json);
+          if (accounts.length > 0) {
+            const mainAcc = accounts[0];
+            const uid = mainAcc.id || mainAcc.accountId || mainAcc.userId || '';
+            const nick = mainAcc.nickName || mainAcc.accountName || mainAcc.name || '搜狐号创作者';
+            const username = nick + (accounts.length > 1 ? ` (共${accounts.length}个子账号)` : '');
+            return {
+              loggedIn: true,
+              userId: String(uid || nick),
+              username,
+              avatar: mainAcc.avatar || mainAcc.headImg || null
+            };
+          }
+        } catch (e) {}
       }
       return { loggedIn: false };
     }
@@ -3053,166 +3076,6 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
       return { loggedIn: false };
     }
 
-    if (platformId === 'learnku') {
-      try {
-        const decodeLearnkuText = (raw) => {
-          if (!raw) return '';
-          let s = String(raw).trim();
-          if (s.includes('\\u') || s.includes('\\/')) {
-            try {
-              s = JSON.parse(`"${s.replace(/"/g, '\\"')}"`);
-            } catch {}
-          }
-          return s
-            .replace(/<[^>]+>/g, ' ')
-            .replace(/&nbsp;/gi, ' ')
-            .replace(/&amp;/gi, '&')
-            .replace(/&lt;/gi, '<')
-            .replace(/&gt;/gi, '>')
-            .replace(/&quot;/gi, '"')
-            .replace(/&#39;/gi, "'")
-            .replace(/\s+/g, ' ')
-            .trim();
-        };
-
-        const isValidLearnkuNickname = (candidate, uidStr) => {
-          const clean = decodeLearnkuText(candidate);
-          if (!clean || clean.length > 40) return '';
-          if (uidStr && clean === uidStr) return '';
-          if (/^\d+$/.test(clean) || /^用户\d+$/.test(clean)) return '';
-          if (/^(?:LearnKu|首页|登录|注册|写文章|发布文章|撰写文章|创作|社区|话题|消息|通知|avatar|头像|logo|个人信息)$/i.test(clean)) return '';
-          return clean;
-        };
-
-        const extractLearnkuNickname = (pageHtml, uidStr, isProfilePage = false) => {
-          if (!pageHtml) return '';
-
-          if (!isProfilePage) {
-            const navMatch = pageHtml.match(/class="[^"]*nav-user-item[^"]*"[^>]*>([\s\S]*?)(?:<div class="(?:ui\s+)?menu|<\/li>)/i);
-            if (navMatch) {
-              const navBlock = navMatch[1];
-              const navCandidates = [
-                navBlock.match(/<img[^>]*>([\s\S]*?)(?:<i\b|<svg\b|<div\b|$)/i)?.[1],
-                navBlock.match(/<img[^>]*alt=["']([^"']+)["']/i)?.[1],
-                navBlock
-              ];
-              for (const cand of navCandidates) {
-                const valid = isValidLearnkuNickname(cand, uidStr);
-                if (valid) return valid;
-              }
-            }
-
-            if (uidStr) {
-              const escapedUid = uidStr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-              const uidLinkCandidates = [
-                pageHtml.match(new RegExp(`href="https?:\\/\\/learnku\\.com\\/users\\/${escapedUid}"[^>]*title="([^"]+)"`, 'i'))?.[1],
-                pageHtml.match(new RegExp(`href="https?:\\/\\/learnku\\.com\\/users\\/${escapedUid}"[^>]*>([\\s\\S]*?)<\\/a>`, 'i'))?.[1]
-              ];
-              for (const cand of uidLinkCandidates) {
-                const valid = isValidLearnkuNickname(cand, uidStr);
-                if (valid) return valid;
-              }
-            }
-
-            const jsCandidates = [
-              pageHtml.match(/['"]username['"]\s*:\s*['"]([^'"]+)['"]/)?.[1],
-              pageHtml.match(/['"]user_name['"]\s*:\s*['"]([^'"]+)['"]/)?.[1],
-              pageHtml.match(/['"]nickname['"]\s*:\s*['"]([^'"]+)['"]/)?.[1]
-            ];
-            for (const cand of jsCandidates) {
-              const valid = isValidLearnkuNickname(cand, uidStr);
-              if (valid) return valid;
-            }
-            return '';
-          }
-
-          const profileCandidates = [
-            pageHtml.match(/<h1[^>]*class="[^"]*fw-bold[^"]*"[^>]*>([\s\S]*?)(?:<svg|<\/h1>)/i)?.[1],
-            pageHtml.match(/<h1[^>]*>([\s\S]*?)(?:<svg|<\/h1>)/i)?.[1],
-            pageHtml.match(/<title>([\s\S]*?)\s*(?:个人信息|的个人主页|主页)\s*\|/i)?.[1],
-            pageHtml.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+?)(?:\s*(?:个人信息|的个人主页|主页))?(?:\s*\|[^"']*)?["']/i)?.[1]
-          ];
-          if (uidStr) {
-            const escapedUid = uidStr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-            profileCandidates.push(
-              pageHtml.match(new RegExp(`<img[^>]*uploads\\/avatars\\/${escapedUid}_[^>]*alt=["']([^"']+)["']`, 'i'))?.[1],
-              pageHtml.match(new RegExp(`alt=["']([^"']+)["'][^>]*uploads\\/avatars\\/${escapedUid}_`, 'i'))?.[1]
-            );
-          }
-          for (const cand of profileCandidates) {
-            const valid = isValidLearnkuNickname(cand, uidStr);
-            if (valid) return valid;
-          }
-          return '';
-        };
-
-        const response = await fetch('https://learnku.com/', {
-          method: 'GET',
-          credentials: 'include',
-          cache: 'no-store'
-        });
-        const html = await response.text();
-
-        const navItemMatch = html.match(/class="[^"]*nav-user-item[^"]*"[^>]*>([\s\S]*?)(?:<div class="(?:ui\s+)?menu|<\/li>)/i);
-        const navContent = navItemMatch ? navItemMatch[1] : '';
-
-        const uidMatch =
-          (navContent && navContent.match(/href="https?:\/\/learnku\.com\/users\/(\d+)"/i)) ||
-          html.match(/'user_id'\s*:\s*([1-9]\d*)/) ||
-          html.match(/"user_id"\s*:\s*([1-9]\d*)/) ||
-          html.match(/'search_user_id'\s*:\s*([1-9]\d*)/) ||
-          html.match(/"search_user_id"\s*:\s*([1-9]\d*)/);
-
-        const uid = uidMatch ? uidMatch[1] : '';
-        if (!navItemMatch && !uid) {
-          return { loggedIn: false };
-        }
-
-        let username = extractLearnkuNickname(html, uid, false);
-        let avatar =
-          (navContent && navContent.match(/src=["']([^"']+)["']/i)?.[1]) ||
-          (uid && html.match(new RegExp(`src=["']([^"']*uploads\\/avatars\\/${uid}_[^"']+)["']`, 'i'))?.[1]) ||
-          html.match(/src=["']([^"']*uploads\/avatars\/[^"']+)["']/i)?.[1] ||
-          null;
-
-        if (uid && (!username || !avatar)) {
-          try {
-            const profileRes = await fetch(`https://learnku.com/users/${uid}`, {
-              method: 'GET',
-              credentials: 'include',
-              cache: 'no-store'
-            });
-            if (profileRes.ok) {
-              const profileHtml = await profileRes.text();
-              if (!username) {
-                username = extractLearnkuNickname(profileHtml, uid, true);
-              }
-              if (!avatar) {
-                avatar =
-                  profileHtml.match(new RegExp(`src=["']([^"']*uploads\\/avatars\\/${uid}_[^"']+)["']`, 'i'))?.[1] ||
-                  profileHtml.match(/src=["']([^"']*uploads\/avatars\/[^"']+)["']/i)?.[1] ||
-                  null;
-              }
-            }
-          } catch {}
-        }
-
-        if (username || uid) {
-          return {
-            loggedIn: true,
-            userId: uid,
-            username: username || `用户${uid}`,
-            avatar: avatar || null
-          };
-        }
-
-        return { loggedIn: false };
-      } catch (e) {
-        console.warn('[NiceMD Check Login] Learnku check error:', e);
-        return { loggedIn: false };
-      }
-    }
-
     if (platformId === 'tencentcloud' || platformId === 'tencent-cloud') {
       try {
         const isValidTencentNickname = (raw) => {
@@ -3720,50 +3583,120 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
       return { loggedIn: false };
     }
 
-    if (platformId === 'kuaishou') {
-      try {
-        const res = await fetch('https://cp.kuaishou.com/rest/pc/authority/account/current', {
-          method: 'POST',
-          credentials: 'include',
-          cache: 'no-store',
-          headers: { 'content-type': 'application/json', 'accept': 'application/json' },
-          body: '{}'
-        });
-        if (res.ok) {
-          const json = await res.json().catch(() => null);
-          const d = json?.data;
-          if (json && json.result === 1 && d && (d.userId || d.userName)) {
-            return {
-              loggedIn: true,
-              userId: String(d.userId || ''),
-              username: d.userName || '快手创作者',
-              avatar: d.headUrl || null
-            };
-          }
-        }
-      } catch (e) {}
-      return { loggedIn: false };
-    }
-
     if (platformId === 'om') {
       try {
-        const res = await fetch('https://om.qq.com/userAuth/getUserInfo', {
-          method: 'GET',
-          credentials: 'include',
-          cache: 'no-store',
-          headers: { 'accept': 'application/json' }
-        });
-        if (res.ok) {
-          const json = await res.json().catch(() => null);
-          const d = json?.data;
-          if (json && (json.code === 0 || json.ret === 0) && d && (d.mediaId || d.mediaName || d.nick)) {
+        const decodeOmString = (raw) => {
+          if (!raw) return '';
+          let s = String(raw).trim();
+          if (s.includes('\\u') || s.includes('\\/')) {
+            try { s = JSON.parse(`"${s.replace(/"/g, '\\"')}"`); } catch (e) {}
+          }
+          return s.trim();
+        };
+
+        const parseOmUserFromJson = (json) => {
+          if (!json || typeof json !== 'object') return null;
+          const code = json.code ?? json.ret ?? json.response?.code;
+          if (code !== undefined && Number(code) !== 0 && code !== '0') return null;
+          const d = json.data?.mediaInfo || json.data?.userInfo || json.data?.account || json.data || json;
+          if (!d || typeof d !== 'object') return null;
+          const uid = String(d.mediaId || d.media_id || d.uin || d.uid || d.id || '').trim();
+          const name = decodeOmString(d.mediaName || d.media_name || d.name || d.nick || d.nickname || '');
+          const avatar = decodeOmString(d.header || d.headImg || d.head_img || d.avatar || d.logo || '');
+          if (uid || name) {
             return {
               loggedIn: true,
-              userId: String(d.mediaId || d.uin || ''),
-              username: d.mediaName || d.nick || '企鹅号创作者',
-              avatar: d.header || d.headImg || null
+              userId: uid,
+              username: name || '企鹅号创作者',
+              avatar: avatar || null
             };
           }
+          return null;
+        };
+
+        const parseOmUserFromHtml = (html) => {
+          if (!html) return null;
+          // Extract window.g_userInfo = {...}
+          const gMatch = html.match(/(?:window\.)?g_userInfo\s*=\s*(\{[\s\S]*?\})\s*(?:;|\n|<\/script>)/);
+          if (gMatch) {
+            try {
+              const parsed = JSON.parse(gMatch[1]);
+              const uid = String(parsed.mediaId || parsed.media_id || parsed.uin || '').trim();
+              const name = decodeOmString(parsed.mediaName || parsed.media_name || parsed.nick || '');
+              const avatar = decodeOmString(parsed.header || parsed.headImg || parsed.avatar || '');
+              if (uid || name) {
+                return {
+                  loggedIn: true,
+                  userId: uid,
+                  username: name || '企鹅号创作者',
+                  avatar: avatar || null
+                };
+              }
+            } catch (e) {}
+          }
+          const mediaIdMatch = html.match(/["']mediaId["']\s*:\s*["']?([A-Za-z0-9_-]{4,})["']?/);
+          const mediaNameMatch = html.match(/["']mediaName["']\s*:\s*["']([^"']+)["']/);
+          const headerMatch = html.match(/["']header["']\s*:\s*["'](https?:\\?\/\\?\/[^"']+)["']/);
+          const uid = mediaIdMatch ? mediaIdMatch[1].trim() : '';
+          const name = mediaNameMatch ? decodeOmString(mediaNameMatch[1]) : '';
+          const avatar = headerMatch ? decodeOmString(headerMatch[1]) : '';
+          if (uid || name) {
+            return {
+              loggedIn: true,
+              userId: uid,
+              username: name || '企鹅号创作者',
+              avatar: avatar || null
+            };
+          }
+          return null;
+        };
+
+        // 1. Primary: SSR pages that embed window.g_userInfo when logged in and 302 -> /userAuth/index when logged out
+        for (const pageUrl of ['https://om.qq.com/mindex/index', 'https://om.qq.com/']) {
+          try {
+            const res = await fetch(pageUrl, {
+              method: 'GET',
+              credentials: 'include',
+              redirect: 'follow',
+              cache: 'no-store'
+            });
+            const finalUrl = (res.url || '').toLowerCase();
+            if (finalUrl.includes('/userauth') || finalUrl.includes('/login')) {
+              continue;
+            }
+            if (res.ok) {
+              const html = await res.text();
+              const parsed = parseOmUserFromHtml(html);
+              if (parsed) return parsed;
+              const isLoginPage = html.includes('login-wrapper') || html.includes('userAuth/index');
+              if (!isLoginPage && html.includes('g_userInfo')) {
+                return {
+                  loggedIn: true,
+                  userId: '',
+                  username: '企鹅号创作者',
+                  avatar: null
+                };
+              }
+            }
+          } catch (e) {}
+        }
+
+        // 2. Fallback: live JSON endpoints (302 -> /userAuth/index when logged out)
+        for (const apiUrl of ['https://om.qq.com/HDMessage/HdMediaInfo', 'https://om.qq.com/account/accountSummary']) {
+          try {
+            const res = await fetch(apiUrl, {
+              method: 'GET',
+              credentials: 'include',
+              redirect: 'follow',
+              cache: 'no-store',
+              headers: { 'accept': 'application/json', 'x-requested-with': 'XMLHttpRequest' }
+            });
+            const finalUrl = (res.url || '').toLowerCase();
+            if (!res.ok || finalUrl.includes('/userauth') || finalUrl.includes('/login')) continue;
+            const json = await res.json().catch(() => null);
+            const parsed = parseOmUserFromJson(json);
+            if (parsed) return parsed;
+          } catch (e) {}
         }
       } catch (e) {}
       return { loggedIn: false };

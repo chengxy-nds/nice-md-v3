@@ -5,6 +5,7 @@
  */
 
 import { builtInThemeIds } from './themePresets.js';
+import { isCustomPlatform, normalizeCustomPlatform, loadCustomPlatforms } from './customPlatforms.js';
 import {
   pruneTombstones,
   mergeAllTombstones,
@@ -419,7 +420,8 @@ async function readRemoteState(ctx) {
       groups: [],
       histories: [],
       customThemes: [],
-      tombstones: { docs: {}, groups: {}, histories: {}, clearedHistoryDocs: {}, themes: {} },
+      customPlatforms: [],
+      tombstones: { docs: {}, groups: {}, histories: {}, clearedHistoryDocs: {}, themes: {}, platforms: {} },
       hasExternalChanges: false,
     };
   }
@@ -430,13 +432,15 @@ async function readRemoteState(ctx) {
   const manifestPath = buildMetaPath(ctx.basePath, 'manifest.json');
   const historiesPath = buildMetaPath(ctx.basePath, 'histories.json');
   const themesPath = buildMetaPath(ctx.basePath, 'custom-themes.json');
+  const platformsPath = buildMetaPath(ctx.basePath, 'custom-platforms.json');
   const trashPath = buildMetaPath(ctx.basePath, 'trash-docs.json');
 
   // Read metadata JSONs in parallel if present
-  const [manifestText, historiesText, themesText, trashText] = await Promise.all([
+  const [manifestText, historiesText, themesText, platformsText, trashText] = await Promise.all([
     treeMap.has(manifestPath) ? fetchBlobText(ctx, treeMap.get(manifestPath).sha) : Promise.resolve(null),
     treeMap.has(historiesPath) ? fetchBlobText(ctx, treeMap.get(historiesPath).sha) : Promise.resolve(null),
     treeMap.has(themesPath) ? fetchBlobText(ctx, treeMap.get(themesPath).sha) : Promise.resolve(null),
+    treeMap.has(platformsPath) ? fetchBlobText(ctx, treeMap.get(platformsPath).sha) : Promise.resolve(null),
     treeMap.has(trashPath) ? fetchBlobText(ctx, treeMap.get(trashPath).sha) : Promise.resolve(null),
   ]);
 
@@ -459,6 +463,19 @@ async function readRemoteState(ctx) {
       const parsed = JSON.parse(themesText);
       if (Array.isArray(parsed)) {
         customThemes = parsed.filter(t => t && t.id && !builtInThemeIds.has(t.id));
+      }
+    } catch {}
+  }
+
+  let customPlatforms = [];
+  if (platformsText) {
+    try {
+      const parsed = JSON.parse(platformsText);
+      if (Array.isArray(parsed)) {
+        customPlatforms = parsed
+          .filter(isCustomPlatform)
+          .map((p) => normalizeCustomPlatform(p))
+          .filter(Boolean);
       }
     } catch {}
   }
@@ -615,6 +632,7 @@ async function readRemoteState(ctx) {
     groups,
     histories,
     customThemes: customThemes.map(t => ({ ...t, isCustom: true, builtIn: false })),
+    customPlatforms,
     tombstones: pruneTombstones(manifest?.tombstones || {}),
     hasExternalChanges,
   };
@@ -622,7 +640,7 @@ async function readRemoteState(ctx) {
 
 // ── Snapshot Writer (Atomic Commit via Git Trees API) ──
 
-async function buildDesiredRepoFiles(ctx, docs = [], groups = [], histories = [], customThemes = [], tombstones = {}, remoteState = null) {
+async function buildDesiredRepoFiles(ctx, docs = [], groups = [], histories = [], customThemes = [], tombstones = {}, remoteState = null, customPlatforms = []) {
   const filePathMap = buildDocFilePathMap(docs, groups, ctx.basePath);
   const desiredFiles = new Map(); // path -> string content
 
@@ -730,9 +748,15 @@ async function buildDesiredRepoFiles(ctx, docs = [], groups = [], histories = []
     tombstones: pruneTombstones(tombstones),
   };
 
+  const normalizedPlatforms = (customPlatforms || [])
+    .filter(isCustomPlatform)
+    .map((p) => normalizeCustomPlatform(p))
+    .filter(Boolean);
+
   desiredFiles.set(buildMetaPath(ctx.basePath, 'manifest.json'), JSON.stringify(manifestObj, null, 2));
   desiredFiles.set(buildMetaPath(ctx.basePath, 'histories.json'), JSON.stringify(normalizedHistories));
   desiredFiles.set(buildMetaPath(ctx.basePath, 'custom-themes.json'), JSON.stringify(normalizedThemes));
+  desiredFiles.set(buildMetaPath(ctx.basePath, 'custom-platforms.json'), JSON.stringify(normalizedPlatforms));
   if (trashDocs.length > 0) {
     desiredFiles.set(buildMetaPath(ctx.basePath, 'trash-docs.json'), JSON.stringify(trashDocs));
   }
@@ -929,35 +953,38 @@ export async function testGithubConnection(config) {
     groupCount: state.groups.length,
     historyCount: state.histories.length,
     themeCount: state.customThemes.length,
+    platformCount: state.customPlatforms.length,
   };
 }
 
 /**
- * Pull all documents, groups, histories & custom themes from GitHub repository.
+ * Pull all documents, groups, histories, custom themes & custom platforms from GitHub repository.
  */
 export async function pullFromGithub(config) {
   const ctx = buildRepoContext(config || getGithubConfig());
   const state = await readRemoteState(ctx);
   repoSyncCache.set(ctx.repoKey, state.commitSha);
-  recordKnownTimestamps(state.docs, state.groups, state.histories, state.customThemes);
+  recordKnownTimestamps(state.docs, state.groups, state.histories, state.customThemes, state.customPlatforms);
   setGithubLastSyncTime();
   return {
     docs: state.docs,
     groups: state.groups,
     histories: state.histories,
     customThemes: state.customThemes,
+    customPlatforms: state.customPlatforms,
   };
 }
 
 /**
- * Full Push: Backup all local documents, groups, histories & custom themes to GitHub repository.
+ * Full Push: Backup all local documents, groups, histories, custom themes & custom platforms to GitHub repository.
  */
 export function pushAllToGithub(
   config,
   localDocs = [],
   localGroups = [],
   localHistories = [],
-  localCustomThemes = []
+  localCustomThemes = [],
+  localCustomPlatforms = null
 ) {
   return enqueueGithubTask(async () => {
     const ctx = buildRepoContext(config || getGithubConfig());
@@ -967,6 +994,11 @@ export function pushAllToGithub(
     const validThemes = (localCustomThemes || []).filter(
       t => t && t.id && !builtInThemeIds.has(t.id) && (t.isCustom || String(t.id).startsWith('custom-'))
     );
+    const rawPlatforms = Array.isArray(localCustomPlatforms) ? localCustomPlatforms : loadCustomPlatforms();
+    const validPlatforms = rawPlatforms
+      .filter(isCustomPlatform)
+      .map((p) => normalizeCustomPlatform(p))
+      .filter(Boolean);
 
     const { desiredFiles, pathsToDelete } = await buildDesiredRepoFiles(
       ctx,
@@ -975,7 +1007,8 @@ export function pushAllToGithub(
       localHistories,
       validThemes,
       tombstones,
-      remoteState
+      remoteState,
+      validPlatforms
     );
 
     const activeCount = localDocs.filter(d => !d.isDeleted && !d.is_deleted).length;
@@ -994,7 +1027,8 @@ export function pushAllToGithub(
           localHistories,
           validThemes,
           mergeAllTombstones(loadLocalTombstones(), refreshed.tombstones),
-          refreshed
+          refreshed,
+          validPlatforms
         );
         commitRes = await commitDesiredFiles(ctx, refreshed, retryBuilt.desiredFiles, retryBuilt.pathsToDelete, commitMsg);
       } else {
@@ -1003,7 +1037,7 @@ export function pushAllToGithub(
     }
 
     if (commitRes.commitSha) repoSyncCache.set(ctx.repoKey, commitRes.commitSha);
-    recordKnownTimestamps(localDocs, localGroups, localHistories, validThemes);
+    recordKnownTimestamps(localDocs, localGroups, localHistories, validThemes, validPlatforms);
     saveLocalTombstones(tombstones);
     setGithubLastSyncTime();
 
@@ -1012,6 +1046,7 @@ export function pushAllToGithub(
       pushedGroups: localGroups.length,
       pushedHistories: localHistories.length,
       pushedThemes: validThemes.length,
+      pushedPlatforms: validPlatforms.length,
       committed: commitRes.committed,
     };
   });
@@ -1076,7 +1111,8 @@ export function syncGithubBidirectional(
   localDocs = [],
   localGroups = [],
   localHistories = [],
-  localCustomThemes = []
+  localCustomThemes = [],
+  localCustomPlatforms = null
 ) {
   return enqueueGithubTask(async () => {
     const ctx = buildRepoContext(config || getGithubConfig());
@@ -1088,6 +1124,11 @@ export function syncGithubBidirectional(
       const validLocalThemes = (localCustomThemes || []).filter(
         t => t && t.id && !builtInThemeIds.has(t.id) && (t.isCustom || String(t.id).startsWith('custom-'))
       );
+      const rawLocalPlatforms = Array.isArray(localCustomPlatforms) ? localCustomPlatforms : loadCustomPlatforms();
+      const validLocalPlatforms = rawLocalPlatforms
+        .filter(isCustomPlatform)
+        .map((p) => normalizeCustomPlatform(p))
+        .filter(Boolean);
 
       const groupRes = reconcileEntities(localGroups, remoteState.groups, localTombstones.groups, remoteState.tombstones.groups);
       const docRes = reconcileEntities(localDocs, remoteState.docs, localTombstones.docs, remoteState.tombstones.docs);
@@ -1106,6 +1147,12 @@ export function syncGithubBidirectional(
         }
       );
       const themeRes = reconcileEntities(validLocalThemes, remoteState.customThemes, localTombstones.themes, remoteState.tombstones.themes);
+      const platformRes = reconcileEntities(
+        validLocalPlatforms,
+        remoteState.customPlatforms,
+        localTombstones.platforms,
+        remoteState.tombstones.platforms
+      );
 
       // Preserve local parentId if remote is still a legacy schemaVersion 1 manifest that lacked parentId fields
       const isLegacyV1Manifest = Boolean(remoteState.manifest && (Number(remoteState.manifest.schemaVersion) || 1) < 2);
@@ -1119,6 +1166,7 @@ export function syncGithubBidirectional(
       const mergedDocs = docRes.merged;
       const mergedHistories = historyRes.merged;
       const mergedThemes = themeRes.merged;
+      const mergedPlatforms = platformRes.merged;
 
       const needsLayoutMigration = needsHierarchyOrPathMigration(
         mergedGroups,
@@ -1135,6 +1183,7 @@ export function syncGithubBidirectional(
         docRes.hasUploadNeed ||
         historyRes.hasUploadNeed ||
         themeRes.hasUploadNeed ||
+        platformRes.hasUploadNeed ||
         needsLayoutMigration;
 
       if (needsCommit) {
@@ -1145,7 +1194,8 @@ export function syncGithubBidirectional(
           mergedHistories,
           mergedThemes,
           mergedTombstones,
-          remoteState
+          remoteState,
+          mergedPlatforms
         );
 
         const activeCount = mergedDocs.filter(d => !d.isDeleted && !d.is_deleted).length;
@@ -1157,7 +1207,7 @@ export function syncGithubBidirectional(
       }
 
       saveLocalTombstones(mergedTombstones);
-      recordKnownTimestamps(mergedDocs, mergedGroups, mergedHistories, mergedThemes);
+      recordKnownTimestamps(mergedDocs, mergedGroups, mergedHistories, mergedThemes, mergedPlatforms);
       setGithubLastSyncTime();
 
       return {
@@ -1165,11 +1215,13 @@ export function syncGithubBidirectional(
         groups: mergedGroups,
         histories: mergedHistories,
         customThemes: mergedThemes,
+        customPlatforms: mergedPlatforms,
         stats: {
           totalDocs: mergedDocs.length,
           totalGroups: mergedGroups.length,
           totalHistories: mergedHistories.length,
           totalThemes: mergedThemes.length,
+          totalPlatforms: mergedPlatforms.length,
         },
       };
     };

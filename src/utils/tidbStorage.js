@@ -1,5 +1,6 @@
 import { connect } from '@tidbcloud/serverless';
 import { builtInThemeIds } from './themePresets.js';
+import { isCustomPlatform, normalizeCustomPlatform, loadCustomPlatforms } from './customPlatforms.js';
 import {
   loadSyncTombstones,
   recordEntityTimestamps,
@@ -319,6 +320,21 @@ export async function initTidbTables(connectionString) {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
   `);
 
+  // 5. Custom Platforms Table (自建发布平台)
+  await client.execute(`
+    CREATE TABLE IF NOT EXISTS nicemd_custom_platforms (
+      id VARCHAR(64) PRIMARY KEY,
+      name VARCHAR(255) NOT NULL,
+      color VARCHAR(32) DEFAULT '#0ea5e9',
+      write_url TEXT,
+      match_hosts TEXT,
+      selectors MEDIUMTEXT,
+      created_at BIGINT NOT NULL,
+      updated_at BIGINT NOT NULL,
+      is_deleted TINYINT(1) DEFAULT 0
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+  `);
+
   // Clean up any built-in preset theme ids that might have been accidentally inserted in earlier versions
   await client.execute(`
     UPDATE nicemd_custom_themes 
@@ -364,6 +380,7 @@ export async function testTidbConnection(connectionString) {
       'vue-emerald', 'nordic-ice', 'typora-dark', 'default'
     );
   `);
+  const platformCountRes = await client.execute('SELECT COUNT(*) as cnt FROM nicemd_custom_platforms WHERE is_deleted = 0;');
 
   return {
     success: true,
@@ -373,14 +390,15 @@ export async function testTidbConnection(connectionString) {
     docCount: parseInt(docCountRes[0]?.cnt || 0, 10),
     groupCount: parseInt(groupCountRes[0]?.cnt || 0, 10),
     historyCount: parseInt(historyCountRes[0]?.cnt || 0, 10),
-    themeCount: parseInt(themeCountRes[0]?.cnt || 0, 10)
+    themeCount: parseInt(themeCountRes[0]?.cnt || 0, 10),
+    platformCount: parseInt(platformCountRes[0]?.cnt || 0, 10)
   };
 }
 
 /**
  * Full Push to TiDB (Overwrite / Upsert all local records)
  */
-export async function pushAllToTidb(connectionString, docs = [], groups = [], histories = [], customThemes = []) {
+export async function pushAllToTidb(connectionString, docs = [], groups = [], histories = [], customThemes = [], customPlatforms = null) {
   const conn = getEffectiveTidbUri(connectionString);
   await ensureTidbTables(conn);
   const client = getClient(conn);
@@ -536,6 +554,39 @@ export async function pushAllToTidb(connectionString, docs = [], groups = [], hi
     }
   }
 
+  // 5. Push Custom Platforms
+  const rawPlatforms = Array.isArray(customPlatforms) ? customPlatforms : loadCustomPlatforms();
+  const validCustomPlatforms = rawPlatforms
+    .filter(isCustomPlatform)
+    .map((p) => normalizeCustomPlatform(p, now))
+    .filter(Boolean);
+  for (const p of validCustomPlatforms) {
+    await client.execute(
+      `INSERT INTO nicemd_custom_platforms (
+         id, name, color, write_url, match_hosts, selectors, created_at, updated_at, is_deleted
+       )
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)
+       ON DUPLICATE KEY UPDATE
+         name = VALUES(name),
+         color = VALUES(color),
+         write_url = VALUES(write_url),
+         match_hosts = VALUES(match_hosts),
+         selectors = VALUES(selectors),
+         updated_at = VALUES(updated_at),
+         is_deleted = 0;`,
+      [
+        p.id,
+        p.name || '自建平台',
+        p.color || '#0ea5e9',
+        p.writeUrl || '',
+        JSON.stringify(p.matchHosts || []),
+        JSON.stringify(p.selectors || {}),
+        p.createdAt || now,
+        p.updatedAt || now
+      ]
+    );
+  }
+
   setTidbLastSyncTime();
 
   return {
@@ -543,7 +594,8 @@ export async function pushAllToTidb(connectionString, docs = [], groups = [], hi
     pushedDocs: docs.length,
     pushedGroups: groups.length,
     pushedHistories: histories.length,
-    pushedThemes: customThemes.length
+    pushedThemes: customThemes.length,
+    pushedPlatforms: validCustomPlatforms.length
   };
 }
 
@@ -661,17 +713,48 @@ export async function pullFromTidb(connectionString) {
     })
     .filter(t => t && t.id && !builtInThemeIds.has(t.id));
 
-  recordEntityTimestamps(docs, groups, histories, customThemes);
+  // 5. Pull Custom Platforms
+  const platformRows = await client.execute(`
+    SELECT * FROM nicemd_custom_platforms 
+    WHERE is_deleted = 0 
+    ORDER BY created_at ASC;
+  `);
+  const customPlatforms = (platformRows || [])
+    .map(r => {
+      let matchHosts = [];
+      let selectors = {};
+      try {
+        if (r.match_hosts) matchHosts = JSON.parse(r.match_hosts);
+      } catch {}
+      try {
+        if (r.selectors) selectors = JSON.parse(r.selectors);
+      } catch {}
+      return normalizeCustomPlatform({
+        id: r.id,
+        name: r.name,
+        color: r.color,
+        writeUrl: r.write_url,
+        matchHosts,
+        selectors,
+        isCustom: true,
+        createdAt: Number(r.created_at || Date.now()),
+        updatedAt: Number(r.updated_at || Date.now())
+      });
+    })
+    .filter(Boolean);
+
+  recordEntityTimestamps(docs, groups, histories, customThemes, customPlatforms);
   setTidbLastSyncTime();
 
-  return { docs, groups, histories, customThemes };
+  return { docs, groups, histories, customThemes, customPlatforms };
 }
 
 const VALID_TIDB_TABLES = new Set([
   'nicemd_documents',
   'nicemd_groups',
   'nicemd_doc_histories',
-  'nicemd_custom_themes'
+  'nicemd_custom_themes',
+  'nicemd_custom_platforms'
 ]);
 
 async function deleteIdsInTidbTable(client, tableName, ids = [], softDelete = false) {
@@ -699,14 +782,14 @@ async function deleteIdsInTidbTable(client, tableName, ids = [], softDelete = fa
 /**
  * Bi-directional Sync with TiDB
  */
-export async function syncTidbBidirectional(connectionString, localDocs = [], localGroups = [], localHistories = [], localThemes = []) {
+export async function syncTidbBidirectional(connectionString, localDocs = [], localGroups = [], localHistories = [], localThemes = [], localCustomPlatforms = null) {
   const conn = getEffectiveTidbUri(connectionString);
   await ensureTidbTables(conn);
   const client = getClient(conn);
   const tombstones = loadSyncTombstones();
 
   // 1. Pull all remote records
-  const { docs: cloudDocs, groups: cloudGroups, histories: cloudHistories, customThemes: cloudThemes } = await pullFromTidb(conn);
+  const { docs: cloudDocs, groups: cloudGroups, histories: cloudHistories, customThemes: cloudThemes, customPlatforms: cloudPlatforms = [] } = await pullFromTidb(conn);
 
   // ── Reconcile Groups ──
   const localGroupsMap = new Map(localGroups.map(g => [g.id, g]));
@@ -842,11 +925,54 @@ export async function syncTidbBidirectional(connectionString, localDocs = [], lo
     }
   }
 
+  // ── Reconcile Custom Platforms ──
+  const rawLocalPlatforms = Array.isArray(localCustomPlatforms) ? localCustomPlatforms : loadCustomPlatforms();
+  const validLocalPlatforms = rawLocalPlatforms
+    .filter(isCustomPlatform)
+    .map((p) => normalizeCustomPlatform(p))
+    .filter(Boolean);
+  const validCloudPlatforms = (cloudPlatforms || [])
+    .filter(isCustomPlatform)
+    .map((p) => normalizeCustomPlatform(p))
+    .filter(Boolean);
+
+  const localPlatformsMap = new Map(validLocalPlatforms.map(p => [p.id, p]));
+  const cloudPlatformsMap = new Map(validCloudPlatforms.map(p => [p.id, p]));
+  const mergedPlatforms = [];
+  const platformsToUpload = [];
+  const platformIdsToDeleteInCloud = [];
+  const allPlatformIds = new Set([...localPlatformsMap.keys(), ...cloudPlatformsMap.keys()]);
+
+  for (const id of allPlatformIds) {
+    const local = localPlatformsMap.get(id);
+    const cloud = cloudPlatformsMap.get(id);
+    const localDeletedAt = Number(tombstones.platforms?.[id]) || 0;
+    if (local && cloud) {
+      if ((local.updatedAt || 0) >= (cloud.updatedAt || 0)) {
+        mergedPlatforms.push(local);
+        if ((local.updatedAt || 0) > (cloud.updatedAt || 0)) platformsToUpload.push(local);
+      } else {
+        mergedPlatforms.push(cloud);
+      }
+    } else if (local && !cloud) {
+      mergedPlatforms.push(local);
+      platformsToUpload.push(local);
+    } else if (!local && cloud) {
+      const cloudTs = Number(cloud.updatedAt || cloud.createdAt) || 0;
+      if (localDeletedAt >= cloudTs) {
+        platformIdsToDeleteInCloud.push(id);
+        continue;
+      }
+      mergedPlatforms.push(cloud);
+    }
+  }
+
   // 1.5 Clean up stale cloud items matched by local permanent deletion tombstones
   await deleteIdsInTidbTable(client, 'nicemd_documents', docIdsToDeleteInCloud, false);
   await deleteIdsInTidbTable(client, 'nicemd_groups', groupIdsToDeleteInCloud, false);
   await deleteIdsInTidbTable(client, 'nicemd_doc_histories', historyIdsToDeleteInCloud, true);
   await deleteIdsInTidbTable(client, 'nicemd_custom_themes', themeIdsToDeleteInCloud, true);
+  await deleteIdsInTidbTable(client, 'nicemd_custom_platforms', platformIdsToDeleteInCloud, true);
 
   // 2. Upload newer local items to TiDB
   for (const g of groupsToUpload) {
@@ -985,7 +1111,34 @@ export async function syncTidbBidirectional(connectionString, localDocs = [], lo
     );
   }
 
-  recordEntityTimestamps(mergedDocs, mergedGroups, mergedHistories, mergedThemes);
+  for (const p of platformsToUpload) {
+    await client.execute(
+      `INSERT INTO nicemd_custom_platforms (
+         id, name, color, write_url, match_hosts, selectors, created_at, updated_at, is_deleted
+       )
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)
+       ON DUPLICATE KEY UPDATE
+         name = VALUES(name),
+         color = VALUES(color),
+         write_url = VALUES(write_url),
+         match_hosts = VALUES(match_hosts),
+         selectors = VALUES(selectors),
+         updated_at = VALUES(updated_at),
+         is_deleted = 0;`,
+      [
+        p.id,
+        p.name || '自建平台',
+        p.color || '#0ea5e9',
+        p.writeUrl || '',
+        JSON.stringify(p.matchHosts || []),
+        JSON.stringify(p.selectors || {}),
+        p.createdAt || Date.now(),
+        p.updatedAt || Date.now()
+      ]
+    );
+  }
+
+  recordEntityTimestamps(mergedDocs, mergedGroups, mergedHistories, mergedThemes, mergedPlatforms);
   setTidbLastSyncTime();
 
   return {
@@ -993,11 +1146,13 @@ export async function syncTidbBidirectional(connectionString, localDocs = [], lo
     groups: mergedGroups,
     histories: mergedHistories,
     customThemes: mergedThemes,
+    customPlatforms: mergedPlatforms,
     stats: {
       uploadedDocs: docsToUpload.length,
       uploadedGroups: groupsToUpload.length,
       uploadedHistories: historiesToUpload.length,
-      uploadedThemes: themesToUpload.length
+      uploadedThemes: themesToUpload.length,
+      uploadedPlatforms: platformsToUpload.length
     }
   };
 }
@@ -1435,6 +1590,81 @@ export async function deleteCustomThemeInTidb(connectionString, themeId) {
       await executeDelete();
     } catch (retryErr) {
       logger.warn('[TiDB Sync] Failed to delete custom theme in cloud:', retryErr);
+    }
+  }
+}
+
+export async function syncSingleCustomPlatformToTidb(connectionString, platform) {
+  if (!isCustomPlatform(platform)) return;
+  const p = normalizeCustomPlatform(platform);
+  if (!p) return;
+  const conn = getEffectiveTidbUri(connectionString);
+  const executeInsert = async () => {
+    const client = getClient(conn);
+    await client.execute(
+      `INSERT INTO nicemd_custom_platforms (
+         id, name, color, write_url, match_hosts, selectors, created_at, updated_at, is_deleted
+       )
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)
+       ON DUPLICATE KEY UPDATE
+         name = VALUES(name),
+         color = VALUES(color),
+         write_url = VALUES(write_url),
+         match_hosts = VALUES(match_hosts),
+         selectors = VALUES(selectors),
+         updated_at = VALUES(updated_at),
+         is_deleted = 0;`,
+      [
+        p.id,
+        p.name || '自建平台',
+        p.color || '#0ea5e9',
+        p.writeUrl || '',
+        JSON.stringify(p.matchHosts || []),
+        JSON.stringify(p.selectors || {}),
+        p.createdAt || Date.now(),
+        p.updatedAt || Date.now()
+      ]
+    );
+    setTidbLastSyncTime();
+  };
+
+  try {
+    await ensureTidbTables(conn);
+    await executeInsert();
+  } catch (err) {
+    try {
+      await initTidbTables(conn);
+      tablesEnsuredFor = conn;
+      await executeInsert();
+    } catch (retryErr) {
+      logger.warn('[TiDB Sync] Failed to upsert custom platform in cloud:', retryErr);
+    }
+  }
+}
+
+export async function deleteCustomPlatformInTidb(connectionString, platformId) {
+  if (!platformId) return;
+  recordDeletedTombstone('platforms', platformId);
+  const conn = getEffectiveTidbUri(connectionString);
+  const executeDelete = async () => {
+    const client = getClient(conn);
+    await client.execute(
+      `UPDATE nicemd_custom_platforms SET is_deleted = 1, updated_at = ? WHERE id = ?;`,
+      [Date.now(), platformId]
+    );
+    setTidbLastSyncTime();
+  };
+
+  try {
+    await ensureTidbTables(conn);
+    await executeDelete();
+  } catch (err) {
+    try {
+      await initTidbTables(conn);
+      tablesEnsuredFor = conn;
+      await executeDelete();
+    } catch (retryErr) {
+      logger.warn('[TiDB Sync] Failed to delete custom platform in cloud:', retryErr);
     }
   }
 }

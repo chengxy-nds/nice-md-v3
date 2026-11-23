@@ -21,13 +21,22 @@ import {
   ShieldCheck,
   FileText,
   Layers,
-  Maximize2
+  Maximize2,
+  Search,
+  ArrowUpRight
 } from '@lucide/vue';
 import { soundEngine } from '../utils/synthAudio';
 import { compileToWeChatHtml, stripOssProcessFromHtml } from '../utils/wechatStyles';
 import { fireConfetti } from '../utils/celebrate';
 import BrandLogo from './BrandLogo.vue';
 import { logger } from '../utils/logger.js';
+import {
+  MANAGE_CATEGORIES,
+  MANAGE_STATUS_FILTERS,
+  isPlatformShown,
+  getManageCategoryLabel,
+  filterAndPartitionManagePlatforms,
+} from '../utils/platformManageFilter.js';
 
 const props = defineProps({
   isOpen: {
@@ -638,7 +647,7 @@ const platforms = ref([
     category: 'media',
     iconUrl: './svg/东方财富网.svg',
     color: '#f59e0b',
-    writeUrl: 'https://mp.eastmoney.com/NewWrite/Article',
+    writeUrl: 'https://mp.eastmoney.com/collect/pc_article/index.html#/',
     status: 'idle',
     progress: 0,
     actionLabel: '复制并前往创作',
@@ -673,23 +682,6 @@ const platforms = ref([
     iconUrl: './svg/infoq.svg',
     color: '#0066cc',
     writeUrl: 'https://xie.infoq.cn/draft',
-    status: 'idle',
-    progress: 0,
-    actionLabel: '复制并前往创作',
-    format: 'md',
-    loginStatus: 'not_logged_in',
-    selected: false,
-    enabled: true,
-    username: '',
-    avatar: ''
-  },
-  {
-    id: 'learnku',
-    name: 'LearnKu',
-    category: 'tech',
-    iconUrl: './svg/learnku.svg',
-    color: '#00c875',
-    writeUrl: 'https://learnku.com/articles/create',
     status: 'idle',
     progress: 0,
     actionLabel: '复制并前往创作',
@@ -775,23 +767,6 @@ const platforms = ref([
     iconUrl: './svg/douyin.svg',
     color: '#161823',
     writeUrl: 'https://creator.douyin.com/creator-micro/content/post/image',
-    status: 'idle',
-    progress: 0,
-    actionLabel: '复制并前往发布',
-    format: 'md',
-    loginStatus: 'not_logged_in',
-    selected: false,
-    enabled: false,
-    username: '',
-    avatar: ''
-  },
-  {
-    id: 'kuaishou',
-    name: '快手创作者',
-    category: 'media',
-    iconUrl: './svg/kuaishou.svg',
-    color: '#ff4906',
-    writeUrl: 'https://cp.kuaishou.com/article/publish/pic',
     status: 'idle',
     progress: 0,
     actionLabel: '复制并前往发布',
@@ -1011,52 +986,30 @@ const lastCheckedLabel = computed(() => {
 // ── Platform Display Management ──
 const showPlatformManageModal = ref(false);
 const manageTab = ref('all'); // 'all' | 'tech' | 'media' | 'global'
+const manageStatusFilter = ref('all'); // 'all' | 'logged_in' | 'enabled'
+const manageSearchQuery = ref('');
 const SAVED_ENABLED_KEY = 'nicemd_enabled_platforms_v2';
 
-const techPlatforms = computed(() => {
-  return platforms.value
-    .filter(p => p.category === 'tech')
-    .slice()
-    .sort((a, b) => {
-      const aLogged = (a.loginStatus === 'logged_in' || a.id === 'zip-download') ? 1 : 0;
-      const bLogged = (b.loginStatus === 'logged_in' || b.id === 'zip-download') ? 1 : 0;
-      return bLogged - aLogged;
-    });
-});
+const manageView = computed(() =>
+  filterAndPartitionManagePlatforms(platforms.value, {
+    query: manageSearchQuery.value,
+    statusFilter: manageStatusFilter.value,
+    category: manageTab.value,
+  })
+);
 
-const mediaPlatforms = computed(() => {
-  return platforms.value
-    .filter(p => p.category === 'media' || p.category === 'tool')
-    .slice()
-    .sort((a, b) => {
-      const aLogged = (a.loginStatus === 'logged_in' || a.id === 'zip-download') ? 1 : 0;
-      const bLogged = (b.loginStatus === 'logged_in' || b.id === 'zip-download') ? 1 : 0;
-      return bLogged - aLogged;
-    });
-});
+const getManageStatusCount = (statusId) => {
+  if (statusId === 'logged_in') return manageView.value.loggedInCount;
+  if (statusId === 'enabled') return manageView.value.enabledCount;
+  return manageView.value.totalCount;
+};
 
-const globalPlatforms = computed(() => {
-  return platforms.value
-    .filter(p => p.category === 'global')
-    .slice()
-    .sort((a, b) => {
-      const aLogged = a.loginStatus === 'logged_in' ? 1 : 0;
-      const bLogged = b.loginStatus === 'logged_in' ? 1 : 0;
-      return bLogged - aLogged;
-    });
-});
-
-const techEnabledCount = computed(() => {
-  return techPlatforms.value.filter(p => p.enabled !== false && (p.loginStatus === 'logged_in' || p.id === 'zip-download')).length;
-});
-
-const mediaEnabledCount = computed(() => {
-  return mediaPlatforms.value.filter(p => p.enabled !== false && (p.loginStatus === 'logged_in' || p.id === 'zip-download')).length;
-});
-
-const globalEnabledCount = computed(() => {
-  return globalPlatforms.value.filter(p => p.enabled !== false && p.loginStatus === 'logged_in').length;
-});
+const clearManageFilters = () => {
+  soundEngine.playClick();
+  manageSearchQuery.value = '';
+  manageStatusFilter.value = 'all';
+  manageTab.value = 'all';
+};
 
 const togglePlatformEnabled = (plat) => {
   soundEngine.playClick();
@@ -1068,44 +1021,25 @@ const togglePlatformEnabled = (plat) => {
   saveEnabledPlatforms();
 };
 
-const toggleCategoryPlatforms = (category, enable) => {
+const toggleReadyBatch = (enable) => {
   soundEngine.playClick();
-  platforms.value.forEach(p => {
-    const isMatch = (category === 'tech' && p.category === 'tech') ||
-                    (category === 'media' && (p.category === 'media' || p.category === 'tool')) ||
-                    (category === 'global' && p.category === 'global');
-    if (isMatch) {
-      if (enable) {
-        if (p.loginStatus === 'logged_in' || p.id === 'zip-download') {
-          p.enabled = true;
-        }
-      } else {
-        p.enabled = false;
-      }
-    }
-  });
+  for (const plat of manageView.value.ready) {
+    plat.enabled = Boolean(enable);
+  }
   saveEnabledPlatforms();
 };
 
-const toggleAllPlatforms = (enableAll) => {
-  soundEngine.playClick();
-  platforms.value.forEach(p => {
-    if (enableAll) {
-      if (p.loginStatus === 'logged_in' || p.id === 'zip-download') {
-        p.enabled = true;
-      }
-    } else {
-      p.enabled = false;
-    }
-  });
-  saveEnabledPlatforms();
-};
+watch(showPlatformManageModal, (isOpen) => {
+  if (isOpen) {
+    manageSearchQuery.value = '';
+  }
+});
 
 const resetDefaultPlatforms = () => {
   soundEngine.playClick();
   const defaultEnabledIds = [
     'wechat', 'zhihu', 'juejin', 'csdn', 'baijiahao', 'bilibili', 'cnblogs', 
-    'weibo', 'yuque', 'segmentfault', 'infoq', 'learnku', 'tencentcloud', 
+    'weibo', 'yuque', 'segmentfault', 'infoq', 'tencentcloud', 
     'nowcoder', 'aliyun', 'leetcode', 'zip-download'
   ];
   platforms.value.forEach(p => {
@@ -1251,9 +1185,6 @@ const loadCachedLogins = () => {
         }
         if (cache.statuses['51cto'] && /^(?:u_)?\d+$/.test((cache.statuses['51cto'].username || '').trim())) {
           delete cache.statuses['51cto'];
-        }
-        if (cache.statuses.learnku && /^用户\d+$/.test((cache.statuses.learnku.username || '').trim())) {
-          delete cache.statuses.learnku;
         }
         if (cache.statuses.tencentcloud && (cache.statuses.tencentcloud.username || '').trim() === '腾讯云创作者') {
           delete cache.statuses.tencentcloud;
@@ -1509,8 +1440,6 @@ const getUserHomeUrl = (plat) => {
       return uid ? `https://home.cnblogs.com/u/${uid}/` : 'https://home.cnblogs.com/';
     case 'csdn':
       return uid ? `https://blog.csdn.net/${uid}` : 'https://mp.csdn.net/';
-    case 'learnku':
-      return uid ? `https://learnku.com/users/${uid}` : 'https://learnku.com/';
     case 'segmentfault':
       return uid ? `https://segmentfault.com/u/${uid}` : 'https://segmentfault.com/user/settings';
     case 'imooc':
@@ -1557,8 +1486,6 @@ const getUserHomeUrl = (plat) => {
       return 'https://www.jianshu.com/';
     case 'douyin':
       return 'https://creator.douyin.com/';
-    case 'kuaishou':
-      return 'https://cp.kuaishou.com/article/manage/video';
     case 'om':
       return 'https://om.qq.com/';
     case 'sspai':
@@ -2339,281 +2266,248 @@ onUnmounted(() => {
       </div>
     </aside>
 
-    <!-- Platform Management Modal (左侧分类导航 + 右侧卡片网格的宽屏自适应弹窗) -->
+    <!-- Platform Management Modal (单栏聚焦：搜索 + 状态筛选 + 已登录置顶开关) -->
     <div 
       v-if="showPlatformManageModal" 
       class="manage-modal-backdrop" 
       @click.self="showPlatformManageModal = false"
     >
-      <div class="manage-modal-card">
-        <!-- Background Ambient Sparkle Spheres -->
-        <div class="ambient-glow glow-1"></div>
-        <div class="ambient-glow glow-2"></div>
-
+      <div class="manage-modal-card" role="dialog" aria-modal="true" aria-labelledby="manage-modal-title">
         <div class="manage-modal-header">
           <div class="manage-header-titles">
-            <div class="manage-title-row">
-              <h3 class="manage-modal-title">发布平台展示管理</h3>
-              <button 
-                class="btn-manage-refresh" 
-                @click="handleManageRefresh" 
-                :disabled="isCheckingLogins" 
-                title="重新检测各平台登录状态"
-              >
-                <RotateCw size="12" :class="{ 'spin-anim': isCheckingLogins }" />
-                <span v-if="isCheckingLogins && checkProgress.total > 0">
-                  检测中 {{ checkProgress.completed }}/{{ checkProgress.total }}
-                </span>
-                <span v-else>刷新状态</span>
-              </button>
-            </div>
-            <p class="manage-modal-subtitle">自定义在右侧发布面板中展示的平台，未登录渠道可在登录后开启展示</p>
+            <h3 id="manage-modal-title" class="manage-modal-title">发布平台展示管理</h3>
+            <p class="manage-modal-summary">
+              <span>共 {{ manageView.totalCount }} 个渠道</span>
+              <span class="summary-sep" aria-hidden="true">·</span>
+              <span>已登录 {{ manageView.loggedInCount }}</span>
+              <span class="summary-sep" aria-hidden="true">·</span>
+              <span>已开启 {{ manageView.enabledCount }}</span>
+            </p>
           </div>
-          <button class="manage-modal-close" @click="showPlatformManageModal = false">
-            <X size="16" />
-          </button>
+          <div class="manage-header-actions">
+            <button 
+              type="button"
+              class="btn-manage-refresh" 
+              @click="handleManageRefresh" 
+              :disabled="isCheckingLogins" 
+              title="重新检测各平台登录状态"
+            >
+              <RotateCw :size="13" :class="{ 'spin-anim': isCheckingLogins }" />
+              <span v-if="isCheckingLogins && checkProgress.total > 0">
+                检测中 {{ checkProgress.completed }}/{{ checkProgress.total }}
+              </span>
+              <span v-else>刷新状态</span>
+            </button>
+            <button
+              type="button"
+              class="manage-modal-close"
+              aria-label="关闭平台展示管理"
+              @click="showPlatformManageModal = false"
+            >
+              <X :size="16" />
+            </button>
+          </div>
         </div>
 
-        <!-- Main Body: Two Column (Left Sidebar + Right Platform Grid) -->
-        <div class="manage-modal-body-layout">
-          <!-- Left: Categories Navigation Sidebar -->
-          <aside class="manage-sidebar-left">
-            <div class="manage-sidebar-label">平台分类</div>
-            <button 
-              class="manage-side-nav-btn" 
-              :class="{ active: manageTab === 'all' }"
-              @click="manageTab = 'all'"
-            >
-              <span class="nav-btn-name">全部平台</span>
-              <span class="nav-btn-counter">{{ platforms.length }}</span>
-            </button>
-            <button 
-              class="manage-side-nav-btn" 
-              :class="{ active: manageTab === 'tech' }"
-              @click="manageTab = 'tech'"
-            >
-              <span class="nav-btn-name">技术社区</span>
-              <span class="nav-btn-counter" :class="{ 'has-active': techEnabledCount > 0 }">{{ techEnabledCount }}/{{ techPlatforms.length }}</span>
-            </button>
-            <button 
-              class="manage-side-nav-btn" 
-              :class="{ active: manageTab === 'media' }"
-              @click="manageTab = 'media'"
-            >
-              <span class="nav-btn-name">媒体平台</span>
-              <span class="nav-btn-counter" :class="{ 'has-active': mediaEnabledCount > 0 }">{{ mediaEnabledCount }}/{{ mediaPlatforms.length }}</span>
-            </button>
-            <button 
-              class="manage-side-nav-btn" 
-              :class="{ active: manageTab === 'global' }"
-              @click="manageTab = 'global'"
-            >
-              <span class="nav-btn-name">海外平台</span>
-              <span class="nav-btn-counter" :class="{ 'has-active': globalEnabledCount > 0 }">{{ globalEnabledCount }}/{{ globalPlatforms.length }}</span>
-            </button>
-          </aside>
+        <!-- Unified Toolbar: Search + Status Segmented Filter + Category Text Tabs -->
+        <div class="manage-toolbar">
+          <div class="manage-toolbar-row">
+            <label class="manage-search-box">
+              <Search :size="14" class="manage-search-icon" aria-hidden="true" />
+              <input
+                v-model="manageSearchQuery"
+                type="text"
+                class="manage-search-input"
+                placeholder="搜索平台名称或账号…"
+                aria-label="搜索发布平台"
+              />
+              <button
+                v-if="manageSearchQuery"
+                type="button"
+                class="manage-search-clear"
+                aria-label="清空搜索"
+                @click="manageSearchQuery = ''"
+              >
+                <X :size="12" />
+              </button>
+            </label>
 
-          <!-- Right: Scrollable Content Grid -->
-          <div class="manage-content-right">
-            <!-- Section 1: 技术社区与开发者平台 -->
-            <div v-if="manageTab === 'all' || manageTab === 'tech'" class="manage-category-group">
-              <div class="manage-category-header">
-                <div class="manage-category-title-wrap">
-                  <span class="manage-category-name">技术社区与开发者平台</span>
-                  <span class="manage-category-count">{{ techEnabledCount }} / {{ techPlatforms.length }} 已开启</span>
-                </div>
-                <div class="manage-category-actions">
-                  <button class="btn-group-toggle" @click="toggleCategoryPlatforms('tech', true)">本组全选</button>
-                  <button class="btn-group-toggle" @click="toggleCategoryPlatforms('tech', false)">本组取消</button>
-                </div>
+            <div class="manage-segmented" role="tablist" aria-label="按状态筛选">
+              <button
+                v-for="item in MANAGE_STATUS_FILTERS"
+                :key="item.id"
+                type="button"
+                role="tab"
+                class="manage-seg-btn"
+                :class="{ 'is-active': manageStatusFilter === item.id }"
+                :aria-selected="manageStatusFilter === item.id"
+                @click="manageStatusFilter = item.id"
+              >
+                <span>{{ item.label }}</span>
+                <span class="manage-seg-num">{{ getManageStatusCount(item.id) }}</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="manage-cat-bar" role="tablist" aria-label="按分类筛选">
+            <button
+              v-for="cat in MANAGE_CATEGORIES"
+              :key="cat.id"
+              type="button"
+              role="tab"
+              class="manage-cat-tab"
+              :class="{ 'is-active': manageTab === cat.id }"
+              :aria-selected="manageTab === cat.id"
+              @click="manageTab = cat.id"
+            >
+              <span>{{ cat.label }}</span>
+              <span class="manage-cat-num">{{ manageView.categoryCounts[cat.id] }}</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Scrollable Body: Logged-in First, Unlogged Below -->
+        <div class="manage-scroll-body">
+          <!-- Section 1: Ready (Logged-in & Local Offline Tool) -->
+          <section v-if="manageView.ready.length > 0" class="manage-section">
+            <div class="manage-section-head">
+              <div class="manage-section-title-group">
+                <h4 class="manage-section-title">已登录</h4>
+                <span class="manage-section-count">{{ manageView.ready.length }}</span>
+                <span class="manage-section-hint">点击卡片即可切换是否在发布面板展示</span>
               </div>
-
-              <div class="manage-platforms-grid">
-                <div 
-                  v-for="plat in techPlatforms" 
-                  :key="plat.id"
-                  class="manage-platform-item"
-                  :class="{ 
-                    'is-enabled': plat.enabled !== false && (plat.loginStatus === 'logged_in' || plat.id === 'zip-download'),
-                    'is-unlogged-manage': plat.loginStatus !== 'logged_in' && plat.id !== 'zip-download'
-                  }"
-                  @click="togglePlatformEnabled(plat)"
-                  :title="plat.loginStatus !== 'logged_in' && plat.id !== 'zip-download' ? '未登录渠道暂不支持展示，点击前往登录' : (plat.enabled !== false ? '点击取消展示' : '点击开启展示')"
-                >
-                  <div class="manage-item-checkbox">
-                    <div 
-                      class="row-select-checkbox" 
-                      :class="{ 
-                        'is-checked': plat.enabled !== false && (plat.loginStatus === 'logged_in' || plat.id === 'zip-download'),
-                        'is-disabled': plat.loginStatus !== 'logged_in' && plat.id !== 'zip-download'
-                      }"
-                    >
-                      <Check 
-                        v-if="plat.enabled !== false && (plat.loginStatus === 'logged_in' || plat.id === 'zip-download')" 
-                        size="9" 
-                        class="check-svg" 
-                      />
-                    </div>
-                  </div>
-                  <div class="manage-item-icon">
-                    <img v-if="plat.iconUrl" :src="plat.iconUrl" :alt="plat.name" />
-                    <span v-else class="fallback-icon-letter">{{ plat.name.charAt(0) }}</span>
-                    <span v-if="plat.loginStatus === 'logged_in'" class="icon-online-dot"></span>
-                  </div>
-                  <div class="manage-item-info">
-                    <span class="manage-item-name">{{ plat.name }}</span>
-                    <span 
-                      v-if="plat.loginStatus === 'logged_in' || plat.id === 'zip-download'" 
-                      class="manage-item-tag is-logged-tag is-clickable-user"
-                      @click.stop="openUserHome(plat, $event)"
-                      :title="plat.id === 'zip-download' ? '' : '点击前往该平台个人主页'"
-                    >
-                      {{ plat.username || (plat.id === 'zip-download' ? '离线导出' : '已登录') }}
-                    </span>
-                    <span v-else class="manage-item-tag is-unlogged-tag">
-                      去登录 >
-                    </span>
-                  </div>
-                </div>
+              <div class="manage-section-links">
+                <button type="button" class="manage-inline-link" @click="toggleReadyBatch(true)">全部开启</button>
+                <span class="summary-sep" aria-hidden="true">/</span>
+                <button type="button" class="manage-inline-link" @click="toggleReadyBatch(false)">全部关闭</button>
               </div>
             </div>
 
-            <!-- Section 2: 媒体平台与自媒体 -->
-            <div v-if="manageTab === 'all' || manageTab === 'media'" class="manage-category-group">
-              <div class="manage-category-header">
-                <div class="manage-category-title-wrap">
-                  <span class="manage-category-name">媒体平台与自媒体渠道</span>
-                  <span class="manage-category-count">{{ mediaEnabledCount }} / {{ mediaPlatforms.length }} 已开启</span>
+            <div class="manage-cards-grid">
+              <div
+                v-for="plat in manageView.ready"
+                :key="plat.id"
+                class="manage-card is-ready"
+                :class="{ 'is-on': isPlatformShown(plat) }"
+                role="switch"
+                tabindex="0"
+                :aria-checked="isPlatformShown(plat)"
+                :title="isPlatformShown(plat) ? '点击取消展示' : '点击开启展示'"
+                @click="togglePlatformEnabled(plat)"
+                @keydown.enter.prevent="togglePlatformEnabled(plat)"
+                @keydown.space.prevent="togglePlatformEnabled(plat)"
+              >
+                <div class="manage-card-icon">
+                  <img v-if="plat.iconUrl" :src="plat.iconUrl" :alt="plat.name" referrerpolicy="no-referrer" />
+                  <span v-else class="fallback-icon-letter">{{ plat.name.charAt(0) }}</span>
                 </div>
-                <div class="manage-category-actions">
-                  <button class="btn-group-toggle" @click="toggleCategoryPlatforms('media', true)">本组全选</button>
-                  <button class="btn-group-toggle" @click="toggleCategoryPlatforms('media', false)">本组取消</button>
-                </div>
-              </div>
 
-              <div class="manage-platforms-grid">
-                <div 
-                  v-for="plat in mediaPlatforms" 
-                  :key="plat.id"
-                  class="manage-platform-item"
-                  :class="{ 
-                    'is-enabled': plat.enabled !== false && (plat.loginStatus === 'logged_in' || plat.id === 'zip-download'),
-                    'is-unlogged-manage': plat.loginStatus !== 'logged_in' && plat.id !== 'zip-download'
-                  }"
-                  @click="togglePlatformEnabled(plat)"
-                  :title="plat.loginStatus !== 'logged_in' && plat.id !== 'zip-download' ? '未登录渠道暂不支持展示，点击前往登录' : (plat.enabled !== false ? '点击取消展示' : '点击开启展示')"
-                >
-                  <div class="manage-item-checkbox">
-                    <div 
-                      class="row-select-checkbox" 
-                      :class="{ 
-                        'is-checked': plat.enabled !== false && (plat.loginStatus === 'logged_in' || plat.id === 'zip-download'),
-                        'is-disabled': plat.loginStatus !== 'logged_in' && plat.id !== 'zip-download'
-                      }"
-                    >
-                      <Check 
-                        v-if="plat.enabled !== false && (plat.loginStatus === 'logged_in' || plat.id === 'zip-download')" 
-                        size="9" 
-                        class="check-svg" 
-                      />
-                    </div>
-                  </div>
-                  <div class="manage-item-icon">
-                    <img v-if="plat.iconUrl" :src="plat.iconUrl" :alt="plat.name" />
-                    <span v-else class="fallback-icon-letter">{{ plat.name.charAt(0) }}</span>
-                    <span v-if="plat.loginStatus === 'logged_in'" class="icon-online-dot"></span>
-                  </div>
-                  <div class="manage-item-info">
-                    <span class="manage-item-name">{{ plat.name }}</span>
-                    <span 
-                      v-if="plat.loginStatus === 'logged_in' || plat.id === 'zip-download'" 
-                      class="manage-item-tag is-logged-tag is-clickable-user"
-                      @click.stop="openUserHome(plat, $event)"
-                      :title="plat.id === 'zip-download' ? '' : '点击前往该平台个人主页'"
-                    >
-                      {{ plat.username || (plat.id === 'zip-download' ? '离线导出' : '已登录') }}
-                    </span>
-                    <span v-else class="manage-item-tag is-unlogged-tag">
-                      去登录 >
-                    </span>
-                  </div>
+                <div class="manage-card-meta">
+                  <span class="manage-card-name">{{ plat.name }}</span>
+                  <span
+                    v-if="plat.id !== 'zip-download'"
+                    class="manage-card-sub is-account"
+                    title="点击前往该平台个人主页"
+                    @click.stop="openUserHome(plat, $event)"
+                  >
+                    {{ plat.username || '已登录' }}
+                  </span>
+                  <span v-else class="manage-card-sub">本地下载</span>
                 </div>
+
+                <span
+                  class="manage-switch"
+                  :class="{ 'is-on': isPlatformShown(plat) }"
+                  aria-hidden="true"
+                >
+                  <span class="manage-switch-thumb"></span>
+                </span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Section 2: Unlogged Channels -->
+          <section v-if="manageView.unlogged.length > 0" class="manage-section is-secondary">
+            <div class="manage-section-head">
+              <div class="manage-section-title-group">
+                <h4 class="manage-section-title">未登录</h4>
+                <span class="manage-section-count">{{ manageView.unlogged.length }}</span>
+                <span class="manage-section-hint">登录后点击右上角刷新状态即可开启</span>
               </div>
             </div>
 
-            <!-- Section 3: 海外平台与国际社区 -->
-            <div v-if="manageTab === 'all' || manageTab === 'global'" class="manage-category-group">
-              <div class="manage-category-header">
-                <div class="manage-category-title-wrap">
-                  <span class="manage-category-name">海外平台与国际社区</span>
-                  <span class="manage-category-count">{{ globalEnabledCount }} / {{ globalPlatforms.length }} 已开启</span>
+            <div class="manage-cards-grid">
+              <button
+                v-for="plat in manageView.unlogged"
+                :key="plat.id"
+                type="button"
+                class="manage-card is-unlogged"
+                title="点击前往该平台登录"
+                @click="openLoginTab(plat)"
+              >
+                <div class="manage-card-icon">
+                  <img v-if="plat.iconUrl" :src="plat.iconUrl" :alt="plat.name" referrerpolicy="no-referrer" />
+                  <span v-else class="fallback-icon-letter">{{ plat.name.charAt(0) }}</span>
                 </div>
-                <div class="manage-category-actions">
-                  <button class="btn-group-toggle" @click="toggleCategoryPlatforms('global', true)">本组全选</button>
-                  <button class="btn-group-toggle" @click="toggleCategoryPlatforms('global', false)">本组取消</button>
-                </div>
-              </div>
 
-              <div class="manage-platforms-grid">
-                <div 
-                  v-for="plat in globalPlatforms" 
-                  :key="plat.id"
-                  class="manage-platform-item"
-                  :class="{ 
-                    'is-enabled': plat.enabled !== false && plat.loginStatus === 'logged_in',
-                    'is-unlogged-manage': plat.loginStatus !== 'logged_in'
-                  }"
-                  @click="togglePlatformEnabled(plat)"
-                  :title="plat.loginStatus !== 'logged_in' ? '未登录渠道暂不支持展示，点击前往登录' : (plat.enabled !== false ? '点击取消展示' : '点击开启展示')"
-                >
-                  <div class="manage-item-checkbox">
-                    <div 
-                      class="row-select-checkbox" 
-                      :class="{ 
-                        'is-checked': plat.enabled !== false && plat.loginStatus === 'logged_in',
-                        'is-disabled': plat.loginStatus !== 'logged_in'
-                      }"
-                    >
-                      <Check 
-                        v-if="plat.enabled !== false && plat.loginStatus === 'logged_in'" 
-                        size="9" 
-                        class="check-svg" 
-                      />
-                    </div>
-                  </div>
-                  <div class="manage-item-icon">
-                    <img v-if="plat.iconUrl" :src="plat.iconUrl" :alt="plat.name" />
-                    <span v-else class="fallback-icon-letter">{{ plat.name.charAt(0) }}</span>
-                    <span v-if="plat.loginStatus === 'logged_in'" class="icon-online-dot"></span>
-                  </div>
-                  <div class="manage-item-info">
-                    <span class="manage-item-name">{{ plat.name }}</span>
-                    <span 
-                      v-if="plat.loginStatus === 'logged_in'" 
-                      class="manage-item-tag is-logged-tag is-clickable-user"
-                      @click.stop="openUserHome(plat, $event)"
-                      title="点击前往该平台个人主页"
-                    >
-                      {{ plat.username || '已登录' }}
-                    </span>
-                    <span v-else class="manage-item-tag is-unlogged-tag">
-                      去登录 >
-                    </span>
-                  </div>
+                <div class="manage-card-meta">
+                  <span class="manage-card-name">{{ plat.name }}</span>
+                  <span class="manage-card-sub">{{ getManageCategoryLabel(plat) }}</span>
                 </div>
-              </div>
+
+                <span class="manage-login-cta">
+                  <span>去登录</span>
+                  <ArrowUpRight :size="13" />
+                </span>
+              </button>
+            </div>
+          </section>
+
+          <!-- Empty Filter/Search State -->
+          <div v-if="manageView.matchedCount === 0" class="manage-empty-state">
+            <p class="manage-empty-title">
+              <template v-if="manageSearchQuery.trim()">
+                未找到包含「{{ manageSearchQuery.trim() }}」的平台
+              </template>
+              <template v-else-if="manageStatusFilter === 'enabled'">
+                当前筛选下暂无已开启的平台
+              </template>
+              <template v-else-if="manageStatusFilter === 'logged_in'">
+                暂未检测到已登录平台
+              </template>
+              <template v-else>
+                当前分类暂无平台
+              </template>
+            </p>
+            <div class="manage-empty-actions">
+              <button
+                v-if="manageStatusFilter === 'logged_in' && !manageSearchQuery.trim()"
+                type="button"
+                class="manage-empty-btn"
+                :disabled="isCheckingLogins"
+                @click="handleManageRefresh"
+              >
+                刷新登录状态
+              </button>
+              <button type="button" class="manage-empty-btn is-primary" @click="clearManageFilters">
+                查看全部平台
+              </button>
             </div>
           </div>
         </div>
 
         <div class="manage-modal-footer">
-          <div class="manage-footer-left">
-            <button class="btn-manage-action" @click="toggleAllPlatforms(true)">全选显示</button>
-            <button class="btn-manage-action" @click="toggleAllPlatforms(false)">取消全选</button>
+          <div class="manage-footer-status">
+            已开启 <strong>{{ manageView.enabledCount }}</strong> 个渠道
+            <span class="summary-sep" aria-hidden="true">·</span>
+            <span>切换即时生效</span>
           </div>
           <div class="manage-footer-right">
-            <button class="btn-manage-done" @click="showPlatformManageModal = false">
-              完成保存 (已开启 {{ visiblePlatforms.length }} 个)
+            <button type="button" class="btn-manage-reset" @click="resetDefaultPlatforms">
+              恢复默认
+            </button>
+            <button type="button" class="btn-manage-done" @click="showPlatformManageModal = false">
+              完成
             </button>
           </div>
         </div>

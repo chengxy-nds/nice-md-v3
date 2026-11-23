@@ -31,16 +31,19 @@ function extractLaunchpadPlatforms(vueSource) {
 const uiPlatforms = extractLaunchpadPlatforms(launchpadSrc);
 const publishableUiPlatforms = uiPlatforms.filter(p => p.id !== 'zip-download');
 
-test('LaunchpadModal.vue registers all 40 platforms across tech, media, global, and tool categories', () => {
-  assert.equal(uiPlatforms.length, 40, `Expected 40 platforms, found ${uiPlatforms.length}`);
+test('LaunchpadModal.vue registers all 38 platforms across tech, media, global, and tool categories (kuaishou & learnku removed)', () => {
+  assert.equal(uiPlatforms.length, 38, `Expected 38 platforms, found ${uiPlatforms.length}`);
   const categories = new Set(uiPlatforms.map(p => p.category));
   assert.deepEqual([...categories].sort(), ['global', 'media', 'tech', 'tool']);
 
   const globalIds = uiPlatforms.filter(p => p.category === 'global').map(p => p.id).sort();
   assert.deepEqual(globalIds, ['devto', 'facebook', 'instagram', 'medium', 'substack', 'twitter']);
 
-  for (const id of ['douyin', 'kuaishou', 'om', 'sspai', 'smzdm']) {
+  for (const id of ['douyin', 'om', 'sspai', 'smzdm']) {
     assert.ok(uiPlatforms.some(p => p.id === id), `Missing domestic platform: ${id}`);
+  }
+  for (const removedId of ['kuaishou', 'learnku']) {
+    assert.ok(!uiPlatforms.some(p => p.id === removedId), `Removed platform still present in LaunchpadModal: ${removedId}`);
   }
 });
 
@@ -132,9 +135,11 @@ test('content-automation.js isExistingDraftUrl distinguishes server-saved drafts
     'https://dev.to/new',
     'https://substack.com/publish/post',
     'https://creator.douyin.com/creator-micro/content/post/image',
-    'https://cp.kuaishou.com/article/publish/pic',
     'https://sspai.com/write',
     'https://post.smzdm.com/tougao/',
+    'https://post.smzdm.com/edit/avgdz029',
+    'https://www.douban.com/note/887766/create',
+    'https://mp.eastmoney.com/collect/pc_article/index.html#/',
     'https://xie.infoq.cn/draft/415421'
   ];
   for (const url of freshEditorUrls) {
@@ -148,7 +153,6 @@ test('content-automation.js isExistingDraftUrl distinguishes server-saved drafts
     'https://juejin.cn/editor/drafts/741234567890',
     'https://mp.sohu.com/mpfe/v4/contentManagement/news/addarticle?id=556677',
     'https://mp.toutiao.com/profile_v4/graphic/publish?article_id=12345',
-    'https://www.douban.com/note/887766/create',
     'https://segmentfault.com/write?draftId=998877'
   ];
   for (const url of savedDraftUrls) {
@@ -167,7 +171,7 @@ test('Tab-assisted and newly added adapters return requiresTabFill and formatted
 
   const pureTabAssistedIds = [
     'toutiao', 'infoq', 'nowcoder', 'leetcode', 'xiaohongshu',
-    'netease', 'douyin', 'kuaishou', 'om', 'sspai', 'smzdm',
+    'netease', 'douyin', 'om', 'sspai',
     'twitter', 'facebook', 'instagram', 'medium', 'devto', 'substack'
   ];
 
@@ -177,8 +181,9 @@ test('Tab-assisted and newly added adapters return requiresTabFill and formatted
     assert.match(res.postUrl, /^https:\/\//, `${id} adapter should return a valid https postUrl`);
   }
 
-  // LearnKu pre-fetches CSRF for image upload before returning requiresTabFill: true
-  assert.match(extAdaptersSrc, /class LearnkuAdapter[\s\S]*?requiresTabFill:\s*true/);
+  // Kuaishou and LearnKu adapters must be removed
+  assert.equal(publishAdapters.kuaishou, undefined);
+  assert.equal(publishAdapters.learnku, undefined);
 
   // Social adapters should sanitize markdown syntax into readable plain text
   const twRes = await publishAdapters.twitter.publish(samplePayload);
@@ -205,10 +210,11 @@ test('manifest.json content-automation.js matches cover newly added & fixed edit
   for (const host of [
     'mp.163.com',
     'creator.douyin.com',
-    'cp.kuaishou.com',
     'om.qq.com',
     'sspai.com',
     'post.smzdm.com',
+    'mp.eastmoney.com',
+    'www.douban.com/note/*',
     'x.com',
     'www.facebook.com',
     'www.instagram.com',
@@ -218,6 +224,8 @@ test('manifest.json content-automation.js matches cover newly added & fixed edit
   ]) {
     assert.ok(joined.includes(host), `manifest.json content-automation.js missing match for ${host}`);
   }
+  assert.ok(!joined.includes('cp.kuaishou.com'), 'manifest.json should not include removed kuaishou domain');
+  assert.ok(!joined.includes('learnku.com'), 'manifest.json should not include removed learnku domain');
 });
 
 test('App.vue wraps async modals with retry resilience and main.js handles preloadError', () => {
@@ -296,46 +304,16 @@ test('InfoQ creates draft via api/v1/draft/create -> /draft/:id and uses ProseMi
   assert.match(automationSrc, /\.draft-cover input\[type="file"\]/);
 });
 
-test('LearnKu login resolves real display nickname from navbar or /users/<uid> profile and evicts 用户<uid> cache', () => {
-  assert.match(launchpadSrc, /cache\.statuses\.learnku/);
-  assert.match(backgroundSrc, /extractLearnkuNickname/);
-  assert.match(backgroundSrc, /learnku\.com\/users\/\$\{uid\}/);
-  assert.match(desktopBridgeSrc, /extractLearnkuNickname/);
-  assert.match(desktopBridgeSrc, /learnku\.com\/users\/\$\{uid\}/);
-
-  const helperMatch = backgroundSrc.match(/const decodeLearnkuText = [\s\S]*?const extractLearnkuNickname = [\s\S]*?\n        \};/);
-  assert.ok(helperMatch, 'Could not locate LearnKu helper functions in extension/background.js');
-
-  const ctx = {};
-  vm.runInNewContext(`${helperMatch[0]}; globalThis.__extractLearnkuNickname = extractLearnkuNickname;`, ctx);
-  const extract = ctx.__extractLearnkuNickname;
-
-  // 1. Live profile HTML structure (/users/63376)
-  const profileHtml = `
-    <title>程序员小富 个人信息 | LearnKu 终身编程者的知识社区 </title>
-    <h1 class="my-3 mx-2 fw-bold">
-      程序员小富
-      <svg width="14" height="16"><title></title></svg>
-    </h1>
-    <img class="media-object img-thumbnail avatar" alt="程序员小富" src="https://cdn.learnku.com/uploads/avatars/63376_1649415339.png!/both/100x100" />
-  `;
-  assert.equal(extract(profileHtml, '63376', true), '程序员小富');
-
-  // 2. Navbar HTML with <span> or <svg> where legacy regex failed
-  const navHtml = `
-    <div class="ui simple dropdown item nav-user-item">
-      <img class="ui avatar image" src="https://cdn.learnku.com/uploads/avatars/63376_1649415339.png">
-      <span>程序员小富</span>
-      <svg class="icon"></svg>
-      <div class="menu">
-        <a href="https://learnku.com/users/63376">个人中心</a>
-      </div>
-    </div>
-  `;
-  assert.equal(extract(navHtml, '63376', false), '程序员小富');
-
-  // 3. Rejects placeholder 用户63376
-  assert.equal(extract('<title>用户63376 个人信息 | LearnKu</title>', '63376', true), '');
+test('Removed channels (kuaishou & learnku) are cleaned from HomeLandingView, background, desktop-bridge, and content-automation', () => {
+  const homeSrc = fs.readFileSync(path.join(ROOT, 'src/components/HomeLandingView.vue'), 'utf8');
+  assert.doesNotMatch(homeSrc, /learnku/i);
+  assert.doesNotMatch(homeSrc, /kuaishou/i);
+  assert.doesNotMatch(backgroundSrc, /platformId === 'kuaishou'/);
+  assert.doesNotMatch(backgroundSrc, /platformId === 'learnku'/);
+  assert.doesNotMatch(desktopBridgeSrc, /platformId === 'kuaishou'/);
+  assert.doesNotMatch(desktopBridgeSrc, /platformId === 'learnku'/);
+  assert.doesNotMatch(automationSrc, /\bkuaishou:/);
+  assert.doesNotMatch(automationSrc, /\blearnku:/);
 });
 
 test('Tencent Cloud resolves real nickname via /api/user/session and injects body once without duplicate paste', () => {
@@ -345,7 +323,7 @@ test('Tencent Cloud resolves real nickname via /api/user/session and injects bod
   assert.match(launchpadSrc, /cache\.statuses\.tencentcloud/);
 
   // Ensure Tencent Cloud branch in content-automation.js marks bodyDone immediately (no attempts >= 2 loop)
-  const tcBlockMatch = automationSrc.match(/else if \(platform === 'tencentcloud' \|\| platform === 'tencent-cloud'\) \{[\s\S]*?else if \(platform === 'aliyun'\)/);
+  const tcBlockMatch = automationSrc.match(/(?:else\s+)?if \(platform === 'tencentcloud' \|\| platform === 'tencent-cloud'\) \{[\s\S]*?else if \(platform === 'aliyun'\)/);
   assert.ok(tcBlockMatch, 'Could not locate Tencent Cloud injection block in content-automation.js');
   assert.doesNotMatch(tcBlockMatch[0], /attempts\s*>=\s*2/);
   assert.match(tcBlockMatch[0], /bodyDone\s*=\s*true;/);
@@ -624,6 +602,72 @@ test('Toutiao and Eastmoney login checks use live endpoints and real response sc
   assert.match(desktopBridgeSrc, /gbapi\.eastmoney\.com\/userinfo\/api\/user\/UserInfo4jsonp/);
 });
 
+test('Eastmoney, Douban, Aliyun, Baijiahao, Sohu, OM, and SMZDM recent fixes are wired across adapters, background, and automation', async () => {
+  const { publishAdapters } = require(path.join(ROOT, 'electron/publish-adapters.cjs'));
 
+  // 1. Eastmoney uses collect/pc_article/index.html#/ and falls back cleanly to tab fill
+  assert.match(launchpadSrc, /https:\/\/mp\.eastmoney\.com\/collect\/pc_article\/index\.html#\//);
+  const emRes = await publishAdapters.eastmoney.publish({
+    title: '东方财富测试',
+    markdown: '# 正文',
+    html: '<p>正文</p>',
+    cover: ''
+  });
+  assert.equal(emRes.requiresTabFill, true);
+  assert.equal(emRes.postUrl, 'https://mp.eastmoney.com/collect/pc_article/index.html#/');
 
+  // 2. Baijiahao separates title from body editor (never treats title input as body editor)
+  assert.match(automationSrc, /const isTitleRelated\s*=/);
+  assert.match(automationSrc, /bjhRichCandidates/);
 
+  // 3. Aliyun supports iframe/Monaco/CodeMirror/ProseMirror & isExistingDraftUrl exemption
+  assert.match(automationSrc, /platform !== 'aliyun'/);
+  assert.match(automationSrc, /platform !== 'smzdm'/);
+
+  // 4. SMZDM adapter resolves /tougao/ redirect to /edit/:id and rejects login redirect
+  assert.match(backgroundSrc, /urlFilter:\s*'\|\|post\.smzdm\.com\/'/);
+  assert.match(extAdaptersSrc, /post\.smzdm\.com\/edit\//);
+  const origFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => ({
+      ok: true,
+      url: 'https://post.smzdm.com/edit/avgdz029',
+      text: async () => '<html></html>'
+    });
+    const smzdmRes = await publishAdapters.smzdm.publish({
+      title: '值得买测试标题',
+      markdown: '# 正文',
+      html: '<p>正文</p>',
+      cover: ''
+    });
+    assert.equal(smzdmRes.requiresTabFill, true);
+    assert.equal(smzdmRes.postId, 'avgdz029');
+    assert.equal(smzdmRes.postUrl, 'https://post.smzdm.com/edit/avgdz029');
+
+    globalThis.fetch = async () => ({
+      ok: true,
+      url: 'https://zhiyou.smzdm.com/user/login?redirect_to=https://post.smzdm.com/tougao/',
+      text: async () => ''
+    });
+    await assert.rejects(
+      () => publishAdapters.smzdm.publish({ title: '未登录测试', markdown: 'body', html: '<p>body</p>' }),
+      /请先在浏览器中登录什么值得买/
+    );
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+
+  // 5. Sohu & OM login detection cover expanded endpoints/cookie fallbacks across extension & Electron
+  assert.match(backgroundSrc, /mp\.sohu\.com\/mpbp\/bp\/account\/list/);
+  assert.match(desktopBridgeSrc, /mp\.sohu\.com\/mpbp\/bp\/account\/list/);
+  assert.match(backgroundSrc, /om\.qq\.com\/HDMessage\/HdMediaInfo/);
+  assert.match(desktopBridgeSrc, /om\.qq\.com\/HDMessage\/HdMediaInfo/);
+
+  // 6. SettingsModal renders custom-platforms-only list and wires cloud sync
+  const settingsSrc = fs.readFileSync(path.join(ROOT, 'src/components/SettingsModal.vue'), 'utf8');
+  assert.match(settingsSrc, /loadCustomPlatforms/);
+  assert.match(settingsSrc, /mergeWithBuiltInPlatforms/);
+  assert.match(settingsSrc, /realtimeSyncCustomPlatform/);
+  assert.match(settingsSrc, /realtimeDeleteCustomPlatform/);
+  assert.match(settingsSrc, /v-for="plat in customPlatforms"/);
+});
