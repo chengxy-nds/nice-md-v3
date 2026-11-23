@@ -609,7 +609,7 @@ chrome.runtime.onInstalled.addListener(() => {
             }
           }
           if (defaultPlat.id === 'eastmoney') {
-            if ((match.writeUrl || '').includes('/NewWrite/Article')) {
+            if (match.writeUrl !== defaultPlat.writeUrl) {
               match.writeUrl = defaultPlat.writeUrl;
               modified = true;
             }
@@ -639,12 +639,12 @@ chrome.runtime.onInstalled.addListener(() => {
 registerNetRequestRules();
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  // Save editor URL if sender is NiceMD
+  // Save editor URL if sender is EasyMD
   if (sender.tab && sender.tab.url) {
     const urlStr = sender.tab.url;
     try {
       const url = new URL(urlStr);
-      if (url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname === '173.168.5.225') {
+      if (url.hostname === 'easymd.xiaofucode.com' || url.hostname === 'localhost' || url.hostname === '127.0.0.1') {
         chrome.storage.local.set({ last_editor_url: urlStr });
       }
     } catch {}
@@ -915,10 +915,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           }
         });
       } else {
-        chrome.storage.local.get(['last_editor_url'], (res) => {
-          const url = res.last_editor_url || 'http://localhost:5173/';
-          chrome.tabs.create({ url });
-        });
+        chrome.tabs.create({ url: 'https://easymd.xiaofucode.com/' });
       }
       sendResponse({ success: true });
     });
@@ -966,18 +963,26 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 });
 
-// Helper to query open NiceMD editor tabs
+// Helper to query open EasyMD editor tabs (prefers https://easymd.xiaofucode.com/)
 async function findNiceMDTab() {
   const tabs = await chrome.tabs.query({});
-  const niceMDTab = tabs.find(t => {
+  const prodTab = tabs.find(t => {
     try {
-      const url = new URL(t.url);
-      return url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname === '173.168.5.225';
+      return new URL(t.url).hostname === 'easymd.xiaofucode.com';
     } catch {
       return false;
     }
   });
-  return niceMDTab;
+  if (prodTab) return prodTab;
+
+  return tabs.find(t => {
+    try {
+      const url = new URL(t.url);
+      return url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+    } catch {
+      return false;
+    }
+  });
 }
 
 // Listen to browser toolbar action click to trigger extraction on active tab

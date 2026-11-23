@@ -67,7 +67,7 @@ const SELECTORS = {
     format: 'text/plain'
   },
   douban: {
-    title: 'textarea[placeholder*="请输入标题"], input[placeholder*="请输入标题"], .note-editor-input, textarea[placeholder*="标题"], input[placeholder*="标题"], #note_title, [placeholder*="题目"]',
+    title: 'textarea[placeholder*="请输入标题"], input[placeholder*="请输入标题"], .note-editor-input, .note-editor-title textarea, .note-editor-title input, .note-editor-title [contenteditable="true"], [data-placeholder*="请输入标题"], textarea[placeholder*="标题"], input[placeholder*="标题"], #note_title, [placeholder*="题目"]',
     editor: '.public-DraftEditor-content[contenteditable="true"], .DraftEditor-editorContainer [contenteditable="true"], .DraftEditor-root [contenteditable="true"], [contenteditable="true"][role="textbox"], #note_text',
     format: 'text/html'
   },
@@ -1263,6 +1263,37 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
               const htmlBody = payload.html || (payload.markdown
                 ? `<p>${payload.markdown.replace(/\n\n+/g, '</p><p>').replace(/\n/g, '<br>')}</p>`
                 : '');
+              const plainBody = payload.markdown || '';
+
+              // 1. Primary fallback: execute paste inside page Main World so Draft.js reads a real ClipboardEvent DataTransfer
+              injectIntoPageContext((plainText, richHtml) => {
+                try {
+                  const ed = document.querySelector(
+                    '.public-DraftEditor-content[contenteditable="true"], .DraftEditor-editorContainer [contenteditable="true"], .DraftEditor-root [contenteditable="true"], [contenteditable="true"][role="textbox"]'
+                  );
+                  if (!ed) return;
+                  ed.focus();
+                  const leaf = ed.querySelector('[data-offset-key] span[data-text="true"], [data-offset-key], .public-DraftStyleDefault-block') || ed;
+                  const sel = window.getSelection();
+                  if (sel) {
+                    const range = document.createRange();
+                    range.selectNodeContents(leaf);
+                    range.collapse(true);
+                    sel.removeAllRanges();
+                    sel.addRange(range);
+                  }
+                  const dt = new DataTransfer();
+                  if (plainText) dt.setData('text/plain', plainText);
+                  if (richHtml) dt.setData('text/html', richHtml);
+                  ed.dispatchEvent(new ClipboardEvent('paste', {
+                    bubbles: true,
+                    cancelable: true,
+                    clipboardData: dt
+                  }));
+                } catch (e) {}
+              }, plainBody, htmlBody);
+
+              // 2. Secondary fallback: Isolated World beforeinput + execCommand('insertText') if Main World paste didn't populate
               const placeDraftSelection = () => {
                 try {
                   dbEditor.focus();
@@ -1282,12 +1313,13 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
               };
               const buildDt = () => {
                 const dt = new DataTransfer();
-                dt.setData('text/plain', payload.markdown || '');
+                dt.setData('text/plain', plainBody);
                 if (htmlBody) dt.setData('text/html', htmlBody);
                 return dt;
               };
-              placeDraftSelection();
               setTimeout(() => {
+                const afterMainWorld = (dbEditor.value || dbEditor.textContent || '').replace(/此刻你想要分享\.\.\./g, '').trim();
+                if (afterMainWorld.length >= 5) return;
                 placeDraftSelection();
                 try {
                   dbEditor.dispatchEvent(new ClipboardEvent('paste', {
@@ -1313,13 +1345,13 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
                       if (finalText.length < 5) {
                         placeDraftSelection();
                         try {
-                          document.execCommand('insertText', false, payload.markdown || '');
+                          document.execCommand('insertText', false, plainBody);
                         } catch (e) {}
                       }
                     }, 150);
                   }
                 }, 180);
-              }, 80);
+              }, 220);
               console.log(`[NiceMD Automation] Douban Draft.js editor injected once on attempt ${attempts}.`);
             }
           }
@@ -1937,6 +1969,7 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
 
     const hasDraftPath =
       /\/p\/\d+\/edit/i.test(pathStr) ||
+      /\/note\/\d+\/edit/i.test(pathStr) ||
       /\/go\/doc\/\d+\/edit/i.test(pathStr) ||
       /\/articles\/edit;postId=/i.test(pathStr) ||
       /\/news\/edit\/\d+/i.test(pathStr) ||
@@ -1945,7 +1978,7 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
 
     const isExistingDraftUrl = hasDraftParam || hasDraftPath;
 
-    if (isExistingDraftUrl && platform !== 'weibo' && platform !== 'aliyun' && platform !== 'smzdm') {
+    if (isExistingDraftUrl && platform !== 'weibo' && platform !== 'aliyun' && platform !== 'smzdm' && !(platform === 'douban' && /\/note\/create/i.test(pathStr))) {
       if (platform === '51cto') {
         chrome.storage.local.get([storageKey, 'platforms_config'], (res) => {
           const payload = res[storageKey];

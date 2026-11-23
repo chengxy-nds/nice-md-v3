@@ -671,3 +671,117 @@ test('Eastmoney, Douban, Aliyun, Baijiahao, Sohu, OM, and SMZDM recent fixes are
   assert.match(settingsSrc, /realtimeDeleteCustomPlatform/);
   assert.match(settingsSrc, /v-for="plat in customPlatforms"/);
 });
+
+test('Douban adapter saves Draft.js draft via /j/note/autosave (with photo upload) and falls back cleanly', async () => {
+  const { publishAdapters } = require(path.join(ROOT, 'electron/publish-adapters.cjs'));
+  const origFetch = globalThis.fetch;
+  let savedForm = null;
+  const tinyPng = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+  try {
+    // 1. Authenticated flow: GET /note/create -> POST /j/note/add_photo -> POST /j/note/autosave
+    globalThis.fetch = async (url, opts = {}) => {
+      const u = String(url);
+      if (u === 'https://www.douban.com/note/create') {
+        return new Response(
+          '<form id="note-editor-form"><input name="note_id" value="90123456"><input name="ck" value="Ab12"></form><script>var _POST_PARAMS={"siteCookie":{"value":"tok-xyz"}};</script>',
+          { status: 200 }
+        );
+      }
+      if (u.includes('cdn.example.com/db.png')) {
+        return new Response(tinyPng, { status: 200, headers: { 'content-type': 'image/png' } });
+      }
+      if (u === 'https://www.douban.com/j/note/add_photo') {
+        assert.ok(opts.body instanceof FormData);
+        assert.equal(opts.body.get('note_id'), '90123456');
+        assert.equal(opts.body.get('upload_auth_token'), 'tok-xyz');
+        return new Response(JSON.stringify({ photo: { id: 'p77', url: 'https://img9.doubanio.com/view/note/l/public/p77.jpg', width: 800, height: 600 } }), { status: 200 });
+      }
+      if (u === 'https://www.douban.com/j/note/autosave') {
+        savedForm = new URLSearchParams(opts.body);
+        return new Response(JSON.stringify({ r: 0, note_id: '90123456' }), { status: 200 });
+      }
+      return new Response('{}', { status: 404 });
+    };
+
+    const res = await publishAdapters.douban.publish({
+      title: '豆瓣日记同步测试',
+      markdown: '# 一级标题\n\n包含 **加粗** 和 [链接](https://easymd.xiaofucode.com/)\n\n> 引用段落\n\n- 列表项一\n\n![插图](https://cdn.example.com/db.png)\n\n```js\nconst a = 1;\n```',
+      html: '<p>fallback</p>'
+    });
+
+    assert.equal(res.requiresTabFill, false);
+    assert.equal(res.postId, '90123456');
+    assert.equal(res.postUrl, 'https://www.douban.com/note/90123456/edit');
+    assert.ok(savedForm, 'Should POST form payload to /j/note/autosave');
+    assert.equal(savedForm.get('note_id'), '90123456');
+    assert.equal(savedForm.get('note_title'), '豆瓣日记同步测试');
+    assert.equal(savedForm.get('ck'), 'Ab12');
+
+    const draftJson = JSON.parse(savedForm.get('note_text'));
+    assert.ok(Array.isArray(draftJson.blocks) && draftJson.blocks.length >= 6);
+    assert.equal(draftJson.blocks[0].type, 'header-one');
+    assert.equal(draftJson.blocks[0].text, '一级标题');
+    assert.ok(draftJson.blocks.some(b => b.type === 'blockquote' && b.text === '引用段落'));
+    assert.ok(draftJson.blocks.some(b => b.type === 'unordered-list-item' && b.text === '列表项一'));
+    assert.ok(draftJson.blocks.some(b => b.type === 'code-block' && b.text.includes('const a = 1;')));
+    assert.ok(draftJson.blocks.some(b => b.type === 'atomic'));
+    const entities = Object.values(draftJson.entityMap);
+    assert.ok(entities.some(e => e.type === 'LINK' && e.data.url === 'https://easymd.xiaofucode.com/'));
+    assert.ok(entities.some(e => e.type === 'IMAGE' && e.data.id === 'p77'));
+
+    // 2. Fallback flow when /note/create returns 403
+    globalThis.fetch = async () => new Response('Forbidden', { status: 403 });
+    const fbRes = await publishAdapters.douban.publish({
+      title: '回退标题',
+      markdown: '回退正文',
+      html: '<p>回退正文</p>'
+    });
+    assert.equal(fbRes.requiresTabFill, true);
+    assert.equal(fbRes.postUrl, 'https://www.douban.com/note/create');
+    assert.equal(fbRes.title, '回退标题');
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+
+  // Content automation recognizes /note/<id>/edit as saved draft and uses Main World paste fallback on /note/create
+  assert.match(automationSrc, /\/\\\/note\\\/\\d\+\\\/edit\/i/);
+  assert.match(automationSrc, /platform === 'douban' && \/\\\/note\\\/create\/i/);
+});
+
+test('Extension icons, Eastmoney unconditional migration, EasyMD URL, and popup preview/utilities are configured', () => {
+  // 1. Eastmoney migrates unconditionally when writeUrl differs from default
+  assert.match(backgroundSrc, /if \(defaultPlat\.id === 'eastmoney'\)\s*\{\s*if \(match\.writeUrl !== defaultPlat\.writeUrl\)/);
+
+  // 2. EasyMD editor URL https://easymd.xiaofucode.com/ wired in background, manifest, and popup
+  const manifestJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'extension/manifest.json'), 'utf8'));
+  const popupHtml = fs.readFileSync(path.join(ROOT, 'extension/popup.html'), 'utf8');
+  const popupJs = fs.readFileSync(path.join(ROOT, 'extension/popup.js'), 'utf8');
+
+  assert.match(backgroundSrc, /https:\/\/easymd\.xiaofucode\.com\//);
+  assert.match(popupJs, /https:\/\/easymd\.xiaofucode\.com\//);
+  assert.ok(manifestJson.content_scripts[0].matches.includes('https://easymd.xiaofucode.com/*'));
+  assert.ok(manifestJson.content_scripts[2].exclude_matches.includes('https://easymd.xiaofucode.com/*'));
+
+  // 3. Extension icon PNG assets exist and are registered in manifest.json
+  for (const size of ['16', '32', '48', '128']) {
+    const iconRel = manifestJson.icons[size];
+    assert.equal(iconRel, `icons/icon${size}.png`);
+    assert.equal(manifestJson.action.default_icon[size], `icons/icon${size}.png`);
+    const iconAbs = path.join(ROOT, 'extension', iconRel);
+    assert.ok(fs.existsSync(iconAbs), `Missing icon file ${iconRel}`);
+    assert.ok(fs.statSync(iconAbs).size > 200, `Icon ${iconRel} is unexpectedly small`);
+  }
+
+  // 4. Popup UI includes preview switcher, search/filter, copy/download utilities, and zero window.alert
+  assert.match(popupHtml, /id="btn-mode-preview"/);
+  assert.match(popupHtml, /id="ext-preview"/);
+  assert.match(popupHtml, /id="channel-search"/);
+  assert.match(popupHtml, /id="btn-copy-md"/);
+  assert.match(popupHtml, /id="btn-download-md"/);
+  assert.match(popupHtml, /id="btn-copy-page-link"/);
+  assert.doesNotMatch(popupJs, /\balert\s*\(/, 'Popup must use inline toast instead of window.alert');
+  assert.match(popupJs, /sanitizePreviewHtml/);
+  assert.match(popupJs, /chrome\.runtime\.getManifest/);
+});
+

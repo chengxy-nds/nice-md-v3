@@ -2540,17 +2540,391 @@ class DoubanAdapter extends CodeAdapter {
     super('douban');
   }
 
+  static makeBlockKey(index) {
+    return `em${(index + 1).toString(36).padStart(3, '0')}`;
+  }
+
+  static parseInlineFormatting(rawLine, entityMap, nextEntityKeyRef) {
+    const inlineStyleRanges = [];
+    const entityRanges = [];
+    let out = '';
+    let i = 0;
+    const len = rawLine.length;
+
+    while (i < len) {
+      // Inline link: [label](url)
+      if (rawLine[i] === '[') {
+        const closeBracket = rawLine.indexOf(']', i + 1);
+        if (closeBracket > i + 1 && rawLine[closeBracket + 1] === '(') {
+          const closeParen = rawLine.indexOf(')', closeBracket + 2);
+          if (closeParen > closeBracket + 2) {
+            const label = rawLine.slice(i + 1, closeBracket);
+            const href = rawLine.slice(closeBracket + 2, closeParen).trim();
+            if (/^https?:\/\//i.test(href)) {
+              const offset = out.length;
+              out += label;
+              const key = nextEntityKeyRef.value++;
+              entityMap[String(key)] = {
+                type: 'LINK',
+                mutability: 'MUTABLE',
+                data: { url: href, href }
+              };
+              entityRanges.push({ offset, length: label.length, key });
+              i = closeParen + 1;
+              continue;
+            }
+          }
+        }
+      }
+
+      // Bold: **text** or __text__
+      if ((rawLine[i] === '*' && rawLine[i + 1] === '*') || (rawLine[i] === '_' && rawLine[i + 1] === '_')) {
+        const marker = rawLine.slice(i, i + 2);
+        const end = rawLine.indexOf(marker, i + 2);
+        if (end > i + 2) {
+          const inner = rawLine.slice(i + 2, end);
+          const offset = out.length;
+          out += inner;
+          inlineStyleRanges.push({ offset, length: inner.length, style: 'BOLD' });
+          i = end + 2;
+          continue;
+        }
+      }
+
+      // Inline code: `code`
+      if (rawLine[i] === '`') {
+        const end = rawLine.indexOf('`', i + 1);
+        if (end > i + 1) {
+          const inner = rawLine.slice(i + 1, end);
+          const offset = out.length;
+          out += inner;
+          inlineStyleRanges.push({ offset, length: inner.length, style: 'CODE' });
+          i = end + 1;
+          continue;
+        }
+      }
+
+      // Italic: *text* (avoid matching list bullets or stray spaces)
+      if (rawLine[i] === '*' && rawLine[i + 1] !== '*' && rawLine[i + 1] !== ' ') {
+        const end = rawLine.indexOf('*', i + 1);
+        if (end > i + 1 && rawLine[end - 1] !== ' ') {
+          const inner = rawLine.slice(i + 1, end);
+          const offset = out.length;
+          out += inner;
+          inlineStyleRanges.push({ offset, length: inner.length, style: 'ITALIC' });
+          i = end + 1;
+          continue;
+        }
+      }
+
+      out += rawLine[i];
+      i++;
+    }
+
+    return { text: out, inlineStyleRanges, entityRanges };
+  }
+
+  static buildDraftState(markdown, html, imageMetaMap = new Map()) {
+    const blocks = [];
+    const entityMap = {};
+    const nextEntityKeyRef = { value: 0 };
+
+    const pushBlock = (type, text, inlineStyleRanges = [], entityRanges = [], data = {}) => {
+      blocks.push({
+        key: DoubanAdapter.makeBlockKey(blocks.length),
+        text,
+        type,
+        depth: 0,
+        inlineStyleRanges,
+        entityRanges,
+        data
+      });
+    };
+
+    let sourceMd = String(markdown || '').replace(/\r\n/g, '\n').trim();
+    if (!sourceMd && html) {
+      sourceMd = String(html)
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<\/(p|div|h[1-6]|li|blockquote|pre)>/gi, '\n\n')
+        .replace(/<[^>]+>/g, '')
+        .replace(/&nbsp;/g, ' ')
+        .replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .trim();
+    }
+
+    const lines = sourceMd.split('\n');
+    let inCodeFence = false;
+    let codeLines = [];
+
+    for (let idx = 0; idx < lines.length; idx++) {
+      const line = lines[idx];
+      const trimmed = line.trim();
+
+      if (/^```/.test(trimmed)) {
+        if (!inCodeFence) {
+          inCodeFence = true;
+          codeLines = [];
+        } else {
+          inCodeFence = false;
+          pushBlock('code-block', codeLines.join('\n'));
+          codeLines = [];
+        }
+        continue;
+      }
+
+      if (inCodeFence) {
+        codeLines.push(line);
+        continue;
+      }
+
+      if (!trimmed) continue;
+
+      // Standalone markdown image ![alt](src)
+      const imgMatch = trimmed.match(/^!\[([^\]]*)\]\(([^)\s]+)(?:\s+["'][^"']*["'])?\)$/);
+      if (imgMatch) {
+        const alt = (imgMatch[1] || '').trim();
+        const src = imgMatch[2].trim();
+        const uploaded = imageMetaMap.get(src);
+        if (uploaded && uploaded.url) {
+          const entityKey = nextEntityKeyRef.value++;
+          entityMap[String(entityKey)] = {
+            type: 'IMAGE',
+            mutability: 'IMMUTABLE',
+            data: {
+              src: uploaded.url,
+              thumb: uploaded.url,
+              rawsrc: uploaded.url,
+              id: String(uploaded.id || ''),
+              width: uploaded.width || 0,
+              height: uploaded.height || 0,
+              caption: alt
+            }
+          };
+          pushBlock('atomic', ' ', [], [{ offset: 0, length: 1, key: entityKey }]);
+        } else if (alt) {
+          pushBlock('unstyled', alt);
+        }
+        continue;
+      }
+
+      // Horizontal rule
+      if (/^(?:-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+        pushBlock('unstyled', '────────');
+        continue;
+      }
+
+      // Headings
+      const headingMatch = trimmed.match(/^(#{1,6})\s+(.+)$/);
+      if (headingMatch) {
+        const level = headingMatch[1].length;
+        const type = level === 1 ? 'header-one' : (level === 2 ? 'header-two' : 'header-three');
+        const parsed = DoubanAdapter.parseInlineFormatting(headingMatch[2].trim(), entityMap, nextEntityKeyRef);
+        pushBlock(type, parsed.text, parsed.inlineStyleRanges, parsed.entityRanges);
+        continue;
+      }
+
+      // Blockquote
+      const quoteMatch = trimmed.match(/^>\s?(.*)$/);
+      if (quoteMatch) {
+        const parsed = DoubanAdapter.parseInlineFormatting(quoteMatch[1].trim(), entityMap, nextEntityKeyRef);
+        pushBlock('blockquote', parsed.text, parsed.inlineStyleRanges, parsed.entityRanges);
+        continue;
+      }
+
+      // Unordered list
+      const ulMatch = trimmed.match(/^[-*+]\s+(.+)$/);
+      if (ulMatch) {
+        const parsed = DoubanAdapter.parseInlineFormatting(ulMatch[1].trim(), entityMap, nextEntityKeyRef);
+        pushBlock('unordered-list-item', parsed.text, parsed.inlineStyleRanges, parsed.entityRanges);
+        continue;
+      }
+
+      // Ordered list
+      const olMatch = trimmed.match(/^\d+\.\s+(.+)$/);
+      if (olMatch) {
+        const parsed = DoubanAdapter.parseInlineFormatting(olMatch[1].trim(), entityMap, nextEntityKeyRef);
+        pushBlock('ordered-list-item', parsed.text, parsed.inlineStyleRanges, parsed.entityRanges);
+        continue;
+      }
+
+      // Normal paragraph
+      const parsed = DoubanAdapter.parseInlineFormatting(trimmed, entityMap, nextEntityKeyRef);
+      pushBlock('unstyled', parsed.text, parsed.inlineStyleRanges, parsed.entityRanges);
+    }
+
+    if (inCodeFence && codeLines.length > 0) {
+      pushBlock('code-block', codeLines.join('\n'));
+    }
+
+    if (blocks.length === 0) {
+      pushBlock('unstyled', '');
+    }
+
+    return { blocks, entityMap };
+  }
+
+  static extractCreatePageTokens(pageHtml) {
+    const html = String(pageHtml || '');
+    const noteIdMatch =
+      html.match(/<input[^>]+name=["']note_id["'][^>]+value=["'](\d+)["']/i) ||
+      html.match(/<input[^>]+value=["'](\d+)["'][^>]+name=["']note_id["']/i) ||
+      html.match(/_NOTE_ID\s*=\s*['"]?(\d+)['"]?/i) ||
+      html.match(/["']note_id["']\s*:\s*['"]?(\d+)['"]?/i);
+
+    const ckMatch =
+      html.match(/<input[^>]+name=["']ck["'][^>]+value=["']([^"']+)["']/i) ||
+      html.match(/<input[^>]+value=["']([^"']+)["'][^>]+name=["']ck["']/i) ||
+      html.match(/["']ck["']\s*:\s*["']([^"']+)["']/i) ||
+      html.match(/\bck\s*=\s*["']([A-Za-z0-9_-]{3,32})["']/i);
+
+    const authTokenMatch =
+      html.match(/["']siteCookie["']\s*:\s*\{[^}]*["']value["']\s*:\s*["']([^"']+)["']/i) ||
+      html.match(/["']upload_auth_token["']\s*:\s*["']([^"']+)["']/i) ||
+      html.match(/upload_auth_token\s*[:=]\s*["']([^"']+)["']/i);
+
+    return {
+      noteId: noteIdMatch ? noteIdMatch[1] : '',
+      ck: ckMatch ? ckMatch[1] : '',
+      uploadAuthToken: authTokenMatch ? authTokenMatch[1] : ''
+    };
+  }
+
+  async getDoubanCkFallback() {
+    try {
+      if (typeof chrome !== 'undefined' && chrome.cookies && chrome.cookies.get) {
+        const cookie = await chrome.cookies.get({ url: 'https://www.douban.com', name: 'ck' });
+        if (cookie && cookie.value) {
+          return String(cookie.value).replace(/^"|"$/g, '');
+        }
+      }
+    } catch (e) {}
+    return '';
+  }
+
+  async uploadDoubanPhoto(blob, noteId, ck, uploadAuthToken) {
+    const mime = (blob && blob.type) || 'image/jpeg';
+    const ext = mime.includes('png') ? 'png' : (mime.includes('gif') ? 'gif' : (mime.includes('webp') ? 'webp' : 'jpg'));
+    const formData = new FormData();
+    formData.append('note_id', String(noteId));
+    formData.append('ck', String(ck));
+    formData.append('upload_auth_token', String(uploadAuthToken));
+    formData.append('image_file', blob, `easymd_${Date.now()}.${ext}`);
+
+    const res = await this.fetch('https://www.douban.com/j/note/add_photo', {
+      method: 'POST',
+      headers: {
+        'x-requested-with': 'XMLHttpRequest'
+      },
+      body: formData
+    });
+    if (!res.ok) throw new Error(`Douban photo upload HTTP ${res.status}`);
+    const json = await res.json();
+    const photo = json && (json.photo || json);
+    if (photo && photo.url) {
+      return {
+        id: String(photo.id || ''),
+        url: photo.url,
+        width: Number(photo.width || 0),
+        height: Number(photo.height || 0)
+      };
+    }
+    throw new Error(json?.msg || json?.error || 'Douban photo upload returned no url');
+  }
+
   async publish(article) {
-    // Douban's modern /note/create editor is a Draft.js SPA; open it with requiresTabFill
-    // so content-automation.js injects title and rich HTML reliably into DraftEditor.
+    const title = String(article?.title || '').trim();
+    const markdown = String(article?.markdown || '');
+    const html = String(article?.html || '');
+    const cover = String(article?.cover || '');
+
+    try {
+      const createRes = await this.fetch('https://www.douban.com/note/create', {
+        method: 'GET',
+        headers: {
+          accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
+        }
+      });
+
+      if (createRes.ok) {
+        const createHtml = await createRes.text();
+        const tokens = DoubanAdapter.extractCreatePageTokens(createHtml);
+        const noteId = tokens.noteId;
+        const ck = tokens.ck || (await this.getDoubanCkFallback());
+        const uploadAuthToken = tokens.uploadAuthToken;
+
+        if (noteId && ck) {
+          const imageMetaMap = new Map();
+          if (uploadAuthToken) {
+            const mdImages = this.parseMarkdownImages(markdown);
+            const seenUrls = new Set();
+            for (const item of mdImages) {
+              const src = item && item.src ? item.src.trim() : '';
+              if (!src || seenUrls.has(src)) continue;
+              seenUrls.add(src);
+              try {
+                const blob = await this.downloadImage(src);
+                const uploaded = await this.uploadDoubanPhoto(blob, noteId, ck, uploadAuthToken);
+                imageMetaMap.set(src, uploaded);
+              } catch (imgErr) {
+                console.warn('[NiceMD douban] Image upload skipped:', src.slice(0, 80), imgErr?.message);
+              }
+            }
+          }
+
+          const draftState = DoubanAdapter.buildDraftState(markdown, html, imageMetaMap);
+          const form = new URLSearchParams();
+          form.set('is_rich', '1');
+          form.set('note_id', String(noteId));
+          form.set('note_title', title);
+          form.set('note_text', JSON.stringify(draftState));
+          form.set('introduction', '');
+          form.set('note_privacy', 'P');
+          form.set('ck', ck);
+
+          const saveRes = await this.fetch('https://www.douban.com/j/note/autosave', {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/x-www-form-urlencoded; charset=UTF-8',
+              'x-requested-with': 'XMLHttpRequest'
+            },
+            body: form.toString()
+          });
+
+          if (saveRes.ok) {
+            const saveText = await saveRes.text();
+            let saveJson = null;
+            try { saveJson = JSON.parse(saveText); } catch (e) {}
+            const isExplicitError = Boolean(
+              saveJson && (saveJson.r === 1 || saveJson.error || (typeof saveJson.msg === 'string' && /fail|error|登录|权限/i.test(saveJson.msg)))
+            );
+            if (!isExplicitError) {
+              return this.createResult(true, {
+                postId: String(noteId),
+                postUrl: `https://www.douban.com/note/${noteId}/edit`,
+                draftOnly: true,
+                requiresTabFill: false
+              });
+            }
+            console.warn('[NiceMD douban] Autosave rejected response:', saveText.slice(0, 200));
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('[NiceMD douban] Server draft autosave failed, falling back to tab fill:', err?.message || err);
+    }
+
+    // Fallback: open /note/create with requiresTabFill so content-automation.js fills Draft.js editor
     return this.createResult(true, {
       postUrl: 'https://www.douban.com/note/create',
       draftOnly: true,
       requiresTabFill: true,
-      title: article?.title || '',
-      markdown: article?.markdown || '',
-      html: article?.html || '',
-      cover: article?.cover || ''
+      title,
+      markdown,
+      html,
+      cover
     });
   }
 }

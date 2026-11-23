@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
+  <defs>
+    <linearGradient id="easymdExtBg" x1="12" y1="8" x2="116" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#00D4E4" />
+      <stop offset="55%" stop-color="#00B8C9" />
+      <stop offset="100%" stop-color="#008394" />
+    </linearGradient>
+    <linearGradient id="easymdPaperFold" x1="76" y1="22" x2="100" y2="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#CCF5F9" />
+      <stop offset="100%" stop-color="#8CE5EE" />
+    </linearGradient>
+  </defs>
+  <!-- Crisp superellipse container -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#easymdExtBg)" />
+  <rect x="5.5" y="5.5" width="117" height="117" rx="26.5" stroke="rgba(255,255,255,0.24)" stroke-width="3" />
+  <!-- Folded document silhouette -->
+  <path d="M36 22H76L100 46V96C100 101.523 95.523 106 90 106H36C30.477 106 26 101.523 26 96V32C26 26.477 30.477 22 36 22Z" fill="#FFFFFF" />
+  <!-- Fold corner -->
+  <path d="M76 22V40C76 43.314 78.686 46 82 46H100L76 22Z" fill="url(#easymdPaperFold)" />
+  <!-- Bold geometric M -->
+  <path d="M40 82V52L63 70L86 52V82" stroke="#008394" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round" />
+  <!-- Clean markdown cursor accent bar -->
+  <rect x="40" y="92" width="28" height="5.5" rx="2.75" fill="#B6EBF0" />
+  <rect x="74" y="90" width="12" height="9.5" rx="4.75" fill="#00C4D4" />
+</svg>

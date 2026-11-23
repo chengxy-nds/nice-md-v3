@@ -1,26 +1,234 @@
 /**
- * NiceMD Popup Controller
- * Manages configuration loading, login checking, dynamic list rendering, and tab redirection.
+ * EasyMD Extension Popup Controller
+ * Channels search/filter, active-tab preview, Markdown extraction + live preview,
+ * one-click copy/download, and direct import to https://easymd.xiaofucode.com/.
  */
 
+const EASYMD_EDITOR_URL = 'https://easymd.xiaofucode.com/';
+
+function isEasyMdHost(hostname) {
+  return hostname === 'easymd.xiaofucode.com' || hostname === 'localhost' || hostname === '127.0.0.1';
+}
+
+function sanitizePreviewHtml(rawHtml) {
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(`<div>${rawHtml || ''}</div>`, 'text/html');
+  const root = doc.body.firstElementChild;
+  if (!root) return '';
+
+  root.querySelectorAll('script, style, iframe, object, embed, form, input, textarea, button').forEach((el) => el.remove());
+
+  root.querySelectorAll('*').forEach((el) => {
+    Array.from(el.attributes).forEach((attr) => {
+      const name = attr.name.toLowerCase();
+      const val = (attr.value || '').trim();
+      if (name.startsWith('on')) {
+        el.removeAttribute(attr.name);
+      } else if ((name === 'href' || name === 'src') && /^javascript:/i.test(val)) {
+        el.removeAttribute(attr.name);
+      }
+    });
+
+    if (el.tagName === 'A') {
+      el.setAttribute('target', '_blank');
+      el.setAttribute('rel', 'noopener noreferrer');
+    } else if (el.tagName === 'IMG') {
+      el.setAttribute('referrerpolicy', 'no-referrer');
+      el.setAttribute('loading', 'lazy');
+    }
+  });
+
+  return root.innerHTML;
+}
+
+function escapeHtml(text) {
+  return String(text || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function countReadableChars(text) {
+  const stripped = String(text || '')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/[#>*_`~\-\[\]()]/g, ' ')
+    .replace(/\s+/g, '');
+  return stripped.length;
+}
+
+function sanitizeFilename(title) {
+  const cleaned = String(title || 'untitled')
+    .replace(/[\\/:*?"<>|]+/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 60);
+  return cleaned || 'easymd-article';
+}
+
 document.addEventListener('DOMContentLoaded', () => {
+  // Core refs
   const loadingState = document.getElementById('loading-state');
   const platformsList = document.getElementById('platforms-list');
+  const channelsEmpty = document.getElementById('channels-empty');
   const btnRefresh = document.getElementById('btn-refresh');
   const iconRefresh = document.getElementById('icon-refresh');
   const btnOpenEditor = document.getElementById('btn-open-editor');
   const footerStats = document.getElementById('footer-stats');
+  const footerVersion = document.getElementById('footer-version');
+  const tabChannelsCount = document.getElementById('tab-channels-count');
+  const popupToast = document.getElementById('popup-toast');
 
+  // Channel search & filter refs
+  const channelSearch = document.getElementById('channel-search');
+  const btnClearSearch = document.getElementById('btn-clear-search');
+  const filterButtons = Array.from(document.querySelectorAll('.seg-btn'));
+  const btnResetFilter = document.getElementById('btn-reset-filter');
+
+  // Tabs refs
+  const tabChannels = document.getElementById('tab-channels');
+  const tabExtractor = document.getElementById('tab-extractor');
+  const sectionChannels = document.getElementById('section-channels');
+  const sectionExtractor = document.getElementById('section-extractor');
+
+  // Extractor refs
+  const activeTabTitleEl = document.getElementById('active-tab-title');
+  const activeTabHostEl = document.getElementById('active-tab-host');
+  const btnExtractPage = document.getElementById('btn-extract-page');
+  const btnCopyPageLink = document.getElementById('btn-copy-page-link');
+  const btnNewArticle = document.getElementById('btn-new-article');
+  const extractStatus = document.getElementById('extract-status');
+  const extractorTriggerView = document.getElementById('extractor-trigger-view');
+  const extractorEditView = document.getElementById('extractor-edit-view');
+  const extractorPublishView = document.getElementById('extractor-publish-view');
+
+  const extTitle = document.getElementById('ext-title');
+  const extTitleCount = document.getElementById('ext-title-count');
+  const extBodyStats = document.getElementById('ext-body-stats');
+  const extContent = document.getElementById('ext-content');
+  const extPreview = document.getElementById('ext-preview');
+  const btnModeSource = document.getElementById('btn-mode-source');
+  const btnModePreview = document.getElementById('btn-mode-preview');
+
+  const btnImportEditor = document.getElementById('btn-import-editor');
+  const btnGoPublish = document.getElementById('btn-go-publish');
+  const btnCopyMd = document.getElementById('btn-copy-md');
+  const btnDownloadMd = document.getElementById('btn-download-md');
+  const btnReExtract = document.getElementById('btn-re-extract');
+
+  // Publish refs
+  const pubSummaryTitle = document.getElementById('pub-summary-title');
+  const pubSelectedCount = document.getElementById('pub-selected-count');
+  const btnPubSelectAll = document.getElementById('btn-pub-select-all');
+  const btnPubInvert = document.getElementById('btn-pub-invert');
+  const btnPubClear = document.getElementById('btn-pub-clear');
+  const publishPlatformsList = document.getElementById('publish-platforms-list');
+  const publishProgress = document.getElementById('publish-progress');
+  const btnStartPublish = document.getElementById('btn-start-publish');
+  const btnBackToEdit = document.getElementById('btn-back-to-edit');
+
+  // State
   let platformsConfig = [];
   let loginStatuses = {};
+  let statusFilter = 'all';
+  let searchQuery = '';
+  let cachedHtml = '';
+  let cachedSourceUrl = '';
+  let currentTabInfo = { title: '', url: '', host: '' };
+  let editorViewMode = 'source'; // 'source' | 'preview'
+  let toastTimer = null;
 
-  // 1. Fetch Platforms List & Initialize Checks
+  // Dynamic extension version from manifest
+  try {
+    const manifest = chrome.runtime.getManifest && chrome.runtime.getManifest();
+    if (manifest && manifest.version && footerVersion) {
+      footerVersion.textContent = `v${manifest.version}`;
+    }
+  } catch {}
+
+  function showToast(msg) {
+    if (!popupToast) return;
+    popupToast.textContent = msg;
+    popupToast.classList.remove('hidden');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      popupToast.classList.add('hidden');
+    }, 2200);
+  }
+
+  function setExtractHint(msg, tone = 'default') {
+    extractStatus.textContent = msg;
+    extractStatus.classList.remove('is-error', 'is-success');
+    if (tone === 'error') extractStatus.classList.add('is-error');
+    if (tone === 'success') extractStatus.classList.add('is-success');
+  }
+
+  async function openEasyMdEditor() {
+    const tabs = await chrome.tabs.query({});
+    const prodTab = tabs.find((t) => {
+      try {
+        return new URL(t.url).hostname === 'easymd.xiaofucode.com';
+      } catch {
+        return false;
+      }
+    });
+    const fallbackLocalTab = !prodTab
+      ? tabs.find((t) => {
+          try {
+            const h = new URL(t.url).hostname;
+            return h === 'localhost' || h === '127.0.0.1';
+          } catch {
+            return false;
+          }
+        })
+      : null;
+
+    const targetTab = prodTab || fallbackLocalTab;
+    if (targetTab) {
+      chrome.tabs.update(targetTab.id, { active: true });
+      chrome.windows.update(targetTab.windowId, { focused: true });
+    } else {
+      chrome.tabs.create({ url: EASYMD_EDITOR_URL });
+    }
+  }
+
+  async function loadActiveTabInfo() {
+    try {
+      const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+      const active = tabs && tabs[0];
+      if (!active) {
+        activeTabTitleEl.textContent = '未检测到活动标签页';
+        activeTabHostEl.textContent = '—';
+        return;
+      }
+      const rawUrl = active.url || '';
+      let host = '受限页面';
+      try {
+        const parsed = new URL(rawUrl);
+        host = parsed.hostname || parsed.protocol.replace(':', '');
+      } catch {}
+      currentTabInfo = {
+        title: (active.title || '未命名网页').trim(),
+        url: rawUrl,
+        host
+      };
+      activeTabTitleEl.textContent = currentTabInfo.title;
+      activeTabHostEl.textContent = currentTabInfo.host;
+    } catch {
+      activeTabTitleEl.textContent = '无法读取当前标签页';
+      activeTabHostEl.textContent = '—';
+    }
+  }
+
+  // 1. Initialize platforms & login check
   function init() {
     toggleLoading(true);
+    loadActiveTabInfo();
+
     chrome.runtime.sendMessage({ type: 'GET_CONFIG' }, (response) => {
       if (chrome.runtime.lastError || !response || !response.config) {
-        console.error('[NiceMD Popup] Failed to get config:', chrome.runtime.lastError);
-        footerStats.textContent = '无法读取配置';
+        footerStats.textContent = '无法读取渠道配置';
         toggleLoading(false);
         return;
       }
@@ -29,179 +237,309 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // 2. Query Login Statuses and Render Cards
-  function checkAllLogins() {
+  function checkAllLogins(force = false) {
     btnRefresh.classList.add('disabled');
     iconRefresh.classList.add('is-spinning');
 
-    const payloadPlatforms = platformsConfig.map(p => ({ id: p.id, writeUrl: p.writeUrl }));
-    
-    chrome.runtime.sendMessage({ type: 'CHECK_LOGINS', platforms: payloadPlatforms }, (response) => {
+    const payloadPlatforms = platformsConfig.map((p) => ({ id: p.id, writeUrl: p.writeUrl }));
+    chrome.runtime.sendMessage({ type: 'CHECK_LOGINS', platforms: payloadPlatforms, force }, (response) => {
       btnRefresh.classList.remove('disabled');
       iconRefresh.classList.remove('is-spinning');
       toggleLoading(false);
 
       if (chrome.runtime.lastError || !response || !response.statuses) {
-        console.error('[NiceMD Popup] Login check failed:', chrome.runtime.lastError);
-        footerStats.textContent = '无法检测登录状态';
+        footerStats.textContent = '登录态检测失败';
         return;
       }
 
       loginStatuses = response.statuses || {};
-      renderList(response.statuses);
+      renderChannels();
     });
   }
 
-  // 3. Render List DOM
-  function renderList(statuses) {
+  function isPlatformLoggedIn(p) {
+    if (p.id === 'zip-download') return true;
+    return Boolean(loginStatuses[p.id] && loginStatuses[p.id].loggedIn);
+  }
+
+  function renderChannels() {
     platformsList.innerHTML = '';
+
     let loggedInCount = 0;
+    const enriched = platformsConfig.map((p, idx) => {
+      const authInfo = loginStatuses[p.id] || { loggedIn: false };
+      const loggedIn = isPlatformLoggedIn(p);
+      if (loggedIn) loggedInCount++;
+      const username = authInfo.username || (p.id === 'zip-download' ? '本地导出' : '');
+      return {
+        platform: p,
+        idx,
+        loggedIn,
+        username,
+        avatar: authInfo.avatar || ''
+      };
+    });
 
-    platformsConfig.forEach((p) => {
-      const card = document.createElement('div');
-      card.className = 'platform-card';
-      
-      const authInfo = statuses[p.id] || { loggedIn: false };
-      const isLoggedIn = p.id === 'zip-download' || authInfo.loggedIn;
-      const username = authInfo.username || (p.id === 'zip-download' ? '本地下载' : '');
-      const avatar = authInfo.avatar || '';
+    // Update counts
+    footerStats.textContent = `已登录 ${loggedInCount} / ${platformsConfig.length} 个渠道`;
+    if (tabChannelsCount) {
+      tabChannelsCount.textContent = `${loggedInCount}/${platformsConfig.length}`;
+    }
 
-      if (isLoggedIn) loggedInCount++;
+    // Sort logged-in channels first while preserving original relative order
+    enriched.sort((a, b) => {
+      if (a.loggedIn !== b.loggedIn) return a.loggedIn ? -1 : 1;
+      return a.idx - b.idx;
+    });
 
-      // Set card border Accent styling on hover dynamically
-      card.style.setProperty('--accent-color', p.color);
+    const kw = searchQuery.trim().toLowerCase();
+    const filtered = enriched.filter((item) => {
+      if (statusFilter === 'logged' && !item.loggedIn) return false;
+      if (statusFilter === 'unlogged' && item.loggedIn) return false;
+      if (!kw) return true;
+      return (
+        String(item.platform.name || '').toLowerCase().includes(kw) ||
+        String(item.platform.id || '').toLowerCase().includes(kw) ||
+        String(item.username || '').toLowerCase().includes(kw)
+      );
+    });
 
-      // Card structure HTML
-      card.innerHTML = `
-        <div class="card-left">
-          <div class="platform-indicator" style="background-color: ${p.color};"></div>
-          <div class="platform-details">
-            <span class="platform-name">${p.name}</span>
-            ${isLoggedIn && username ? `
-              <div class="user-account">
-                ${avatar ? `<img class="user-avatar" src="${avatar}" />` : ''}
-                <span class="user-name">${username}</span>
-              </div>
-            ` : ''}
+    if (filtered.length === 0) {
+      platformsList.classList.add('hidden');
+      channelsEmpty.classList.remove('hidden');
+      return;
+    }
+
+    channelsEmpty.classList.add('hidden');
+    platformsList.classList.remove('hidden');
+
+    filtered.forEach(({ platform: p, loggedIn, username, avatar }) => {
+      const row = document.createElement('div');
+      row.className = 'channel-row';
+      const initial = String(p.name || p.id || '?').trim().slice(0, 1).toUpperCase();
+      const safeName = escapeHtml(p.name);
+      const safeUser = escapeHtml(username);
+
+      row.innerHTML = `
+        <div class="channel-left">
+          <div class="channel-avatar-wrap" style="background-color: ${escapeHtml(p.color || '#00B8C9')};">
+            <span>${escapeHtml(initial)}</span>
+            ${loggedIn && avatar ? `<img class="channel-avatar-img" src="${escapeHtml(avatar)}" alt="">` : ''}
+          </div>
+          <div class="channel-meta">
+            <span class="channel-name">${safeName}</span>
+            ${loggedIn && safeUser ? `<span class="channel-account">${safeUser}</span>` : ''}
           </div>
         </div>
-        <div class="card-right">
-          <span class="badge-status ${isLoggedIn ? 'is-logged' : 'is-unlogged'}">
-            ${isLoggedIn ? '已登录' : '未登录'}
+        <div class="channel-right">
+          <span class="status-label ${loggedIn ? 'is-logged' : 'is-unlogged'}">
+            ${loggedIn ? '已登录' : '去登录'}
           </span>
-          <svg class="arrow-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M9 18l6-6-6-6"/>
+          <svg class="row-arrow" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="9 18 15 12 9 6"/>
           </svg>
         </div>
       `;
 
-      // Programmatic error listener to avoid inline event handler CSP violation
-      const img = card.querySelector('.user-avatar');
-      if (img) {
-        img.addEventListener('error', () => {
-          img.style.display = 'none';
+      const avatarImg = row.querySelector('.channel-avatar-img');
+      if (avatarImg) {
+        avatarImg.addEventListener('error', () => {
+          avatarImg.remove();
         });
       }
 
-      // Click to open target page
-      card.addEventListener('click', () => {
+      row.addEventListener('click', () => {
         if (p.writeUrl) {
           chrome.tabs.create({ url: p.writeUrl });
         }
       });
 
-      platformsList.appendChild(card);
+      platformsList.appendChild(row);
     });
-
-    // Update footer statistics
-    footerStats.textContent = `已登录通道 ${loggedInCount} / ${platformsConfig.length}`;
   }
 
-  // Helper to toggle Loader visibility
   function toggleLoading(isLoading) {
     if (isLoading) {
       loadingState.classList.remove('hidden');
       platformsList.classList.add('hidden');
+      channelsEmpty.classList.add('hidden');
     } else {
       loadingState.classList.add('hidden');
-      platformsList.classList.remove('hidden');
     }
   }
 
-  // 4. Tabs Toggle Logic
-  const tabChannels = document.getElementById('tab-channels');
-  const tabExtractor = document.getElementById('tab-extractor');
-  const sectionChannels = document.getElementById('section-channels');
-  const sectionExtractor = document.getElementById('section-extractor');
-
-  tabChannels.addEventListener('click', () => {
-    tabChannels.classList.add('active');
-    tabExtractor.classList.remove('active');
-    sectionChannels.classList.remove('hidden');
-    sectionExtractor.classList.add('hidden');
-    btnRefresh.classList.remove('hidden');
+  // Search & filter bindings
+  channelSearch.addEventListener('input', () => {
+    searchQuery = channelSearch.value;
+    btnClearSearch.classList.toggle('hidden', !searchQuery);
+    renderChannels();
   });
 
-  tabExtractor.addEventListener('click', () => {
-    tabExtractor.classList.add('active');
-    tabChannels.classList.remove('active');
-    sectionExtractor.classList.remove('hidden');
-    sectionChannels.classList.add('hidden');
-    btnRefresh.classList.add('hidden');
+  btnClearSearch.addEventListener('click', () => {
+    searchQuery = '';
+    channelSearch.value = '';
+    btnClearSearch.classList.add('hidden');
+    channelSearch.focus();
+    renderChannels();
   });
 
-  // 5. Extractor Logic Bindings
-  const btnExtractPage = document.getElementById('btn-extract-page');
-  const extractStatus = document.getElementById('extract-status');
-  const extractorTriggerView = document.getElementById('extractor-trigger-view');
-  const extractorEditView = document.getElementById('extractor-edit-view');
-  
-  const extTitle = document.getElementById('ext-title');
-  const extContent = document.getElementById('ext-content');
-  const btnImportEditor = document.getElementById('btn-import-editor');
-  const btnReExtract = document.getElementById('btn-re-extract');
+  filterButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      statusFilter = btn.dataset.filter || 'all';
+      filterButtons.forEach((b) => b.classList.toggle('active', b === btn));
+      renderChannels();
+    });
+  });
 
-  // New elements for popup publishing
-  const btnGoPublish = document.getElementById('btn-go-publish');
-  const extractorPublishView = document.getElementById('extractor-publish-view');
-  const pubSummaryTitle = document.getElementById('pub-summary-title');
-  const publishPlatformsList = document.getElementById('publish-platforms-list');
-  const publishTerminal = document.getElementById('publish-terminal');
-  const btnStartPublish = document.getElementById('btn-start-publish');
-  const btnBackToEdit = document.getElementById('btn-back-to-edit');
+  btnResetFilter.addEventListener('click', () => {
+    statusFilter = 'all';
+    searchQuery = '';
+    channelSearch.value = '';
+    btnClearSearch.classList.add('hidden');
+    filterButtons.forEach((b) => b.classList.toggle('active', b.dataset.filter === 'all'));
+    renderChannels();
+  });
 
-  let cachedHtml = '';
-  let cachedSourceUrl = '';
+  // Tab switching
+  function switchTab(target) {
+    const isChannels = target === 'channels';
+    tabChannels.classList.toggle('active', isChannels);
+    tabChannels.setAttribute('aria-selected', String(isChannels));
+    tabExtractor.classList.toggle('active', !isChannels);
+    tabExtractor.setAttribute('aria-selected', String(!isChannels));
+    sectionChannels.classList.toggle('hidden', !isChannels);
+    sectionExtractor.classList.toggle('hidden', isChannels);
+    btnRefresh.classList.toggle('hidden', !isChannels);
+    if (!isChannels) {
+      loadActiveTabInfo();
+    }
+  }
 
+  tabChannels.addEventListener('click', () => switchTab('channels'));
+  tabExtractor.addEventListener('click', () => switchTab('extractor'));
+
+  // Markdown Stats & Live Preview Renderer
+  function updateEditorStats() {
+    const titleLen = extTitle.value.trim().length;
+    extTitleCount.textContent = `${titleLen} 字`;
+
+    const chars = countReadableChars(extContent.value);
+    const readMin = Math.max(1, Math.round(chars / 350));
+    extBodyStats.textContent = `${chars.toLocaleString()} 字 · 约 ${readMin} 分钟`;
+  }
+
+  function renderMarkdownPreview() {
+    const title = extTitle.value.trim();
+    const md = extContent.value || '';
+
+    if (!title && !md.trim()) {
+      extPreview.innerHTML = '<div class="preview-empty">暂无可预览内容</div>';
+      return;
+    }
+
+    let renderedBody = '';
+    try {
+      if (window.marked && typeof window.marked.parse === 'function') {
+        renderedBody = window.marked.parse(md);
+      } else {
+        renderedBody = `<p>${escapeHtml(md).replace(/\n\n+/g, '</p><p>').replace(/\n/g, '<br>')}</p>`;
+      }
+    } catch {
+      renderedBody = `<p>${escapeHtml(md).replace(/\n/g, '<br>')}</p>`;
+    }
+
+    const titleHtml = title ? `<div class="preview-doc-title">${escapeHtml(title)}</div>` : '';
+    extPreview.innerHTML = titleHtml + sanitizePreviewHtml(renderedBody);
+
+    // Graceful fallback if remote images block hotlinking
+    extPreview.querySelectorAll('img').forEach((img) => {
+      img.addEventListener('error', () => {
+        img.style.display = 'none';
+      });
+    });
+  }
+
+  function setEditorMode(mode) {
+    editorViewMode = mode === 'preview' ? 'preview' : 'source';
+    const isPreview = editorViewMode === 'preview';
+    btnModeSource.classList.toggle('active', !isPreview);
+    btnModeSource.setAttribute('aria-selected', String(!isPreview));
+    btnModePreview.classList.toggle('active', isPreview);
+    btnModePreview.setAttribute('aria-selected', String(isPreview));
+    extContent.classList.toggle('hidden', isPreview);
+    extPreview.classList.toggle('hidden', !isPreview);
+    if (isPreview) {
+      renderMarkdownPreview();
+    }
+  }
+
+  btnModeSource.addEventListener('click', () => setEditorMode('source'));
+  btnModePreview.addEventListener('click', () => setEditorMode('preview'));
+  extTitle.addEventListener('input', () => {
+    updateEditorStats();
+    if (editorViewMode === 'preview') renderMarkdownPreview();
+  });
+  extContent.addEventListener('input', () => {
+    updateEditorStats();
+  });
+
+  // Trigger quick utilities
+  btnCopyPageLink.addEventListener('click', async () => {
+    if (!currentTabInfo.url || !/^https?:\/\//i.test(currentTabInfo.url)) {
+      showToast('当前页面无法生成链接');
+      return;
+    }
+    const safeTitle = currentTabInfo.title.replace(/\[/g, '\\[').replace(/\]/g, '\\]');
+    const mdLink = `[${safeTitle}](${currentTabInfo.url})`;
+    try {
+      await navigator.clipboard.writeText(mdLink);
+      showToast('已复制 Markdown 链接');
+    } catch {
+      showToast('复制失败，请重试');
+    }
+  });
+
+  btnNewArticle.addEventListener('click', () => {
+    chrome.tabs.create({ url: EASYMD_EDITOR_URL });
+  });
+
+  // Extract current page
   btnExtractPage.addEventListener('click', async () => {
-    extractStatus.textContent = '正在分析并提取网页内容...';
+    setExtractHint('正在解析网页正文…');
     btnExtractPage.disabled = true;
-    btnExtractPage.style.opacity = '0.7';
 
     try {
       const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
       const activeTab = tabs[0];
       if (!activeTab || !activeTab.id) {
-        throw new Error('未找到当前活动标签页。');
+        throw new Error('未找到当前活动标签页');
       }
 
       const url = activeTab.url || '';
-      if (url.startsWith('chrome://') || url.startsWith('chrome-extension://') || url.startsWith('about:') || url.startsWith('devtools://')) {
-        throw new Error('当前页面受系统安全限制，无法进行内容提取。请在网页文章或博客页面重试。');
+      if (
+        url.startsWith('chrome://') ||
+        url.startsWith('chrome-extension://') ||
+        url.startsWith('edge://') ||
+        url.startsWith('about:') ||
+        url.startsWith('devtools://')
+      ) {
+        throw new Error('系统受限页面不支持提取，请切换到文章页面');
       }
 
-      // Check if trying to extract the NiceMD editor itself
-      if (url.includes('localhost') || url.includes('127.0.0.1') || url.includes('173.168.5.225')) {
-        throw new Error('当前正处于 NiceMD 编辑器网页。请切换到您想要提取内容的文章网页（如微信、知乎、掘金等），然后再打开插件提取。');
+      try {
+        const host = new URL(url).hostname;
+        if (isEasyMdHost(host)) {
+          throw new Error('当前已是 EasyMD 编辑器页面，请切换到待采集的文章页');
+        }
+      } catch (e) {
+        if (e.message && e.message.includes('EasyMD')) throw e;
       }
 
       chrome.tabs.sendMessage(activeTab.id, { type: 'EXTRACT_CONTENT_DIRECTLY' }, (response) => {
         btnExtractPage.disabled = false;
-        btnExtractPage.style.opacity = '';
 
         if (chrome.runtime.lastError) {
-          console.warn('[NiceMD Popup] EXTRACT_CONTENT_DIRECTLY failed:', chrome.runtime.lastError.message);
-          extractStatus.innerHTML = '<span style="color: var(--status-red)">提取失败：扩展未能与该页面建立连接。<br>请刷新该页面后重试，或确保该页面已被完整加载。</span>';
+          setExtractHint('无法连接当前页面，请刷新该网页后重试', 'error');
           return;
         }
 
@@ -210,21 +548,49 @@ document.addEventListener('DOMContentLoaded', () => {
           extTitle.value = title || '';
           extContent.value = markdown || '';
           cachedHtml = html || '';
-          cachedSourceUrl = sourceUrl || '';
+          cachedSourceUrl = sourceUrl || url;
 
+          updateEditorStats();
+          setEditorMode('preview'); // Open directly in preview so user verifies scraped layout right away!
           extractorTriggerView.classList.add('hidden');
           extractorEditView.classList.remove('hidden');
-          extractStatus.textContent = '';
+          setExtractHint('');
         } else {
-          const errMsg = response ? response.error : '未知错误';
-          extractStatus.innerHTML = `<span style="color: var(--status-red)">提取失败：${errMsg}</span>`;
+          const errMsg = response ? response.error : '未能识别正文区域';
+          setExtractHint(`提取失败：${errMsg}`, 'error');
         }
       });
     } catch (err) {
       btnExtractPage.disabled = false;
-      btnExtractPage.style.opacity = '';
-      extractStatus.innerHTML = `<span style="color: var(--status-red)">${err.message}</span>`;
+      setExtractHint(err.message || '提取失败', 'error');
     }
+  });
+
+  // Edit view utilities
+  btnCopyMd.addEventListener('click', async () => {
+    const title = extTitle.value.trim();
+    const md = title ? `# ${title}\n\n${extContent.value}` : extContent.value;
+    try {
+      await navigator.clipboard.writeText(md);
+      showToast('已复制 Markdown 内容');
+    } catch {
+      showToast('复制失败，请重试');
+    }
+  });
+
+  btnDownloadMd.addEventListener('click', () => {
+    const title = extTitle.value.trim();
+    const md = title ? `# ${title}\n\n${extContent.value}` : extContent.value;
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+    const blobUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = `${sanitizeFilename(title)}.md`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+    showToast('已下载 Markdown 文件');
   });
 
   btnReExtract.addEventListener('click', () => {
@@ -232,22 +598,24 @@ document.addEventListener('DOMContentLoaded', () => {
     cachedSourceUrl = '';
     extTitle.value = '';
     extContent.value = '';
+    extPreview.innerHTML = '';
     extractorEditView.classList.add('hidden');
     extractorTriggerView.classList.remove('hidden');
-    extractStatus.textContent = '提取网页正文并转换为 Markdown，导入前可自由编辑修改。';
+    setExtractHint('自动识别网页正文并转为 Markdown，支持即时预览与多平台分发。');
   });
 
+  // Import to https://easymd.xiaofucode.com/
   btnImportEditor.addEventListener('click', () => {
     const title = extTitle.value.trim();
     if (!title) {
-      alert('文章标题不能为空！');
+      showToast('请先填写文章标题');
+      extTitle.focus();
       return;
     }
 
-    const markdown = `# ${title}\n\n` + extContent.value;
-    
+    const markdown = `# ${title}\n\n${extContent.value}`;
     btnImportEditor.disabled = true;
-    btnImportEditor.textContent = '正在导入...';
+    btnImportEditor.textContent = '正在导入…';
 
     chrome.runtime.sendMessage({
       type: 'EXTRACTED_ARTICLE_IMPORT',
@@ -259,43 +627,81 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }, (response) => {
       btnImportEditor.disabled = false;
-      btnImportEditor.textContent = '导入 NiceMD 编辑器';
+      btnImportEditor.textContent = '导入 EasyMD';
 
       if (chrome.runtime.lastError || !response || !response.success) {
-        alert('导入失败，请检查 NiceMD 编辑器是否已开启。');
+        showToast('导入失败，请稍后重试');
       } else {
         cachedHtml = '';
         cachedSourceUrl = '';
         extTitle.value = '';
         extContent.value = '';
+        extPreview.innerHTML = '';
         extractorEditView.classList.add('hidden');
         extractorTriggerView.classList.remove('hidden');
-        extractStatus.textContent = '导入成功！已加载至编辑器中。';
+        setExtractHint('已导入至 EasyMD 编辑器', 'success');
+        showToast('已导入 EasyMD 编辑器');
       }
     });
   });
 
-  // Extractor Publish Routing
+  // Publish flow
+  function updatePublishCount() {
+    const allCheckboxes = Array.from(publishPlatformsList.querySelectorAll('input[type="checkbox"]:not(:disabled)'));
+    const checked = allCheckboxes.filter((c) => c.checked).length;
+    pubSelectedCount.textContent = `已选 ${checked} / ${allCheckboxes.length} 个已登录平台`;
+  }
+
+  function renderPublishPlatformsList() {
+    publishPlatformsList.innerHTML = '';
+
+    const candidates = platformsConfig
+      .filter((p) => p.id !== 'zip-download')
+      .map((p, idx) => ({
+        platform: p,
+        idx,
+        loggedIn: isPlatformLoggedIn(p),
+        username: (loginStatuses[p.id] && loginStatuses[p.id].username) || ''
+      }))
+      .sort((a, b) => (a.loggedIn !== b.loggedIn ? (a.loggedIn ? -1 : 1) : a.idx - b.idx));
+
+    candidates.forEach(({ platform: p, loggedIn, username }) => {
+      const item = document.createElement('label');
+      item.className = `pub-item ${loggedIn ? '' : 'is-disabled'}`;
+      const initial = String(p.name || p.id || '?').trim().slice(0, 1).toUpperCase();
+      item.innerHTML = `
+        <input type="checkbox" id="pub-check-${escapeHtml(p.id)}" ${loggedIn ? 'checked' : 'disabled'} />
+        <span class="pub-item-badge" style="background-color: ${escapeHtml(p.color || '#00B8C9')};">${escapeHtml(initial)}</span>
+        <span class="pub-item-name">${escapeHtml(p.name)}</span>
+        <span class="pub-item-sub">${loggedIn ? escapeHtml(username || '已登录') : '未登录'}</span>
+      `;
+      const chk = item.querySelector('input');
+      if (chk) {
+        chk.addEventListener('change', updatePublishCount);
+      }
+      publishPlatformsList.appendChild(item);
+    });
+
+    updatePublishCount();
+  }
+
   btnGoPublish.addEventListener('click', () => {
     const title = extTitle.value.trim();
     if (!title) {
-      alert('文章标题不能为空！');
+      showToast('请先填写文章标题');
+      extTitle.focus();
       return;
     }
-    
-    // Switch views
+
     extractorEditView.classList.add('hidden');
     extractorPublishView.classList.remove('hidden');
     pubSummaryTitle.textContent = title;
-    
-    // Render list of platforms to choose from
     renderPublishPlatformsList();
-    
-    // Hide terminal by default and enable button
-    publishTerminal.classList.add('hidden');
-    publishTerminal.innerHTML = '';
+
+    publishProgress.classList.add('hidden');
+    publishProgress.innerHTML = '';
     btnStartPublish.disabled = false;
-    btnStartPublish.textContent = '🚀 开始同步发布';
+    btnStartPublish.textContent = '开始同步发布';
   });
 
   btnBackToEdit.addEventListener('click', () => {
@@ -303,195 +709,151 @@ document.addEventListener('DOMContentLoaded', () => {
     extractorEditView.classList.remove('hidden');
   });
 
-  function renderPublishPlatformsList() {
-    publishPlatformsList.innerHTML = '';
-    
-    platformsConfig.forEach((p) => {
-      if (p.id === 'zip-download') return; // Skip ZIP download in popup publish channel
-      
-      const authInfo = loginStatuses[p.id] || { loggedIn: false };
-      const isLoggedIn = authInfo.loggedIn;
-      
-      const item = document.createElement('div');
-      item.className = `publish-platform-item ${!isLoggedIn ? 'disabled' : ''}`;
-      
-      item.innerHTML = `
-        <input type="checkbox" id="pub-check-${p.id}" ${isLoggedIn ? 'checked' : 'disabled'} />
-        <span class="platform-indicator" style="background-color: ${p.color};"></span>
-        <span class="publish-plat-name">${p.name} ${isLoggedIn ? '' : '（未登录）'}</span>
-      `;
-      
-      if (isLoggedIn) {
-        item.addEventListener('click', (e) => {
-          if (e.target.tagName !== 'INPUT') {
-            const chk = item.querySelector('input');
-            chk.checked = !chk.checked;
-          }
-        });
-      }
-      
-      publishPlatformsList.appendChild(item);
-    });
-  }
+  btnPubSelectAll.addEventListener('click', () => {
+    publishPlatformsList.querySelectorAll('input[type="checkbox"]:not(:disabled)').forEach((c) => { c.checked = true; });
+    updatePublishCount();
+  });
+
+  btnPubInvert.addEventListener('click', () => {
+    publishPlatformsList.querySelectorAll('input[type="checkbox"]:not(:disabled)').forEach((c) => { c.checked = !c.checked; });
+    updatePublishCount();
+  });
+
+  btnPubClear.addEventListener('click', () => {
+    publishPlatformsList.querySelectorAll('input[type="checkbox"]:not(:disabled)').forEach((c) => { c.checked = false; });
+    updatePublishCount();
+  });
 
   btnStartPublish.addEventListener('click', async () => {
     const title = extTitle.value.trim();
     const markdown = extContent.value;
-    
-    // Collect checked platforms
-    const selectedPlatforms = [];
-    platformsConfig.forEach(p => {
-      if (p.id === 'zip-download') return;
+
+    const selectedPlatforms = platformsConfig.filter((p) => {
+      if (p.id === 'zip-download') return false;
       const chk = document.getElementById(`pub-check-${p.id}`);
-      if (chk && chk.checked) {
-        selectedPlatforms.push(p);
-      }
+      return Boolean(chk && chk.checked);
     });
-    
+
     if (selectedPlatforms.length === 0) {
-      alert('请选择至少一个已登录的发布平台！');
+      showToast('请至少选择一个已登录平台');
       return;
     }
-    
-    // Disable button, show terminal
+
     btnStartPublish.disabled = true;
-    btnStartPublish.textContent = '正在分发中...';
-    publishTerminal.classList.remove('hidden');
-    publishTerminal.innerHTML = '';
-    
-    const addLog = (type, text) => {
-      const line = document.createElement('div');
-      line.className = `terminal-log-line ${type}`;
-      line.textContent = `[${new Date().toTimeString().split(' ')[0]}] ${text}`;
-      publishTerminal.appendChild(line);
-      publishTerminal.scrollTop = publishTerminal.scrollHeight;
-    };
-    
-    addLog('info', '🚀 开始一键分发任务...');
-    
-    // Compile HTML from markdown
-    addLog('info', '正在解析并渲染排版内容...');
+    btnStartPublish.textContent = '正在同步…';
+    publishProgress.classList.remove('hidden');
+    publishProgress.innerHTML = '';
+
     let compiledHtml = '';
     try {
-      if (window.marked && window.marked.parse) {
-        compiledHtml = window.marked.parse(markdown);
-      } else {
-        // Simple fallback
-        compiledHtml = markdown.replace(/\n/g, '<br>');
-      }
-    } catch (err) {
-      addLog('error', `排版编译失败: ${err.message}`);
-      btnStartPublish.disabled = false;
-      btnStartPublish.textContent = '🚀 开始同步发布';
-      return;
+      compiledHtml = (window.marked && window.marked.parse)
+        ? window.marked.parse(markdown)
+        : markdown.replace(/\n/g, '<br>');
+    } catch {
+      compiledHtml = markdown.replace(/\n/g, '<br>');
     }
-    
-    // Loop through each selected platform
+
+    const rowMap = new Map();
+    selectedPlatforms.forEach((p) => {
+      const row = document.createElement('div');
+      row.className = 'progress-row';
+      row.innerHTML = `
+        <span class="progress-name">${escapeHtml(p.name)}</span>
+        <span class="progress-state">等待中</span>
+      `;
+      publishProgress.appendChild(row);
+      rowMap.set(p.id, row.querySelector('.progress-state'));
+    });
+
     for (const p of selectedPlatforms) {
-      addLog('info', `[${p.name}] 正在建立安全分发信道...`);
-      await new Promise(resolve => setTimeout(resolve, 600)); // micro delay for realism and smooth UI
-      
-      // If WeChat, compile with inline styles
-      let targetHtml = compiledHtml;
-      if (p.id === 'wechat') {
-        addLog('info', `[${p.name}] 正在生成专有内联排版样式...`);
-        targetHtml = compileToWeChatHtml(compiledHtml);
-      }
-      
-      // Call background script to publish
+      const stateEl = rowMap.get(p.id);
+      if (stateEl) stateEl.textContent = '同步中…';
+
+      const targetHtml = p.id === 'wechat' ? compileToWeChatHtml(compiledHtml) : compiledHtml;
       const messagePayload = {
         type: 'LAUNCH_PUBLISH',
         payload: {
           platform: p.id,
           title,
-          markdown: `# ${title}\n\n` + markdown,
+          markdown: `# ${title}\n\n${markdown}`,
           html: targetHtml
         }
       };
-      
+
       await new Promise((resolve) => {
         chrome.runtime.sendMessage(messagePayload, (response) => {
+          if (!stateEl) {
+            resolve();
+            return;
+          }
           if (chrome.runtime.lastError) {
-            addLog('error', `[${p.name}] 分发失败: 插件通信异常 (${chrome.runtime.lastError.message})`);
+            stateEl.className = 'progress-state is-error';
+            stateEl.textContent = '通信异常';
           } else if (response && response.success) {
-            if (response.postUrl) {
-              addLog('success', `[${p.name}] 草稿同步成功！草稿链接: ${response.postUrl}`);
+            stateEl.className = 'progress-state is-success';
+            if (response.postUrl && !response.tabOpened) {
+              stateEl.innerHTML = '';
+              const link = document.createElement('a');
+              link.className = 'progress-link';
+              link.textContent = '查看草稿 ↗';
+              link.addEventListener('click', (e) => {
+                e.preventDefault();
+                chrome.tabs.create({ url: response.postUrl });
+              });
+              stateEl.appendChild(link);
             } else if (response.localOnly) {
-              addLog('success', `[${p.name}] 样式复制成功！请在目标编辑器中手动粘贴。`);
+              stateEl.textContent = '已复制样式';
             } else {
-              addLog('success', `[${p.name}] 发布成功！已在标签页拉起并填装内容。`);
+              stateEl.textContent = '已打开填装';
             }
           } else {
-            const errDetail = response ? (response.error || '通道错误') : '未知错误';
-            addLog('error', `[${p.name}] 分发失败: ${errDetail}`);
+            stateEl.className = 'progress-state is-error';
+            stateEl.textContent = (response && response.error) || '同步失败';
           }
           resolve();
         });
       });
     }
-    
-    addLog('success', '🎉 所有通道发布任务处理完毕。');
+
     btnStartPublish.disabled = false;
-    btnStartPublish.textContent = '🚀 再次分发';
+    btnStartPublish.textContent = '再次同步发布';
+    showToast(`已完成 ${selectedPlatforms.length} 个平台同步`);
   });
 
-  // 6. Original Action Bindings
+  // Header & Settings bindings
   btnRefresh.addEventListener('click', () => {
     if (iconRefresh.classList.contains('is-spinning')) return;
-    checkAllLogins();
+    checkAllLogins(true);
   });
 
-  btnOpenEditor.addEventListener('click', async () => {
-    // Query if NiceMD is already open
-    const tabs = await chrome.tabs.query({});
-    const existingTab = tabs.find(t => {
-      try {
-        const url = new URL(t.url);
-        return url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname === '173.168.5.225';
-      } catch {
-        return false;
-      }
-    });
-
-    if (existingTab) {
-      chrome.tabs.update(existingTab.id, { active: true });
-      chrome.windows.update(existingTab.windowId, { focused: true });
-    } else {
-      // Fetch last known editor URL or fallback
-      chrome.storage.local.get(['last_editor_url'], (res) => {
-        const url = res.last_editor_url || 'http://localhost:5173/';
-        chrome.tabs.create({ url });
-      });
-    }
+  btnOpenEditor.addEventListener('click', () => {
+    openEasyMdEditor();
   });
 
-  // 7. Sync FAB Setting Binding
   const chkShowFab = document.getElementById('chk-show-fab');
   if (chkShowFab) {
     chrome.storage.local.get({ enable_sync_fab: false }, (result) => {
-      chkShowFab.checked = result.enable_sync_fab;
+      chkShowFab.checked = Boolean(result.enable_sync_fab);
     });
 
     chkShowFab.addEventListener('change', (e) => {
       chrome.storage.local.set({ enable_sync_fab: e.target.checked });
+      showToast(e.target.checked ? '已开启网页悬浮按钮' : '已关闭网页悬浮按钮');
     });
   }
 
-  // Run initialization
   init();
 });
 
 /**
- * Compile a basic HTML representation of Markdown for WeChat MP.
+ * Compile a clean HTML representation of Markdown for WeChat MP.
  */
 function compileToWeChatHtml(htmlContent) {
   const parser = new DOMParser();
   const doc = parser.parseFromString(`<section>${htmlContent}</section>`, 'text/html');
   const root = doc.body.querySelector('section');
-
   const cleanCss = (css) => css.replace(/\s+/g, ' ').trim();
 
-  // 1. Container Style
   root.setAttribute('style', cleanCss(`
     font-family: -apple-system-font, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC", "Hiragino Sans GB", sans-serif;
     font-size: 15px;
@@ -502,57 +864,43 @@ function compileToWeChatHtml(htmlContent) {
     background-color: transparent;
   `));
 
-  // Helper
   const styleEl = (selector, styleStr) => {
-    root.querySelectorAll(selector).forEach(el => {
+    root.querySelectorAll(selector).forEach((el) => {
       const cleanedStyle = cleanCss(styleStr);
       if (/^h[1-6]$/i.test(el.tagName)) {
         const section = doc.createElement('section');
         section.setAttribute('style', cleanedStyle);
-        while (el.firstChild) {
-          section.appendChild(el.firstChild);
-        }
+        while (el.firstChild) section.appendChild(el.firstChild);
         el.parentNode.replaceChild(section, el);
       } else {
         const existing = el.getAttribute('style') || '';
-        el.setAttribute('style', existing ? existing + '; ' + cleanedStyle : cleanedStyle);
+        el.setAttribute('style', existing ? `${existing}; ${cleanedStyle}` : cleanedStyle);
       }
     });
   };
 
-  // Headings
-  styleEl('h1', `display: block; font-size: 22px; font-weight: bold; color: #5b6c8f; margin-top: 30px; margin-bottom: 20px; text-align: center; border-bottom: 2px solid #5b6c8f; padding-bottom: 8px;`);
-  styleEl('h2', `display: block; font-size: 18px; font-weight: bold; color: #5b6c8f; margin-top: 26px; margin-bottom: 16px; border-left: 4px solid #5b6c8f; padding-left: 10px; line-height: 1.3;`);
-  styleEl('h3', `display: block; font-size: 16px; font-weight: bold; color: #2d3139; margin-top: 22px; margin-bottom: 12px; padding-left: 8px; border-left: 3px solid #a8c7a0;`);
-  styleEl('h4', `display: block; font-size: 15px; font-weight: bold; color: #2d3139; margin-top: 18px; margin-bottom: 8px;`);
-
-  // Paragraphs
-  styleEl('p', `margin-top: 0; margin-bottom: 1.5em; text-align: justify; line-height: 1.75;`);
-  styleEl('strong', `color: #5b6c8f; font-weight: bold;`);
-  styleEl('em', `color: #626a7a; font-style: italic;`);
-
-  // Blockquotes
-  styleEl('blockquote', `padding: 12px 18px; margin: 0 0 1.5em 0; background-color: #f2f2ee; border-left: 4px solid #5b6c8f; color: #2d3139; border-radius: 4px; font-size: 14px;`);
-  styleEl('blockquote p', `margin-bottom: 0; line-height: 1.6; color: #626a7a;`);
-
-  // Lists
-  styleEl('ul', `margin: 0 0 1.5em 0; padding-left: 20px; list-style-type: disc;`);
-  styleEl('ol', `margin: 0 0 1.5em 0; padding-left: 20px; list-style-type: decimal;`);
-  styleEl('li', `margin-bottom: 0.5em; line-height: 1.6;`);
-
-  // Codes
-  styleEl('code', `font-family: monospace; font-size: 13px; padding: 2px 6px; background-color: #f2f2ee; color: #ff7a59; border-radius: 3px; word-break: break-word;`);
-  styleEl('pre', `background: #282c34; padding: 14px; border-radius: 8px; overflow-x: auto !important; margin: 0 0 1.5em 0; white-space: pre !important;`);
-  styleEl('pre code', `background: transparent; color: #abb2bf; padding: 0; border-radius: 0; font-size: 13px; display: block !important; white-space: pre !important;`);
-
-  // Tables
-  styleEl('table', `border-collapse: collapse; width: 100%; margin: 0 0 1.5em 0; font-size: 13px;`);
-  styleEl('th', `background-color: #f2f2ee; border: 1px solid #e6e6e2; padding: 8px 12px; font-weight: bold; text-align: left;`);
-  styleEl('td', `border: 1px solid #e6e6e2; padding: 8px 12px;`);
-  styleEl('img', `max-width: 100%; display: block; margin: 20px auto; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.05);`);
+  styleEl('h1', 'display: block; font-size: 22px; font-weight: bold; color: #008394; margin-top: 30px; margin-bottom: 20px; text-align: center; border-bottom: 2px solid #00b8c9; padding-bottom: 8px;');
+  styleEl('h2', 'display: block; font-size: 18px; font-weight: bold; color: #008394; margin-top: 26px; margin-bottom: 16px; border-left: 4px solid #00b8c9; padding-left: 10px; line-height: 1.3;');
+  styleEl('h3', 'display: block; font-size: 16px; font-weight: bold; color: #0f172a; margin-top: 22px; margin-bottom: 12px; padding-left: 8px; border-left: 3px solid #67e8f9;');
+  styleEl('h4', 'display: block; font-size: 15px; font-weight: bold; color: #0f172a; margin-top: 18px; margin-bottom: 8px;');
+  styleEl('p', 'margin-top: 0; margin-bottom: 1.5em; text-align: justify; line-height: 1.75;');
+  styleEl('strong', 'color: #008394; font-weight: bold;');
+  styleEl('em', 'color: #475569; font-style: italic;');
+  styleEl('blockquote', 'padding: 12px 18px; margin: 0 0 1.5em 0; background-color: #f8fafc; border-left: 4px solid #00b8c9; color: #334155; border-radius: 4px; font-size: 14px;');
+  styleEl('blockquote p', 'margin-bottom: 0; line-height: 1.6; color: #475569;');
+  styleEl('ul', 'margin: 0 0 1.5em 0; padding-left: 20px; list-style-type: disc;');
+  styleEl('ol', 'margin: 0 0 1.5em 0; padding-left: 20px; list-style-type: decimal;');
+  styleEl('li', 'margin-bottom: 0.5em; line-height: 1.6;');
+  styleEl('code', 'font-family: monospace; font-size: 13px; padding: 2px 6px; background-color: #f1f5f9; color: #008394; border-radius: 3px; word-break: break-word;');
+  styleEl('pre', 'background: #0f172a; padding: 14px; border-radius: 8px; overflow-x: auto !important; margin: 0 0 1.5em 0; white-space: pre !important;');
+  styleEl('pre code', 'background: transparent; color: #e2e8f0; padding: 0; border-radius: 0; font-size: 13px; display: block !important; white-space: pre !important;');
+  styleEl('table', 'border-collapse: collapse; width: 100%; margin: 0 0 1.5em 0; font-size: 13px;');
+  styleEl('th', 'background-color: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 12px; font-weight: bold; text-align: left;');
+  styleEl('td', 'border: 1px solid #e2e8f0; padding: 8px 12px;');
+  styleEl('img', 'max-width: 100%; display: block; margin: 20px auto; border-radius: 6px;');
 
   root.setAttribute('id', 'nice');
-  root.setAttribute('data-tool', 'NiceMD极简分发助手');
+  root.setAttribute('data-tool', 'EasyMD多平台发布助手');
 
   let finalHtml = root.outerHTML;
   finalHtml = finalHtml.replace(/(<\/li>|<\/ol>|<\/ul>|<ol[^>]*>|<ul[^>]*>)\s+(<li>|<ol[^>]*>|<ul[^>]*>|<\/ol>|<\/ul>)/gi, '$1$2');
