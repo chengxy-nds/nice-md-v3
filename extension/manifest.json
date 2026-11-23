@@ -75,6 +75,8 @@
         "https://post.smzdm.com/tougao*",
         "https://x.com/*",
         "https://twitter.com/*",
+        "https://www.facebook.com/*",
+        "https://m.facebook.com/*",
         "https://www.instagram.com/*",
         "https://medium.com/*",
         "https://dev.to/new*",

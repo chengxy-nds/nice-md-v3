@@ -3404,7 +3404,7 @@ class LeetcodeAdapter extends CodeAdapter {
 
   async publish(article) {
     return this.createResult(true, {
-      postUrl: 'https://leetcode.cn/circle/discuss/create/',
+      postUrl: 'https://leetcode.cn/post-editor/discuss/create/',
       draftOnly: true,
       requiresTabFill: true,
       markdown: article?.markdown,
@@ -3558,6 +3558,24 @@ class TwitterAdapter extends CodeAdapter {
   }
 }
 
+// 36b. Facebook Adapter
+class FacebookAdapter extends CodeAdapter {
+  constructor() {
+    super('facebook');
+  }
+
+  async publish(article) {
+    const postText = markdownToPlainSocialText(article?.markdown, 3000);
+    return this.createResult(true, {
+      postUrl: 'https://www.facebook.com/',
+      draftOnly: true,
+      requiresTabFill: true,
+      markdown: postText,
+      cover: article?.cover
+    });
+  }
+}
+
 // 37. Instagram Adapter
 class InstagramAdapter extends CodeAdapter {
   constructor() {
@@ -3668,6 +3686,7 @@ const publishAdapters = {
   aliyun: new AliyunAdapter(),
   leetcode: new LeetcodeAdapter(),
   twitter: new TwitterAdapter(),
+  facebook: new FacebookAdapter(),
   instagram: new InstagramAdapter(),
   medium: new MediumAdapter(),
   devto: new DevtoAdapter(),
@@ -3682,9 +3701,9 @@ if (typeof window !== 'undefined') {
   window.publishAdapters = publishAdapters;
 }
 if (typeof globalThis !== 'undefined') {
-  globalThis.publishAdapters = publishAdapters;
+  globalThis.publishAdapters = globalThis.publishAdapters || publishAdapters;
 }
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { publishAdapters };
 }
-console.log('[NiceMD Adapters] Registry initialized with 39 platforms.');
+console.log('[NiceMD Adapters] Registry initialized with 40 platforms.');

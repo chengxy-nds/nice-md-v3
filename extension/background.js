@@ -350,12 +350,12 @@ const DEFAULT_PLATFORMS_CONFIG = [
     id: 'leetcode',
     name: '力扣 (LeetCode)',
     color: '#ffa116',
-    writeUrl: 'https://leetcode.cn/circle/discuss/create/',
+    writeUrl: 'https://leetcode.cn/post-editor/discuss/create/',
     matchHosts: ['leetcode.cn'],
     silentEnabled: true,
     selectors: {
-      title: 'input[placeholder*="标题"], .topic-title-input',
-      editor: '.cm-content, [contenteditable="true"], textarea',
+      title: 'textarea[placeholder*="标题"], input[placeholder*="标题"], .topic-title-input',
+      editor: '.ProseMirror, .cm-content, [role="textbox"][contenteditable="true"], [contenteditable="true"], textarea',
       format: 'text/plain'
     }
   },
@@ -447,6 +447,19 @@ const DEFAULT_PLATFORMS_CONFIG = [
     selectors: {
       title: '',
       editor: '[data-testid="tweetTextarea_0"], div[role="textbox"][contenteditable="true"]',
+      format: 'text/plain'
+    }
+  },
+  {
+    id: 'facebook',
+    name: 'Facebook',
+    color: '#1877f2',
+    writeUrl: 'https://www.facebook.com/',
+    matchHosts: ['www.facebook.com', 'm.facebook.com', 'facebook.com'],
+    silentEnabled: true,
+    selectors: {
+      title: '',
+      editor: '[role="dialog"] div[role="textbox"][contenteditable="true"], [aria-label*="What\'s on your mind"], [aria-label*="你在想什么"], div[role="textbox"][contenteditable="true"]',
       format: 'text/plain'
     }
   },
@@ -1558,6 +1571,36 @@ async function registerNetRequestRules() {
         urlFilter: '||api.x.com/',
         resourceTypes: ['xmlhttprequest', 'other']
       }
+    },
+    {
+      id: 48,
+      priority: 1,
+      action: {
+        type: 'modifyHeaders',
+        requestHeaders: [
+          { header: 'Origin', operation: 'set', value: 'https://www.facebook.com' },
+          { header: 'Referer', operation: 'set', value: 'https://www.facebook.com/' }
+        ]
+      },
+      condition: {
+        urlFilter: '||www.facebook.com/',
+        resourceTypes: ['xmlhttprequest', 'other']
+      }
+    },
+    {
+      id: 49,
+      priority: 1,
+      action: {
+        type: 'modifyHeaders',
+        requestHeaders: [
+          { header: 'Origin', operation: 'set', value: 'https://mbasic.facebook.com' },
+          { header: 'Referer', operation: 'set', value: 'https://mbasic.facebook.com/' }
+        ]
+      },
+      condition: {
+        urlFilter: '||mbasic.facebook.com/',
+        resourceTypes: ['xmlhttprequest', 'other']
+      }
     }
   ];
 
@@ -1648,6 +1691,7 @@ const PLATFORM_COOKIE_DOMAINS = {
   sspai: ['sspai.com'],
   smzdm: ['smzdm.com'],
   instagram: ['instagram.com'],
+  facebook: ['facebook.com'],
   medium: ['medium.com'],
   devto: ['dev.to'],
   substack: ['substack.com']
@@ -3428,6 +3472,131 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
       return { loggedIn: false };
     }
 
+    if (platformId === 'facebook') {
+      try {
+        const nowSec = Date.now() / 1000;
+        const cookies = await getCookiesSafe(
+          cookieStoreId ? { domain: 'facebook.com', storeId: cookieStoreId } : { domain: 'facebook.com' }
+        ) || [];
+        const cookieMap = new Map();
+        cookies.forEach(c => {
+          if (c && c.name && c.value && (!c.expirationDate || c.expirationDate > nowSec)) {
+            cookieMap.set(c.name, c.value);
+          }
+        });
+        const cUser = (cookieMap.get('c_user') || '').trim();
+        const xs = (cookieMap.get('xs') || '').trim();
+        if (!/^\d+$/.test(cUser) || cUser === '0' || xs.length < 5) {
+          return { loggedIn: false };
+        }
+
+        const decodeJsonString = (raw) => {
+          if (!raw) return '';
+          try {
+            return JSON.parse(`"${raw}"`);
+          } catch (e) {
+            return raw;
+          }
+        };
+
+        // 1. Fetch www.facebook.com HTML for CurrentUserInitialData NAME
+        try {
+          const res = await fetch('https://www.facebook.com/', {
+            method: 'GET',
+            credentials: 'include',
+            redirect: 'follow',
+            cache: 'no-store'
+          });
+          const finalUrl = (res.url || '').toLowerCase();
+          if (finalUrl.includes('/login') || finalUrl.includes('/checkpoint')) {
+            return { loggedIn: false };
+          }
+          if (res.ok) {
+            const html = await res.text();
+            const uidMatch = html.match(/"USER_ID":"(\d+)"/);
+            if (uidMatch && uidMatch[1] === '0') {
+              return { loggedIn: false };
+            }
+            const nameMatch = html.match(/"NAME":"((?:\\.|[^"])+)"/) || html.match(/"SHORT_NAME":"((?:\\.|[^"])+)"/);
+            const displayName = nameMatch ? decodeJsonString(nameMatch[1]).trim() : '';
+            if (displayName) {
+              return {
+                loggedIn: true,
+                userId: cUser,
+                username: displayName,
+                avatar: null
+              };
+            }
+          }
+        } catch (e) {}
+
+        // 2. Fallback to mbasic.facebook.com/me title
+        try {
+          const res = await fetch('https://mbasic.facebook.com/me', {
+            method: 'GET',
+            credentials: 'include',
+            redirect: 'follow',
+            cache: 'no-store'
+          });
+          const finalUrl = (res.url || '').toLowerCase();
+          if (finalUrl.includes('/login') || finalUrl.includes('/checkpoint')) {
+            return { loggedIn: false };
+          }
+          if (res.ok) {
+            const html = await res.text();
+            const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
+            const rawTitle = titleMatch ? titleMatch[1].trim() : '';
+            if (rawTitle && !/^(Facebook|Log in to Facebook|登录\s*Facebook|Log Into Facebook)$/i.test(rawTitle)) {
+              return {
+                loggedIn: true,
+                userId: cUser,
+                username: rawTitle,
+                avatar: null
+              };
+            }
+          }
+        } catch (e) {}
+
+        // 3. Query any already-open facebook.com tab
+        try {
+          const fbTabs = await new Promise((resolve) => {
+            chrome.tabs.query({ url: ['https://www.facebook.com/*', 'https://m.facebook.com/*'] }, (tabs) => {
+              resolve(Array.isArray(tabs) ? tabs : []);
+            });
+          });
+          for (const tab of fbTabs) {
+            if (!tab || !tab.id) continue;
+            const tabRes = await new Promise((resolve) => {
+              try {
+                chrome.tabs.sendMessage(tab.id, { type: 'NICEMD_GET_FB_PROFILE' }, (resp) => {
+                  if (chrome.runtime.lastError) resolve(null);
+                  else resolve(resp || null);
+                });
+              } catch (e) {
+                resolve(null);
+              }
+            });
+            if (tabRes && tabRes.ok && tabRes.displayName) {
+              return {
+                loggedIn: true,
+                userId: tabRes.userId || cUser,
+                username: tabRes.displayName,
+                avatar: tabRes.avatar || null
+              };
+            }
+          }
+        } catch (e) {}
+
+        return {
+          loggedIn: true,
+          userId: cUser,
+          username: 'Facebook 已登录',
+          avatar: null
+        };
+      } catch (e) {}
+      return { loggedIn: false };
+    }
+
     if (platformId === 'instagram') {
       try {
         const nowSec = Date.now() / 1000;
@@ -3527,6 +3696,30 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
 
     if (platformId === 'devto') {
       try {
+        // 1. Forem / Dev.to async_info/base_data returns current user JSON when signed in
+        try {
+          const infoRes = await fetch('https://dev.to/async_info/base_data', {
+            method: 'GET',
+            credentials: 'include',
+            cache: 'no-store',
+            headers: { 'accept': 'application/json' }
+          });
+          if (infoRes.ok) {
+            const infoJson = await infoRes.json().catch(() => null);
+            const rawUser = infoJson?.user;
+            const u = typeof rawUser === 'string' ? JSON.parse(rawUser) : rawUser;
+            if (u && (u.id || u.username || u.name)) {
+              return {
+                loggedIn: true,
+                userId: u.username || String(u.id || ''),
+                username: u.name || (u.username ? `@${u.username}` : 'Dev.to Author'),
+                avatar: u.profile_image_90 || null
+              };
+            }
+          }
+        } catch (e) {}
+
+        // 2. Fallback to /new HTML (data-user or meta[name="user-signed-in"])
         const res = await fetch('https://dev.to/new', {
           method: 'GET',
           credentials: 'include',
@@ -3534,7 +3727,7 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
           cache: 'no-store'
         });
         const finalUrl = res.url || '';
-        if (!res.ok || finalUrl.includes('/enter')) {
+        if (!res.ok || finalUrl.includes('/enter') || finalUrl.includes('/magic_links')) {
           return { loggedIn: false };
         }
         const html = await res.text();
@@ -3545,14 +3738,43 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
             .replace(/&amp;/g, '&')
             .replace(/&#39;/g, "'");
           const u = JSON.parse(decoded);
-          if (u && (u.id || u.username)) {
+          if (u && (u.id || u.username || u.name)) {
             return {
               loggedIn: true,
-              userId: u.username || String(u.id),
+              userId: u.username || String(u.id || ''),
               username: u.name || u.username || 'Dev.to Author',
               avatar: u.profile_image_90 || null
             };
           }
+        }
+        const signedInMeta = /<meta[^>]+name="user-signed-in"[^>]+content="true"/i.test(html)
+          || /data-user-status="logged-in"/i.test(html);
+        if (signedInMeta) {
+          try {
+            const meRes = await fetch('https://dev.to/api/users/me', {
+              method: 'GET',
+              credentials: 'include',
+              cache: 'no-store',
+              headers: { 'accept': 'application/json' }
+            });
+            if (meRes.ok) {
+              const u = await meRes.json().catch(() => null);
+              if (u && (u.id || u.username || u.name)) {
+                return {
+                  loggedIn: true,
+                  userId: u.username || String(u.id || ''),
+                  username: u.name || u.username || 'Dev.to Author',
+                  avatar: u.profile_image || u.profile_image_90 || null
+                };
+              }
+            }
+          } catch (e) {}
+          return {
+            loggedIn: true,
+            userId: '',
+            username: 'Dev.to 已登录',
+            avatar: null
+          };
         }
       } catch (e) {}
       return { loggedIn: false };
@@ -3564,25 +3786,74 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
         const cookies = await getCookiesSafe(
           cookieStoreId ? { domain: 'substack.com', storeId: cookieStoreId } : { domain: 'substack.com' }
         ) || [];
-        const hasSid = cookies.some(c => c && c.name === 'substack.sid' && c.value && (!c.expirationDate || c.expirationDate > nowSec));
-        if (!hasSid) return { loggedIn: false };
+        const hasAuthCookie = cookies.some(c =>
+          c && c.name && c.value && (!c.expirationDate || c.expirationDate > nowSec) &&
+          (c.name.includes('substack.sid') || c.name === 'substack.lli' || c.name === 'connect.sid')
+        );
+        if (!hasAuthCookie) return { loggedIn: false };
 
-        const res = await fetch('https://substack.com/api/v1/user', {
-          method: 'GET',
-          credentials: 'include',
-          cache: 'no-store',
-          headers: { 'accept': 'application/json' }
-        });
-        if (res.ok) {
-          const u = await res.json().catch(() => null);
-          if (u && (u.id || u.name || u.handle)) {
-            return {
-              loggedIn: true,
-              userId: u.handle || String(u.id || ''),
-              username: u.name || u.handle || 'Substack Writer',
-              avatar: u.photo_url || null
-            };
+        const extractSubstackPreloads = (html) => {
+          if (!html) return null;
+          const match = html.match(/<script[^>]*id="preloads-json"[^>]*>([\s\S]*?)<\/script>/i);
+          if (match && match[1]) {
+            try {
+              const preloads = JSON.parse(match[1].trim());
+              const u = preloads?.profile || preloads?.user || null;
+              const userIdNum = preloads?.userSettings?.user_id || u?.id || '';
+              if (preloads?.confirmedLogin === true || u?.id || u?.handle || userIdNum) {
+                return {
+                  loggedIn: true,
+                  userId: u?.handle || (userIdNum ? String(userIdNum) : ''),
+                  username: u?.name || (u?.handle ? `@${u.handle}` : '') || 'Substack Writer',
+                  avatar: u?.photo_url || null
+                };
+              }
+              if (preloads?.confirmedLogin === false) {
+                return { loggedIn: false, explicit: true };
+              }
+            } catch (e) {}
           }
+          return null;
+        };
+
+        let explicitLoggedOut = false;
+        let settingsOpenedWithoutRedirect = false;
+        for (const probeUrl of ['https://substack.com/settings', 'https://substack.com/inbox', 'https://substack.com/']) {
+          try {
+            const res = await fetch(probeUrl, {
+              method: 'GET',
+              credentials: 'include',
+              redirect: 'follow',
+              cache: 'no-store'
+            });
+            const finalUrl = (res.url || '').toLowerCase();
+            if (finalUrl.includes('/account/login') || finalUrl.includes('/sign-in')) {
+              explicitLoggedOut = true;
+              continue;
+            }
+            if (res.ok) {
+              if (probeUrl.endsWith('/settings')) {
+                settingsOpenedWithoutRedirect = true;
+              }
+              const html = await res.text();
+              const parsed = extractSubstackPreloads(html);
+              if (parsed?.loggedIn) return parsed;
+              if (parsed?.explicit) explicitLoggedOut = true;
+            }
+          } catch (e) {}
+        }
+
+        const hasStrongSid = cookies.some(c =>
+          c && c.name && c.value && (!c.expirationDate || c.expirationDate > nowSec) &&
+          (c.name.includes('substack.sid') || (c.name === 'substack.lli' && c.value === '1'))
+        );
+        if (settingsOpenedWithoutRedirect && !explicitLoggedOut && hasStrongSid) {
+          return {
+            loggedIn: true,
+            userId: '',
+            username: 'Substack 已登录',
+            avatar: null
+          };
         }
       } catch (e) {}
       return { loggedIn: false };

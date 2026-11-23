@@ -757,7 +757,7 @@ const platforms = ref([
     category: 'tech',
     iconUrl: './svg/leetcode.svg',
     color: '#ffa116',
-    writeUrl: 'https://leetcode.cn/circle/discuss/create/',
+    writeUrl: 'https://leetcode.cn/post-editor/discuss/create/',
     status: 'idle',
     progress: 0,
     actionLabel: '复制并前往创作',
@@ -847,6 +847,23 @@ const platforms = ref([
     progress: 0,
     actionLabel: '复制并前往投稿',
     format: 'html',
+    loginStatus: 'not_logged_in',
+    selected: false,
+    enabled: false,
+    username: '',
+    avatar: ''
+  },
+  {
+    id: 'facebook',
+    name: 'Facebook',
+    category: 'global',
+    iconUrl: './svg/facebook.svg',
+    color: '#1877f2',
+    writeUrl: 'https://www.facebook.com/',
+    status: 'idle',
+    progress: 0,
+    actionLabel: '前往 Facebook 发布',
+    format: 'md',
     loginStatus: 'not_logged_in',
     selected: false,
     enabled: false,
@@ -1483,7 +1500,7 @@ const getUserHomeUrl = (plat) => {
     case 'nowcoder':
       return uid ? `https://www.nowcoder.com/profile/${uid}` : 'https://www.nowcoder.com/';
     case 'leetcode':
-      return uid ? `https://leetcode.cn/u/${uid}` : 'https://leetcode.cn/circle/discuss/create/';
+      return uid ? `https://leetcode.cn/u/${uid}` : 'https://leetcode.cn/post-editor/discuss/create/';
     case 'bilibili':
       return uid ? `https://space.bilibili.com/${uid}` : 'https://member.bilibili.com/platform/home';
     case 'xiaohongshu':
@@ -1536,6 +1553,13 @@ const getUserHomeUrl = (plat) => {
       return /^\d+$/.test(cleanId)
         ? `https://x.com/intent/user?user_id=${cleanId}`
         : `https://x.com/${encodeURIComponent(cleanId)}`;
+    }
+    case 'facebook': {
+      const cleanId = uid.replace(/^@/, '');
+      if (!cleanId) return 'https://www.facebook.com/';
+      return /^\d+$/.test(cleanId)
+        ? `https://www.facebook.com/profile.php?id=${cleanId}`
+        : `https://www.facebook.com/${encodeURIComponent(cleanId)}`;
     }
     case 'instagram':
       return uid && !/^\d+$/.test(uid) ? `https://www.instagram.com/${uid}/` : 'https://www.instagram.com/';

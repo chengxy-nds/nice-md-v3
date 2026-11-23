@@ -121,8 +121,8 @@ const SELECTORS = {
     format: 'text/plain'
   },
   leetcode: {
-    title: 'input[placeholder*="标题"], .topic-title-input, [placeholder*="Title"], input[type="text"]',
-    editor: '.cm-content, [contenteditable="true"], textarea',
+    title: 'textarea[placeholder*="标题"], input[placeholder*="标题"], .topic-title-input, [placeholder*="Title"], input[type="text"]',
+    editor: '.ProseMirror, .cm-content, [role="textbox"][contenteditable="true"], [contenteditable="true"], textarea',
     format: 'text/plain'
   },
   toutiao: {
@@ -178,6 +178,13 @@ const SELECTORS = {
     title: '',
     editor: '[data-testid="tweetTextarea_0"], [data-testid="tweetTextarea_0RichTextInputContainer"] [contenteditable="true"], div[role="textbox"][contenteditable="true"]',
     cover: 'input[data-testid="fileInput"], input[type="file"][accept*="image"]',
+    format: 'text/plain',
+    singleBoxSocial: true
+  },
+  facebook: {
+    title: '',
+    editor: '[role="dialog"] div[role="textbox"][contenteditable="true"], [aria-label*="What\'s on your mind"], [aria-label*="你在想什么"], [aria-label*="Create a post"] div[role="textbox"], div[role="textbox"][contenteditable="true"]',
+    cover: 'input[type="file"][accept*="image"]',
     format: 'text/plain',
     singleBoxSocial: true
   },
@@ -241,6 +248,7 @@ function getPlatformKey() {
   if (host.includes('leetcode.cn')) return 'leetcode';
   if (host.includes('toutiao.com') || host.includes('snssdk.com')) return 'toutiao';
   if (host === 'x.com' || host.endsWith('.x.com') || host.includes('twitter.com')) return 'twitter';
+  if (host.includes('facebook.com')) return 'facebook';
   if (host.includes('instagram.com')) return 'instagram';
   if (host.includes('medium.com')) return 'medium';
   if (host.includes('dev.to')) return 'devto';
@@ -1086,6 +1094,34 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
             ok: Boolean(screenName || displayName),
             screenName,
             displayName,
+            avatar
+          });
+        } catch (e) {
+          sendResponse({ ok: false });
+        }
+        return true;
+      }
+      if (msg && msg.type === 'NICEMD_GET_FB_PROFILE') {
+        try {
+          let displayName = '';
+          let userId = '';
+          let avatar = '';
+          const profileAnchor = document.querySelector('a[href*="/me"], a[aria-label*="Profile"], a[aria-label*="个人主页"]');
+          if (profileAnchor) {
+            const href = profileAnchor.getAttribute('href') || '';
+            const idMatch = href.match(/[?&]id=(\d+)/);
+            if (idMatch) userId = idMatch[1];
+            const spanText = (profileAnchor.textContent || '').trim();
+            if (spanText && !/^(Profile|个人主页)$/i.test(spanText)) {
+              displayName = spanText;
+            }
+            const img = profileAnchor.querySelector('image, img[src]');
+            if (img) avatar = img.getAttribute('xlink:href') || img.getAttribute('src') || '';
+          }
+          sendResponse({
+            ok: Boolean(displayName || userId),
+            displayName,
+            userId,
             avatar
           });
         } catch (e) {

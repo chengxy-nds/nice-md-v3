@@ -31,13 +31,13 @@ function extractLaunchpadPlatforms(vueSource) {
 const uiPlatforms = extractLaunchpadPlatforms(launchpadSrc);
 const publishableUiPlatforms = uiPlatforms.filter(p => p.id !== 'zip-download');
 
-test('LaunchpadModal.vue registers all 39 platforms across tech, media, global, and tool categories', () => {
-  assert.equal(uiPlatforms.length, 39, `Expected 39 platforms, found ${uiPlatforms.length}`);
+test('LaunchpadModal.vue registers all 40 platforms across tech, media, global, and tool categories', () => {
+  assert.equal(uiPlatforms.length, 40, `Expected 40 platforms, found ${uiPlatforms.length}`);
   const categories = new Set(uiPlatforms.map(p => p.category));
   assert.deepEqual([...categories].sort(), ['global', 'media', 'tech', 'tool']);
 
   const globalIds = uiPlatforms.filter(p => p.category === 'global').map(p => p.id).sort();
-  assert.deepEqual(globalIds, ['devto', 'instagram', 'medium', 'substack', 'twitter']);
+  assert.deepEqual(globalIds, ['devto', 'facebook', 'instagram', 'medium', 'substack', 'twitter']);
 
   for (const id of ['douyin', 'kuaishou', 'om', 'sspai', 'smzdm']) {
     assert.ok(uiPlatforms.some(p => p.id === id), `Missing domestic platform: ${id}`);
@@ -163,11 +163,10 @@ test('Tab-assisted and newly added adapters return requiresTabFill and formatted
     cover: ''
   };
 
-  // Pure tab-assisted adapters (no external auth fetch required before returning postUrl)
   const pureTabAssistedIds = [
     'toutiao', 'infoq', 'nowcoder', 'leetcode', 'xiaohongshu',
     'netease', 'douyin', 'kuaishou', 'om', 'sspai', 'smzdm',
-    'twitter', 'instagram', 'medium', 'devto', 'substack'
+    'twitter', 'facebook', 'instagram', 'medium', 'devto', 'substack'
   ];
 
   for (const id of pureTabAssistedIds) {
@@ -183,6 +182,13 @@ test('Tab-assisted and newly added adapters return requiresTabFill and formatted
   const twRes = await publishAdapters.twitter.publish(samplePayload);
   assert.ok(twRes.markdown && !twRes.markdown.includes('**'), 'Twitter adapter should strip raw bold markdown');
   assert.ok(twRes.markdown.includes('https://example.com'), 'Twitter adapter should preserve link URL');
+
+  const fbRes = await publishAdapters.facebook.publish(samplePayload);
+  assert.ok(fbRes.markdown && !fbRes.markdown.includes('**'), 'Facebook adapter should strip raw bold markdown');
+  assert.equal(fbRes.postUrl, 'https://www.facebook.com/');
+
+  const lcRes = await publishAdapters.leetcode.publish(samplePayload);
+  assert.equal(lcRes.postUrl, 'https://leetcode.cn/post-editor/discuss/create/');
 
   const igRes = await publishAdapters.instagram.publish(samplePayload);
   assert.ok(igRes.markdown && !igRes.markdown.includes('**'), 'Instagram adapter should strip raw bold markdown');
@@ -202,6 +208,7 @@ test('manifest.json content-automation.js matches cover newly added & fixed edit
     'sspai.com',
     'post.smzdm.com',
     'x.com',
+    'www.facebook.com',
     'www.instagram.com',
     'medium.com',
     'dev.to',
@@ -230,3 +237,33 @@ test('X/Twitter login detection resolves real screen_name/display_name without s
   assert.match(desktopBridgeSrc, /verify_credentials\.json/);
   assert.match(desktopBridgeSrc, /window\.__INITIAL_STATE__=/);
 });
+
+test('Dev.to, Substack, Facebook login checks and LeetCode writeUrl use live endpoints', () => {
+  // Dev.to uses async_info/base_data and user-signed-in fallback
+  assert.match(backgroundSrc, /dev\.to\/async_info\/base_data/);
+  assert.match(desktopBridgeSrc, /dev\.to\/async_info\/base_data/);
+  assert.match(backgroundSrc, /user-signed-in/);
+  assert.match(desktopBridgeSrc, /user-signed-in/);
+
+  // Substack no longer calls dead /api/v1/user (404) and uses /settings + preloads-json
+  assert.doesNotMatch(backgroundSrc, /substack\.com\/api\/v1\/user/);
+  assert.doesNotMatch(desktopBridgeSrc, /substack\.com\/api\/v1\/user/);
+  assert.match(backgroundSrc, /preloads-json/);
+  assert.match(desktopBridgeSrc, /preloads-json/);
+
+  // Facebook checks c_user + xs and avoids synthetic fallback usernames
+  assert.doesNotMatch(backgroundSrc, /`Facebook 用户 \$\{/);
+  assert.doesNotMatch(desktopBridgeSrc, /`Facebook 用户 \$\{/);
+  assert.match(backgroundSrc, /cookieMap\.get\('c_user'\)/);
+  assert.match(backgroundSrc, /NICEMD_GET_FB_PROFILE/);
+  assert.match(automationSrc, /NICEMD_GET_FB_PROFILE/);
+  assert.match(desktopBridgeSrc, /cookieMap\.get\('c_user'\)/);
+
+  // LeetCode uses real post-editor discuss create URL across UI, background, and adapters
+  assert.doesNotMatch(launchpadSrc, /circle\/discuss\/create/);
+  assert.doesNotMatch(backgroundSrc, /circle\/discuss\/create/);
+  assert.doesNotMatch(extAdaptersSrc, /circle\/discuss\/create/);
+  assert.match(launchpadSrc, /https:\/\/leetcode\.cn\/post-editor\/discuss\/create\//);
+  assert.match(backgroundSrc, /https:\/\/leetcode\.cn\/post-editor\/discuss\/create\//);
+});
+
