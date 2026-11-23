@@ -335,15 +335,21 @@ class CodeAdapter {
     return results;
   }
 
-  // Base download helper (handles remote URLs and data URIs)
+  // Base download helper (handles remote URLs and data URIs, with credential-less fallback for anti-hotlink CDNs)
   async downloadImage(url) {
     if (url.startsWith('data:')) {
       const res = await fetch(url);
       return res.blob();
     }
-    const res = await this.fetch(url);
-    if (!res.ok) throw new Error(`HTTP image download failed with ${res.status}`);
-    return res.blob();
+    try {
+      const res = await this.fetch(url);
+      if (res.ok) return res.blob();
+    } catch (e) {
+      // Fall through to credential-less retry
+    }
+    const retryRes = await fetch(url, { credentials: 'omit' });
+    if (!retryRes.ok) throw new Error(`HTTP image download failed with ${retryRes.status}`);
+    return retryRes.blob();
   }
 
   // Helper to upload article cover image
@@ -2062,7 +2068,7 @@ class WeiboAdapter extends CodeAdapter {
           body: new URLSearchParams({
             title: weiboTitle,
             content,
-            cover: weiboCoverUrl || article.cover || '',
+            cover: weiboCoverUrl || '',
             summary: ''
           }).toString()
         });
@@ -2082,17 +2088,24 @@ class WeiboAdapter extends CodeAdapter {
               id: draftId,
               title: weiboTitle,
               content,
-              cover: weiboCoverUrl || article.cover || '',
+              cover: weiboCoverUrl || '',
               summary: '',
               save_type: '1'
             }).toString()
           });
           const saveJson = await saveRes.json().catch(() => null);
+          // Even when server draft save succeeds, keep requiresTabFill: true so content-automation.js
+          // verifies title & cover actually rendered in the v5 editor (skipping fields already present)
           if (saveJson && saveJson.code === '100000') {
             return this.createResult(true, {
               postId: draftId,
               postUrl: `https://card.weibo.com/article/v5/editor?id=${draftId}`,
-              draftOnly: true
+              draftOnly: true,
+              requiresTabFill: true,
+              title: weiboTitle,
+              markdown: article.markdown || '',
+              html: content,
+              cover: weiboCoverUrl || article.cover || ''
             });
           }
         }
@@ -2528,35 +2541,16 @@ class DoubanAdapter extends CodeAdapter {
   }
 
   async publish(article) {
-    const pageRes = await this.fetch('https://www.douban.com/note/create');
-    const html = await pageRes.text();
-    const noteIdMatch = html.match(/name="note_id"\s+value="(\d+)"/);
-    const ckMatch = html.match(/name="ck"\s+value="([^"]+)"/);
-    if (!noteIdMatch || !ckMatch) {
-      throw new Error('未登录豆瓣账号');
-    }
-
-    const noteId = noteIdMatch[1];
-    const ck = ckMatch[1];
-
-    await this.fetch('https://www.douban.com/j/note/create', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/x-www-form-urlencoded'
-      },
-      body: new URLSearchParams({
-        note_id: noteId,
-        ck: ck,
-        note_title: article.title,
-        note_text: article.html || article.markdown,
-        is_preview: '0'
-      }).toString()
-    });
-
+    // Douban's modern /note/create editor is a Draft.js SPA; open it with requiresTabFill
+    // so content-automation.js injects title and rich HTML reliably into DraftEditor.
     return this.createResult(true, {
-      postId: String(noteId),
-      postUrl: `https://www.douban.com/note/${noteId}/create`,
-      draftOnly: true
+      postUrl: 'https://www.douban.com/note/create',
+      draftOnly: true,
+      requiresTabFill: true,
+      title: article?.title || '',
+      markdown: article?.markdown || '',
+      html: article?.html || '',
+      cover: article?.cover || ''
     });
   }
 }
@@ -2705,41 +2699,193 @@ class JianshuAdapter extends CodeAdapter {
     super('jianshu');
   }
 
+  normalizeJianshuImageUrl(rawUrl, key, format) {
+    let url = (rawUrl || '').trim();
+    if (!url && key) {
+      url = `https://upload-images.jianshu.io/${String(key).replace(/^\/+/, '')}`;
+    }
+    if (!url) return '';
+    if (url.startsWith('//')) {
+      url = `https:${url}`;
+    } else if (!/^https?:\/\//i.test(url)) {
+      url = `https://upload-images.jianshu.io/${url.replace(/^\/+/, '')}`;
+    }
+    if (!url.includes('?')) {
+      const fmt = (format || '').toLowerCase();
+      if (fmt === 'gif') {
+        url += '?imageMogr2/auto-orient/strip';
+      } else if (fmt === 'webp') {
+        url += '?imageMogr2/auto-orient/strip%7CimageView2/2/w/1240/format/jpg';
+      } else {
+        url += '?imageMogr2/auto-orient/strip%7CimageView2/2/w/1240';
+      }
+    }
+    return url;
+  }
+
+  async uploadImage(blob, src = 'image.png') {
+    let ext = 'png';
+    if (typeof src === 'string' && !src.startsWith('data:')) {
+      const urlExt = src.split(/[?#]/)[0].split('.').pop()?.toLowerCase();
+      if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(urlExt)) {
+        ext = urlExt === 'jpeg' ? 'jpg' : urlExt;
+      }
+    }
+    if (blob && blob.type) {
+      const mimeExt = blob.type.split('/')[1]?.toLowerCase()?.split(';')[0];
+      if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(mimeExt)) {
+        ext = mimeExt === 'jpeg' ? 'jpg' : mimeExt;
+      }
+    }
+    const filename = `nicemd_${Date.now()}_${Math.random().toString(36).slice(2, 6)}.${ext}`;
+
+    // 1. Get Qiniu upload token & key from Jianshu
+    const tokenRes = await this.fetch(`https://www.jianshu.com/upload_images/token.json?filename=${encodeURIComponent(filename)}`, {
+      method: 'GET',
+      headers: {
+        'accept': 'application/json'
+      }
+    });
+    if (!tokenRes.ok) {
+      throw new Error(`简书获取上传凭证失败: HTTP ${tokenRes.status}`);
+    }
+    const tokenData = await tokenRes.json().catch(() => null);
+    if (!tokenData || !tokenData.token || !tokenData.key) {
+      throw new Error(tokenData?.error || '简书未返回有效上传凭证 (token/key)');
+    }
+
+    // 2. Upload binary image to Qiniu (upload.qiniup.com) with x:protocol=https
+    const formData = new FormData();
+    formData.append('token', tokenData.token);
+    formData.append('key', tokenData.key);
+    formData.append('file', blob, filename);
+    formData.append('x:protocol', 'https');
+
+    const uploadRes = await fetch('https://upload.qiniup.com', {
+      method: 'POST',
+      credentials: 'omit',
+      body: formData
+    });
+    if (!uploadRes.ok) {
+      throw new Error(`简书图床上传失败: HTTP ${uploadRes.status}`);
+    }
+    const uploadJson = await uploadRes.json().catch(() => ({}));
+    const finalUrl = this.normalizeJianshuImageUrl(
+      uploadJson.url || uploadJson.src,
+      uploadJson.key || tokenData.key,
+      uploadJson.format || ext
+    );
+    if (!finalUrl) {
+      throw new Error('简书图床未返回有效图片地址');
+    }
+    return { url: finalUrl };
+  }
+
+  async fetchImageViaServer(src) {
+    if (!src || !/^https?:\/\//i.test(src)) return '';
+    try {
+      const res = await this.fetch('https://www.jianshu.com/upload_images/fetch', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'accept': 'application/json'
+        },
+        body: JSON.stringify({ url: src })
+      });
+      if (!res.ok) return '';
+      const json = await res.json().catch(() => null);
+      if (json && (json.url || json.key)) {
+        return this.normalizeJianshuImageUrl(json.url, json.key, json.format);
+      }
+    } catch (e) {}
+    return '';
+  }
+
+  async convertJianshuImages(content) {
+    if (!content) return content;
+    const skipPatterns = ['upload-images.jianshu.io', 'upload.jianshu.io'];
+    // First try standard download + Qiniu upload
+    let converted = await this.processImages(
+      content,
+      (blob, src) => this.uploadImage(blob, src),
+      { skipPatterns }
+    );
+
+    // Fallback: for any remaining external image URLs (e.g. anti-hotlink 403), try Jianshu's server-side /upload_images/fetch
+    const remainingMd = this.parseMarkdownImages(converted).filter(
+      m => /^https?:\/\//i.test(m.src) && !skipPatterns.some(p => m.src.includes(p))
+    );
+    const cache = new Map();
+    for (const item of remainingMd) {
+      let fetchedUrl = cache.get(item.src);
+      if (fetchedUrl === undefined) {
+        fetchedUrl = await this.fetchImageViaServer(item.src);
+        cache.set(item.src, fetchedUrl || '');
+      }
+      if (fetchedUrl) {
+        converted = converted.replace(item.full, `![${item.alt || ''}](${fetchedUrl})`);
+      }
+    }
+    return converted;
+  }
+
   async publish(article) {
-    const nbRes = await this.fetch('https://www.jianshu.com/author/notebooks');
-    const notebooks = await nbRes.json();
+    const nbRes = await this.fetch('https://www.jianshu.com/author/notebooks', {
+      headers: { 'accept': 'application/json' }
+    });
+    const notebooks = await nbRes.json().catch(() => null);
     if (!Array.isArray(notebooks) || notebooks.length === 0) {
       throw new Error('未检测到简书文集，请确认登录');
     }
     const notebookId = notebooks[0].id;
 
+    // 1. Convert external & data-URI images to Jianshu CDN (upload-images.jianshu.io)
+    let markdown = article.markdown || '';
+    if (markdown) {
+      try {
+        markdown = await this.convertJianshuImages(markdown);
+      } catch (err) {
+        console.warn('[Jianshu Publish] Image conversion warning:', err.message);
+      }
+    }
+
     const createRes = await this.fetch('https://www.jianshu.com/author/notes', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: {
+        'content-type': 'application/json',
+        'accept': 'application/json'
+      },
       body: JSON.stringify({
         notebook_id: String(notebookId),
         title: article.title,
         at_bottom: false
       })
     });
-    const note = await createRes.json();
-    if (!note.id) throw new Error('简书创建文章失败');
+    const note = await createRes.json().catch(() => null);
+    if (!note || !note.id) throw new Error('简书创建文章失败');
 
-    await this.fetch(`https://www.jianshu.com/author/notes/${note.id}`, {
+    const putRes = await this.fetch(`https://www.jianshu.com/author/notes/${note.id}`, {
       method: 'PUT',
-      headers: { 'content-type': 'application/json' },
+      headers: {
+        'content-type': 'application/json',
+        'accept': 'application/json'
+      },
       body: JSON.stringify({
         id: note.id,
         title: article.title,
-        content: article.markdown,
+        content: markdown,
         autosave_control: 1
       })
     });
+    if (!putRes.ok) {
+      throw new Error(`简书保存文章内容失败: HTTP ${putRes.status}`);
+    }
 
     return this.createResult(true, {
       postId: String(note.id),
       postUrl: `https://www.jianshu.com/writer#/notebooks/${notebookId}/notes/${note.id}`,
-      draftOnly: true
+      draftOnly: true,
+      markdown
     });
   }
 }
@@ -2997,119 +3143,51 @@ class TencentCloudAdapter extends CodeAdapter {
     return bufferToHex(signatureBuffer);
   }
 
-  async uploadImage(blob, src = 'image.png') {
-    const { uin, csrfCode } = await this.getAuthInfo();
-    if (!csrfCode) {
-      throw new Error('未获取到腾讯云登录凭证 (skey/csrfCode)');
-    }
-
-    // 1. 获取图片后缀
+  resolveCosExtension(blob, src = 'image.png') {
     let ext = 'png';
-    if (typeof src === 'string') {
-      const matchExt = src.split('.').pop()?.toLowerCase()?.split('?')[0];
-      if (['png', 'jpg', 'jpeg', 'gif', 'webp'].includes(matchExt)) {
+    if (typeof src === 'string' && !src.startsWith('data:')) {
+      const matchExt = src.split(/[?#]/)[0].split('.').pop()?.toLowerCase();
+      if (['png', 'jpg', 'jpeg', 'gif'].includes(matchExt)) {
         ext = matchExt === 'jpeg' ? 'jpg' : matchExt;
       }
     }
-    if (blob.type) {
-      const mimeExt = blob.type.split('/')[1]?.toLowerCase();
-      if (['png', 'jpg', 'jpeg', 'gif', 'webp'].includes(mimeExt)) {
+    if (blob && blob.type) {
+      const mimeExt = blob.type.split('/')[1]?.toLowerCase()?.split(';')[0];
+      if (['png', 'jpg', 'jpeg', 'gif'].includes(mimeExt)) {
         ext = mimeExt === 'jpeg' ? 'jpg' : mimeExt;
       }
     }
+    return ext;
+  }
 
-    // 2. Step 1: GenObjectKey
-    const genKeyUrl = `https://cloud.tencent.com/developer/services/ajax/discovery?action=GenObjectKey${uin ? `&uin=${uin}` : ''}&csrfCode=${csrfCode}`;
-    const genKeyRes = await this.fetch(genKeyUrl, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'accept': '*/*',
-        'x-requested-with': 'XMLHttpRequest',
-        'origin': 'https://cloud.tencent.com',
-        'referer': 'https://cloud.tencent.com/developer/article/write'
-      },
-      body: JSON.stringify({
-        action: 'GenObjectKey',
-        payload: {
-          extension: ext,
-          scene: 'column.article'
-        }
-      })
-    });
-
-    if (!genKeyRes.ok) {
-      throw new Error(`GenObjectKey failed: HTTP ${genKeyRes.status}`);
-    }
-
-    const genKeyData = await genKeyRes.json();
-    const objectKey = genKeyData?.data?.objectKey || genKeyData?.data?.key;
-    if (!objectKey) {
-      throw new Error(genKeyData?.msg || '未能生成腾讯云 ObjectKey');
-    }
-
-    // 3. Step 2: GetTmpSecret
-    const secretUrl = `https://cloud.tencent.com/developer/services/ajax/discovery?action=GetTmpSecret${uin ? `&uin=${uin}` : ''}&csrfCode=${csrfCode}`;
-    const secretRes = await this.fetch(secretUrl, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'accept': '*/*',
-        'x-requested-with': 'XMLHttpRequest',
-        'origin': 'https://cloud.tencent.com',
-        'referer': 'https://cloud.tencent.com/developer/article/write'
-      },
-      body: JSON.stringify({
-        action: 'GetTmpSecret',
-        payload: {
-          objectKey: objectKey
-        }
-      })
-    });
-
-    if (!secretRes.ok) {
-      throw new Error(`GetTmpSecret failed: HTTP ${secretRes.status}`);
-    }
-
-    const secretData = await secretRes.json();
-    const creds = secretData?.data?.credentials;
-    const tmpSecretId = creds?.TmpSecretId || creds?.tmpSecretId;
-    const tmpSecretKey = creds?.TmpSecretKey || creds?.tmpSecretKey;
-    const token = creds?.Token || creds?.token || creds?.sessionToken;
-    const bucket = genKeyData?.data?.bucket || secretData?.data?.bucket || 'developer-private-1258344699';
-    const region = genKeyData?.data?.region || secretData?.data?.region || 'ap-guangzhou';
-    const startTime = secretData?.data?.startTime || Math.floor(Date.now() / 1000);
-    const expiredTime = secretData?.data?.expiredTime || (startTime + 3600);
-    const keyTime = `${startTime};${expiredTime}`;
-
-    if (!tmpSecretId || !tmpSecretKey) {
-      throw new Error('未能获取到腾讯云 COS 临时密钥 (TmpSecretId/TmpSecretKey)');
-    }
-
-    // 4. Step 3: PUT Object to Tencent Cloud COS
+  async putObjectToCos({ blob, ext, objectKey, bucket, region, isPrivateBucket, tmpSecretId, tmpSecretKey, token, startTime, expiredTime }) {
     const cleanObjectKey = objectKey.startsWith('/') ? objectKey : `/${objectKey}`;
     const host = `${bucket}.cos.${region}.myqcloud.com`;
     const cosPutUrl = `https://${host}${cleanObjectKey}`;
+    const keyTime = `${startTime};${expiredTime}`;
 
     const authorization = await this.signCos({
       method: 'PUT',
       pathname: cleanObjectKey,
-      tmpSecretId: tmpSecretId,
-      tmpSecretKey: tmpSecretKey,
-      keyTime: keyTime,
-      host: host
+      tmpSecretId,
+      tmpSecretKey,
+      keyTime,
+      host
     });
 
-    const mimeType = ext === 'png' ? 'image/png' : (ext === 'gif' ? 'image/gif' : (ext === 'webp' ? 'image/webp' : 'image/jpeg'));
-    const putRes = await this.fetch(cosPutUrl, {
+    const mimeType = ext === 'png' ? 'image/png' : (ext === 'gif' ? 'image/gif' : 'image/jpeg');
+    const putHeaders = {
+      'Authorization': authorization,
+      'Content-Type': mimeType
+    };
+    if (token) {
+      putHeaders['x-cos-security-token'] = token;
+    }
+
+    const putRes = await fetch(cosPutUrl, {
       method: 'PUT',
-      headers: {
-        'Authorization': authorization,
-        'x-cos-security-token': token,
-        'Content-Type': mimeType,
-        'Origin': 'https://cloud.tencent.com',
-        'Referer': 'https://cloud.tencent.com/'
-      },
+      credentials: 'omit',
+      headers: putHeaders,
       body: blob
     });
 
@@ -3117,37 +3195,234 @@ class TencentCloudAdapter extends CodeAdapter {
       throw new Error(`COS PUT upload failed: HTTP ${putRes.status}`);
     }
 
-    // 5. Build final Pre-signed COS URL (with GET authorization)
+    if (!isPrivateBucket) {
+      const cdnUrl = `https://developer.qcloudimg.com${cleanObjectKey}`;
+      return { url: cdnUrl, imageUrl: cdnUrl };
+    }
+
     const getSignature = await this.getCosSignature({
       method: 'GET',
       pathname: cleanObjectKey,
-      tmpSecretKey: tmpSecretKey,
-      keyTime: keyTime,
-      host: host
+      tmpSecretKey,
+      keyTime,
+      host
     });
 
-    const finalCosUrl = `https://${host}${cleanObjectKey}?q-sign-algorithm=sha1&q-ak=${tmpSecretId}&q-sign-time=${keyTime}&q-key-time=${keyTime}&q-header-list=host&q-url-param-list=&q-signature=${getSignature}&x-cos-security-token=${token}`;
+    const finalCosUrl = `https://${host}${cleanObjectKey}?q-sign-algorithm=sha1&q-ak=${tmpSecretId}&q-sign-time=${keyTime}&q-key-time=${keyTime}&q-header-list=host&q-url-param-list=&q-signature=${getSignature}${token ? `&x-cos-security-token=${encodeURIComponent(token)}` : ''}`;
+    return { url: finalCosUrl, imageUrl: finalCosUrl };
+  }
 
-    console.log('[Tencent Cloud Publish] Image uploaded to COS successfully:', finalCosUrl);
-    return {
-      url: finalCosUrl,
-      imageUrl: finalCosUrl
-    };
+  async uploadImageModern(blob, src = 'image.png', scene = 'editor.image') {
+    const ext = this.resolveCosExtension(blob, src);
+
+    // Step 1: /developer/api/common/cos/upload-info (does not require legacy skey cookie)
+    const infoRes = await this.fetch('https://cloud.tencent.com/developer/api/common/cos/upload-info', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'accept': 'application/json, text/plain, */*'
+      },
+      body: JSON.stringify({ scene, extension: ext })
+    });
+    if (!infoRes.ok) {
+      throw new Error(`cos/upload-info failed: HTTP ${infoRes.status}`);
+    }
+    const infoJson = await infoRes.json().catch(() => null);
+    const infoData = (infoJson && infoJson.data && typeof infoJson.data === 'object') ? infoJson.data : infoJson;
+    const objectKey = infoData?.objectKey || infoData?.key;
+    if (!objectKey) {
+      throw new Error(infoJson?.msg || 'cos/upload-info 未返回 objectKey');
+    }
+
+    const cleanKey = objectKey.startsWith('/') ? objectKey : `/${objectKey}`;
+    const bucket = infoData.bucket || 'developer-1258344699';
+    const region = infoData.region || 'ap-guangzhou';
+    const isPrivateBucket = Boolean(infoData.isPrivateBucket);
+
+    // Step 2: /developer/api/common/cos/tmp-secret
+    const secretRes = await this.fetch('https://cloud.tencent.com/developer/api/common/cos/tmp-secret', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'accept': 'application/json, text/plain, */*'
+      },
+      body: JSON.stringify({ objectKey: cleanKey })
+    });
+    if (!secretRes.ok) {
+      throw new Error(`cos/tmp-secret failed: HTTP ${secretRes.status}`);
+    }
+    const secretJson = await secretRes.json().catch(() => null);
+    const secretData = (secretJson && secretJson.data && typeof secretJson.data === 'object') ? secretJson.data : secretJson;
+    const creds = secretData?.credentials || secretData;
+    const tmpSecretId = creds?.TmpSecretId || creds?.tmpSecretId;
+    const tmpSecretKey = creds?.TmpSecretKey || creds?.tmpSecretKey;
+    const token = creds?.Token || creds?.token || creds?.sessionToken || '';
+    const startTime = secretData?.startTime || Math.floor(Date.now() / 1000);
+    const expiredTime = secretData?.expiredTime || (startTime + 3600);
+
+    if (!tmpSecretId || !tmpSecretKey) {
+      throw new Error('cos/tmp-secret 未返回有效临时密钥');
+    }
+
+    return this.putObjectToCos({
+      blob,
+      ext,
+      objectKey: cleanKey,
+      bucket,
+      region,
+      isPrivateBucket,
+      tmpSecretId,
+      tmpSecretKey,
+      token,
+      startTime,
+      expiredTime
+    });
+  }
+
+  async saveHttpImage(url) {
+    if (!url || !/^https?:\/\//i.test(url)) return '';
+    for (const isPrivate of [false, true]) {
+      try {
+        const res = await this.fetch('https://cloud.tencent.com/developer/api/tools/save-http-image', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'accept': 'application/json, text/plain, */*'
+          },
+          body: JSON.stringify({ url, isPrivate })
+        });
+        if (!res.ok) continue;
+        const json = await res.json().catch(() => null);
+        const savedUrl = json?.url || json?.data?.url || '';
+        if (savedUrl && /^https?:\/\//i.test(savedUrl)) {
+          return savedUrl;
+        }
+      } catch (e) {}
+    }
+    return '';
+  }
+
+  async uploadImageLegacy(blob, src = 'image.png') {
+    const { uin, csrfCode } = await this.getAuthInfo();
+    if (!csrfCode) {
+      throw new Error('未获取到腾讯云登录凭证 (skey/csrfCode)');
+    }
+
+    const ext = this.resolveCosExtension(blob, src);
+    const genKeyUrl = `https://cloud.tencent.com/developer/services/ajax/discovery?action=GenObjectKey${uin ? `&uin=${uin}` : ''}&csrfCode=${csrfCode}`;
+    const genKeyRes = await this.fetch(genKeyUrl, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'accept': '*/*',
+        'x-requested-with': 'XMLHttpRequest'
+      },
+      body: JSON.stringify({
+        action: 'GenObjectKey',
+        payload: { extension: ext, scene: 'column.article' }
+      })
+    });
+    if (!genKeyRes.ok) throw new Error(`GenObjectKey failed: HTTP ${genKeyRes.status}`);
+    const genKeyData = await genKeyRes.json();
+    const objectKey = genKeyData?.data?.objectKey || genKeyData?.data?.key;
+    if (!objectKey) throw new Error(genKeyData?.msg || '未能生成腾讯云 ObjectKey');
+
+    const secretUrl = `https://cloud.tencent.com/developer/services/ajax/discovery?action=GetTmpSecret${uin ? `&uin=${uin}` : ''}&csrfCode=${csrfCode}`;
+    const secretRes = await this.fetch(secretUrl, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'accept': '*/*',
+        'x-requested-with': 'XMLHttpRequest'
+      },
+      body: JSON.stringify({
+        action: 'GetTmpSecret',
+        payload: { objectKey }
+      })
+    });
+    if (!secretRes.ok) throw new Error(`GetTmpSecret failed: HTTP ${secretRes.status}`);
+    const secretData = await secretRes.json();
+    const creds = secretData?.data?.credentials;
+    const tmpSecretId = creds?.TmpSecretId || creds?.tmpSecretId;
+    const tmpSecretKey = creds?.TmpSecretKey || creds?.tmpSecretKey;
+    const token = creds?.Token || creds?.token || creds?.sessionToken || '';
+    const bucket = genKeyData?.data?.bucket || secretData?.data?.bucket || 'developer-private-1258344699';
+    const region = genKeyData?.data?.region || secretData?.data?.region || 'ap-guangzhou';
+    const startTime = secretData?.data?.startTime || Math.floor(Date.now() / 1000);
+    const expiredTime = secretData?.data?.expiredTime || (startTime + 3600);
+    if (!tmpSecretId || !tmpSecretKey) throw new Error('未能获取到腾讯云 COS 临时密钥');
+
+    return this.putObjectToCos({
+      blob,
+      ext,
+      objectKey,
+      bucket,
+      region,
+      isPrivateBucket: bucket.includes('private'),
+      tmpSecretId,
+      tmpSecretKey,
+      token,
+      startTime,
+      expiredTime
+    });
+  }
+
+  async uploadImage(blob, src = 'image.png', scene = 'editor.image') {
+    // 1. Primary: Modern /developer/api/common/cos/* upload (works with standard session cookies, produces permanent developer.qcloudimg.com URL)
+    try {
+      const res = await this.uploadImageModern(blob, src, scene);
+      if (res && res.url) return res;
+    } catch (modernErr) {
+      console.warn('[Tencent Cloud Publish] Modern COS upload failed, trying fallback:', modernErr.message);
+    }
+
+    // 2. Fallback: Server-side save-http-image for external URLs
+    if (typeof src === 'string' && /^https?:\/\//i.test(src)) {
+      const savedUrl = await this.saveHttpImage(src);
+      if (savedUrl) return { url: savedUrl, imageUrl: savedUrl };
+    }
+
+    // 3. Last resort: Legacy skey/csrfCode GenObjectKey + GetTmpSecret
+    return this.uploadImageLegacy(blob, src);
+  }
+
+  async convertTencentImages(content) {
+    if (!content) return content;
+    const skipPatterns = ['developer.qcloudimg.com', 'qcloudimg.com', 'myqcloud.com'];
+    let converted = await this.processImages(
+      content,
+      (blob, src) => this.uploadImage(blob, src, 'editor.image'),
+      { skipPatterns }
+    );
+
+    // Fallback: for any external URLs that failed direct blob download (e.g. anti-hotlink 403),
+    // invoke Tencent Cloud's native /developer/api/tools/save-http-image
+    const remainingMd = this.parseMarkdownImages(converted).filter(
+      m => /^https?:\/\//i.test(m.src) && !skipPatterns.some(p => m.src.includes(p))
+    );
+    const cache = new Map();
+    for (const item of remainingMd) {
+      let savedUrl = cache.get(item.src);
+      if (savedUrl === undefined) {
+        savedUrl = await this.saveHttpImage(item.src);
+        cache.set(item.src, savedUrl || '');
+      }
+      if (savedUrl) {
+        converted = converted.replace(item.full, `![${item.alt || ''}](${savedUrl})`);
+      }
+    }
+    return converted;
   }
 
   async publish(article) {
     let markdown = article.markdown || '';
     let coverUrl = article.cover || '';
-    const title = article.title || '未命名文档';
+    const title = (article.title || '未命名文档').trim();
 
-    // 1. 转存 Markdown 中的所有外部图片至腾讯云官方 COS / CDN
+    // 1. 转存 Markdown 中的所有外部/Base64 图片至腾讯云官方 COS / CDN
     if (markdown) {
       try {
-        markdown = await this.processImages(
-          markdown,
-          (blob, src) => this.uploadImage(blob, src),
-          { skipPatterns: ['developer.qcloudimg.com', 'qcloudimg.com', 'myqcloud.com'] }
-        );
+        markdown = await this.convertTencentImages(markdown);
       } catch (e) {
         console.warn('[Tencent Cloud Publish] Image conversion warning:', e.message);
       }
@@ -3161,73 +3436,118 @@ class TencentCloudAdapter extends CodeAdapter {
       }
     }
 
-    if (coverUrl && !coverUrl.includes('developer.qcloudimg.com') && !coverUrl.includes('qcloudimg.com')) {
+    if (coverUrl && !coverUrl.includes('developer.qcloudimg.com') && !coverUrl.includes('qcloudimg.com') && !coverUrl.includes('myqcloud.com')) {
       try {
-        const res = await this.uploadCover(coverUrl, (blob, src) => this.uploadImage(blob, 'article-cover.png'));
-        coverUrl = (res && res.url) ? res.url : (typeof res === 'string' ? res : coverUrl);
+        const res = await this.uploadCover(coverUrl, (blob, src) => this.uploadImage(blob, src || 'article-cover.png', 'column.article'));
+        coverUrl = (res && res.url) ? res.url : (typeof res === 'string' && res ? res : coverUrl);
       } catch (e) {
         console.warn('[Tencent Cloud Publish] Cover upload warning:', e.message);
       }
     }
 
-    let targetUrl = 'https://cloud.tencent.com/developer/article/write';
+    let targetUrl = 'https://cloud.tencent.com/developer/article/write-new';
     let createdArticleId = '';
 
-    // 3. 调用腾讯云官方草稿保存接口
+    // 3. 优先调用腾讯云新版草稿保存接口 /developer/api/article/addArticleDraft
     try {
-      const { uin, csrfCode } = await this.getAuthInfo();
-      if (csrfCode) {
-        const draftApiUrl = `https://cloud.tencent.com/developer/services/ajax/column/article?action=CreateArticleDraft${uin ? `&uin=${uin}` : ''}&csrfCode=${csrfCode}`;
-        const encodedContent = btoa(encodeURIComponent(JSON.stringify(markdown)));
-        const encodedPlain = btoa(encodeURIComponent(JSON.stringify(markdown)));
-
-        const draftPayload = {
-          action: 'CreateArticleDraft',
-          payload: {
-            articleId: 0,
-            title: title,
-            content: encodedContent,
-            plain: encodedPlain,
-            columnIds: [],
-            tagIds: [],
-            keywords: [],
-            sourceType: 0,
-            openComment: 1,
-            focusReadTotalAfterFollowAuthor: 0,
-            closeTextLink: 0,
-            classifyIds: []
-          }
-        };
-
-        if (coverUrl) {
-          draftPayload.payload.coverUrl = coverUrl;
-          draftPayload.payload.cover = coverUrl;
-        }
-
-        const draftRes = await this.fetch(draftApiUrl, {
-          method: 'POST',
-          headers: {
-            'content-type': 'application/json',
-            'accept': '*/*',
-            'x-requested-with': 'XMLHttpRequest',
-            'origin': 'https://cloud.tencent.com',
-            'referer': 'https://cloud.tencent.com/developer/article/write'
-          },
-          body: JSON.stringify(draftPayload)
-        });
-
-        if (draftRes.ok) {
-          const draftData = await draftRes.json();
-          console.log('[Tencent Cloud Publish] Draft created result:', draftData);
-          const articleId = draftData?.data?.articleId || draftData?.data?.id || draftData?.articleId;
-          if (articleId) {
-            createdArticleId = String(articleId);
-            targetUrl = `https://cloud.tencent.com/developer/article/write?articleId=${articleId}`;
-          }
+      const plainText = markdown
+        .replace(/```[\s\S]*?```/g, '')
+        .replace(/!\[[^\]]*\]\([^)]+\)/g, '')
+        .replace(/[#*_~`>\-\[\]\(\)]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      const summary = plainText.slice(0, 120);
+      const modernDraftRes = await this.fetch('https://cloud.tencent.com/developer/api/article/addArticleDraft', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'accept': 'application/json, text/plain, */*'
+        },
+        body: JSON.stringify({
+          articleId: 0,
+          title,
+          content: `<!--markdown-->\n${markdown}\n<!--/markdown-->`,
+          plain: plainText || title,
+          pic: coverUrl || '',
+          sourceType: 0,
+          classifyIds: [],
+          tagIds: [],
+          longtailTag: [],
+          columnIds: [],
+          openComment: 1,
+          closeTextLink: 0,
+          userSummary: '',
+          sourceDetail: {},
+          zoneName: '',
+          summary
+        })
+      });
+      if (modernDraftRes.ok) {
+        const modernJson = await modernDraftRes.json().catch(() => null);
+        const draftId = modernJson?.draftId || modernJson?.data?.draftId || modernJson?.data?.id;
+        if (draftId) {
+          createdArticleId = String(draftId);
+          targetUrl = `https://cloud.tencent.com/developer/article/write-new?draftId=${draftId}`;
         }
       }
-    } catch (err) {
-      console.warn('[Tencent Cloud Publish] Draft API warning, falling back to frontend automation:', err.message);
+    } catch (modernDraftErr) {
+      console.warn('[Tencent Cloud Publish] Modern addArticleDraft warning:', modernDraftErr.message);
+    }
+
+    // 4. 兼容回退：旧版 CreateArticleDraft 接口
+    if (!createdArticleId) {
+      try {
+        const { uin, csrfCode } = await this.getAuthInfo();
+        if (csrfCode) {
+          const draftApiUrl = `https://cloud.tencent.com/developer/services/ajax/column/article?action=CreateArticleDraft${uin ? `&uin=${uin}` : ''}&csrfCode=${csrfCode}`;
+          const encodedContent = btoa(encodeURIComponent(JSON.stringify(markdown)));
+          const encodedPlain = btoa(encodeURIComponent(JSON.stringify(markdown)));
+
+          const draftPayload = {
+            action: 'CreateArticleDraft',
+            payload: {
+              articleId: 0,
+              title,
+              content: encodedContent,
+              plain: encodedPlain,
+              columnIds: [],
+              tagIds: [],
+              keywords: [],
+              sourceType: 0,
+              openComment: 1,
+              focusReadTotalAfterFollowAuthor: 0,
+              closeTextLink: 0,
+              classifyIds: []
+            }
+          };
+
+          if (coverUrl) {
+            draftPayload.payload.coverUrl = coverUrl;
+            draftPayload.payload.cover = coverUrl;
+          }
+
+          const draftRes = await this.fetch(draftApiUrl, {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              'accept': '*/*',
+              'x-requested-with': 'XMLHttpRequest'
+            },
+            body: JSON.stringify(draftPayload)
+          });
+
+          if (draftRes.ok) {
+            const draftData = await draftRes.json().catch(() => null);
+            const articleId = draftData?.data?.articleId || draftData?.data?.id || draftData?.articleId;
+            if (articleId) {
+              createdArticleId = String(articleId);
+              targetUrl = `https://cloud.tencent.com/developer/article/write?articleId=${articleId}`;
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('[Tencent Cloud Publish] Legacy Draft API warning, falling back to frontend automation:', err.message);
+      }
     }
 
     return this.createResult(true, {
@@ -3235,8 +3555,8 @@ class TencentCloudAdapter extends CodeAdapter {
       postUrl: targetUrl,
       draftOnly: true,
       requiresTabFill: !createdArticleId,
-      markdown: markdown,
-      title: title,
+      markdown,
+      title,
       cover: coverUrl
     });
   }

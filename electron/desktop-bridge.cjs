@@ -38,7 +38,8 @@ function setupWebRequestRules() {
         requestHeaders['Origin'] = 'https://juejin.cn';
         requestHeaders['Referer'] = 'https://juejin.cn/';
       } else if (host.includes('weibo.com')) {
-        requestHeaders['Referer'] = 'https://card.weibo.com/';
+        requestHeaders['Origin'] = 'https://card.weibo.com';
+        requestHeaders['Referer'] = 'https://card.weibo.com/article/v5/editor';
       } else if (host.includes('bilibili.com')) {
         requestHeaders['Origin'] = 'https://member.bilibili.com';
         requestHeaders['Referer'] = 'https://member.bilibili.com/';
@@ -61,7 +62,7 @@ function setupWebRequestRules() {
         requestHeaders['Referer'] = 'https://baijiahao.baidu.com/';
       } else if (host.includes('cloud.tencent.com')) {
         requestHeaders['Origin'] = 'https://cloud.tencent.com';
-        requestHeaders['Referer'] = 'https://cloud.tencent.com/developer/article/write';
+        requestHeaders['Referer'] = 'https://cloud.tencent.com/developer/article/write-new';
       } else if (host.includes('developer.aliyun.com')) {
         requestHeaders['Referer'] = 'https://developer.aliyun.com/article/new';
       } else if (host.includes('jianshu.com')) {
@@ -667,22 +668,57 @@ async function checkSingleLogin(platformId) {
     // 2. 东方财富 (eastmoney)
     if (platformId === 'eastmoney') {
       const emCookies = await getActiveCookies({ domain: 'eastmoney.com' });
-      const ct = emCookies.find(c => c.name === 'ct')?.value || await getCookieVal('https://mp.eastmoney.com', 'ct');
-      const ut = emCookies.find(c => c.name === 'ut')?.value || await getCookieVal('https://mp.eastmoney.com', 'ut');
+      const ct = await getCookieVal('https://mp.eastmoney.com', 'ct')
+        || await getCookieVal('https://www.eastmoney.com', 'ct')
+        || emCookies.find(c => c.name === 'ct')?.value;
+      const ut = await getCookieVal('https://mp.eastmoney.com', 'ut')
+        || await getCookieVal('https://www.eastmoney.com', 'ut')
+        || emCookies.find(c => c.name === 'ut')?.value;
       if (!ct || !ut) return { loggedIn: false };
 
-      const response = await doFetch(`https://caifuhaoapi.eastmoney.com/api/v2/getauthorinfo?platform=&ctoken=${encodeURIComponent(ct)}&utoken=${encodeURIComponent(ut)}`, {
-        cache: 'no-store'
-      });
-      const json = await response.json().catch(() => null);
-      if (json && json.Success === 1 && json.Result && json.Result.accountId) {
-        return {
-          loggedIn: true,
-          userId: String(json.Result.accountId),
-          username: json.Result.accountName || '东方财富创作者',
-          avatar: json.Result.portrait || null
-        };
-      }
+      try {
+        const response = await doFetch(`https://caifuhaoapi.eastmoney.com/api/v2/getauthorinfo?platform=&ctoken=${encodeURIComponent(ct)}&utoken=${encodeURIComponent(ut)}`, {
+          cache: 'no-store'
+        });
+        const json = await response.json().catch(() => null);
+        if (json && (json.Success === 1 || json.Success === true) && json.Result && typeof json.Result === 'object') {
+          const r = json.Result;
+          const uid = r.relatedUid || r.accountId || r.uid || r.userId || r.id || r.authorId || r.cfhId;
+          const nick = r.nickName || r.accountName || r.nickname || r.name || r.authorName || '';
+          if (uid || nick) {
+            const resolvedUid = String(uid || nick);
+            const avatar = r.portrait || r.avatar || r.headImg || r.faceUrl
+              || (uid ? `https://avator.eastmoney.com/qface/${uid}/360` : null);
+            return {
+              loggedIn: true,
+              userId: resolvedUid,
+              username: nick || '东方财富创作者',
+              avatar
+            };
+          }
+        }
+      } catch (e) {}
+
+      try {
+        const gbRes = await doFetch(`https://gbapi.eastmoney.com/userinfo/api/user/UserInfo4jsonp?deviceid=100&version=100&plat=web&product=CFH&ctoken=${encodeURIComponent(ct)}&utoken=${encodeURIComponent(ut)}&callback=cb`, {
+          cache: 'no-store'
+        });
+        if (gbRes.ok) {
+          const raw = await gbRes.text();
+          const match = raw.match(/^\s*[a-zA-Z0-9_$]+\s*\(([\s\S]*?)\)\s*;?\s*$/);
+          const gbJson = JSON.parse(match ? match[1] : raw);
+          if (gbJson && (gbJson.rc === 1 || gbJson.rc === '1' || gbJson.rc === true) && gbJson.user_id) {
+            const uid = String(gbJson.user_id);
+            return {
+              loggedIn: true,
+              userId: uid,
+              username: gbJson.user_nickname || gbJson.user_name || '东方财富创作者',
+              avatar: `https://avator.eastmoney.com/qface/${uid}/360`
+            };
+          }
+        }
+      } catch (e) {}
+
       return { loggedIn: false };
     }
 
@@ -1305,45 +1341,47 @@ async function checkSingleLogin(platformId) {
 
     // 19. 今日头条 (toutiao)
     if (platformId === 'toutiao') {
-      try {
-        const resAuthor = await doFetch('https://mp.toutiao.com/mp/agw/creator/home/author_info', {
-          headers: {
-            'Accept': 'application/json, text/plain, */*',
-            'Referer': 'https://mp.toutiao.com/profile_v4/index'
-          }
-        });
-        const jsonAuthor = await resAuthor.json();
-        if (jsonAuthor && (jsonAuthor.code === 0 || jsonAuthor.message === 'success') && jsonAuthor.data) {
-          const d = jsonAuthor.data;
-          return {
-            loggedIn: true,
-            userId: d.user_id ? String(d.user_id) : String(d.author_id || ''),
-            username: d.author_name || d.user_name || d.name || '今日头条创作者',
-            avatar: d.avatar_url || d.avatar || null
-          };
-        }
-      } catch (e) {}
+      const extractToutiaoProfile = (json) => {
+        if (!json || (json.code !== 0 && json.err_no !== 0 && json.message !== 'success')) return null;
+        const d = json.data;
+        if (!d || typeof d !== 'object' || d.is_login === false) return null;
+        const userObj = (d.user && typeof d.user === 'object') ? d.user : {};
+        const mediaObj = (d.media && typeof d.media === 'object') ? d.media : {};
+        const rawUid = mediaObj.id || mediaObj.media_id || userObj.id || userObj.user_id || d.user_id || d.author_id || d.media_id || '';
+        const uid = rawUid && String(rawUid) !== '0' ? String(rawUid) : '';
+        const name = String(
+          mediaObj.name || mediaObj.screen_name ||
+          userObj.screen_name || userObj.name || userObj.user_name ||
+          d.author_name || d.user_name || d.screen_name || d.name || ''
+        ).trim();
+        if (!uid && !name) return null;
+        return {
+          loggedIn: true,
+          userId: uid,
+          username: name || '今日头条创作者',
+          avatar: mediaObj.avatar_url || userObj.avatar_url || d.avatar_url || d.user_avatar || d.avatar || null
+        };
+      };
 
-      try {
-        const resMain = await doFetch('https://www.toutiao.com/api/pc/user/info', {
-          headers: {
-            'Accept': 'application/json, text/plain, */*',
-            'Referer': 'https://www.toutiao.com/'
+      for (const [apiUrl, referer] of [
+        ['https://mp.toutiao.com/mp/agw/media/get_media_info', 'https://mp.toutiao.com/profile_v4/index'],
+        ['https://mp.toutiao.com/mp/agw/creator_center/user_info', 'https://mp.toutiao.com/profile_v4/index'],
+        ['https://www.toutiao.com/api/pc/user/info', 'https://www.toutiao.com/']
+      ]) {
+        try {
+          const res = await doFetch(apiUrl, {
+            headers: {
+              'Accept': 'application/json, text/plain, */*',
+              'Referer': referer
+            }
+          });
+          if (res.ok) {
+            const json = await res.json().catch(() => null);
+            const profile = extractToutiaoProfile(json);
+            if (profile) return profile;
           }
-        });
-        const jsonMain = await resMain.json();
-        if (jsonMain && (jsonMain.code === 0 || jsonMain.message === 'success') && jsonMain.data) {
-          const d = jsonMain.data;
-          if (d.user_id || d.name || d.screen_name) {
-            return {
-              loggedIn: true,
-              userId: String(d.user_id || ''),
-              username: d.name || d.screen_name || '今日头条创作者',
-              avatar: d.avatar_url || null
-            };
-          }
-        }
-      } catch (e) {}
+        } catch (e) {}
+      }
 
       return { loggedIn: false };
     }

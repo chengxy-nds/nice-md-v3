@@ -454,5 +454,176 @@ test('Weibo Toutiao attempts draft/save, clamps 32-char title, and falls back to
   assert.match(res.postUrl, /^https:\/\/card\.weibo\.com\/article\/v5\/editor/);
 });
 
+test('Jianshu converts external images via Qiniu upload token (x:protocol=https) and skips upload-images.jianshu.io', async () => {
+  assert.match(backgroundSrc, /urlFilter:\s*'\|\|www\.jianshu\.com\/upload_images\/'/);
+  const { publishAdapters } = require(path.join(ROOT, 'electron/publish-adapters.cjs'));
+  const origFetch = globalThis.fetch;
+  const calls = [];
+  let savedNoteBody = null;
+  const tinyPng = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+  globalThis.fetch = async (url, opts = {}) => {
+    const u = String(url);
+    calls.push({ url: u, method: opts.method || 'GET', body: opts.body });
+    if (u.includes('cdn.example.com/photo.png')) {
+      return new Response(tinyPng, { status: 200, headers: { 'content-type': 'image/png' } });
+    }
+    if (u.includes('jianshu.com/upload_images/token.json')) {
+      return new Response(JSON.stringify({ token: 'qn-tok', key: 'upload_images/123-abc.png' }), { status: 200 });
+    }
+    if (u.includes('upload.qiniup.com')) {
+      assert.ok(opts.body instanceof FormData, 'Qiniu upload must use FormData');
+      assert.equal(opts.body.get('x:protocol'), 'https');
+      assert.equal(opts.body.get('token'), 'qn-tok');
+      return new Response(JSON.stringify({ url: 'https://upload-images.jianshu.io/upload_images/123-abc.png?imageMogr2/auto-orient/strip|imageView2/2/w/1200/format/webp' }), { status: 200 });
+    }
+    if (u.includes('jianshu.com/author/notebooks')) {
+      return new Response(JSON.stringify([{ id: 77, name: '默认文集' }]), { status: 200 });
+    }
+    if (u.endsWith('/author/notes') && opts.method === 'POST') {
+      return new Response(JSON.stringify({ id: 888, autosave_control: 1 }), { status: 200 });
+    }
+    if (u.includes('/author/notes/888') && opts.method === 'PUT') {
+      savedNoteBody = JSON.parse(opts.body);
+      return new Response(JSON.stringify({ id: 888 }), { status: 200 });
+    }
+    return new Response('{}', { status: 404 });
+  };
+
+  try {
+    const res = await publishAdapters.jianshu.publish({
+      title: '简书图片转换测试',
+      markdown: '第一张 ![外链](https://cdn.example.com/photo.png)\n第二张 ![已有](https://upload-images.jianshu.io/upload_images/keep.png)',
+      html: '<p><img src="https://cdn.example.com/photo.png"></p>',
+      cover: ''
+    });
+    assert.equal(res.postId, '888');
+    assert.ok(savedNoteBody && savedNoteBody.content, 'Jianshu note PUT payload should include content');
+    assert.ok(savedNoteBody.content.includes('https://upload-images.jianshu.io/upload_images/123-abc.png'), 'External image should be rewritten to jianshu CDN');
+    assert.ok(savedNoteBody.content.includes('https://upload-images.jianshu.io/upload_images/keep.png'), 'Existing jianshu image should be preserved');
+    assert.equal(calls.filter(c => c.url.includes('cdn.example.com/photo.png')).length, 1);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test('Tencent Cloud converts external images via COS upload-info/tmp-secret to developer.qcloudimg.com and saves draft', async () => {
+  assert.match(backgroundSrc, /urlFilter:\s*'\|\|cloud\.tencent\.com\/developer\/'/);
+  const { publishAdapters } = require(path.join(ROOT, 'electron/publish-adapters.cjs'));
+  const origFetch = globalThis.fetch;
+  let draftPayload = null;
+  const tinyPng = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+  globalThis.fetch = async (url, opts = {}) => {
+    const u = String(url);
+    if (u.includes('cdn.example.com/tc.png')) {
+      return new Response(tinyPng, { status: 200, headers: { 'content-type': 'image/png' } });
+    }
+    if (u.includes('/developer/api/common/cos/upload-info')) {
+      return new Response(JSON.stringify({
+        code: 0,
+        data: {
+          bucket: 'qcloudimg-1251783334',
+          region: 'ap-guangzhou',
+          objectKey: 'http-save/yehe-1/abc123.png',
+          host: 'developer.qcloudimg.com'
+        }
+      }), { status: 200 });
+    }
+    if (u.includes('/developer/api/common/cos/tmp-secret')) {
+      return new Response(JSON.stringify({
+        code: 0,
+        data: {
+          credentials: { tmpSecretId: 'AKID_TEST', tmpSecretKey: 'SECRET_TEST', sessionToken: 'TOKEN_TEST' },
+          startTime: Math.floor(Date.now() / 1000) - 10,
+          expiredTime: Math.floor(Date.now() / 1000) + 600
+        }
+      }), { status: 200 });
+    }
+    if (u.includes('.cos.ap-guangzhou.myqcloud.com/')) {
+      assert.equal(opts.method, 'PUT');
+      return new Response('', { status: 200 });
+    }
+    if (u.includes('/developer/api/article/addArticleDraft')) {
+      draftPayload = JSON.parse(opts.body);
+      return new Response(JSON.stringify({ code: 0, data: { draftId: 456789 } }), { status: 200 });
+    }
+    return new Response('{}', { status: 404 });
+  };
+
+  try {
+    const res = await publishAdapters.tencentcloud.publish({
+      title: '腾讯云图片测试',
+      markdown: '测试图片 ![图](https://cdn.example.com/tc.png)',
+      html: '<p><img src="https://cdn.example.com/tc.png"></p>',
+      cover: 'https://cdn.example.com/tc.png'
+    });
+    assert.equal(res.postId, '456789');
+    assert.equal(res.postUrl, 'https://cloud.tencent.com/developer/article/write-new?draftId=456789');
+    assert.ok(draftPayload && draftPayload.content.includes('https://developer.qcloudimg.com/http-save/yehe-1/abc123.png'));
+    assert.ok(draftPayload.content.includes('<!--markdown-->'));
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test('Weibo, SSPAI, Douban, and Netease DOM automation fixes cover title, editor, and cover handling', async () => {
+  // Weibo title editability + 0/32 structural lookup + placeholder rejection + cover reveal
+  assert.match(automationSrc, /function isActualTitleEditable\(/);
+  assert.match(automationSrc, /const findWeiboTitleInput\s*=/);
+  assert.match(automationSrc, /const isWeiboPlaceholderText\s*=/);
+  assert.match(automationSrc, /添加封面\|设置封面\|上传封面/);
+
+  // SSPAI uses #xeditor .x-editor-inst[contenteditable="true"], format text/html, and xel.setData (no bare textarea)
+  const sspaiBlock = automationSrc.match(/sspai:\s*\{[\s\S]*?\}/)?.[0] || '';
+  assert.match(sspaiBlock, /#xeditor \.x-editor-inst\[contenteditable="true"\]/);
+  assert.match(sspaiBlock, /format:\s*'text\/html'/);
+  assert.doesNotMatch(sspaiBlock, /editor:\s*'[^']*,\s*textarea/);
+  assert.match(automationSrc, /else if \(platform === 'sspai'\)/);
+  assert.match(automationSrc, /xel\.setData/);
+
+  // Douban uses requiresTabFill on /note/create + Draft.js editor paste/beforeinput
+  const { publishAdapters } = require(path.join(ROOT, 'electron/publish-adapters.cjs'));
+  const dbRes = await publishAdapters.douban.publish({
+    title: '豆瓣测试标题',
+    markdown: '豆瓣正文内容',
+    html: '<p>豆瓣正文内容</p>',
+    cover: ''
+  });
+  assert.equal(dbRes.requiresTabFill, true);
+  assert.equal(dbRes.postUrl, 'https://www.douban.com/note/create');
+  assert.match(automationSrc, /\.public-DraftEditor-content\[contenteditable="true"\]/);
+  assert.match(automationSrc, /else if \(platform === 'douban'\)/);
+
+  // Netease matches textarea title (5~64个字 / 标题指南) and cover upload
+  const neteaseBlock = automationSrc.match(/netease:\s*\{[\s\S]*?\}/)?.[0] || '';
+  assert.match(neteaseBlock, /textarea\[placeholder\*="请输入标题"\]/);
+  assert.match(neteaseBlock, /cover:/);
+  assert.match(automationSrc, /标题指南/);
+  assert.match(automationSrc, /platform === 'netease'/);
+});
+
+test('Toutiao and Eastmoney login checks use live endpoints and real response schemas across extension and Electron', () => {
+  // Toutiao: dead 404 endpoints removed, live mp/agw/media/get_media_info & creator_center/user_info used
+  assert.doesNotMatch(backgroundSrc, /mp\/agw\/creator\/home\/author_info/);
+  assert.doesNotMatch(backgroundSrc, /article_meta\/basic_info/);
+  assert.doesNotMatch(desktopBridgeSrc, /mp\/agw\/creator\/home\/author_info/);
+  assert.doesNotMatch(desktopBridgeSrc, /article_meta\/basic_info/);
+  assert.match(backgroundSrc, /mp\/agw\/media\/get_media_info/);
+  assert.match(backgroundSrc, /mp\/agw\/creator_center\/user_info/);
+  assert.match(desktopBridgeSrc, /mp\/agw\/media\/get_media_info/);
+  assert.match(desktopBridgeSrc, /mp\/agw\/creator_center\/user_info/);
+
+  // Eastmoney: reads relatedUid & nickName (live schema), falls back to gbapi UserInfo4jsonp, and has DNR rule for gbapi
+  assert.match(backgroundSrc, /r\.relatedUid/);
+  assert.match(backgroundSrc, /r\.nickName/);
+  assert.match(backgroundSrc, /gbapi\.eastmoney\.com\/userinfo\/api\/user\/UserInfo4jsonp/);
+  assert.match(backgroundSrc, /urlFilter:\s*'\|\|gbapi\.eastmoney\.com\/'/);
+  assert.match(desktopBridgeSrc, /r\.relatedUid/);
+  assert.match(desktopBridgeSrc, /r\.nickName/);
+  assert.match(desktopBridgeSrc, /gbapi\.eastmoney\.com\/userinfo\/api\/user\/UserInfo4jsonp/);
+});
+
+
 
 
