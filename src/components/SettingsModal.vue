@@ -71,6 +71,7 @@ import {
   validateStorageProviderConfig,
   getSettingsTabGliderIndex
 } from '../utils/storageValidation';
+import { formatUploadCompressionSuffix } from '../utils/workspaceCompression';
 import ProviderIcon from './ProviderIcon.vue';
 import {
   getActiveCloudProvider,
@@ -1098,7 +1099,7 @@ async function handlePushCloudProvider(p) {
     );
     const pushedPlatforms = res.pushedPlatforms ?? localPlatforms.length;
     ui.syncResult = 'success';
-    ui.syncMsg = `备份完成：${res.pushedDocs} 篇文档 · ${res.pushedGroups} 个分组 · ${res.pushedHistories} 条历史 · ${res.pushedThemes} 个主题 · ${pushedPlatforms} 个自建平台。`;
+    ui.syncMsg = `备份完成：${res.pushedDocs} 篇文档 · ${res.pushedGroups} 个分组 · ${res.pushedHistories} 条历史 · ${res.pushedThemes} 个主题 · ${pushedPlatforms} 个自建平台${formatUploadCompressionSuffix(res.uploadStats)}。`;
     recordCloudConnectionVerified(p, cloudConfigs[p]);
     window.dispatchEvent(new CustomEvent('nicemd-cloud-sync-config-updated', { detail: { provider: p } }));
     soundEngine.playChime();
@@ -1181,7 +1182,7 @@ async function handleTwoWaySyncProvider(p) {
     applySyncedPayload(res);
     const syncedPlatforms = Array.isArray(res.customPlatforms) ? res.customPlatforms.length : localPlatforms.length;
     ui.syncResult = 'success';
-    ui.syncMsg = `同步完成：${res.docs.length} 篇文档 · ${res.groups.length} 个分组 · ${res.histories.length} 条历史 · ${res.customThemes.length} 个主题 · ${syncedPlatforms} 个自建平台。`;
+    ui.syncMsg = `同步完成：${res.docs.length} 篇文档 · ${res.groups.length} 个分组 · ${res.histories.length} 条历史 · ${res.customThemes.length} 个主题 · ${syncedPlatforms} 个自建平台${formatUploadCompressionSuffix(res.uploadStats)}。`;
     recordCloudConnectionVerified(p, cloudConfigs[p]);
     window.dispatchEvent(new CustomEvent('nicemd-cloud-sync-config-updated', { detail: { provider: p } }));
     soundEngine.playChime();

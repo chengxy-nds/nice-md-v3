@@ -17,6 +17,11 @@ import {
 import { injectCachedSecrets, blankSecretsForSave } from './secureCredentials.js';
 import { sanitizeOssBasePath } from './ossSyncStorage.js';
 import { sanitizeDomain } from './fileStorage.js';
+import {
+  buildUploadStats,
+  decodeWorkspacePayload,
+  encodeWorkspacePayload,
+} from './workspaceCompression';
 import { logger } from './logger.js';
 
 export { recordObjectStorageTombstone };
@@ -330,14 +335,9 @@ function emptyWorkspaceState() {
   };
 }
 
-function parseWorkspaceText(providerLabel, text) {
-  if (!text || !text.trim()) return emptyWorkspaceState();
-  let data;
-  try {
-    data = JSON.parse(text);
-  } catch {
-    throw new Error(`云端 ${providerLabel} 同步文件格式损坏，无法解析 JSON`);
-  }
+async function parseWorkspaceData(providerLabel, rawPayload) {
+  const data = await decodeWorkspacePayload(rawPayload, providerLabel);
+  if (!data) return emptyWorkspaceState();
   return {
     isEmpty: false,
     docs: Array.isArray(data.docs) ? data.docs : [],
@@ -367,13 +367,16 @@ async function cosReadObject(cfg, objectKey) {
           Bucket: cfg.bucketName.trim(),
           Region: cfg.region.trim(),
           Key: objectKey,
-          DataType: 'text',
+          DataType: 'blob',
         },
         (error, res) => (error ? reject(error) : resolve(res))
       );
     });
     if (data?.Body instanceof Blob) {
-      return await data.Body.text();
+      return await data.Body.arrayBuffer();
+    }
+    if (data?.Body instanceof ArrayBuffer || ArrayBuffer.isView(data?.Body)) {
+      return data.Body;
     }
     return typeof data?.Body === 'string' ? data.Body : '';
   } catch (err) {
@@ -386,7 +389,7 @@ async function cosReadObject(cfg, objectKey) {
   }
 }
 
-async function cosWriteObject(cfg, objectKey, contentText) {
+async function cosWriteObject(cfg, objectKey, content, contentType = 'application/json') {
   const module = await import('cos-js-sdk-v5');
   const COS = module.default || module;
   const cos = new COS({ SecretId: cfg.secretId.trim(), SecretKey: cfg.secretKey.trim() });
@@ -397,8 +400,8 @@ async function cosWriteObject(cfg, objectKey, contentText) {
           Bucket: cfg.bucketName.trim(),
           Region: cfg.region.trim(),
           Key: objectKey,
-          Body: new Blob([contentText], { type: 'application/json' }),
-          ContentType: 'application/json',
+          Body: new Blob([content], { type: contentType }),
+          ContentType: contentType,
         },
         (error, res) => (error ? reject(error) : resolve(res))
       );
@@ -438,10 +441,10 @@ async function qiniuReadObject(cfg, objectKey) {
     const errBody = await response.text().catch(() => '');
     throw new Error(`七牛云读取失败 (${response.status}): ${errBody.slice(0, 240) || response.statusText}`);
   }
-  return await response.text();
+  return await response.arrayBuffer();
 }
 
-async function qiniuWriteObject(cfg, objectKey, contentText) {
+async function qiniuWriteObject(cfg, objectKey, content, contentType = 'application/json') {
   const policy = {
     scope: `${cfg.bucketName.trim()}:${objectKey}`,
     deadline: Math.floor(Date.now() / 1000) + 3600,
@@ -451,8 +454,8 @@ async function qiniuWriteObject(cfg, objectKey, contentText) {
   const signature = toBase64Url(await hmacBytes('SHA-1', cfg.secretKey.trim(), encodedPolicy));
   const token = `${cfg.accessKey.trim()}:${signature}:${encodedPolicy}`;
 
-  const blob = new Blob([contentText], { type: 'application/json' });
-  const file = new File([blob], objectKey.split('/').pop() || WORKSPACE_FILENAME, { type: 'application/json' });
+  const blob = new Blob([content], { type: contentType });
+  const file = new File([blob], objectKey.split('/').pop() || WORKSPACE_FILENAME, { type: contentType });
 
   const body = new FormData();
   body.append('token', token);
@@ -491,10 +494,10 @@ async function upyunReadObject(cfg, objectKey) {
     const errBody = await response.text().catch(() => '');
     throw new Error(`又拍云读取失败 (${response.status}): ${errBody.slice(0, 240) || response.statusText}`);
   }
-  return await response.text();
+  return await response.arrayBuffer();
 }
 
-async function upyunWriteObject(cfg, objectKey, contentText) {
+async function upyunWriteObject(cfg, objectKey, content, contentType = 'application/json') {
   const bucket = cfg.bucketName.trim();
   const saveKey = `/${objectKey}`;
   const date = new Date().toUTCString();
@@ -504,14 +507,14 @@ async function upyunWriteObject(cfg, objectKey, contentText) {
       'save-key': saveKey,
       expiration: String(Math.floor(Date.now() / 1000) + 1800),
       date,
-      'content-type': 'application/json',
+      'content-type': contentType,
     })
   );
   const passwordMd5 = Uint8Array.from(md5.array(cfg.password));
   const signature = toBase64(await hmacBytes('SHA-1', passwordMd5, `POST&/${bucket}&${date}&${policy}&`));
 
-  const blob = new Blob([contentText], { type: 'application/json' });
-  const file = new File([blob], objectKey.split('/').pop() || WORKSPACE_FILENAME, { type: 'application/json' });
+  const blob = new Blob([content], { type: contentType });
+  const file = new File([blob], objectKey.split('/').pop() || WORKSPACE_FILENAME, { type: contentType });
 
   const body = new FormData();
   body.append('policy', policy);
@@ -565,10 +568,10 @@ async function obsReadObject(cfg, objectKey) {
     if (response.status === 403 && /NoSuchKey/i.test(errBody)) return null;
     throw new Error(`华为云 OBS 读取失败 (${response.status}): ${parseXmlError(errBody) || response.statusText}`);
   }
-  return await response.text();
+  return await response.arrayBuffer();
 }
 
-async function obsWriteObject(cfg, objectKey, contentText) {
+async function obsWriteObject(cfg, objectKey, content, contentType = 'application/json') {
   const bucket = cfg.bucketName.trim();
   const host = buildObsHost(bucket, cfg.endPoint);
   const policyJson = JSON.stringify({
@@ -582,15 +585,15 @@ async function obsWriteObject(cfg, objectKey, contentText) {
   const policy = utf8ToBase64(policyJson);
   const signature = await hmacSha1Base64(cfg.secretKey.trim(), policy);
 
-  const blob = new Blob([contentText], { type: 'application/json' });
-  const file = new File([blob], objectKey.split('/').pop() || WORKSPACE_FILENAME, { type: 'application/json' });
+  const blob = new Blob([content], { type: contentType });
+  const file = new File([blob], objectKey.split('/').pop() || WORKSPACE_FILENAME, { type: contentType });
 
   const body = new FormData();
   body.append('key', objectKey);
   body.append('AccessKeyId', cfg.accessKey.trim());
   body.append('policy', policy);
   body.append('signature', signature);
-  body.append('content-type', 'application/json');
+  body.append('content-type', contentType);
   body.append('file', file, file.name);
 
   let response;
@@ -605,7 +608,7 @@ async function obsWriteObject(cfg, objectKey, contentText) {
   }
 }
 
-async function s3SignedFetch(cfg, method, objectKey, contentText = null) {
+async function s3SignedFetch(cfg, method, objectKey, content = null, contentType = 'application/json') {
   const endpoint = new URL(cfg.endPoint.trim());
   if (!['http:', 'https:'].includes(endpoint.protocol)) {
     throw new Error('S3 Endpoint 必须以 http:// 或 https:// 开头');
@@ -622,7 +625,16 @@ async function s3SignedFetch(cfg, method, objectKey, contentText = null) {
   const dateStamp = amzDate.slice(0, 8);
   const region = (cfg.region || 'us-east-1').trim() || 'us-east-1';
 
-  const payloadBytes = contentText !== null ? new TextEncoder().encode(contentText) : new Uint8Array(0);
+  const payloadBytes =
+    content === null || content === undefined
+      ? new Uint8Array(0)
+      : content instanceof Uint8Array
+        ? content
+        : ArrayBuffer.isView(content)
+          ? new Uint8Array(content.buffer, content.byteOffset, content.byteLength)
+          : content instanceof ArrayBuffer
+            ? new Uint8Array(content)
+            : new TextEncoder().encode(String(content));
   const payloadHash = bytesToHex(await digestBytes('SHA-256', payloadBytes));
 
   const headerEntries = [
@@ -630,8 +642,8 @@ async function s3SignedFetch(cfg, method, objectKey, contentText = null) {
     ['x-amz-content-sha256', payloadHash],
     ['x-amz-date', amzDate],
   ];
-  if (contentText !== null) {
-    headerEntries.unshift(['content-type', 'application/json']);
+  if (content !== null && content !== undefined) {
+    headerEntries.unshift(['content-type', contentType]);
   }
   headerEntries.sort((a, b) => a[0].localeCompare(b[0]));
 
@@ -653,15 +665,15 @@ async function s3SignedFetch(cfg, method, objectKey, contentText = null) {
     'x-amz-content-sha256': payloadHash,
     'x-amz-date': amzDate,
   };
-  if (contentText !== null) {
-    headers['Content-Type'] = 'application/json';
+  if (content !== null && content !== undefined) {
+    headers['Content-Type'] = contentType;
   }
 
   try {
     return await fetch(url, {
       method,
       headers,
-      body: contentText !== null ? new Blob([contentText], { type: 'application/json' }) : undefined,
+      body: content !== null && content !== undefined ? new Blob([payloadBytes], { type: contentType }) : undefined,
       cache: 'no-store',
     });
   } catch (networkErr) {
@@ -677,11 +689,11 @@ async function s3ReadObject(cfg, objectKey) {
     if (response.status === 403 && /NoSuchKey/i.test(errBody)) return null;
     throw new Error(`S3 读取失败 (${response.status}): ${parseXmlError(errBody) || response.statusText}`);
   }
-  return await response.text();
+  return await response.arrayBuffer();
 }
 
-async function s3WriteObject(cfg, objectKey, contentText) {
-  const response = await s3SignedFetch(cfg, 'PUT', objectKey, contentText);
+async function s3WriteObject(cfg, objectKey, content, contentType = 'application/json') {
+  const response = await s3SignedFetch(cfg, 'PUT', objectKey, content, contentType);
   if (!response.ok) {
     const errBody = await response.text().catch(() => '');
     throw new Error(`S3 写入失败 (${response.status}): ${parseXmlError(errBody) || response.statusText}`);
@@ -708,27 +720,24 @@ function buildContext(providerId, rawConfig) {
 }
 
 async function readRemoteWorkspace(ctx) {
-  const text = await ctx.transport.read(ctx.cfg, ctx.objectKey);
-  if (text === null) return emptyWorkspaceState();
-  return parseWorkspaceText(ctx.spec.label, text);
+  const rawPayload = await ctx.transport.read(ctx.cfg, ctx.objectKey);
+  if (rawPayload === null) return emptyWorkspaceState();
+  return await parseWorkspaceData(ctx.spec.label, rawPayload);
 }
 
 async function writeRemoteWorkspace(ctx, payload) {
-  const body = JSON.stringify(
-    {
-      version: 1,
-      updatedAt: Date.now(),
-      docs: payload.docs || [],
-      groups: payload.groups || [],
-      histories: payload.histories || [],
-      customThemes: payload.customThemes || [],
-      customPlatforms: payload.customPlatforms || [],
-      tombstones: payload.tombstones || {},
-    },
-    null,
-    2
-  );
-  await ctx.transport.write(ctx.cfg, ctx.objectKey, body);
+  const encoded = await encodeWorkspacePayload({
+    version: 1,
+    updatedAt: Date.now(),
+    docs: payload.docs || [],
+    groups: payload.groups || [],
+    histories: payload.histories || [],
+    customThemes: payload.customThemes || [],
+    customPlatforms: payload.customPlatforms || [],
+    tombstones: payload.tombstones || {},
+  });
+  await ctx.transport.write(ctx.cfg, ctx.objectKey, encoded.bodyBytes, encoded.contentType);
+  return buildUploadStats(encoded);
 }
 
 // ── Public Sync Operations ──────────────────────────────────────────────
@@ -793,7 +802,7 @@ export function pushAllToObjectStorage(
       .map((p) => normalizeCustomPlatform(p))
       .filter(Boolean);
 
-    await writeRemoteWorkspace(ctx, {
+    const uploadStats = await writeRemoteWorkspace(ctx, {
       docs: localDocs,
       groups: localGroups,
       histories: localHistories,
@@ -812,6 +821,7 @@ export function pushAllToObjectStorage(
       pushedHistories: localHistories.length,
       pushedThemes: validThemes.length,
       pushedPlatforms: validPlatforms.length,
+      uploadStats,
     };
   });
 }
@@ -922,8 +932,9 @@ export function syncObjectStorageBidirectional(
       themeRes.hasUploadNeed ||
       platformRes.hasUploadNeed;
 
+    let uploadStats = null;
     if (needsUpload) {
-      await writeRemoteWorkspace(ctx, {
+      uploadStats = await writeRemoteWorkspace(ctx, {
         docs: docRes.merged,
         groups: groupRes.merged,
         histories: historyRes.merged,
@@ -943,6 +954,7 @@ export function syncObjectStorageBidirectional(
       histories: historyRes.merged,
       customThemes: themeRes.merged,
       customPlatforms: platformRes.merged,
+      uploadStats,
       stats: {
         totalDocs: docRes.merged.length,
         totalGroups: groupRes.merged.length,

@@ -14,6 +14,11 @@ import {
   recordDeletedTombstone as recordOssTombstone,
 } from './syncTombstones.js';
 import { injectCachedSecrets, blankSecretsForSave } from './secureCredentials.js';
+import {
+  buildUploadStats,
+  decodeWorkspacePayload,
+  encodeWorkspacePayload,
+} from './workspaceCompression';
 import { logger } from './logger.js';
 
 export { recordOssTombstone };
@@ -286,8 +291,9 @@ async function readRemoteWorkspace(ctx) {
     throw new Error(`OSS 读取失败 (${response.status}): ${parsedErr || response.statusText}`);
   }
 
-  const text = await response.text();
-  if (!text || !text.trim()) {
+  const buffer = await response.arrayBuffer();
+  const data = await decodeWorkspacePayload(buffer, 'OSS');
+  if (!data) {
     return {
       isEmpty: true,
       docs: [],
@@ -297,13 +303,6 @@ async function readRemoteWorkspace(ctx) {
       customPlatforms: [],
       tombstones: { docs: {}, groups: {}, histories: {}, themes: {}, platforms: {}, clearedHistoryDocs: {} },
     };
-  }
-
-  let data;
-  try {
-    data = JSON.parse(text);
-  } catch {
-    throw new Error('云端 OSS 同步文件格式损坏，无法解析 JSON');
   }
 
   return {
@@ -321,7 +320,7 @@ async function readRemoteWorkspace(ctx) {
   };
 }
 
-async function writeRemoteObject(ctx, objectKey, contentText, contentType = 'application/json') {
+async function writeRemoteObject(ctx, objectKey, content, contentType = 'application/json') {
   const expiration = new Date(Date.now() + 3600 * 1000).toISOString();
   const policyObj = {
     expiration,
@@ -334,7 +333,7 @@ async function writeRemoteObject(ctx, objectKey, contentText, contentType = 'app
   const policyBase64 = utf8ToBase64(JSON.stringify(policyObj));
   const signature = await hmacSha1Base64(ctx.secretKey, policyBase64);
 
-  const blob = new Blob([contentText], { type: contentType });
+  const blob = new Blob([content], { type: contentType });
   const file = new File([blob], objectKey.split('/').pop() || WORKSPACE_FILENAME, { type: contentType });
 
   const formData = new FormData();
@@ -365,21 +364,18 @@ async function writeRemoteObject(ctx, objectKey, contentText, contentType = 'app
 }
 
 async function writeRemoteWorkspace(ctx, payload) {
-  const body = JSON.stringify(
-    {
-      version: 1,
-      updatedAt: Date.now(),
-      docs: payload.docs || [],
-      groups: payload.groups || [],
-      histories: payload.histories || [],
-      customThemes: payload.customThemes || [],
-      customPlatforms: payload.customPlatforms || [],
-      tombstones: payload.tombstones || {},
-    },
-    null,
-    2
-  );
-  await writeRemoteObject(ctx, ctx.objectKey, body, 'application/json');
+  const encoded = await encodeWorkspacePayload({
+    version: 1,
+    updatedAt: Date.now(),
+    docs: payload.docs || [],
+    groups: payload.groups || [],
+    histories: payload.histories || [],
+    customThemes: payload.customThemes || [],
+    customPlatforms: payload.customPlatforms || [],
+    tombstones: payload.tombstones || {},
+  });
+  await writeRemoteObject(ctx, ctx.objectKey, encoded.bodyBytes, encoded.contentType);
+  return buildUploadStats(encoded);
 }
 
 /**
@@ -455,7 +451,7 @@ export function pushAllToOss(
       .map((p) => normalizeCustomPlatform(p))
       .filter(Boolean);
 
-    await writeRemoteWorkspace(ctx, {
+    const uploadStats = await writeRemoteWorkspace(ctx, {
       docs: localDocs,
       groups: localGroups,
       histories: localHistories,
@@ -474,6 +470,7 @@ export function pushAllToOss(
       pushedHistories: localHistories.length,
       pushedThemes: validThemes.length,
       pushedPlatforms: validPlatforms.length,
+      uploadStats,
     };
   });
 }
@@ -591,8 +588,9 @@ export function syncOssBidirectional(
       themeRes.hasUploadNeed ||
       platformRes.hasUploadNeed;
 
+    let uploadStats = null;
     if (needsUpload) {
-      await writeRemoteWorkspace(ctx, {
+      uploadStats = await writeRemoteWorkspace(ctx, {
         docs: mergedDocs,
         groups: mergedGroups,
         histories: mergedHistories,
@@ -612,6 +610,7 @@ export function syncOssBidirectional(
       histories: mergedHistories,
       customThemes: mergedThemes,
       customPlatforms: mergedPlatforms,
+      uploadStats,
       stats: {
         totalDocs: mergedDocs.length,
         totalGroups: mergedGroups.length,
