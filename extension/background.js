@@ -285,13 +285,14 @@ const DEFAULT_PLATFORMS_CONFIG = [
     id: 'infoq',
     name: 'InfoQ',
     color: '#0066cc',
-    writeUrl: 'https://xie.infoq.cn/article/draft/new',
+    writeUrl: 'https://xie.infoq.cn/draft',
     matchHosts: ['infoq.cn', 'xie.infoq.cn'],
     silentEnabled: true,
     selectors: {
-      title: '.title-input, [placeholder*="标题"], input',
-      editor: '.ProseMirror, [contenteditable="true"], textarea',
-      format: 'text/plain'
+      title: 'input.draft-title, .draft-title-wrap input, [placeholder="请输入标题"], input.title-input, [placeholder*="标题"], .title-editor input, input[type="text"]',
+      editor: '.gk-editor .ProseMirror[contenteditable="true"], .ProseMirror[contenteditable="true"], [contenteditable="true"], textarea',
+      cover: '.draft-cover input[type="file"]',
+      format: 'text/html'
     }
   },
   {
@@ -566,6 +567,17 @@ chrome.runtime.onInstalled.addListener(() => {
               modified = true;
             }
           }
+          // Migrate stale InfoQ 404 /article/draft/new URL & ProseMirror selectors on upgrade
+          if (defaultPlat.id === 'infoq') {
+            if ((match.writeUrl || '').includes('/article/draft/new')) {
+              match.writeUrl = defaultPlat.writeUrl;
+              modified = true;
+            }
+            if (!match.selectors || !String(match.selectors.title || '').includes('draft-title') || match.selectors.format !== 'text/html') {
+              match.selectors = { ...defaultPlat.selectors };
+              modified = true;
+            }
+          }
         }
       });
       if (modified) {
@@ -612,6 +624,39 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       sendResponse({ success: true });
     });
     return true; // async response
+  }
+
+  // 2.5 Fetch external image as Data URL (bypasses page CORS in content-automation.js)
+  if (message.type === 'NICEMD_FETCH_IMAGE_DATA_URL' && typeof message.url === 'string') {
+    const targetUrl = message.url.trim();
+    if (!/^https?:\/\//i.test(targetUrl)) {
+      sendResponse({ ok: false, error: 'Unsupported URL scheme' });
+      return;
+    }
+    (async () => {
+      try {
+        let res = await fetch(targetUrl, { method: 'GET', credentials: 'include', redirect: 'follow' });
+        if (!res.ok) {
+          res = await fetch(targetUrl, { method: 'GET', credentials: 'omit', redirect: 'follow' });
+        }
+        if (!res.ok) {
+          sendResponse({ ok: false, error: `HTTP ${res.status}` });
+          return;
+        }
+        const buf = await res.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        let binary = '';
+        const chunkSize = 0x8000;
+        for (let i = 0; i < bytes.length; i += chunkSize) {
+          binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+        }
+        const mime = (res.headers.get('content-type') || 'image/png').split(';')[0].trim() || 'image/png';
+        sendResponse({ ok: true, dataUrl: `data:${mime};base64,${btoa(binary)}`, mime });
+      } catch (err) {
+        sendResponse({ ok: false, error: err && err.message ? err.message : 'Fetch failed' });
+      }
+    })();
+    return true;
   }
 
   // 3. Launch publishing flow
@@ -2434,30 +2479,157 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
         return { loggedIn: false };
       }
       const html = await response.text();
+      if (html.includes('请登录') || html.includes('扫码登录')) {
+        return { loggedIn: false };
+      }
+
+      const decode51CtoText = (raw) => {
+        if (!raw) return '';
+        let s = String(raw).trim();
+        if (s.includes('\\u') || s.includes('\\/')) {
+          try {
+            s = JSON.parse(`"${s.replace(/"/g, '\\"')}"`);
+          } catch {}
+        }
+        return s
+          .replace(/<[^>]+>/g, ' ')
+          .replace(/&nbsp;/gi, ' ')
+          .replace(/&amp;/gi, '&')
+          .replace(/&lt;/gi, '<')
+          .replace(/&gt;/gi, '>')
+          .replace(/&quot;/gi, '"')
+          .replace(/&#39;/gi, "'")
+          .replace(/\s+/g, ' ')
+          .trim();
+      };
+
+      const isValid51CtoNickname = (candidate, uidStr) => {
+        const clean = decode51CtoText(candidate);
+        if (!clean || clean.length > 40) return '';
+        if (uidStr && clean === uidStr) return '';
+        if (/^(?:u_)?\d+$/.test(clean)) return '';
+        if (/^(?:51cto|51cto博客|博客|avatar|头像|logo|首页|请登录|登录|扫码登录|写文章|发布文章)$/i.test(clean)) return '';
+        return clean;
+      };
+
+      const extract51CtoNickname = (pageHtml, uidStr, isProfilePage = false) => {
+        if (!pageHtml) return '';
+
+        // 1. Header user dropdown/avatar block
+        const userBlockMatch = pageHtml.match(/<li class="more user">([\s\S]*?)<\/li>/);
+        if (userBlockMatch) {
+          const block = userBlockMatch[1];
+          const attrMatch = block.match(/<(?:img|a)[^>]+(?:alt|title)="([^"]+)"/);
+          const validAttr = attrMatch ? isValid51CtoNickname(attrMatch[1], uidStr) : '';
+          if (validAttr) return validAttr;
+          const spanMatch = block.match(/<(?:span|p|em|i)[^>]*>([^<]+)<\/(?:span|p|em|i)>/);
+          const validSpan = spanMatch ? isValid51CtoNickname(spanMatch[1], uidStr) : '';
+          if (validSpan) return validSpan;
+        }
+
+        // 2. Embedded JS / JSON user fields
+        const jsonPatterns = [
+          /"(?:nickname|nick_name|nickName|nick|blog_name|blogName|user_name|userName|real_name|realName)"\s*:\s*"([^"\\]*(?:\\.[^"\\]*)*)"/gi,
+          /\b(?:nickname|nickName|userName|blogName)\s*[:=]\s*['"]([^'"]+)['"]/gi
+        ];
+        for (const regex of jsonPatterns) {
+          let m;
+          while ((m = regex.exec(pageHtml)) !== null) {
+            const valid = isValid51CtoNickname(m[1], uidStr);
+            if (valid) return valid;
+          }
+        }
+
+        // 3. Blog profile page headings / card name / <title>
+        if (isProfilePage) {
+          const cardPatterns = [
+            /<(?:h[1-3]|div|p|span|a)[^>]*class="[^"]*(?:nick[-_]?name|user[-_]?name|author[-_]?name|blogger[-_]?name|blog[-_]?name|header[-_]?name|profile[-_]?name|\bname\b)[^"]*"[^>]*>([\s\S]{1,120}?)<\/(?:h[1-3]|div|p|span|a)>/gi,
+            /<h1[^>]*>([\s\S]{1,120}?)<\/h1>/gi
+          ];
+          for (const regex of cardPatterns) {
+            let m;
+            while ((m = regex.exec(pageHtml)) !== null) {
+              const valid = isValid51CtoNickname(m[1], uidStr);
+              if (valid) return valid;
+            }
+          }
+
+          const metaOgTitle = pageHtml.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i);
+          const titleTag = pageHtml.match(/<title>([\s\S]{1,160}?)<\/title>/i);
+          for (const rawTitle of [metaOgTitle && metaOgTitle[1], titleTag && titleTag[1]]) {
+            if (!rawTitle) continue;
+            const stripped = decode51CtoText(rawTitle)
+              .replace(/(?:的个人主页|的博客|的文章|的专栏)?\s*(?:[-_|–—]\s*51CTO.*|_51CTO.*)$/i, '')
+              .trim();
+            const valid = isValid51CtoNickname(stripped, uidStr);
+            if (valid) return valid;
+          }
+        }
+
+        return '';
+      };
+
       const userMatch = html.match(/<li class="more user">\s*<a[^>]*href="([^"]+)"[^>]*>\s*<img[^>]*src="([^"]+)"/);
-      if (userMatch) {
-        const userLink = userMatch[1];
-        const avatar = userMatch[2];
-        const parts = userLink.split('/');
-        const uid = parts.filter(Boolean).pop();
-        return {
-          loggedIn: true,
-          userId: uid,
-          username: uid,
-          avatar: avatar
-        };
+      const altUidMatch = html.match(/blog\.51cto\.com\/(u_\d+|\d{5,})/) || html.match(/"user_id"\s*:\s*"?([1-9]\d+)"?/);
+      let userLink = userMatch ? userMatch[1] : '';
+      let avatar = userMatch ? userMatch[2] : null;
+      if (avatar && avatar.startsWith('//')) avatar = `https:${avatar}`;
+      if (userLink && userLink.startsWith('//')) userLink = `https:${userLink}`;
+
+      const uidFromLink = userLink
+        ? userLink.split('?')[0].split('#')[0].split('/').filter(Boolean).pop()
+        : '';
+      const uid = uidFromLink || (altUidMatch ? altUidMatch[1] : '');
+      if (!uid) {
+        return { loggedIn: false };
       }
-      const altUidMatch = html.match(/blog\.51cto\.com\/(u_\d+)/) || html.match(/"user_id"\s*:\s*"?([1-9]\d+)"?/);
-      const altNameMatch = html.match(/"nickname"\s*:\s*"([^"]+)"/) || html.match(/"username"\s*:\s*"([^"]+)"/);
-      if (altUidMatch && !html.includes('请登录') && !html.includes('扫码登录')) {
-        return {
-          loggedIn: true,
-          userId: altUidMatch[1],
-          username: (altNameMatch && altNameMatch[1]) || altUidMatch[1],
-          avatar: null
-        };
+
+      let nickname = extract51CtoNickname(html, uid, false);
+
+      if (!nickname) {
+        const numericUid = String(uid).replace(/^u_/, '');
+        const profileUrls = [];
+        if (userLink && /^https?:\/\//i.test(userLink)) profileUrls.push(userLink);
+        if (/^\d+$/.test(numericUid)) {
+          const uUrl = `https://blog.51cto.com/u_${numericUid}`;
+          const directUrl = `https://blog.51cto.com/${numericUid}`;
+          if (!profileUrls.includes(uUrl)) profileUrls.push(uUrl);
+          if (!profileUrls.includes(directUrl)) profileUrls.push(directUrl);
+        } else {
+          const slugUrl = `https://blog.51cto.com/${uid}`;
+          if (!profileUrls.includes(slugUrl)) profileUrls.push(slugUrl);
+        }
+        profileUrls.push('https://home.51cto.com/home');
+
+        for (const profileUrl of profileUrls) {
+          try {
+            const pRes = await fetch(profileUrl, {
+              method: 'GET',
+              credentials: 'include',
+              redirect: 'follow',
+              cache: 'no-store'
+            });
+            const pFinal = pRes.url || '';
+            if (!pRes.ok || pFinal.includes('/login')) continue;
+            const pHtml = await pRes.text();
+            nickname = extract51CtoNickname(pHtml, uid, true);
+            if (!avatar) {
+              const pAvatar = pHtml.match(/<div[^>]*class="[^"]*(?:avatar|user-pic|head-img)[^"]*"[^>]*>\s*<img[^>]*src="([^"]+)"/i);
+              if (pAvatar && pAvatar[1]) {
+                avatar = pAvatar[1].startsWith('//') ? `https:${pAvatar[1]}` : pAvatar[1];
+              }
+            }
+            if (nickname) break;
+          } catch {}
+        }
       }
-      return { loggedIn: false };
+
+      return {
+        loggedIn: true,
+        userId: uid,
+        username: nickname || uid,
+        avatar: avatar || null
+      };
     }
 
     if (platformId === 'douban') {
@@ -2746,7 +2918,7 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
       } catch (e) {}
 
       try {
-        const response = await fetch('https://xie.infoq.cn/article/draft/new', {
+        const response = await fetch('https://xie.infoq.cn/draft', {
           method: 'GET',
           credentials: 'include',
           redirect: 'follow',

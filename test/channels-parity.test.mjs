@@ -133,7 +133,8 @@ test('content-automation.js isExistingDraftUrl distinguishes server-saved drafts
     'https://creator.douyin.com/creator-micro/content/post/image',
     'https://cp.kuaishou.com/article/publish/pic',
     'https://sspai.com/write',
-    'https://post.smzdm.com/tougao/'
+    'https://post.smzdm.com/tougao/',
+    'https://xie.infoq.cn/draft/415421'
   ];
   for (const url of freshEditorUrls) {
     assert.equal(checkDraftUrl(url), false, `Fresh editor URL falsely skipped as existing draft: ${url}`);
@@ -268,4 +269,30 @@ test('Dev.to, Substack, Facebook login checks and LeetCode writeUrl use live end
   assert.match(automationSrc, /\[data-slate-editor="true"\]/);
   assert.match(automationSrc, /insertFromPaste/);
 });
+
+test('51CTO login resolves display nickname and supports cover injection on saved draft URL', () => {
+  assert.match(launchpadSrc, /cache\.statuses\['51cto'\]/);
+  assert.match(backgroundSrc, /extract51CtoNickname/);
+  assert.match(backgroundSrc, /isValid51CtoNickname/);
+  assert.match(backgroundSrc, /blog\.51cto\.com\/u_/);
+  assert.match(backgroundSrc, /NICEMD_FETCH_IMAGE_DATA_URL/);
+  assert.match(desktopBridgeSrc, /extract51CtoNickname/);
+  assert.match(desktopBridgeSrc, /isValid51CtoNickname/);
+  assert.match(automationSrc, /find51CtoCoverSection/);
+  assert.match(automationSrc, /coverOnly:\s*true/);
+  assert.match(automationSrc, /NICEMD_FETCH_IMAGE_DATA_URL/);
+});
+
+test('InfoQ creates draft via api/v1/draft/create -> /draft/:id and uses ProseMirror + draft-title selectors', () => {
+  assert.doesNotMatch(launchpadSrc, /xie\.infoq\.cn\/article\/draft\/new/);
+  assert.doesNotMatch(extAdaptersSrc, /xie\.infoq\.cn\/article\/draft\/new/);
+  assert.doesNotMatch(desktopBridgeSrc, /xie\.infoq\.cn\/article\/draft\/new/);
+  assert.match(launchpadSrc, /https:\/\/xie\.infoq\.cn\/draft/);
+  assert.match(extAdaptersSrc, /https:\/\/xie\.infoq\.cn\/api\/v1\/draft\/create/);
+  assert.match(extAdaptersSrc, /https:\/\/xie\.infoq\.cn\/draft\/\$\{draftId\}/);
+  assert.match(automationSrc, /input\.draft-title/);
+  assert.match(automationSrc, /\.gk-editor \.ProseMirror/);
+  assert.match(automationSrc, /\.draft-cover input\[type="file"\]/);
+});
+
 

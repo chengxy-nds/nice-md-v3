@@ -96,9 +96,10 @@ const SELECTORS = {
     format: 'text/html'
   },
   infoq: {
-    title: 'input.title-input, [placeholder*="标题"], .title-editor input, input[type="text"]',
-    editor: '.ProseMirror, .bytemd-editor textarea, [contenteditable="true"], textarea',
-    format: 'text/plain'
+    title: 'input.draft-title, .draft-title-wrap input, [placeholder="请输入标题"], input.title-input, [placeholder*="标题"], .title-editor input, input[type="text"]',
+    editor: '.gk-editor .ProseMirror[contenteditable="true"], .ProseMirror[contenteditable="true"], .bytemd-editor textarea, [contenteditable="true"], textarea',
+    cover: '.draft-cover input[type="file"]',
+    format: 'text/html'
   },
   learnku: {
     title: '#title-field, input[name="title"], input.form-control#title-field, #article-title, [placeholder*="标题"], .article-title-input',
@@ -521,8 +522,9 @@ function simulatePaste(target, markdown, html, format = 'text/plain') {
   }
 
   // 3. For Contenteditable elements & CodeMirror 6 textareas
-  // Clear existing content & select all
+  // Focus target & select existing content cleanly
   try {
+    target.focus();
     const selection = targetDoc.getSelection();
     if (selection) {
       const range = targetDoc.createRange();
@@ -598,8 +600,8 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
       }
     }
 
-    let titleDone = !config.title || !!config.singleBoxSocial;
-    let bodyDone = false;
+    let titleDone = !!payload.coverOnly || !config.title || !!config.singleBoxSocial;
+    let bodyDone = !!payload.coverOnly;
     let coverDone = false;
     let coverStarted = false;
     let attempts = 0;
@@ -797,17 +799,87 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
       // 3. Find and inject Cover Image if present (strictly targeted to article cover / settings area)
       if (!coverDone && payload.cover) {
         try {
+          const find51CtoCoverSection = () => {
+            if (platform !== '51cto') return null;
+            const candidates = Array.from(document.querySelectorAll('div, section, li, tr, span, label, p'));
+            let best = null;
+            for (const el of candidates) {
+              const t = el.textContent || '';
+              if (!t.includes('封面建议尺寸') && !t.includes('500*300') && t.trim() !== '封面设置') continue;
+              let cur = el;
+              for (let depth = 0; depth < 6 && cur && cur !== document.body; depth++) {
+                const ct = cur.textContent || '';
+                if (cur.querySelector('#title, .CodeMirror, .editormd, textarea[name="content"]')) break;
+                if ((ct.includes('封面设置') || ct.includes('封面建议尺寸')) && (ct.includes('单图') || cur.querySelector('input[type="file"]'))) {
+                  best = cur;
+                  if (cur.querySelector('input[type="file"]')) return cur;
+                }
+                cur = cur.parentElement;
+              }
+            }
+            return best;
+          };
+
+          const has51CtoPreview = (section) => {
+            if (!section) return false;
+            const imgs = Array.from(section.querySelectorAll('img'));
+            for (const img of imgs) {
+              const src = img.getAttribute('src') || img.src || '';
+              if (!src || src.startsWith('data:image/svg') || /\b(icon|plus|add|avatar)\b/i.test(src)) continue;
+              if ((src.startsWith('http') || src.startsWith('blob:') || src.startsWith('data:image/')) && (img.offsetWidth >= 40 || img.naturalWidth >= 40)) {
+                return true;
+              }
+            }
+            const bgNodes = Array.from(section.querySelectorAll('[style*="background-image"]'));
+            return bgNodes.some(n => {
+              const bg = n.style.backgroundImage || '';
+              return bg.includes('url(') && !bg.includes('none') && !bg.includes('.svg') && n.offsetWidth >= 40;
+            });
+          };
+
+          const cto51Section = platform === '51cto' ? find51CtoCoverSection() : null;
+          if (cto51Section) {
+            const singleRadioLabel = Array.from(cto51Section.querySelectorAll('label, span, div')).find(el => (el.textContent || '').trim() === '单图');
+            if (singleRadioLabel) {
+              const radio = singleRadioLabel.querySelector('input[type="radio"]')
+                || (singleRadioLabel.previousElementSibling?.type === 'radio' ? singleRadioLabel.previousElementSibling : null)
+                || (singleRadioLabel.htmlFor ? document.getElementById(singleRadioLabel.htmlFor) : null);
+              if (radio && !radio.checked) {
+                radio.click();
+                singleRadioLabel.click();
+              } else if (!radio) {
+                singleRadioLabel.click();
+              }
+            }
+          }
+
           const existingCoverImg = document.querySelector('.next-upload-list img, .upload-item img, .next-upload-list-item img, img[alt="封面图"], .css-6e7dvl img, img.cover, .cover-img, .WriteCover-preview img');
-          const hasValidCover = existingCoverImg && (
+          const hasValidCover = has51CtoPreview(cto51Section) || (existingCoverImg && (
             (existingCoverImg.tagName === 'IMG' && existingCoverImg.src && existingCoverImg.src.startsWith('http') && !existingCoverImg.src.includes('data:image/svg')) ||
             (existingCoverImg.style && existingCoverImg.style.backgroundImage && existingCoverImg.style.backgroundImage.startsWith('url(') && !existingCoverImg.style.backgroundImage.includes('none'))
-          );
-          
+          ));
+
           if (hasValidCover) {
             coverDone = true;
           } else {
             // Helper to find cover file input specifically
             const findCoverFileInput = () => {
+              // 51CTO dedicated 封面设置 file input
+              if (platform === '51cto') {
+                if (cto51Section) {
+                  const sectionInput = cto51Section.querySelector('input[type="file"]');
+                  if (sectionInput) return sectionInput;
+                }
+                const ctoCoverInputs = Array.from(document.querySelectorAll('input[type="file"]')).filter(inp => {
+                  if (inp.closest('.editormd, .CodeMirror, .bytemd, .w-e-toolbar, [class*="editor-toolbar"], [class*="markdown"]')) {
+                    return false;
+                  }
+                  const box = inp.closest('[class*="cover"], [id*="cover"], [class*="thumb"], [class*="poster"], .upload, [class*="upload"]');
+                  return Boolean(box);
+                });
+                if (ctoCoverInputs.length > 0) return ctoCoverInputs[0];
+              }
+
               // A. Explicit config cover selector
               if (config.cover) {
                 const el = document.querySelector(config.cover);
@@ -854,12 +926,38 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
               return null;
             };
 
+            const fetchCoverBlob = async (coverUrl) => {
+              if (!coverUrl) return null;
+              if (typeof coverUrl === 'string' && coverUrl.startsWith('data:')) {
+                const res = await fetch(coverUrl);
+                return res.ok ? await res.blob() : null;
+              }
+              try {
+                const res = await fetch(coverUrl);
+                if (res.ok) return await res.blob();
+              } catch {}
+              if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
+                const bgRes = await new Promise((resolve) => {
+                  chrome.runtime.sendMessage({ type: 'NICEMD_FETCH_IMAGE_DATA_URL', url: coverUrl }, (r) => {
+                    if (chrome.runtime.lastError) resolve(null);
+                    else resolve(r || null);
+                  });
+                });
+                if (bgRes && bgRes.ok && bgRes.dataUrl) {
+                  const dataRes = await fetch(bgRes.dataUrl);
+                  return dataRes.ok ? await dataRes.blob() : null;
+                }
+              }
+              return null;
+            };
+
             const coverInput = findCoverFileInput();
-            if (coverInput && (!coverInput.__nicemd_injected__ || attempts % 3 === 0)) {
+            const lastInjectedAt = coverInput ? (coverInput.__nicemd_injected_at__ || 0) : 0;
+            if (coverInput && (!lastInjectedAt || (Date.now() - lastInjectedAt) > 4000)) {
               coverInput.__nicemd_injected__ = true;
+              coverInput.__nicemd_injected_at__ = Date.now();
               console.log('[NiceMD Automation] Found cover input element, downloading cover blob:', payload.cover);
-              const res = await fetch(payload.cover);
-              const blob = await res.blob();
+              const blob = await fetchCoverBlob(payload.cover);
               if (blob) {
                 const ext = (payload.cover && typeof payload.cover === 'string' && payload.cover.split('.').pop()?.toLowerCase()?.split('?')[0]) || blob.type.split('/')[1] || 'png';
                 const validExt = ['jpg', 'jpeg', 'png', 'webp'].includes(ext) ? ext : 'png';
@@ -905,14 +1003,18 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
                 triggerProps(coverInput.closest('.next-upload'));
                 triggerProps(coverInput.closest('.next-upload-card'));
 
-                // 3. Trigger in Page Context for Alibaba Fusion
+                // 3. Trigger in Page Context for Alibaba Fusion & jQuery/Vue upload widgets (e.g. 51CTO)
                 injectIntoPageContext(() => {
                   const fileInputs = Array.from(document.querySelectorAll('input[type="file"]'));
                   for (const inp of fileInputs) {
-                    const box = inp.closest('.upload-btn-content, .next-form-item-control, .next-upload');
-                    if (box && (box.textContent.includes('图片建议尺寸') || box.textContent.includes('200*120') || box.textContent.includes('封面'))) {
+                    const box = inp.closest('.upload-btn-content, .next-form-item-control, .next-upload, [class*="cover"], [id*="cover"]');
+                    const text = box ? (box.textContent || '') : '';
+                    if (box && (text.includes('图片建议尺寸') || text.includes('200*120') || text.includes('封面') || /cover/i.test(box.className || ''))) {
                       inp.dispatchEvent(new Event('change', { bubbles: true }));
                       inp.dispatchEvent(new Event('input', { bubbles: true }));
+                      if (window.$ && typeof window.$(inp).trigger === 'function') {
+                        window.$(inp).trigger('change');
+                      }
                     }
                   }
                 });
@@ -1067,15 +1169,19 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
         clearInterval(interval);
         console.log(`[NiceMD Automation] Injection complete. Status: Title=${titleDone}, Body=${bodyDone}, Cover=${coverDone}`);
         chrome.storage.local.remove(`pending_publish_${platform}`);
-        
-        if (titleDone || bodyDone) {
-          showSuccessBanner(platform);
+
+        if (payload.coverOnly) {
+          if (coverDone) {
+            showSuccessBanner(platform, true);
+          }
+        } else if (titleDone || bodyDone) {
+          showSuccessBanner(platform, false);
         }
       }
     }, 500);
   }
 
-  function showSuccessBanner(platform) {
+  function showSuccessBanner(platform, isCoverOnly = false) {
     const banner = document.createElement('div');
     banner.style.cssText = `
       position: fixed;
@@ -1095,9 +1201,12 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
       gap: 10px;
       animation: slideIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
     `;
+    const msgText = isCoverOnly
+      ? 'NiceMD 已为您自动填充文章封面！'
+      : 'NiceMD 已为您自动填充好文章标题与内容！';
     banner.innerHTML = `
       <span style="font-size: 18px;">🚀</span>
-      <span>NiceMD 已为您自动填充好文章标题与内容！</span>
+      <span>${msgText}</span>
     `;
     
     const style = document.createElement('style');
@@ -1144,6 +1253,27 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
     const isExistingDraftUrl = hasDraftParam || hasDraftPath;
 
     if (isExistingDraftUrl) {
+      if (platform === '51cto') {
+        chrome.storage.local.get([storageKey, 'platforms_config'], (res) => {
+          const payload = res[storageKey];
+          chrome.storage.local.remove(storageKey);
+          if (payload && (Date.now() - payload.timestamp) < 5 * 60 * 1000 && payload.cover) {
+            const platformsConfig = res.platforms_config || [];
+            const activePlatform = platformsConfig.find(p => p.id === platform);
+            const builtIn = SELECTORS[platform] || {};
+            const custom = activePlatform ? (activePlatform.selectors || {}) : {};
+            const mergedConfig = {
+              title: '',
+              editor: '',
+              format: custom.format || builtIn.format || 'text/plain',
+              cover: custom.cover || builtIn.cover,
+              coverOnly: true
+            };
+            injectContent(platform, { ...payload, title: '', markdown: '', html: '', coverOnly: true }, mergedConfig);
+          }
+        });
+        return;
+      }
       console.log(`[NiceMD Automation] Opening existing draft URL for ${platform} (${window.location.href}), skipping DOM injection to avoid duplicate content.`);
       chrome.storage.local.remove(storageKey);
       return;
@@ -1165,7 +1295,9 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
             editor: platform === 'leetcode'
               ? builtIn.editor
               : [builtIn.editor, custom.editor].filter(Boolean).join(', '),
-            format: platform === 'leetcode' ? (builtIn.format || 'text/plain') : (custom.format || builtIn.format || 'text/plain'),
+            format: (platform === 'leetcode' || platform === 'infoq')
+              ? (builtIn.format || 'text/plain')
+              : (custom.format || builtIn.format || 'text/plain'),
             cover: custom.cover || builtIn.cover,
             singleBoxSocial: !!builtIn.singleBoxSocial
           };

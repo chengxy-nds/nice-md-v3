@@ -2736,10 +2736,36 @@ class InfoqAdapter extends CodeAdapter {
   }
 
   async publish(article) {
+    let draftId = '';
+    try {
+      const res = await this.fetch('https://xie.infoq.cn/api/v1/draft/create', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'accept': 'application/json'
+        },
+        body: '{}'
+      });
+      const json = await res.json().catch(() => null);
+      const errCode = String((json && (json.code ?? json.error?.code)) ?? '');
+      if (errCode === '-12005') {
+        throw new Error('InfoQ 草稿箱已满，请先清理草稿箱后重试');
+      }
+      if (json && json.code === 0 && json.data && json.data.id) {
+        draftId = String(json.data.id);
+      }
+    } catch (err) {
+      if (err && err.message && err.message.includes('草稿箱已满')) {
+        throw err;
+      }
+    }
+
     return this.createResult(true, {
-      postUrl: 'https://xie.infoq.cn/article/draft/new',
+      postId: draftId || undefined,
+      postUrl: draftId ? `https://xie.infoq.cn/draft/${draftId}` : 'https://xie.infoq.cn/draft',
       draftOnly: true,
       requiresTabFill: true,
+      html: article?.html,
       markdown: article?.markdown,
       cover: article?.cover
     });

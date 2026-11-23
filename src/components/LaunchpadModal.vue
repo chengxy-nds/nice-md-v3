@@ -672,7 +672,7 @@ const platforms = ref([
     category: 'tech',
     iconUrl: './svg/infoq.svg',
     color: '#0066cc',
-    writeUrl: 'https://xie.infoq.cn/article/draft/new',
+    writeUrl: 'https://xie.infoq.cn/draft',
     status: 'idle',
     progress: 0,
     actionLabel: '复制并前往创作',
@@ -1248,6 +1248,9 @@ const loadCachedLogins = () => {
       if (cache && cache.statuses) {
         if (cache.statuses.twitter && /^X 用户 \d+$/.test(cache.statuses.twitter.username || '')) {
           delete cache.statuses.twitter;
+        }
+        if (cache.statuses['51cto'] && /^(?:u_)?\d+$/.test((cache.statuses['51cto'].username || '').trim())) {
+          delete cache.statuses['51cto'];
         }
         applyStatusesToPlatforms(cache.statuses);
         const lastChecked = cache.lastChecked || 0;
