@@ -2038,43 +2038,81 @@ class WeiboAdapter extends CodeAdapter {
   }
 
   async publish(article) {
-    const config = await this.getUserConfig();
-    if (!config || !config.uid) {
-      throw new Error('请先在浏览器中登录微博');
-    }
-
+    const content = article.html || article.markdown || '';
+    const rawTitle = (article.title || '').trim();
+    const weiboTitle = rawTitle.length > 32 ? rawTitle.slice(0, 32) : rawTitle;
     let weiboCoverUrl = '';
-    if (article.cover) {
-      weiboCoverUrl = await this.uploadCover(article.cover, (blob, src) => this.uploadImage(blob, src));
+    let draftId = '';
+
+    try {
+      const config = await this.getUserConfig();
+      if (config && config.uid) {
+        if (article.cover) {
+          weiboCoverUrl = await this.uploadCover(article.cover, (blob, src) => this.uploadImage(blob, src));
+        }
+
+        const reqId = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+        const createRes = await this.fetch(`https://card.weibo.com/article/v5/aj/editor/draft/create?uid=${config.uid}&_rid=${reqId}`, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/x-www-form-urlencoded',
+            'accept': 'application/json, text/plain, */*',
+            'SN-REQID': reqId
+          },
+          body: new URLSearchParams({
+            title: weiboTitle,
+            content,
+            cover: weiboCoverUrl || article.cover || '',
+            summary: ''
+          }).toString()
+        });
+
+        const createJson = await createRes.json().catch(() => null);
+        if (createJson && createJson.code === '100000' && createJson.data && createJson.data.id) {
+          draftId = String(createJson.data.id);
+          const saveReqId = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+          const saveRes = await this.fetch(`https://card.weibo.com/article/v5/aj/editor/draft/save?uid=${config.uid}&_rid=${saveReqId}`, {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/x-www-form-urlencoded',
+              'accept': 'application/json, text/plain, */*',
+              'SN-REQID': saveReqId
+            },
+            body: new URLSearchParams({
+              id: draftId,
+              title: weiboTitle,
+              content,
+              cover: weiboCoverUrl || article.cover || '',
+              summary: '',
+              save_type: '1'
+            }).toString()
+          });
+          const saveJson = await saveRes.json().catch(() => null);
+          if (saveJson && saveJson.code === '100000') {
+            return this.createResult(true, {
+              postId: draftId,
+              postUrl: `https://card.weibo.com/article/v5/editor?id=${draftId}`,
+              draftOnly: true
+            });
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('[Weibo Publish] Direct draft save skipped/failed, falling back to tab automation:', e.message);
     }
 
-    const reqId = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
-    const createRes = await this.fetch(`https://card.weibo.com/article/v5/aj/editor/draft/create?uid=${config.uid}&_rid=${reqId}`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/x-www-form-urlencoded',
-        'accept': 'application/json, text/plain, */*',
-        'SN-REQID': reqId
-      },
-      body: new URLSearchParams({
-        title: article.title,
-        content: article.html || article.markdown || '',
-        cover: weiboCoverUrl || article.cover || '',
-        summary: ''
-      }).toString()
+    return this.createResult(true, {
+      postId: draftId || undefined,
+      postUrl: draftId
+        ? `https://card.weibo.com/article/v5/editor?id=${draftId}`
+        : 'https://card.weibo.com/article/v5/editor',
+      draftOnly: true,
+      requiresTabFill: true,
+      title: weiboTitle,
+      markdown: article.markdown || '',
+      html: content,
+      cover: weiboCoverUrl || article.cover || ''
     });
-
-    const createJson = await createRes.json();
-    if (createJson.code === '100000' && createJson.data && createJson.data.id) {
-      const draftId = createJson.data.id;
-      return this.createResult(true, {
-        postId: String(draftId),
-        postUrl: `https://card.weibo.com/article/v5/editor?id=${draftId}`,
-        draftOnly: true
-      });
-    }
-
-    throw new Error(createJson.msg || '微博头条草稿创建失败');
   }
 }
 
@@ -2093,51 +2131,59 @@ class BaijiahaoAdapter extends CodeAdapter {
   }
 
   async publish(article) {
-    const token = await this.fetchAuthToken();
-    const content = article.html || '';
+    const content = article.html || article.markdown || '';
 
-    const res = await this.fetch('https://baijiahao.baidu.com/pcui/article/save?callback=bjhdraft', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/x-www-form-urlencoded',
-        'token': token
-      },
-      body: new URLSearchParams({
-        title: article.title,
-        content: content,
-        feed_cat: '1',
-        len: String(content.length),
-        activity_list: JSON.stringify([{ id: 408, is_checked: 0 }]),
-        source_reprinted_allow: '0',
-        original_status: '0',
-        original_handler_status: '1',
-        isBeautify: 'false',
-        subtitle: '',
-        bjhtopic_id: '',
-        bjhtopic_info: '',
-        type: 'news'
-      }).toString()
-    });
+    try {
+      const token = await this.fetchAuthToken();
+      const res = await this.fetch('https://baijiahao.baidu.com/pcui/article/save?callback=bjhdraft', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/x-www-form-urlencoded',
+          'token': token
+        },
+        body: new URLSearchParams({
+          title: article.title,
+          content: content,
+          feed_cat: '1',
+          len: String(content.length),
+          activity_list: JSON.stringify([{ id: 408, is_checked: 0 }]),
+          source_reprinted_allow: '0',
+          original_status: '0',
+          original_handler_status: '1',
+          isBeautify: 'false',
+          subtitle: '',
+          bjhtopic_id: '',
+          bjhtopic_info: '',
+          type: 'news'
+        }).toString()
+      });
 
-    const text = await res.text();
-    const jsonMatch = text.match(/bjhdraft\((.*)\)/);
-    if (jsonMatch) {
-      try {
-        const json = JSON.parse(jsonMatch[1]);
-        if (json.errno === 0 && json.data && json.data.article_id) {
-          return this.createResult(true, {
-            postId: String(json.data.article_id),
-            postUrl: `https://baijiahao.baidu.com/builder/rc/edit?type=news&article_id=${json.data.article_id}`,
-            draftOnly: true
-          });
-        }
-      } catch (e) {}
+      const text = await res.text();
+      const jsonMatch = text.match(/bjhdraft\((.*)\)/);
+      if (jsonMatch) {
+        try {
+          const json = JSON.parse(jsonMatch[1]);
+          if (json.errno === 0 && json.data && json.data.article_id) {
+            return this.createResult(true, {
+              postId: String(json.data.article_id),
+              postUrl: `https://baijiahao.baidu.com/builder/rc/edit?type=news&article_id=${json.data.article_id}`,
+              draftOnly: true
+            });
+          }
+        } catch (e) {}
+      }
+    } catch (e) {
+      console.warn('[Baijiahao Publish] Direct draft save skipped/failed, falling back to tab automation:', e.message);
     }
 
     return this.createResult(true, {
-      postUrl: 'https://baijiahao.baidu.com/builder/rc/write/article',
+      postUrl: 'https://baijiahao.baidu.com/builder/rc/edit?type=news',
       draftOnly: true,
-      requiresTabFill: true
+      requiresTabFill: true,
+      title: article.title || '',
+      markdown: article.markdown || '',
+      html: content,
+      cover: article.cover || ''
     });
   }
 }
@@ -3204,10 +3250,11 @@ class NowcoderAdapter extends CodeAdapter {
 
   async publish(article) {
     return this.createResult(true, {
-      postUrl: 'https://www.nowcoder.com/creation/editor',
+      postUrl: 'https://www.nowcoder.com/creation/write/article?type=0&navigation=1',
       draftOnly: true,
       requiresTabFill: true,
       markdown: article?.markdown,
+      html: article?.html,
       cover: article?.cover
     });
   }
@@ -3382,17 +3429,19 @@ class AliyunAdapter extends CodeAdapter {
       });
 
       if (draftRes.ok) {
-        const draftData = await draftRes.json();
-        const aid = draftData.data?.aid || draftData.data?.id || draftData.aid || draftData.id;
-        console.log('[Aliyun Publish] Direct draft save success, aid:', aid);
-        const postUrl = aid ? `https://developer.aliyun.com/article/new?aid=${aid}` : 'https://developer.aliyun.com/article/new';
-        return this.createResult(true, {
-          postUrl: postUrl,
-          postId: aid,
-          draftOnly: true,
-          markdown: markdown,
-          cover: coverUrl
-        });
+        const draftData = await draftRes.json().catch(() => null);
+        const aid = draftData?.data?.aid || draftData?.data?.id || draftData?.aid || draftData?.id;
+        if (draftData && draftData.success !== false && aid) {
+          console.log('[Aliyun Publish] Direct draft save success, aid:', aid);
+          return this.createResult(true, {
+            postUrl: `https://developer.aliyun.com/article/new?aid=${aid}`,
+            postId: aid,
+            draftOnly: true,
+            markdown: markdown,
+            cover: coverUrl
+          });
+        }
+        console.warn('[Aliyun Publish] Direct draft API did not return valid aid, falling back to tab automation:', draftData);
       }
     } catch (draftErr) {
       console.warn('[Aliyun Publish] Direct draft save error, falling back to tab automation:', draftErr);
@@ -3402,7 +3451,9 @@ class AliyunAdapter extends CodeAdapter {
       postUrl: 'https://developer.aliyun.com/article/new',
       draftOnly: true,
       requiresTabFill: true,
+      title: article.title || '',
       markdown: markdown,
+      html: article.html || '',
       cover: coverUrl
     });
   }

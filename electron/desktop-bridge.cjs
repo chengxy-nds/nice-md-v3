@@ -1391,27 +1391,146 @@ async function checkSingleLogin(platformId) {
     // 21. LearnKu (learnku)
     if (platformId === 'learnku') {
       try {
+        const decodeLearnkuText = (raw) => {
+          if (!raw) return '';
+          let s = String(raw).trim();
+          if (s.includes('\\u') || s.includes('\\/')) {
+            try {
+              s = JSON.parse(`"${s.replace(/"/g, '\\"')}"`);
+            } catch {}
+          }
+          return s
+            .replace(/<[^>]+>/g, ' ')
+            .replace(/&nbsp;/gi, ' ')
+            .replace(/&amp;/gi, '&')
+            .replace(/&lt;/gi, '<')
+            .replace(/&gt;/gi, '>')
+            .replace(/&quot;/gi, '"')
+            .replace(/&#39;/gi, "'")
+            .replace(/\s+/g, ' ')
+            .trim();
+        };
+
+        const isValidLearnkuNickname = (candidate, uidStr) => {
+          const clean = decodeLearnkuText(candidate);
+          if (!clean || clean.length > 40) return '';
+          if (uidStr && clean === uidStr) return '';
+          if (/^\d+$/.test(clean) || /^用户\d+$/.test(clean)) return '';
+          if (/^(?:LearnKu|首页|登录|注册|写文章|发布文章|撰写文章|创作|社区|话题|消息|通知|avatar|头像|logo|个人信息)$/i.test(clean)) return '';
+          return clean;
+        };
+
+        const extractLearnkuNickname = (pageHtml, uidStr, isProfilePage = false) => {
+          if (!pageHtml) return '';
+
+          if (!isProfilePage) {
+            const navMatch = pageHtml.match(/class="[^"]*nav-user-item[^"]*"[^>]*>([\s\S]*?)(?:<div class="(?:ui\s+)?menu|<\/li>)/i);
+            if (navMatch) {
+              const navBlock = navMatch[1];
+              const navCandidates = [
+                navBlock.match(/<img[^>]*>([\s\S]*?)(?:<i\b|<svg\b|<div\b|$)/i)?.[1],
+                navBlock.match(/<img[^>]*alt=["']([^"']+)["']/i)?.[1],
+                navBlock
+              ];
+              for (const cand of navCandidates) {
+                const valid = isValidLearnkuNickname(cand, uidStr);
+                if (valid) return valid;
+              }
+            }
+
+            if (uidStr) {
+              const escapedUid = uidStr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+              const uidLinkCandidates = [
+                pageHtml.match(new RegExp(`href="https?:\\/\\/learnku\\.com\\/users\\/${escapedUid}"[^>]*title="([^"]+)"`, 'i'))?.[1],
+                pageHtml.match(new RegExp(`href="https?:\\/\\/learnku\\.com\\/users\\/${escapedUid}"[^>]*>([\\s\\S]*?)<\\/a>`, 'i'))?.[1]
+              ];
+              for (const cand of uidLinkCandidates) {
+                const valid = isValidLearnkuNickname(cand, uidStr);
+                if (valid) return valid;
+              }
+            }
+
+            const jsCandidates = [
+              pageHtml.match(/['"]username['"]\s*:\s*['"]([^'"]+)['"]/)?.[1],
+              pageHtml.match(/['"]user_name['"]\s*:\s*['"]([^'"]+)['"]/)?.[1],
+              pageHtml.match(/['"]nickname['"]\s*:\s*['"]([^'"]+)['"]/)?.[1]
+            ];
+            for (const cand of jsCandidates) {
+              const valid = isValidLearnkuNickname(cand, uidStr);
+              if (valid) return valid;
+            }
+            return '';
+          }
+
+          const profileCandidates = [
+            pageHtml.match(/<h1[^>]*class="[^"]*fw-bold[^"]*"[^>]*>([\s\S]*?)(?:<svg|<\/h1>)/i)?.[1],
+            pageHtml.match(/<h1[^>]*>([\s\S]*?)(?:<svg|<\/h1>)/i)?.[1],
+            pageHtml.match(/<title>([\s\S]*?)\s*(?:个人信息|的个人主页|主页)\s*\|/i)?.[1],
+            pageHtml.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+?)(?:\s*(?:个人信息|的个人主页|主页))?(?:\s*\|[^"']*)?["']/i)?.[1]
+          ];
+          if (uidStr) {
+            const escapedUid = uidStr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            profileCandidates.push(
+              pageHtml.match(new RegExp(`<img[^>]*uploads\\/avatars\\/${escapedUid}_[^>]*alt=["']([^"']+)["']`, 'i'))?.[1],
+              pageHtml.match(new RegExp(`alt=["']([^"']+)["'][^>]*uploads\\/avatars\\/${escapedUid}_`, 'i'))?.[1]
+            );
+          }
+          for (const cand of profileCandidates) {
+            const valid = isValidLearnkuNickname(cand, uidStr);
+            if (valid) return valid;
+          }
+          return '';
+        };
+
         const response = await doFetch('https://learnku.com/', { cache: 'no-store' });
         const html = await response.text();
-        const navItemMatch = html.match(/class="[^"]*nav-user-item[^"]*"[^>]*>([\s\S]*?)<div class="ui menu/);
-        if (navItemMatch) {
-          const navContent = navItemMatch[1];
-          const avatarMatch = navContent.match(/src="([^"]+)"/);
-          const nameMatch = navContent.match(/<img[^>]*>[\s\S]*?(?:&nbsp;)?\s*([^<\s][^<]*?)\s*<i class="[^"]*dropdown icon/);
-          const uidMatch = html.match(/href="https:\/\/learnku\.com\/users\/(\d+)"/) || html.match(/'user_id':\s*([1-9]\d*)/);
+        const navItemMatch = html.match(/class="[^"]*nav-user-item[^"]*"[^>]*>([\s\S]*?)(?:<div class="(?:ui\s+)?menu|<\/li>)/i);
+        const navContent = navItemMatch ? navItemMatch[1] : '';
 
-          const username = nameMatch ? nameMatch[1].trim() : '';
-          const avatar = avatarMatch ? avatarMatch[1] : null;
-          const uid = uidMatch ? uidMatch[1] : '';
+        const uidMatch =
+          (navContent && navContent.match(/href="https?:\/\/learnku\.com\/users\/(\d+)"/i)) ||
+          html.match(/'user_id'\s*:\s*([1-9]\d*)/) ||
+          html.match(/"user_id"\s*:\s*([1-9]\d*)/) ||
+          html.match(/'search_user_id'\s*:\s*([1-9]\d*)/) ||
+          html.match(/"search_user_id"\s*:\s*([1-9]\d*)/);
 
-          if (username || uid) {
-            return {
-              loggedIn: true,
-              userId: uid,
-              username: username || `用户${uid}`,
-              avatar: avatar
-            };
-          }
+        const uid = uidMatch ? uidMatch[1] : '';
+        if (!navItemMatch && !uid) {
+          return { loggedIn: false };
+        }
+
+        let username = extractLearnkuNickname(html, uid, false);
+        let avatar =
+          (navContent && navContent.match(/src=["']([^"']+)["']/i)?.[1]) ||
+          (uid && html.match(new RegExp(`src=["']([^"']*uploads\\/avatars\\/${uid}_[^"']+)["']`, 'i'))?.[1]) ||
+          html.match(/src=["']([^"']*uploads\/avatars\/[^"']+)["']/i)?.[1] ||
+          null;
+
+        if (uid && (!username || !avatar)) {
+          try {
+            const profileRes = await doFetch(`https://learnku.com/users/${uid}`, { cache: 'no-store' });
+            if (profileRes.ok) {
+              const profileHtml = await profileRes.text();
+              if (!username) {
+                username = extractLearnkuNickname(profileHtml, uid, true);
+              }
+              if (!avatar) {
+                avatar =
+                  profileHtml.match(new RegExp(`src=["']([^"']*uploads\\/avatars\\/${uid}_[^"']+)["']`, 'i'))?.[1] ||
+                  profileHtml.match(/src=["']([^"']*uploads\/avatars\/[^"']+)["']/i)?.[1] ||
+                  null;
+              }
+            }
+          } catch {}
+        }
+
+        if (username || uid) {
+          return {
+            loggedIn: true,
+            userId: uid,
+            username: username || `用户${uid}`,
+            avatar: avatar || null
+          };
         }
       } catch (e) {}
       return { loggedIn: false };
@@ -1420,30 +1539,124 @@ async function checkSingleLogin(platformId) {
     // 22. 腾讯云 (tencentcloud)
     if (platformId === 'tencentcloud' || platformId === 'tencent-cloud') {
       try {
+        const isValidTencentNickname = (raw) => {
+          const s = String(raw || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+          if (!s || s === 'null' || s === 'undefined' || s.length > 40) return '';
+          if (/^\d+$/.test(s)) return '';
+          if (/^(?:腾讯云|腾讯云开发者|腾讯云创作者|腾讯云开发者社区|个人中心|登录|注册)$/i.test(s)) return '';
+          return s;
+        };
+
+        const extractTencentFromHtml = (html) => {
+          if (!html) return { uid: '', nickname: '', avatar: null };
+          const uidMatch =
+            html.match(/"userInfo"\s*:\s*\{[^}]*?"uid"\s*:\s*(\d+)/) ||
+            html.match(/"uid"\s*:\s*"?(\d{4,})"?/);
+          const nickMatch =
+            html.match(/"userInfo"\s*:\s*\{[^}]*?"nickname"\s*:\s*"([^"]+)"/) ||
+            html.match(/"session"\s*:\s*\{[^}]*?"nickname"\s*:\s*"([^"]+)"/) ||
+            html.match(/"nickname"\s*:\s*"([^"]+)"/) ||
+            html.match(/"nickName"\s*:\s*"([^"]+)"/) ||
+            html.match(/"userName"\s*:\s*"([^"]+)"/) ||
+            html.match(/"username"\s*:\s*"([^"]+)"/) ||
+            html.match(/class="[^"]*uc-hero-name[^"]*"[^>]*>([\s\S]*?)<\/h\d>/i) ||
+            html.match(/<title>\s*([\s\S]*?)\s*-\s*个人中心\s*-/i);
+          const avatarMatch =
+            html.match(/"userInfo"\s*:\s*\{[^}]*?"avatarUrl"\s*:\s*"([^"]+)"/) ||
+            html.match(/"avatarUrl"\s*:\s*"([^"]+)"/);
+          return {
+            uid: uidMatch ? uidMatch[1] : '',
+            nickname: nickMatch ? isValidTencentNickname(nickMatch[1]) : '',
+            avatar: avatarMatch ? avatarMatch[1] : null
+          };
+        };
+
         const active = await getActiveCookies({ domain: 'tencent.com' });
         const skeyCookie = active.find(c => c.name === 'skey' && c.value.trim().length > 4);
         const uinCookie = active.find(c => c.name === 'uin' && c.value && c.value !== 'o0' && c.value !== '0');
 
-        const response = await doFetch('https://cloud.tencent.com/developer/article/write', { redirect: 'follow', cache: 'no-store' });
-        const finalUrl = response.url || '';
-        if (response.ok && !finalUrl.includes('/login') && !finalUrl.includes('cloud.tencent.com/login')) {
-          const html = await response.text();
-          const nickMatch = html.match(/"nickName":\s*"([^"]+)"/) || html.match(/"username":\s*"([^"]+)"/);
-          const uidMatch = html.match(/"uin":\s*"?(\d{5,})"?/) || html.match(/"uid":\s*"?(\d{4,})"?/);
-          if (nickMatch && nickMatch[1] && nickMatch[1] !== 'null') {
-            return {
-              loggedIn: true,
-              userId: uidMatch ? uidMatch[1] : (uinCookie ? uinCookie.value.replace(/^o0*/, '') : ''),
-              username: nickMatch[1]
-            };
+        let devUid = '';
+        let nickname = '';
+        let avatar = null;
+        let isLoggedIn = false;
+
+        try {
+          const sessionRes = await doFetch('https://cloud.tencent.com/developer/api/user/session', {
+            method: 'POST',
+            cache: 'no-store',
+            headers: {
+              'content-type': 'application/json',
+              'accept': 'application/json'
+            },
+            body: '{}'
+          });
+          if (sessionRes.ok) {
+            const sessionJson = await sessionRes.json().catch(() => null);
+            if (sessionJson && typeof sessionJson.isLogined === 'boolean') {
+              if (!sessionJson.isLogined && !sessionJson.isQCommunityLogined && !sessionJson.isQCloudLogined) {
+                return { loggedIn: false };
+              }
+              isLoggedIn = true;
+              const u = sessionJson.userInfo || sessionJson.profile || {};
+              if (u.uid) devUid = String(u.uid);
+              nickname = isValidTencentNickname(u.nickname || sessionJson.nickname || u.nickName || u.name);
+              avatar = u.avatarUrl || u.avatar || null;
+              if (devUid && nickname) {
+                return {
+                  loggedIn: true,
+                  userId: devUid,
+                  username: nickname,
+                  avatar
+                };
+              }
+            }
           }
-          if (skeyCookie && uinCookie) {
-            return {
-              loggedIn: true,
-              userId: uinCookie.value.replace(/^o0*/, ''),
-              username: '腾讯云创作者'
-            };
-          }
+        } catch (e) {}
+
+        for (const checkUrl of ['https://cloud.tencent.com/developer/article/write', 'https://cloud.tencent.com/developer']) {
+          try {
+            const response = await doFetch(checkUrl, { redirect: 'follow', cache: 'no-store' });
+            const finalUrl = response.url || '';
+            if (response.ok && !finalUrl.includes('/login') && !finalUrl.includes('cloud.tencent.com/login')) {
+              const html = await response.text();
+              if (html.includes('"isLogined":true')) isLoggedIn = true;
+              const parsed = extractTencentFromHtml(html);
+              if (!devUid && parsed.uid) devUid = parsed.uid;
+              if (!nickname && parsed.nickname) nickname = parsed.nickname;
+              if (!avatar && parsed.avatar) avatar = parsed.avatar;
+              if (nickname) break;
+            }
+          } catch (e) {}
+        }
+
+        if (devUid && !nickname) {
+          try {
+            const profileRes = await doFetch(`https://cloud.tencent.com/developer/user/${devUid}`, { cache: 'no-store' });
+            if (profileRes.ok) {
+              const parsedProfile = extractTencentFromHtml(await profileRes.text());
+              if (parsedProfile.nickname) nickname = parsedProfile.nickname;
+              if (!avatar && parsedProfile.avatar) avatar = parsedProfile.avatar;
+            }
+          } catch (e) {}
+        }
+
+        if (nickname) {
+          return {
+            loggedIn: true,
+            userId: devUid || (uinCookie ? uinCookie.value.replace(/^o0*/, '') : ''),
+            username: nickname,
+            avatar
+          };
+        }
+
+        if (isLoggedIn || (skeyCookie && uinCookie)) {
+          const fallbackUid = devUid || (uinCookie ? uinCookie.value.replace(/^o0*/, '') : '');
+          return {
+            loggedIn: true,
+            userId: fallbackUid,
+            username: fallbackUid ? `用户${fallbackUid}` : '腾讯云创作者',
+            avatar
+          };
         }
       } catch (e) {}
       return { loggedIn: false };
@@ -1452,55 +1665,121 @@ async function checkSingleLogin(platformId) {
     // 23. 牛客网 (nowcoder)
     if (platformId === 'nowcoder') {
       try {
+        const isValidNowcoderNickname = (raw) => {
+          const s = String(raw || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+          if (!s || s === 'null' || s === 'undefined' || s.length > 40) return '';
+          if (/^\d+$/.test(s) || /^牛客用户/.test(s)) return '';
+          if (/^(?:牛客|牛客网|牛客创作者|登录|注册|写文章|发布文章|创作中心)$/i.test(s)) return '';
+          return s;
+        };
+
+        const extractNowcoderFromProfileHtml = (html) => {
+          if (!html) return { nickname: '', avatar: null };
+          const nickMatch =
+            html.match(/<title>\s*([\s\S]*?)\s*-\s*个人主页动态\s*-/i) ||
+            html.match(/<span[^>]*class="[^"]*tw-truncate[^"]*"[^>]*>([\s\S]*?)<\/span>/i) ||
+            html.match(/"nickname"\s*:\s*"([^"]+)"/) ||
+            html.match(/"userName"\s*:\s*"([^"]+)"/);
+          const avatarMatch =
+            html.match(/"headImg"\s*:\s*"([^"]+)"/) ||
+            html.match(/"headUrl"\s*:\s*"([^"]+)"/) ||
+            html.match(/"avatar"\s*:\s*"([^"]+)"/);
+          return {
+            nickname: nickMatch ? isValidNowcoderNickname(nickMatch[1]) : '',
+            avatar: avatarMatch ? avatarMatch[1] : null
+          };
+        };
+
         const active = await getActiveCookies({ domain: 'nowcoder.com' });
         const uidCookie = active.find(c => (c.name === 'NOWCODERUID' || c.name === 'nowcoder_uid') && c.value && c.value !== '0');
         const userCookie = active.find(c => c.name === 'NOWCODERUSER' || c.name === 'userName');
 
-        try {
-          const apiRes = await doFetch('https://www.nowcoder.com/np-api/u/user/get-login-user', {
-            cache: 'no-store',
-            headers: { 'accept': 'application/json' }
-          });
-          if (apiRes.ok) {
-            const json = await apiRes.json().catch(() => null);
-            if (json && json.code === 0 && json.data && (json.data.uid || json.data.userId || json.data.nickname)) {
-              const d = json.data;
-              return {
-                loggedIn: true,
-                userId: String(d.uid || d.userId || ''),
-                username: d.nickname || d.userName || '牛客创作者',
-                avatar: d.headImgUrl || d.headUrl || d.avatar || null
-              };
+        for (const apiUrl of [
+          'https://www.nowcoder.com/profile/user-info-v2',
+          'https://www.nowcoder.com/nccommon/profile/user-info-v2'
+        ]) {
+          try {
+            const apiRes = await doFetch(apiUrl, {
+              cache: 'no-store',
+              headers: { 'accept': 'application/json' }
+            });
+            if (apiRes.ok) {
+              const json = await apiRes.json().catch(() => null);
+              if (json && json.code === 0 && json.data && (json.data.userId || json.data.uid || json.data.nickname)) {
+                const d = json.data;
+                const uid = String(d.userId || d.uid || '');
+                let nickname = isValidNowcoderNickname(d.nickname || d.userName);
+                let avatar = d.headImg || d.headImgUrl || d.headUrl || d.avatar || null;
+                if (uid && !nickname) {
+                  try {
+                    const pRes = await doFetch(`https://www.nowcoder.com/profile/${uid}`, { redirect: 'follow', cache: 'no-store' });
+                    if (pRes.ok) {
+                      const pInfo = extractNowcoderFromProfileHtml(await pRes.text());
+                      if (pInfo.nickname) nickname = pInfo.nickname;
+                      if (!avatar && pInfo.avatar) avatar = pInfo.avatar;
+                    }
+                  } catch {}
+                }
+                if (nickname || uid) {
+                  return {
+                    loggedIn: true,
+                    userId: uid,
+                    username: nickname || `用户${uid}`,
+                    avatar
+                  };
+                }
+              }
+              if (json && (json.code === 999 || json.code === 401)) {
+                return { loggedIn: false };
+              }
             }
-            if (json && (json.code === 401 || json.code === 999 || json.data === null)) {
-              return { loggedIn: false };
-            }
-          }
-        } catch (e) {}
+          } catch (e) {}
+        }
 
-        const response = await doFetch('https://www.nowcoder.com/creation/editor', { redirect: 'follow', cache: 'no-store' });
-        const finalUrl = response.url || '';
-        const html = await response.text();
-        const isRedirectedToLogin = finalUrl.includes('/login') || finalUrl.includes('unlogin');
-        const hasLoginBtn = html.includes('loginRegisterBtn') || html.includes('登录 / 注册');
-        if (!isRedirectedToLogin && !hasLoginBtn) {
-          const nameMatch = html.match(/"userName":\s*"([^"]+)"/) ||
-                            html.match(/"nickname":\s*"([^"]+)"/) ||
-                            html.match(/class="[^"]*user-name[^"]*"[^>]*>([^<]+)</);
-          const avatarMatch = html.match(/"headUrl":\s*"([^"]+)"/) || html.match(/"avatar":\s*"([^"]+)"/);
-          let cookieUsername = '';
-          if (userCookie && userCookie.value) {
-            try { cookieUsername = decodeURIComponent(userCookie.value); } catch { cookieUsername = userCookie.value; }
-          }
-          const detectedName = (nameMatch && nameMatch[1]) ? nameMatch[1].trim() : cookieUsername;
-          if (detectedName || uidCookie) {
-            return {
-              loggedIn: true,
-              userId: uidCookie ? uidCookie.value : '',
-              username: detectedName || `牛客用户${uidCookie ? uidCookie.value : ''}`,
-              avatar: avatarMatch ? avatarMatch[1] : null
-            };
-          }
+        for (const pageUrl of ['https://www.nowcoder.com/creation/write/article', 'https://www.nowcoder.com/']) {
+          try {
+            const response = await doFetch(pageUrl, { redirect: 'follow', cache: 'no-store' });
+            const finalUrl = response.url || '';
+            const html = await response.text();
+            const isRedirectedToLogin = finalUrl.includes('/login') || finalUrl.includes('unlogin');
+            const hasLoginBtn = html.includes('loginRegisterBtn') || html.includes('登录 / 注册');
+            if (!isRedirectedToLogin && !hasLoginBtn) {
+              const ownerMatch = html.match(/ownerId\s*:\s*['"]?([1-9]\d*)['"]?/) || html.match(/"userId"\s*:\s*([1-9]\d*)/);
+              const uid = ownerMatch ? ownerMatch[1] : '';
+              const nameMatch =
+                html.match(/"nickname"\s*:\s*"([^"]+)"/) ||
+                html.match(/"userName"\s*:\s*"([^"]+)"/) ||
+                html.match(/class="[^"]*user-name[^"]*"[^>]*>([^<]+)</);
+              let avatar =
+                html.match(/"headImg"\s*:\s*"([^"]+)"/)?.[1] ||
+                html.match(/"headUrl"\s*:\s*"([^"]+)"/)?.[1] ||
+                html.match(/"avatar"\s*:\s*"([^"]+)"/)?.[1] ||
+                null;
+              let cookieUsername = '';
+              if (userCookie && userCookie.value) {
+                try { cookieUsername = decodeURIComponent(userCookie.value); } catch { cookieUsername = userCookie.value; }
+              }
+              let detectedName = isValidNowcoderNickname(nameMatch?.[1]) || isValidNowcoderNickname(cookieUsername);
+              if (uid && !detectedName) {
+                try {
+                  const pRes = await doFetch(`https://www.nowcoder.com/profile/${uid}`, { redirect: 'follow', cache: 'no-store' });
+                  if (pRes.ok) {
+                    const pInfo = extractNowcoderFromProfileHtml(await pRes.text());
+                    if (pInfo.nickname) detectedName = pInfo.nickname;
+                    if (!avatar && pInfo.avatar) avatar = pInfo.avatar;
+                  }
+                } catch {}
+              }
+              if (detectedName || uid) {
+                return {
+                  loggedIn: true,
+                  userId: uid || (uidCookie ? uidCookie.value : ''),
+                  username: detectedName || `用户${uid}`,
+                  avatar
+                };
+              }
+            }
+          } catch (e) {}
         }
       } catch (e) {}
       return { loggedIn: false };
@@ -1745,7 +2024,15 @@ async function checkSingleLogin(platformId) {
     if (platformId === 'sspai') {
       try {
         const cookies = await getActiveCookies({ domain: 'sspai.com' });
-        const jwt = cookies.find(c => c.name === 'jwt')?.value || '';
+        const tokenPriority = ['sspai_jwt_token', 'sspai_cross_token', 'jwt', 'token'];
+        let jwt = '';
+        for (const name of tokenPriority) {
+          const found = cookies.find(c => c.name === name && c.value && c.value.trim().length > 10);
+          if (found) {
+            jwt = found.value.trim();
+            break;
+          }
+        }
         const headers = { 'accept': 'application/json' };
         if (jwt) headers['Authorization'] = `Bearer ${jwt}`;
         const res = await doFetch('https://sspai.com/api/v1/user/info/get', { cache: 'no-store', headers });
@@ -1936,9 +2223,12 @@ async function checkSingleLogin(platformId) {
     // 33b. Facebook (facebook)
     if (platformId === 'facebook') {
       try {
-        const cookies = await getActiveCookies({ domain: 'facebook.com' });
+        const [domainCookies, urlCookies] = await Promise.all([
+          getActiveCookies({ domain: 'facebook.com' }),
+          getActiveCookies({ url: 'https://www.facebook.com/' })
+        ]);
         const cookieMap = new Map();
-        cookies.forEach(c => cookieMap.set(c.name, c.value));
+        [...(domainCookies || []), ...(urlCookies || [])].forEach(c => cookieMap.set(c.name, c.value));
         const cUser = (cookieMap.get('c_user') || '').trim();
         const xs = (cookieMap.get('xs') || '').trim();
         if (!/^\d+$/.test(cUser) || cUser === '0' || xs.length < 5) return { loggedIn: false };
@@ -1948,37 +2238,50 @@ async function checkSingleLogin(platformId) {
           try { return JSON.parse(`"${raw}"`); } catch (e) { return raw; }
         };
 
+        const parseFbHtml = (html, finalUrl = '') => {
+          const lower = (finalUrl || '').toLowerCase();
+          if (lower.includes('/login') || lower.includes('/checkpoint')) return { loggedIn: false };
+          const uidMatch = html.match(/"USER_ID":"(\d+)"/);
+          if (uidMatch && uidMatch[1] === '0') return { loggedIn: false };
+          const nameMatch = html.match(/"NAME":"((?:\\.|[^"])+)"/) || html.match(/"SHORT_NAME":"((?:\\.|[^"])+)"/);
+          const displayName = nameMatch ? decodeJsonString(nameMatch[1]).trim() : '';
+          if (displayName) return { loggedIn: true, userId: cUser, username: displayName, avatar: null };
+          return null;
+        };
+
+        // 1. Try doFetch first
         try {
-          const res = await doFetch('https://www.facebook.com/', { redirect: 'follow', cache: 'no-store' });
-          const finalUrl = (res.url || '').toLowerCase();
-          if (finalUrl.includes('/login') || finalUrl.includes('/checkpoint')) return { loggedIn: false };
-          if (res.ok) {
-            const html = await res.text();
-            const uidMatch = html.match(/"USER_ID":"(\d+)"/);
-            if (uidMatch && uidMatch[1] === '0') return { loggedIn: false };
-            const nameMatch = html.match(/"NAME":"((?:\\.|[^"])+)"/) || html.match(/"SHORT_NAME":"((?:\\.|[^"])+)"/);
-            const displayName = nameMatch ? decodeJsonString(nameMatch[1]).trim() : '';
-            if (displayName) {
-              return { loggedIn: true, userId: cUser, username: displayName, avatar: null };
+          const res = await doFetch('https://www.facebook.com/', {
+            redirect: 'follow',
+            cache: 'no-store',
+            headers: {
+              'accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
             }
+          });
+          if (res.ok) {
+            const parsed = parseFbHtml(await res.text(), res.url);
+            if (parsed) return parsed;
           }
         } catch (e) {}
 
+        // 2. Native Node fetch with session cookies (avoids Chromium Sec-Fetch-Site: cross-site 400 block)
         try {
-          const res = await doFetch('https://mbasic.facebook.com/me', { redirect: 'follow', cache: 'no-store' });
-          const finalUrl = (res.url || '').toLowerCase();
-          if (finalUrl.includes('/login') || finalUrl.includes('/checkpoint')) return { loggedIn: false };
-          if (res.ok) {
-            const html = await res.text();
-            const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
-            const rawTitle = titleMatch ? titleMatch[1].trim() : '';
-            if (rawTitle && !/^(Facebook|Log in to Facebook|登录\s*Facebook|Log Into Facebook)$/i.test(rawTitle)) {
-              return { loggedIn: true, userId: cUser, username: rawTitle, avatar: null };
+          const cookieHeader = Array.from(cookieMap.entries()).map(([k, v]) => `${k}=${v}`).join('; ');
+          const res = await fetch('https://www.facebook.com/', {
+            redirect: 'follow',
+            headers: {
+              'cookie': cookieHeader,
+              'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+              'accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
             }
+          });
+          if (res.ok) {
+            const parsed = parseFbHtml(await res.text(), res.url);
+            if (parsed) return parsed;
           }
         } catch (e) {}
 
-        return { loggedIn: true, userId: cUser, username: 'Facebook 已登录', avatar: null };
+        return { loggedIn: true, userId: cUser, username: `Facebook (${cUser.slice(-4)})`, avatar: null };
       } catch (e) {}
       return { loggedIn: false };
     }
@@ -1986,13 +2289,64 @@ async function checkSingleLogin(platformId) {
     // 34. Instagram (instagram)
     if (platformId === 'instagram') {
       try {
-        const cookies = await getActiveCookies({ domain: 'instagram.com' });
+        const [domainCookies, urlCookies] = await Promise.all([
+          getActiveCookies({ domain: 'instagram.com' }),
+          getActiveCookies({ url: 'https://www.instagram.com/' })
+        ]);
         const cookieMap = new Map();
-        cookies.forEach(c => cookieMap.set(c.name, c.value));
-        const sessionId = cookieMap.get('sessionid') || '';
-        const dsUserId = cookieMap.get('ds_user_id') || '';
-        if (sessionId.trim().length < 10 || !dsUserId) return { loggedIn: false };
+        [...(domainCookies || []), ...(urlCookies || [])].forEach(c => cookieMap.set(c.name, c.value));
+        const sessionId = (cookieMap.get('sessionid') || '').trim();
+        const dsUserId = (cookieMap.get('ds_user_id') || '').trim();
+        if (sessionId.length < 10 && !/^\d+$/.test(dsUserId)) return { loggedIn: false };
         const csrf = cookieMap.get('csrftoken') || '';
+
+        // 1. Fetch www.instagram.com/ HTML for PolarisViewer / CurrentUserInitialData
+        try {
+          const homeRes = await doFetch('https://www.instagram.com/', { redirect: 'follow', cache: 'no-store' });
+          if (homeRes.ok) {
+            const html = await homeRes.text();
+            const pvMatch = html.match(/"PolarisViewer",\[\],\{"data":(\{[\s\S]*?\}),"id":(?:"([^"]*)"|null)/);
+            if (pvMatch && pvMatch[1] && pvMatch[1] !== 'null') {
+              try {
+                const d = JSON.parse(pvMatch[1]);
+                if (d && (d.username || d.full_name)) {
+                  const display = d.username ? `@${d.username}` : d.full_name;
+                  return {
+                    loggedIn: true,
+                    userId: d.username || String(d.id || dsUserId || ''),
+                    username: display,
+                    avatar: d.profile_pic_url || null
+                  };
+                }
+              } catch (e) {}
+            }
+            const viewerUsernameMatch = html.match(/"viewer":\{[^}]*?"username":"([^"]+)"/);
+            if (viewerUsernameMatch && viewerUsernameMatch[1]) {
+              return {
+                loggedIn: true,
+                userId: viewerUsernameMatch[1],
+                username: `@${viewerUsernameMatch[1]}`,
+                avatar: null
+              };
+            }
+            const cuidMatch = html.match(/"CurrentUserInitialData",\[\],(\{[^}]+\})/);
+            if (cuidMatch) {
+              try {
+                const cuid = JSON.parse(cuidMatch[1]);
+                if (cuid && cuid.USER_ID && cuid.USER_ID !== '0' && (cuid.NAME || cuid.SHORT_NAME)) {
+                  return {
+                    loggedIn: true,
+                    userId: String(cuid.USER_ID),
+                    username: cuid.NAME || cuid.SHORT_NAME,
+                    avatar: null
+                  };
+                }
+              } catch (e) {}
+            }
+          }
+        } catch (e) {}
+
+        // 2. API check
         try {
           const res = await doFetch('https://www.instagram.com/api/v1/accounts/current_user/?edit=true', {
             cache: 'no-store',
@@ -2017,7 +2371,10 @@ async function checkSingleLogin(platformId) {
           }
           if (res.status === 401) return { loggedIn: false };
         } catch (e) {}
-        return { loggedIn: true, userId: dsUserId, username: `Instagram (${dsUserId.slice(-4)})`, avatar: null };
+
+        if (dsUserId) {
+          return { loggedIn: true, userId: dsUserId, username: `Instagram (${dsUserId.slice(-4)})`, avatar: null };
+        }
       } catch (e) {}
       return { loggedIn: false };
     }

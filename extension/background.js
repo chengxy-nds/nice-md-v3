@@ -77,12 +77,12 @@ const DEFAULT_PLATFORMS_CONFIG = [
     id: 'baijiahao',
     name: '百家号',
     color: '#ea4335',
-    writeUrl: 'https://baijiahao.baidu.com/builder/rc/write/article',
+    writeUrl: 'https://baijiahao.baidu.com/builder/rc/edit?type=news',
     matchHosts: ['baijiahao.baidu.com'],
     silentEnabled: true,
     selectors: {
-      title: '.editor-title input, [placeholder*="文章标题"], #title-input',
-      editor: '.ProseMirror, [contenteditable="true"], .ueditor-content',
+      title: '.editor-title input, .editor-title textarea, textarea[placeholder*="标题"], input[placeholder*="标题"], [contenteditable="true"][placeholder*="标题"], #title-input',
+      editor: '.ProseMirror[contenteditable="true"], #ueditor_0, .edui-editor-iframeholder iframe, .ueditor-content, [contenteditable="true"]',
       format: 'text/html'
     }
   },
@@ -211,8 +211,9 @@ const DEFAULT_PLATFORMS_CONFIG = [
     matchHosts: ['card.weibo.com', 'weibo.com'],
     silentEnabled: true,
     selectors: {
-      title: '.title-input, [placeholder*="标题"], input',
-      editor: '.editor-content, [contenteditable="true"], textarea',
+      title: 'textarea[placeholder*="请输入标题"], input[placeholder*="请输入标题"], textarea[placeholder*="标题"], input[placeholder*="标题"], .title-input, [contenteditable="true"][placeholder*="标题"], [contenteditable="true"][data-placeholder*="标题"]',
+      editor: '.ProseMirror[contenteditable="true"], .ql-editor[contenteditable="true"], .public-DraftEditor-content, [data-slate-editor="true"], [contenteditable="true"][placeholder*="正文"], [contenteditable="true"][data-placeholder*="正文"], .editor-content [contenteditable="true"], .editor-content, [contenteditable="true"]',
+      cover: '.cover-upload input[type="file"], [class*="cover"] input[type="file"], [class*="Cover"] input[type="file"]',
       format: 'text/html'
     }
   },
@@ -325,12 +326,12 @@ const DEFAULT_PLATFORMS_CONFIG = [
     id: 'nowcoder',
     name: '牛客网',
     color: '#00db99',
-    writeUrl: 'https://www.nowcoder.com/creation/editor',
+    writeUrl: 'https://www.nowcoder.com/creation/write/article?type=0&navigation=1',
     matchHosts: ['nowcoder.com', 'www.nowcoder.com'],
     silentEnabled: true,
     selectors: {
       title: '.discuss-title input, [placeholder*="标题"], input',
-      editor: '.editor-content, [contenteditable="true"], textarea',
+      editor: '.ProseMirror, .editor-content, .w-e-text-container [contenteditable="true"], .cm-content, [contenteditable="true"], textarea',
       format: 'text/plain'
     }
   },
@@ -342,8 +343,8 @@ const DEFAULT_PLATFORMS_CONFIG = [
     matchHosts: ['developer.aliyun.com', 'aliyun.com'],
     silentEnabled: true,
     selectors: {
-      title: '.article-title input, [placeholder*="标题"], input',
-      editor: '.monaco-editor, [contenteditable="true"], textarea',
+      title: 'input[placeholder*="请填写标题"], input[placeholder*="标题"], textarea[placeholder*="标题"], .article-title input, .title-input',
+      editor: '.CodeMirror, .monaco-editor, .bytemd-editor textarea, .cm-content, .ProseMirror[contenteditable="true"], [contenteditable="true"], textarea',
       format: 'text/plain'
     }
   },
@@ -578,6 +579,38 @@ chrome.runtime.onInstalled.addListener(() => {
               modified = true;
             }
           }
+          // Migrate stale Nowcoder 404 /creation/editor URL on upgrade
+          if (defaultPlat.id === 'nowcoder') {
+            if ((match.writeUrl || '').includes('/creation/editor')) {
+              match.writeUrl = defaultPlat.writeUrl;
+              modified = true;
+            }
+          }
+          // Migrate stale Aliyun selectors (remove bare `, input` that matched navbar search)
+          if (defaultPlat.id === 'aliyun') {
+            if (!match.selectors || /(?:^|,)\s*input\s*$/.test(String(match.selectors.title || '')) || !String(match.selectors.editor || '').includes('CodeMirror')) {
+              match.selectors = { ...defaultPlat.selectors };
+              modified = true;
+            }
+          }
+          // Migrate Baijiahao writeUrl & UEditor/title selectors
+          if (defaultPlat.id === 'baijiahao') {
+            if ((match.writeUrl || '').includes('/builder/rc/write/article')) {
+              match.writeUrl = defaultPlat.writeUrl;
+              modified = true;
+            }
+            if (!match.selectors || !String(match.selectors.editor || '').includes('ueditor_0')) {
+              match.selectors = { ...defaultPlat.selectors };
+              modified = true;
+            }
+          }
+          // Migrate stale Weibo selectors (remove bare `, input` and add cover selector)
+          if (defaultPlat.id === 'weibo') {
+            if (!match.selectors || /(?:^|,)\s*input\s*$/.test(String(match.selectors.title || '')) || !match.selectors.cover) {
+              match.selectors = { ...defaultPlat.selectors };
+              modified = true;
+            }
+          }
         }
       });
       if (modified) {
@@ -657,6 +690,27 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       }
     })();
     return true;
+  }
+
+  // 2.6 Persist passively captured Facebook / Instagram profile metadata
+  if (message.type === 'NICEMD_CACHE_SOCIAL_PROFILE' && message.platform && message.username) {
+    const plat = message.platform === 'instagram' ? 'instagram' : 'facebook';
+    const key = plat === 'instagram' ? 'nicemd_ig_profile_cache_v1' : 'nicemd_fb_profile_cache_v1';
+    const uid = String(message.userId || '').trim();
+    if (uid) {
+      chrome.storage.local.get([key], (res) => {
+        const map = (res && res[key] && typeof res[key] === 'object') ? res[key] : {};
+        map[uid] = {
+          userId: uid,
+          username: String(message.username).trim(),
+          avatar: message.avatar || null,
+          updatedAt: Date.now()
+        };
+        chrome.storage.local.set({ [key]: map });
+      });
+    }
+    sendResponse({ ok: true });
+    return;
   }
 
   // 3. Launch publishing flow
@@ -2939,6 +2993,97 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
 
     if (platformId === 'learnku') {
       try {
+        const decodeLearnkuText = (raw) => {
+          if (!raw) return '';
+          let s = String(raw).trim();
+          if (s.includes('\\u') || s.includes('\\/')) {
+            try {
+              s = JSON.parse(`"${s.replace(/"/g, '\\"')}"`);
+            } catch {}
+          }
+          return s
+            .replace(/<[^>]+>/g, ' ')
+            .replace(/&nbsp;/gi, ' ')
+            .replace(/&amp;/gi, '&')
+            .replace(/&lt;/gi, '<')
+            .replace(/&gt;/gi, '>')
+            .replace(/&quot;/gi, '"')
+            .replace(/&#39;/gi, "'")
+            .replace(/\s+/g, ' ')
+            .trim();
+        };
+
+        const isValidLearnkuNickname = (candidate, uidStr) => {
+          const clean = decodeLearnkuText(candidate);
+          if (!clean || clean.length > 40) return '';
+          if (uidStr && clean === uidStr) return '';
+          if (/^\d+$/.test(clean) || /^用户\d+$/.test(clean)) return '';
+          if (/^(?:LearnKu|首页|登录|注册|写文章|发布文章|撰写文章|创作|社区|话题|消息|通知|avatar|头像|logo|个人信息)$/i.test(clean)) return '';
+          return clean;
+        };
+
+        const extractLearnkuNickname = (pageHtml, uidStr, isProfilePage = false) => {
+          if (!pageHtml) return '';
+
+          if (!isProfilePage) {
+            const navMatch = pageHtml.match(/class="[^"]*nav-user-item[^"]*"[^>]*>([\s\S]*?)(?:<div class="(?:ui\s+)?menu|<\/li>)/i);
+            if (navMatch) {
+              const navBlock = navMatch[1];
+              const navCandidates = [
+                navBlock.match(/<img[^>]*>([\s\S]*?)(?:<i\b|<svg\b|<div\b|$)/i)?.[1],
+                navBlock.match(/<img[^>]*alt=["']([^"']+)["']/i)?.[1],
+                navBlock
+              ];
+              for (const cand of navCandidates) {
+                const valid = isValidLearnkuNickname(cand, uidStr);
+                if (valid) return valid;
+              }
+            }
+
+            if (uidStr) {
+              const escapedUid = uidStr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+              const uidLinkCandidates = [
+                pageHtml.match(new RegExp(`href="https?:\\/\\/learnku\\.com\\/users\\/${escapedUid}"[^>]*title="([^"]+)"`, 'i'))?.[1],
+                pageHtml.match(new RegExp(`href="https?:\\/\\/learnku\\.com\\/users\\/${escapedUid}"[^>]*>([\\s\\S]*?)<\\/a>`, 'i'))?.[1]
+              ];
+              for (const cand of uidLinkCandidates) {
+                const valid = isValidLearnkuNickname(cand, uidStr);
+                if (valid) return valid;
+              }
+            }
+
+            const jsCandidates = [
+              pageHtml.match(/['"]username['"]\s*:\s*['"]([^'"]+)['"]/)?.[1],
+              pageHtml.match(/['"]user_name['"]\s*:\s*['"]([^'"]+)['"]/)?.[1],
+              pageHtml.match(/['"]nickname['"]\s*:\s*['"]([^'"]+)['"]/)?.[1]
+            ];
+            for (const cand of jsCandidates) {
+              const valid = isValidLearnkuNickname(cand, uidStr);
+              if (valid) return valid;
+            }
+            return '';
+          }
+
+          const profileCandidates = [
+            pageHtml.match(/<h1[^>]*class="[^"]*fw-bold[^"]*"[^>]*>([\s\S]*?)(?:<svg|<\/h1>)/i)?.[1],
+            pageHtml.match(/<h1[^>]*>([\s\S]*?)(?:<svg|<\/h1>)/i)?.[1],
+            pageHtml.match(/<title>([\s\S]*?)\s*(?:个人信息|的个人主页|主页)\s*\|/i)?.[1],
+            pageHtml.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+?)(?:\s*(?:个人信息|的个人主页|主页))?(?:\s*\|[^"']*)?["']/i)?.[1]
+          ];
+          if (uidStr) {
+            const escapedUid = uidStr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            profileCandidates.push(
+              pageHtml.match(new RegExp(`<img[^>]*uploads\\/avatars\\/${escapedUid}_[^>]*alt=["']([^"']+)["']`, 'i'))?.[1],
+              pageHtml.match(new RegExp(`alt=["']([^"']+)["'][^>]*uploads\\/avatars\\/${escapedUid}_`, 'i'))?.[1]
+            );
+          }
+          for (const cand of profileCandidates) {
+            const valid = isValidLearnkuNickname(cand, uidStr);
+            if (valid) return valid;
+          }
+          return '';
+        };
+
         const response = await fetch('https://learnku.com/', {
           method: 'GET',
           credentials: 'include',
@@ -2946,47 +3091,56 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
         });
         const html = await response.text();
 
-        // 1. Direct match on .nav-user-item navbar container (Exact live structure)
-        const navItemMatch = html.match(/class="[^"]*nav-user-item[^"]*"[^>]*>([\s\S]*?)<div class="ui menu/);
-        if (navItemMatch) {
-          const navContent = navItemMatch[1];
-          // Extract avatar
-          const avatarMatch = navContent.match(/src="([^"]+)"/);
-          // Extract username: text between img/nbsp and <i class="dropdown icon">
-          const nameMatch = navContent.match(/<img[^>]*>[\s\S]*?(?:&nbsp;)?\s*([^<\s][^<]*?)\s*<i class="[^"]*dropdown icon/);
-          // Extract uid
-          const uidMatch = html.match(/href="https:\/\/learnku\.com\/users\/(\d+)"/) || html.match(/'user_id':\s*([1-9]\d*)/);
+        const navItemMatch = html.match(/class="[^"]*nav-user-item[^"]*"[^>]*>([\s\S]*?)(?:<div class="(?:ui\s+)?menu|<\/li>)/i);
+        const navContent = navItemMatch ? navItemMatch[1] : '';
 
-          const username = nameMatch ? nameMatch[1].trim() : '';
-          const avatar = avatarMatch ? avatarMatch[1] : null;
-          const uid = uidMatch ? uidMatch[1] : '';
+        const uidMatch =
+          (navContent && navContent.match(/href="https?:\/\/learnku\.com\/users\/(\d+)"/i)) ||
+          html.match(/'user_id'\s*:\s*([1-9]\d*)/) ||
+          html.match(/"user_id"\s*:\s*([1-9]\d*)/) ||
+          html.match(/'search_user_id'\s*:\s*([1-9]\d*)/) ||
+          html.match(/"search_user_id"\s*:\s*([1-9]\d*)/);
 
-          if (username || uid) {
-            return {
-              loggedIn: true,
-              userId: uid,
-              username: username || `用户${uid}`,
-              avatar: avatar
-            };
-          }
+        const uid = uidMatch ? uidMatch[1] : '';
+        if (!navItemMatch && !uid) {
+          return { loggedIn: false };
         }
 
-        // 2. Secondary fallback via window.Config.user_id
-        const userIdMatch = html.match(/'user_id':\s*([1-9]\d*)/) || 
-                            html.match(/"user_id":\s*([1-9]\d*)/) ||
-                            html.match(/'search_user_id':\s*([1-9]\d*)/);
+        let username = extractLearnkuNickname(html, uid, false);
+        let avatar =
+          (navContent && navContent.match(/src=["']([^"']+)["']/i)?.[1]) ||
+          (uid && html.match(new RegExp(`src=["']([^"']*uploads\\/avatars\\/${uid}_[^"']+)["']`, 'i'))?.[1]) ||
+          html.match(/src=["']([^"']*uploads\/avatars\/[^"']+)["']/i)?.[1] ||
+          null;
 
-        if (userIdMatch && parseInt(userIdMatch[1]) > 0) {
-          const uid = userIdMatch[1];
-          const nameMatch = html.match(/class="[^"]*nav-user-item[^"]*"[^>]*>[\s\S]*?<img[^>]*>[\s\S]*?(?:&nbsp;)?\s*([^<\s][^<]*?)\s*<i/) ||
-                            html.match(/href="https:\/\/learnku\.com\/users\/\d+"[^>]*title="([^"]+)"/);
-          const avatarMatch = html.match(/src="([^"]*uploads\/avatars\/[^"]+)"/);
+        if (uid && (!username || !avatar)) {
+          try {
+            const profileRes = await fetch(`https://learnku.com/users/${uid}`, {
+              method: 'GET',
+              credentials: 'include',
+              cache: 'no-store'
+            });
+            if (profileRes.ok) {
+              const profileHtml = await profileRes.text();
+              if (!username) {
+                username = extractLearnkuNickname(profileHtml, uid, true);
+              }
+              if (!avatar) {
+                avatar =
+                  profileHtml.match(new RegExp(`src=["']([^"']*uploads\\/avatars\\/${uid}_[^"']+)["']`, 'i'))?.[1] ||
+                  profileHtml.match(/src=["']([^"']*uploads\/avatars\/[^"']+)["']/i)?.[1] ||
+                  null;
+              }
+            }
+          } catch {}
+        }
 
+        if (username || uid) {
           return {
             loggedIn: true,
             userId: uid,
-            username: nameMatch ? nameMatch[1].trim() : `用户${uid}`,
-            avatar: avatarMatch ? avatarMatch[1] : null
+            username: username || `用户${uid}`,
+            avatar: avatar || null
           };
         }
 
@@ -2999,6 +3153,38 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
 
     if (platformId === 'tencentcloud' || platformId === 'tencent-cloud') {
       try {
+        const isValidTencentNickname = (raw) => {
+          const s = String(raw || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+          if (!s || s === 'null' || s === 'undefined' || s.length > 40) return '';
+          if (/^\d+$/.test(s)) return '';
+          if (/^(?:腾讯云|腾讯云开发者|腾讯云创作者|腾讯云开发者社区|个人中心|登录|注册)$/i.test(s)) return '';
+          return s;
+        };
+
+        const extractTencentFromHtml = (html) => {
+          if (!html) return { uid: '', nickname: '', avatar: null };
+          const uidMatch =
+            html.match(/"userInfo"\s*:\s*\{[^}]*?"uid"\s*:\s*(\d+)/) ||
+            html.match(/"uid"\s*:\s*"?(\d{4,})"?/);
+          const nickMatch =
+            html.match(/"userInfo"\s*:\s*\{[^}]*?"nickname"\s*:\s*"([^"]+)"/) ||
+            html.match(/"session"\s*:\s*\{[^}]*?"nickname"\s*:\s*"([^"]+)"/) ||
+            html.match(/"nickname"\s*:\s*"([^"]+)"/) ||
+            html.match(/"nickName"\s*:\s*"([^"]+)"/) ||
+            html.match(/"userName"\s*:\s*"([^"]+)"/) ||
+            html.match(/"username"\s*:\s*"([^"]+)"/) ||
+            html.match(/class="[^"]*uc-hero-name[^"]*"[^>]*>([\s\S]*?)<\/h\d>/i) ||
+            html.match(/<title>\s*([\s\S]*?)\s*-\s*个人中心\s*-/i);
+          const avatarMatch =
+            html.match(/"userInfo"\s*:\s*\{[^}]*?"avatarUrl"\s*:\s*"([^"]+)"/) ||
+            html.match(/"avatarUrl"\s*:\s*"([^"]+)"/);
+          return {
+            uid: uidMatch ? uidMatch[1] : '',
+            nickname: nickMatch ? isValidTencentNickname(nickMatch[1]) : '',
+            avatar: avatarMatch ? avatarMatch[1] : null
+          };
+        };
+
         const nowSec = Date.now() / 1000;
         const cookies = await getCookiesSafe(
           cookieStoreId ? { domain: 'tencent.com', storeId: cookieStoreId } : { domain: 'tencent.com' }
@@ -3007,31 +3193,102 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
         const skeyCookie = active.find(c => c.name === 'skey' && c.value.trim().length > 4);
         const uinCookie = active.find(c => c.name === 'uin' && c.value && c.value !== 'o0' && c.value !== '0');
 
-        const response = await fetch('https://cloud.tencent.com/developer/article/write', {
-          method: 'GET',
-          credentials: 'include',
-          redirect: 'follow',
-          cache: 'no-store'
-        });
-        const finalUrl = response.url || '';
-        if (response.ok && !finalUrl.includes('/login') && !finalUrl.includes('cloud.tencent.com/login')) {
-          const html = await response.text();
-          const nickMatch = html.match(/"nickName":\s*"([^"]+)"/) || html.match(/"username":\s*"([^"]+)"/);
-          const uidMatch = html.match(/"uin":\s*"?(\d{5,})"?/) || html.match(/"uid":\s*"?(\d{4,})"?/);
-          if (nickMatch && nickMatch[1] && nickMatch[1] !== 'null') {
-            return {
-              loggedIn: true,
-              userId: uidMatch ? uidMatch[1] : (uinCookie ? uinCookie.value.replace(/^o0*/, '') : ''),
-              username: nickMatch[1]
-            };
+        let devUid = '';
+        let nickname = '';
+        let avatar = null;
+        let isLoggedIn = false;
+
+        // 1. Primary authoritative Next.js session endpoint
+        try {
+          const sessionRes = await fetch('https://cloud.tencent.com/developer/api/user/session', {
+            method: 'POST',
+            credentials: 'include',
+            cache: 'no-store',
+            headers: {
+              'content-type': 'application/json',
+              'accept': 'application/json'
+            },
+            body: '{}'
+          });
+          if (sessionRes.ok) {
+            const sessionJson = await sessionRes.json().catch(() => null);
+            if (sessionJson && typeof sessionJson.isLogined === 'boolean') {
+              if (!sessionJson.isLogined && !sessionJson.isQCommunityLogined && !sessionJson.isQCloudLogined) {
+                return { loggedIn: false };
+              }
+              isLoggedIn = true;
+              const u = sessionJson.userInfo || sessionJson.profile || {};
+              if (u.uid) devUid = String(u.uid);
+              nickname = isValidTencentNickname(u.nickname || sessionJson.nickname || u.nickName || u.name);
+              avatar = u.avatarUrl || u.avatar || null;
+              if (devUid && nickname) {
+                return {
+                  loggedIn: true,
+                  userId: devUid,
+                  username: nickname,
+                  avatar
+                };
+              }
+            }
           }
-          if (skeyCookie && uinCookie) {
-            return {
-              loggedIn: true,
-              userId: uinCookie.value.replace(/^o0*/, ''),
-              username: '腾讯云创作者'
-            };
-          }
+        } catch (e) {}
+
+        // 2. Fallback: write page + developer home SSR state
+        for (const checkUrl of ['https://cloud.tencent.com/developer/article/write', 'https://cloud.tencent.com/developer']) {
+          try {
+            const response = await fetch(checkUrl, {
+              method: 'GET',
+              credentials: 'include',
+              redirect: 'follow',
+              cache: 'no-store'
+            });
+            const finalUrl = response.url || '';
+            if (response.ok && !finalUrl.includes('/login') && !finalUrl.includes('cloud.tencent.com/login')) {
+              const html = await response.text();
+              if (html.includes('"isLogined":true')) isLoggedIn = true;
+              const parsed = extractTencentFromHtml(html);
+              if (!devUid && parsed.uid) devUid = parsed.uid;
+              if (!nickname && parsed.nickname) nickname = parsed.nickname;
+              if (!avatar && parsed.avatar) avatar = parsed.avatar;
+              if (nickname) break;
+            }
+          } catch (e) {}
+        }
+
+        // 3. Profile page fallback when developer uid is known
+        if (devUid && !nickname) {
+          try {
+            const profileRes = await fetch(`https://cloud.tencent.com/developer/user/${devUid}`, {
+              method: 'GET',
+              credentials: 'include',
+              cache: 'no-store'
+            });
+            if (profileRes.ok) {
+              const profileHtml = await profileRes.text();
+              const parsedProfile = extractTencentFromHtml(profileHtml);
+              if (parsedProfile.nickname) nickname = parsedProfile.nickname;
+              if (!avatar && parsedProfile.avatar) avatar = parsedProfile.avatar;
+            }
+          } catch (e) {}
+        }
+
+        if (nickname) {
+          return {
+            loggedIn: true,
+            userId: devUid || (uinCookie ? uinCookie.value.replace(/^o0*/, '') : ''),
+            username: nickname,
+            avatar
+          };
+        }
+
+        if (isLoggedIn || (skeyCookie && uinCookie)) {
+          const fallbackUid = devUid || (uinCookie ? uinCookie.value.replace(/^o0*/, '') : '');
+          return {
+            loggedIn: true,
+            userId: fallbackUid,
+            username: fallbackUid ? `用户${fallbackUid}` : '腾讯云创作者',
+            avatar
+          };
         }
       } catch (e) {}
       return { loggedIn: false };
@@ -3039,6 +3296,31 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
 
     if (platformId === 'nowcoder') {
       try {
+        const isValidNowcoderNickname = (raw) => {
+          const s = String(raw || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+          if (!s || s === 'null' || s === 'undefined' || s.length > 40) return '';
+          if (/^\d+$/.test(s) || /^牛客用户/.test(s)) return '';
+          if (/^(?:牛客|牛客网|牛客创作者|登录|注册|写文章|发布文章|创作中心)$/i.test(s)) return '';
+          return s;
+        };
+
+        const extractNowcoderFromProfileHtml = (html) => {
+          if (!html) return { nickname: '', avatar: null };
+          const nickMatch =
+            html.match(/<title>\s*([\s\S]*?)\s*-\s*个人主页动态\s*-/i) ||
+            html.match(/<span[^>]*class="[^"]*tw-truncate[^"]*"[^>]*>([\s\S]*?)<\/span>/i) ||
+            html.match(/"nickname"\s*:\s*"([^"]+)"/) ||
+            html.match(/"userName"\s*:\s*"([^"]+)"/);
+          const avatarMatch =
+            html.match(/"headImg"\s*:\s*"([^"]+)"/) ||
+            html.match(/"headUrl"\s*:\s*"([^"]+)"/) ||
+            html.match(/"avatar"\s*:\s*"([^"]+)"/);
+          return {
+            nickname: nickMatch ? isValidNowcoderNickname(nickMatch[1]) : '',
+            avatar: avatarMatch ? avatarMatch[1] : null
+          };
+        };
+
         const nowSec = Date.now() / 1000;
         const cookies = await getCookiesSafe(
           cookieStoreId ? { domain: 'nowcoder.com', storeId: cookieStoreId } : { domain: 'nowcoder.com' }
@@ -3047,60 +3329,111 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
         const uidCookie = active.find(c => (c.name === 'NOWCODERUID' || c.name === 'nowcoder_uid') && c.value && c.value !== '0');
         const userCookie = active.find(c => c.name === 'NOWCODERUSER' || c.name === 'userName');
 
-        // 1. Primary authoritative API check
-        try {
-          const apiRes = await fetch('https://www.nowcoder.com/np-api/u/user/get-login-user', {
-            method: 'GET',
-            credentials: 'include',
-            cache: 'no-store',
-            headers: { 'accept': 'application/json' }
-          });
-          if (apiRes.ok) {
-            const json = await apiRes.json().catch(() => null);
-            if (json && json.code === 0 && json.data && (json.data.uid || json.data.userId || json.data.nickname)) {
-              const d = json.data;
-              return {
-                loggedIn: true,
-                userId: String(d.uid || d.userId || ''),
-                username: d.nickname || d.userName || '牛客创作者',
-                avatar: d.headImgUrl || d.headUrl || d.avatar || null
-              };
+        // 1. Primary authoritative API check (/profile/user-info-v2)
+        for (const apiUrl of [
+          'https://www.nowcoder.com/profile/user-info-v2',
+          'https://www.nowcoder.com/nccommon/profile/user-info-v2'
+        ]) {
+          try {
+            const apiRes = await fetch(apiUrl, {
+              method: 'GET',
+              credentials: 'include',
+              cache: 'no-store',
+              headers: { 'accept': 'application/json' }
+            });
+            if (apiRes.ok) {
+              const json = await apiRes.json().catch(() => null);
+              if (json && json.code === 0 && json.data && (json.data.userId || json.data.uid || json.data.nickname)) {
+                const d = json.data;
+                const uid = String(d.userId || d.uid || '');
+                let nickname = isValidNowcoderNickname(d.nickname || d.userName);
+                let avatar = d.headImg || d.headImgUrl || d.headUrl || d.avatar || null;
+                if (uid && !nickname) {
+                  try {
+                    const pRes = await fetch(`https://www.nowcoder.com/profile/${uid}`, {
+                      method: 'GET',
+                      credentials: 'include',
+                      redirect: 'follow',
+                      cache: 'no-store'
+                    });
+                    if (pRes.ok) {
+                      const pInfo = extractNowcoderFromProfileHtml(await pRes.text());
+                      if (pInfo.nickname) nickname = pInfo.nickname;
+                      if (!avatar && pInfo.avatar) avatar = pInfo.avatar;
+                    }
+                  } catch {}
+                }
+                if (nickname || uid) {
+                  return {
+                    loggedIn: true,
+                    userId: uid,
+                    username: nickname || `用户${uid}`,
+                    avatar
+                  };
+                }
+              }
+              if (json && (json.code === 999 || json.code === 401)) {
+                return { loggedIn: false };
+              }
             }
-            if (json && (json.code === 401 || json.code === 999 || json.data === null)) {
-              return { loggedIn: false };
-            }
-          }
-        } catch (e) {}
+          } catch (e) {}
+        }
 
-        // 2. Fallback: creation editor page (strictly reject login redirects & guest pages; never trust `t` cookie alone)
-        const response = await fetch('https://www.nowcoder.com/creation/editor', {
-          method: 'GET',
-          credentials: 'include',
-          redirect: 'follow',
-          cache: 'no-store'
-        });
-        const finalUrl = response.url || '';
-        const html = await response.text();
-        const isRedirectedToLogin = finalUrl.includes('/login') || finalUrl.includes('unlogin');
-        const hasLoginBtn = html.includes('loginRegisterBtn') || html.includes('登录 / 注册');
-        if (!isRedirectedToLogin && !hasLoginBtn) {
-          const nameMatch = html.match(/"userName":\s*"([^"]+)"/) ||
-                            html.match(/"nickname":\s*"([^"]+)"/) ||
-                            html.match(/class="[^"]*user-name[^"]*"[^>]*>([^<]+)</);
-          const avatarMatch = html.match(/"headUrl":\s*"([^"]+)"/) || html.match(/"avatar":\s*"([^"]+)"/);
-          let cookieUsername = '';
-          if (userCookie && userCookie.value) {
-            try { cookieUsername = decodeURIComponent(userCookie.value); } catch { cookieUsername = userCookie.value; }
-          }
-          const detectedName = (nameMatch && nameMatch[1]) ? nameMatch[1].trim() : cookieUsername;
-          if (detectedName || uidCookie) {
-            return {
-              loggedIn: true,
-              userId: uidCookie ? uidCookie.value : '',
-              username: detectedName || `牛客用户${uidCookie ? uidCookie.value : ''}`,
-              avatar: avatarMatch ? avatarMatch[1] : null
-            };
-          }
+        // 2. Fallback: creation write article page & homepage globalInfo
+        for (const pageUrl of ['https://www.nowcoder.com/creation/write/article', 'https://www.nowcoder.com/']) {
+          try {
+            const response = await fetch(pageUrl, {
+              method: 'GET',
+              credentials: 'include',
+              redirect: 'follow',
+              cache: 'no-store'
+            });
+            const finalUrl = response.url || '';
+            const html = await response.text();
+            const isRedirectedToLogin = finalUrl.includes('/login') || finalUrl.includes('unlogin');
+            const hasLoginBtn = html.includes('loginRegisterBtn') || html.includes('登录 / 注册');
+            if (!isRedirectedToLogin && !hasLoginBtn) {
+              const ownerMatch = html.match(/ownerId\s*:\s*['"]?([1-9]\d*)['"]?/) || html.match(/"userId"\s*:\s*([1-9]\d*)/);
+              const uid = ownerMatch ? ownerMatch[1] : '';
+              const nameMatch =
+                html.match(/"nickname"\s*:\s*"([^"]+)"/) ||
+                html.match(/"userName"\s*:\s*"([^"]+)"/) ||
+                html.match(/class="[^"]*user-name[^"]*"[^>]*>([^<]+)</);
+              let avatar =
+                html.match(/"headImg"\s*:\s*"([^"]+)"/)?.[1] ||
+                html.match(/"headUrl"\s*:\s*"([^"]+)"/)?.[1] ||
+                html.match(/"avatar"\s*:\s*"([^"]+)"/)?.[1] ||
+                null;
+              let cookieUsername = '';
+              if (userCookie && userCookie.value) {
+                try { cookieUsername = decodeURIComponent(userCookie.value); } catch { cookieUsername = userCookie.value; }
+              }
+              let detectedName = isValidNowcoderNickname(nameMatch?.[1]) || isValidNowcoderNickname(cookieUsername);
+              if (uid && !detectedName) {
+                try {
+                  const pRes = await fetch(`https://www.nowcoder.com/profile/${uid}`, {
+                    method: 'GET',
+                    credentials: 'include',
+                    redirect: 'follow',
+                    cache: 'no-store'
+                  });
+                  if (pRes.ok) {
+                    const pInfo = extractNowcoderFromProfileHtml(await pRes.text());
+                    if (pInfo.nickname) detectedName = pInfo.nickname;
+                    if (!avatar && pInfo.avatar) avatar = pInfo.avatar;
+                  }
+                } catch {}
+              }
+              if (detectedName || uid) {
+                return {
+                  loggedIn: true,
+                  userId: uid || (uidCookie ? uidCookie.value : ''),
+                  username: detectedName || `用户${uid}`,
+                  avatar
+                };
+              }
+            }
+          } catch (e) {}
         }
         return { loggedIn: false };
       } catch (e) {
@@ -3380,7 +3713,16 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
         const cookies = await getCookiesSafe(
           cookieStoreId ? { domain: 'sspai.com', storeId: cookieStoreId } : { domain: 'sspai.com' }
         ) || [];
-        const jwt = cookies.find(c => c && c.name === 'jwt' && c.value && (!c.expirationDate || c.expirationDate > nowSec))?.value || '';
+        const active = cookies.filter(c => c && c.name && c.value && (!c.expirationDate || c.expirationDate > nowSec));
+        const tokenPriority = ['sspai_jwt_token', 'sspai_cross_token', 'jwt', 'token'];
+        let jwt = '';
+        for (const name of tokenPriority) {
+          const found = active.find(c => c.name === name && c.value.trim().length > 10);
+          if (found) {
+            jwt = found.value.trim();
+            break;
+          }
+        }
         const headers = { 'accept': 'application/json' };
         if (jwt) headers['Authorization'] = `Bearer ${jwt}`;
         const res = await fetch('https://sspai.com/api/v1/user/info/get', {
@@ -3404,6 +3746,35 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
             };
           }
         }
+
+        // Fallback: read ssToken from localStorage in any open sspai.com tab
+        try {
+          const tabs = await new Promise(resolve => {
+            chrome.tabs.query({ url: ['https://sspai.com/*', 'https://*.sspai.com/*'] }, list => resolve(list || []));
+          });
+          for (const tab of tabs) {
+            if (!tab || !tab.id) continue;
+            const info = await new Promise(resolve => {
+              let settled = false;
+              const timer = setTimeout(() => { if (!settled) { settled = true; resolve(null); } }, 1500);
+              chrome.tabs.sendMessage(tab.id, { type: 'NICEMD_GET_SSPAI_PROFILE' }, resp => {
+                clearTimeout(timer);
+                if (!settled) {
+                  settled = true;
+                  resolve(chrome.runtime.lastError ? null : resp);
+                }
+              });
+            });
+            if (info && info.ok && (info.userId || info.username)) {
+              return {
+                loggedIn: true,
+                userId: String(info.userId || ''),
+                username: info.username || '少数派创作者',
+                avatar: info.avatar || null
+              };
+            }
+          }
+        } catch (tabErr) {}
       } catch (e) {}
       return { loggedIn: false };
     }
@@ -3658,11 +4029,12 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
     if (platformId === 'facebook') {
       try {
         const nowSec = Date.now() / 1000;
-        const cookies = await getCookiesSafe(
-          cookieStoreId ? { domain: 'facebook.com', storeId: cookieStoreId } : { domain: 'facebook.com' }
-        ) || [];
+        const [domainCookies, urlCookies] = await Promise.all([
+          getCookiesSafe(cookieStoreId ? { domain: 'facebook.com', storeId: cookieStoreId } : { domain: 'facebook.com' }),
+          getCookiesSafe(cookieStoreId ? { url: 'https://www.facebook.com/', storeId: cookieStoreId } : { url: 'https://www.facebook.com/' })
+        ]);
         const cookieMap = new Map();
-        cookies.forEach(c => {
+        [...(domainCookies || []), ...(urlCookies || [])].forEach(c => {
           if (c && c.name && c.value && (!c.expirationDate || c.expirationDate > nowSec)) {
             cookieMap.set(c.name, c.value);
           }
@@ -3673,6 +4045,18 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
           return { loggedIn: false };
         }
 
+        const fbCacheKey = 'nicemd_fb_profile_cache_v1';
+        const saveFbProfileCache = async (uid, username, avatar) => {
+          if (!uid || !username || /^(?:Facebook\s*已登录|Facebook 用户.*)$/.test(username)) return;
+          await new Promise(resolve => {
+            chrome.storage.local.get([fbCacheKey], (res) => {
+              const map = (res && res[fbCacheKey] && typeof res[fbCacheKey] === 'object') ? res[fbCacheKey] : {};
+              map[String(uid)] = { userId: String(uid), username, avatar: avatar || null, updatedAt: Date.now() };
+              chrome.storage.local.set({ [fbCacheKey]: map }, resolve);
+            });
+          });
+        };
+
         const decodeJsonString = (raw) => {
           if (!raw) return '';
           try {
@@ -3682,7 +4066,65 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
           }
         };
 
-        // 1. Fetch www.facebook.com HTML for CurrentUserInitialData NAME
+        // 1. Check cached real display name for this exact c_user
+        const cachedFb = await new Promise(resolve => {
+          chrome.storage.local.get([fbCacheKey], (res) => {
+            const map = res && res[fbCacheKey];
+            const entry = map && map[cUser];
+            resolve(entry && entry.username ? entry : null);
+          });
+        });
+
+        // 2. Query any already-open facebook.com tab (runs same-origin -> CurrentUserInitialData NAME)
+        try {
+          const fbTabs = await new Promise((resolve) => {
+            chrome.tabs.query({ url: ['https://www.facebook.com/*', 'https://m.facebook.com/*', 'https://facebook.com/*'] }, (tabs) => {
+              resolve(Array.isArray(tabs) ? tabs : []);
+            });
+          });
+          for (const tab of fbTabs) {
+            if (!tab || !tab.id) continue;
+            const tabRes = await new Promise((resolve) => {
+              let settled = false;
+              const timer = setTimeout(() => { if (!settled) { settled = true; resolve(null); } }, 1800);
+              try {
+                chrome.tabs.sendMessage(tab.id, { type: 'NICEMD_GET_FB_PROFILE' }, (resp) => {
+                  clearTimeout(timer);
+                  if (!settled) {
+                    settled = true;
+                    resolve(chrome.runtime.lastError ? null : (resp || null));
+                  }
+                });
+              } catch (e) {
+                clearTimeout(timer);
+                if (!settled) { settled = true; resolve(null); }
+              }
+            });
+            if (tabRes && tabRes.loggedOut) {
+              return { loggedIn: false };
+            }
+            if (tabRes && tabRes.ok && tabRes.displayName) {
+              await saveFbProfileCache(tabRes.userId || cUser, tabRes.displayName, tabRes.avatar || null);
+              return {
+                loggedIn: true,
+                userId: tabRes.userId || cUser,
+                username: tabRes.displayName,
+                avatar: tabRes.avatar || null
+              };
+            }
+          }
+        } catch (e) {}
+
+        if (cachedFb && cachedFb.username && !/^(?:Facebook\s*已登录|Facebook 用户.*)$/.test(cachedFb.username)) {
+          return {
+            loggedIn: true,
+            userId: cUser,
+            username: cachedFb.username,
+            avatar: cachedFb.avatar || null
+          };
+        }
+
+        // 3. Direct fetch fallback (note Meta returns HTTP 400 on Sec-Fetch-Site: cross-site in extension SW)
         try {
           const res = await fetch('https://www.facebook.com/', {
             method: 'GET',
@@ -3703,6 +4145,7 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
             const nameMatch = html.match(/"NAME":"((?:\\.|[^"])+)"/) || html.match(/"SHORT_NAME":"((?:\\.|[^"])+)"/);
             const displayName = nameMatch ? decodeJsonString(nameMatch[1]).trim() : '';
             if (displayName) {
+              await saveFbProfileCache(cUser, displayName, null);
               return {
                 loggedIn: true,
                 userId: cUser,
@@ -3713,67 +4156,75 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
           }
         } catch (e) {}
 
-        // 2. Fallback to mbasic.facebook.com/me title
-        try {
-          const res = await fetch('https://mbasic.facebook.com/me', {
-            method: 'GET',
-            credentials: 'include',
-            redirect: 'follow',
-            cache: 'no-store'
-          });
-          const finalUrl = (res.url || '').toLowerCase();
-          if (finalUrl.includes('/login') || finalUrl.includes('/checkpoint')) {
-            return { loggedIn: false };
-          }
-          if (res.ok) {
-            const html = await res.text();
-            const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
-            const rawTitle = titleMatch ? titleMatch[1].trim() : '';
-            if (rawTitle && !/^(Facebook|Log in to Facebook|登录\s*Facebook|Log Into Facebook)$/i.test(rawTitle)) {
-              return {
-                loggedIn: true,
-                userId: cUser,
-                username: rawTitle,
-                avatar: null
-              };
-            }
-          }
-        } catch (e) {}
-
-        // 3. Query any already-open facebook.com tab
-        try {
-          const fbTabs = await new Promise((resolve) => {
-            chrome.tabs.query({ url: ['https://www.facebook.com/*', 'https://m.facebook.com/*'] }, (tabs) => {
-              resolve(Array.isArray(tabs) ? tabs : []);
+        // 4. One-time silent background navigation probe to bypass Meta's Sec-Fetch-Site: cross-site 400 block
+        if (!self.__nicemdFbProbeInFlight) {
+          self.__nicemdFbProbeInFlight = true;
+          let probeTabId = null;
+          try {
+            const tab = await new Promise(resolve => {
+              chrome.tabs.create({ url: 'https://www.facebook.com/me', active: false }, (t) => {
+                resolve(chrome.runtime.lastError ? null : (t || null));
+              });
             });
-          });
-          for (const tab of fbTabs) {
-            if (!tab || !tab.id) continue;
-            const tabRes = await new Promise((resolve) => {
-              try {
-                chrome.tabs.sendMessage(tab.id, { type: 'NICEMD_GET_FB_PROFILE' }, (resp) => {
-                  if (chrome.runtime.lastError) resolve(null);
-                  else resolve(resp || null);
-                });
-              } catch (e) {
-                resolve(null);
+            if (tab && tab.id) {
+              probeTabId = tab.id;
+              const loadedUrl = await new Promise(resolve => {
+                let done = false;
+                const finish = (u) => {
+                  if (done) return;
+                  done = true;
+                  chrome.tabs.onUpdated.removeListener(onUpd);
+                  clearTimeout(timer);
+                  resolve(u || '');
+                };
+                const onUpd = (tid, info, tObj) => {
+                  if (tid !== probeTabId) return;
+                  if (info.status === 'complete') finish((tObj && tObj.url) || '');
+                };
+                const timer = setTimeout(() => finish(''), 5500);
+                chrome.tabs.onUpdated.addListener(onUpd);
+              });
+              if (loadedUrl.toLowerCase().includes('/login') || loadedUrl.toLowerCase().includes('/checkpoint')) {
+                return { loggedIn: false };
               }
-            });
-            if (tabRes && tabRes.ok && tabRes.displayName) {
-              return {
-                loggedIn: true,
-                userId: tabRes.userId || cUser,
-                username: tabRes.displayName,
-                avatar: tabRes.avatar || null
-              };
+              await new Promise(r => setTimeout(r, 300));
+              const probeRes = await new Promise(resolve => {
+                let settled = false;
+                const timer = setTimeout(() => { if (!settled) { settled = true; resolve(null); } }, 2000);
+                chrome.tabs.sendMessage(probeTabId, { type: 'NICEMD_GET_FB_PROFILE' }, (resp) => {
+                  clearTimeout(timer);
+                  if (!settled) {
+                    settled = true;
+                    resolve(chrome.runtime.lastError ? null : (resp || null));
+                  }
+                });
+              });
+              if (probeRes && probeRes.loggedOut) {
+                return { loggedIn: false };
+              }
+              if (probeRes && probeRes.ok && probeRes.displayName) {
+                await saveFbProfileCache(probeRes.userId || cUser, probeRes.displayName, probeRes.avatar || null);
+                return {
+                  loggedIn: true,
+                  userId: probeRes.userId || cUser,
+                  username: probeRes.displayName,
+                  avatar: probeRes.avatar || null
+                };
+              }
             }
+          } catch (e) {
+          } finally {
+            if (probeTabId) {
+              try { chrome.tabs.remove(probeTabId, () => void chrome.runtime.lastError); } catch (e) {}
+            }
+            self.__nicemdFbProbeInFlight = false;
           }
-        } catch (e) {}
+        }
 
         return {
           loggedIn: true,
           userId: cUser,
-          username: 'Facebook 已登录',
+          username: `Facebook (${cUser.slice(-4)})`,
           avatar: null
         };
       } catch (e) {}
@@ -3783,57 +4234,173 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
     if (platformId === 'instagram') {
       try {
         const nowSec = Date.now() / 1000;
-        const cookies = await getCookiesSafe(
-          cookieStoreId ? { domain: 'instagram.com', storeId: cookieStoreId } : { domain: 'instagram.com' }
-        ) || [];
+        const [domainCookies, urlCookies] = await Promise.all([
+          getCookiesSafe(cookieStoreId ? { domain: 'instagram.com', storeId: cookieStoreId } : { domain: 'instagram.com' }),
+          getCookiesSafe(cookieStoreId ? { url: 'https://www.instagram.com/', storeId: cookieStoreId } : { url: 'https://www.instagram.com/' })
+        ]);
         const cookieMap = new Map();
-        cookies.forEach(c => {
+        [...(domainCookies || []), ...(urlCookies || [])].forEach(c => {
           if (c && c.name && c.value && (!c.expirationDate || c.expirationDate > nowSec)) {
             cookieMap.set(c.name, c.value);
           }
         });
-        // sessionid is HttpOnly and only exists when logged into Instagram
-        const sessionId = cookieMap.get('sessionid') || '';
-        const dsUserId = cookieMap.get('ds_user_id') || '';
-        if (sessionId.trim().length < 10 || !dsUserId) {
-          return { loggedIn: false };
-        }
-        const csrf = cookieMap.get('csrftoken') || '';
-        try {
-          const res = await fetch('https://www.instagram.com/api/v1/accounts/current_user/?edit=true', {
-            method: 'GET',
-            credentials: 'include',
-            cache: 'no-store',
-            headers: {
-              'accept': 'application/json',
-              'x-ig-app-id': '936619743392459',
-              'x-requested-with': 'XMLHttpRequest',
-              ...(csrf ? { 'x-csrftoken': csrf } : {})
-            }
+        const sessionId = (cookieMap.get('sessionid') || '').trim();
+        const dsUserId = (cookieMap.get('ds_user_id') || '').trim();
+        const csrf = (cookieMap.get('csrftoken') || '').trim();
+        const igCacheKey = 'nicemd_ig_profile_cache_v1';
+
+        const saveIgProfileCache = async (uid, username, avatar) => {
+          if (!uid || !username || /^Instagram\s*\(\d+\)$/.test(username)) return;
+          await new Promise(resolve => {
+            chrome.storage.local.get([igCacheKey], (res) => {
+              const map = (res && res[igCacheKey] && typeof res[igCacheKey] === 'object') ? res[igCacheKey] : {};
+              map[String(uid)] = { userId: String(uid), username, avatar: avatar || null, updatedAt: Date.now() };
+              chrome.storage.local.set({ [igCacheKey]: map }, resolve);
+            });
           });
-          if (res.ok) {
-            const json = await res.json().catch(() => null);
-            const u = json?.user;
-            if (u && (u.username || u.full_name)) {
+        };
+
+        const hasCookieSignal = sessionId.length >= 10 || /^\d+$/.test(dsUserId);
+
+        // 1. Fetch www.instagram.com/ HTML (returns HTTP 200 cross-site and embeds PolarisViewer / CurrentUserInitialData)
+        if (hasCookieSignal) {
+          try {
+            const homeRes = await fetch('https://www.instagram.com/', {
+              method: 'GET',
+              credentials: 'include',
+              redirect: 'follow',
+              cache: 'no-store'
+            });
+            if (homeRes.ok) {
+              const html = await homeRes.text();
+              const pvMatch = html.match(/"PolarisViewer",\[\],\{"data":(\{[\s\S]*?\}),"id":(?:"([^"]*)"|null)/);
+              if (pvMatch && pvMatch[1] && pvMatch[1] !== 'null') {
+                try {
+                  const d = JSON.parse(pvMatch[1]);
+                  if (d && (d.username || d.full_name)) {
+                    const display = d.username ? `@${d.username}` : d.full_name;
+                    const uid = String(d.id || pvMatch[2] || dsUserId || d.username || '');
+                    const avatar = d.profile_pic_url || null;
+                    await saveIgProfileCache(uid, display, avatar);
+                    if (dsUserId) await saveIgProfileCache(dsUserId, display, avatar);
+                    return { loggedIn: true, userId: d.username || uid, username: display, avatar };
+                  }
+                } catch (e) {}
+              }
+              const viewerUsernameMatch = html.match(/"viewer":\{[^}]*?"username":"([^"]+)"/);
+              if (viewerUsernameMatch && viewerUsernameMatch[1]) {
+                const uname = viewerUsernameMatch[1];
+                const display = `@${uname}`;
+                await saveIgProfileCache(dsUserId || uname, display, null);
+                return { loggedIn: true, userId: uname, username: display, avatar: null };
+              }
+              const cuidMatch = html.match(/"CurrentUserInitialData",\[\],(\{[^}]+\})/);
+              if (cuidMatch) {
+                try {
+                  const cuid = JSON.parse(cuidMatch[1]);
+                  if (cuid && cuid.USER_ID && cuid.USER_ID !== '0' && (cuid.NAME || cuid.SHORT_NAME)) {
+                    const display = cuid.NAME || cuid.SHORT_NAME;
+                    await saveIgProfileCache(dsUserId || cuid.USER_ID, display, null);
+                    return { loggedIn: true, userId: String(cuid.USER_ID), username: display, avatar: null };
+                  }
+                } catch (e) {}
+              }
+            }
+          } catch (e) {}
+        }
+
+        // 2. Try Instagram API (in case same-site or header rules allow)
+        if (hasCookieSignal) {
+          try {
+            const res = await fetch('https://www.instagram.com/api/v1/accounts/current_user/?edit=true', {
+              method: 'GET',
+              credentials: 'include',
+              cache: 'no-store',
+              headers: {
+                'accept': 'application/json',
+                'x-ig-app-id': '936619743392459',
+                'x-requested-with': 'XMLHttpRequest',
+                ...(csrf ? { 'x-csrftoken': csrf } : {})
+              }
+            });
+            if (res.ok) {
+              const json = await res.json().catch(() => null);
+              const u = json?.user;
+              if (u && (u.username || u.full_name)) {
+                const display = u.username ? `@${u.username}` : u.full_name;
+                await saveIgProfileCache(dsUserId || u.pk || u.username, display, u.profile_pic_url || null);
+                return {
+                  loggedIn: true,
+                  userId: u.username || dsUserId,
+                  username: display,
+                  avatar: u.profile_pic_url || null
+                };
+              }
+            }
+            if (res.status === 401) {
+              return { loggedIn: false };
+            }
+          } catch (e) {}
+        }
+
+        // 3. Query any already-open instagram.com tab (runs same-origin -> clean API + PolarisViewer)
+        try {
+          const igTabs = await new Promise((resolve) => {
+            chrome.tabs.query({ url: ['https://www.instagram.com/*', 'https://instagram.com/*'] }, (tabs) => {
+              resolve(Array.isArray(tabs) ? tabs : []);
+            });
+          });
+          for (const tab of igTabs) {
+            if (!tab || !tab.id) continue;
+            const tabRes = await new Promise((resolve) => {
+              let settled = false;
+              const timer = setTimeout(() => { if (!settled) { settled = true; resolve(null); } }, 1800);
+              chrome.tabs.sendMessage(tab.id, { type: 'NICEMD_GET_IG_PROFILE' }, (resp) => {
+                clearTimeout(timer);
+                if (!settled) {
+                  settled = true;
+                  resolve(chrome.runtime.lastError ? null : (resp || null));
+                }
+              });
+            });
+            if (tabRes && tabRes.ok && tabRes.username) {
+              await saveIgProfileCache(dsUserId || tabRes.userId || tabRes.username, tabRes.username, tabRes.avatar || null);
               return {
                 loggedIn: true,
-                userId: u.username || dsUserId,
-                username: u.username ? `@${u.username}` : u.full_name,
-                avatar: u.profile_pic_url || null
+                userId: tabRes.userId || dsUserId || tabRes.username,
+                username: tabRes.username,
+                avatar: tabRes.avatar || null
               };
             }
           }
-          if (res.status === 401) {
-            return { loggedIn: false };
-          }
         } catch (e) {}
 
-        return {
-          loggedIn: true,
-          userId: dsUserId,
-          username: `Instagram (${dsUserId.slice(-4)})`,
-          avatar: null
-        };
+        // 4. Check cached profile if session cookies exist
+        if (hasCookieSignal) {
+          const cachedIg = await new Promise(resolve => {
+            chrome.storage.local.get([igCacheKey], (res) => {
+              const map = res && res[igCacheKey];
+              const entry = (dsUserId && map && map[dsUserId]) || (map && Object.values(map)[0]) || null;
+              resolve(entry && entry.username ? entry : null);
+            });
+          });
+          if (cachedIg) {
+            return {
+              loggedIn: true,
+              userId: cachedIg.userId || dsUserId,
+              username: cachedIg.username,
+              avatar: cachedIg.avatar || null
+            };
+          }
+          if (dsUserId) {
+            return {
+              loggedIn: true,
+              userId: dsUserId,
+              username: `Instagram (${dsUserId.slice(-4)})`,
+              avatar: null
+            };
+          }
+        }
       } catch (e) {}
       return { loggedIn: false };
     }

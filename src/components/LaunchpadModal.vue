@@ -349,7 +349,7 @@ const platforms = ref([
     category: 'media',
     iconUrl: './svg/百家号.svg',
     color: '#ea4335',
-    writeUrl: 'https://baijiahao.baidu.com/builder/rc/write/article',
+    writeUrl: 'https://baijiahao.baidu.com/builder/rc/edit?type=news',
     status: 'idle',
     progress: 0,
     actionLabel: '复制并前往创作',
@@ -723,7 +723,7 @@ const platforms = ref([
     category: 'tech',
     iconUrl: './svg/牛客网.svg',
     color: '#00db99',
-    writeUrl: 'https://www.nowcoder.com/creation/editor',
+    writeUrl: 'https://www.nowcoder.com/creation/write/article?type=0&navigation=1',
     status: 'idle',
     progress: 0,
     actionLabel: '复制并前往创作',
@@ -1251,6 +1251,21 @@ const loadCachedLogins = () => {
         }
         if (cache.statuses['51cto'] && /^(?:u_)?\d+$/.test((cache.statuses['51cto'].username || '').trim())) {
           delete cache.statuses['51cto'];
+        }
+        if (cache.statuses.learnku && /^用户\d+$/.test((cache.statuses.learnku.username || '').trim())) {
+          delete cache.statuses.learnku;
+        }
+        if (cache.statuses.tencentcloud && (cache.statuses.tencentcloud.username || '').trim() === '腾讯云创作者') {
+          delete cache.statuses.tencentcloud;
+        }
+        if (cache.statuses.nowcoder && /^(?:牛客用户.*|牛客创作者)$/.test((cache.statuses.nowcoder.username || '').trim())) {
+          delete cache.statuses.nowcoder;
+        }
+        if (cache.statuses.facebook && /^(?:Facebook\s*已登录|Facebook 用户.*)$/.test((cache.statuses.facebook.username || '').trim())) {
+          delete cache.statuses.facebook;
+        }
+        if (cache.statuses.instagram && /^Instagram\s*\(\d+\)$/.test((cache.statuses.instagram.username || '').trim())) {
+          delete cache.statuses.instagram;
         }
         applyStatusesToPlatforms(cache.statuses);
         const lastChecked = cache.lastChecked || 0;

@@ -120,10 +120,11 @@ test('content-automation.js isExistingDraftUrl distinguishes server-saved drafts
   const freshEditorUrls = [
     'https://i.cnblogs.com/posts/edit',
     'https://card.weibo.com/article/v5/editor',
-    'https://www.nowcoder.com/creation/editor',
+    'https://www.nowcoder.com/creation/write/article?type=0&navigation=1',
     'https://juejin.cn/editor/drafts/new',
     'https://mp.csdn.net/mp_blog/creation/editor',
     'https://baijiahao.baidu.com/builder/rc/edit',
+    'https://baijiahao.baidu.com/builder/rc/edit?type=news',
     'https://mp.163.com/subscribe_v3/index.html#/article-publish',
     'https://x.com/compose/post',
     'https://www.instagram.com/',
@@ -294,5 +295,164 @@ test('InfoQ creates draft via api/v1/draft/create -> /draft/:id and uses ProseMi
   assert.match(automationSrc, /\.gk-editor \.ProseMirror/);
   assert.match(automationSrc, /\.draft-cover input\[type="file"\]/);
 });
+
+test('LearnKu login resolves real display nickname from navbar or /users/<uid> profile and evicts 用户<uid> cache', () => {
+  assert.match(launchpadSrc, /cache\.statuses\.learnku/);
+  assert.match(backgroundSrc, /extractLearnkuNickname/);
+  assert.match(backgroundSrc, /learnku\.com\/users\/\$\{uid\}/);
+  assert.match(desktopBridgeSrc, /extractLearnkuNickname/);
+  assert.match(desktopBridgeSrc, /learnku\.com\/users\/\$\{uid\}/);
+
+  const helperMatch = backgroundSrc.match(/const decodeLearnkuText = [\s\S]*?const extractLearnkuNickname = [\s\S]*?\n        \};/);
+  assert.ok(helperMatch, 'Could not locate LearnKu helper functions in extension/background.js');
+
+  const ctx = {};
+  vm.runInNewContext(`${helperMatch[0]}; globalThis.__extractLearnkuNickname = extractLearnkuNickname;`, ctx);
+  const extract = ctx.__extractLearnkuNickname;
+
+  // 1. Live profile HTML structure (/users/63376)
+  const profileHtml = `
+    <title>程序员小富 个人信息 | LearnKu 终身编程者的知识社区 </title>
+    <h1 class="my-3 mx-2 fw-bold">
+      程序员小富
+      <svg width="14" height="16"><title></title></svg>
+    </h1>
+    <img class="media-object img-thumbnail avatar" alt="程序员小富" src="https://cdn.learnku.com/uploads/avatars/63376_1649415339.png!/both/100x100" />
+  `;
+  assert.equal(extract(profileHtml, '63376', true), '程序员小富');
+
+  // 2. Navbar HTML with <span> or <svg> where legacy regex failed
+  const navHtml = `
+    <div class="ui simple dropdown item nav-user-item">
+      <img class="ui avatar image" src="https://cdn.learnku.com/uploads/avatars/63376_1649415339.png">
+      <span>程序员小富</span>
+      <svg class="icon"></svg>
+      <div class="menu">
+        <a href="https://learnku.com/users/63376">个人中心</a>
+      </div>
+    </div>
+  `;
+  assert.equal(extract(navHtml, '63376', false), '程序员小富');
+
+  // 3. Rejects placeholder 用户63376
+  assert.equal(extract('<title>用户63376 个人信息 | LearnKu</title>', '63376', true), '');
+});
+
+test('Tencent Cloud resolves real nickname via /api/user/session and injects body once without duplicate paste', () => {
+  assert.match(backgroundSrc, /cloud\.tencent\.com\/developer\/api\/user\/session/);
+  assert.match(desktopBridgeSrc, /cloud\.tencent\.com\/developer\/api\/user\/session/);
+  assert.match(backgroundSrc, /cloud\.tencent\.com\/developer\/user\/\$\{devUid\}/);
+  assert.match(launchpadSrc, /cache\.statuses\.tencentcloud/);
+
+  // Ensure Tencent Cloud branch in content-automation.js marks bodyDone immediately (no attempts >= 2 loop)
+  const tcBlockMatch = automationSrc.match(/else if \(platform === 'tencentcloud' \|\| platform === 'tencent-cloud'\) \{[\s\S]*?else if \(platform === 'aliyun'\)/);
+  assert.ok(tcBlockMatch, 'Could not locate Tencent Cloud injection block in content-automation.js');
+  assert.doesNotMatch(tcBlockMatch[0], /attempts\s*>=\s*2/);
+  assert.match(tcBlockMatch[0], /bodyDone\s*=\s*true;/);
+});
+
+test('Nowcoder uses /creation/write/article, resolves nickname via /profile/user-info-v2, and avoids cookie UID fallback name', () => {
+  assert.doesNotMatch(launchpadSrc, /nowcoder\.com\/creation\/editor/);
+  assert.doesNotMatch(extAdaptersSrc, /nowcoder\.com\/creation\/editor/);
+  assert.doesNotMatch(desktopBridgeSrc, /nowcoder\.com\/creation\/editor/);
+  assert.match(launchpadSrc, /nowcoder\.com\/creation\/write\/article/);
+  assert.match(extAdaptersSrc, /nowcoder\.com\/creation\/write\/article/);
+  assert.match(backgroundSrc, /nowcoder\.com\/profile\/user-info-v2/);
+  assert.match(desktopBridgeSrc, /nowcoder\.com\/profile\/user-info-v2/);
+  assert.match(launchpadSrc, /cache\.statuses\.nowcoder/);
+});
+
+test('Aliyun falls back to requiresTabFill when putDraft omits aid and excludes search inputs from title selectors', async () => {
+  assert.match(extAdaptersSrc, /draftData\.success\s*!==\s*false\s*&&\s*aid/);
+  assert.match(automationSrc, /input\[placeholder\*="请填写标题"\]/);
+  assert.doesNotMatch(
+    automationSrc.match(/aliyun:\s*\{[\s\S]*?\}/)?.[0] || '',
+    /(?:^|,)\s*input\s*['"]/,
+    'Aliyun title selector must not end with bare input'
+  );
+  assert.match(automationSrc, /else if \(platform === 'aliyun'\)/);
+
+  // Verify AliyunAdapter falls back cleanly with requiresTabFill: true & title when fetch fails/unauthenticated
+  const { publishAdapters } = require(path.join(ROOT, 'electron/publish-adapters.cjs'));
+  const res = await publishAdapters.aliyun.publish({
+    title: '阿里云测试标题',
+    markdown: '# 标题\n\n正文内容',
+    html: '<h1>标题</h1><p>正文内容</p>',
+    cover: ''
+  });
+  assert.equal(res.requiresTabFill, true);
+  assert.equal(res.title, '阿里云测试标题');
+  assert.equal(res.postUrl, 'https://developer.aliyun.com/article/new');
+});
+
+test('SSPAI login detection reads sspai_jwt_token/sspai_cross_token and falls back to open-tab ssToken query', () => {
+  assert.match(backgroundSrc, /sspai_jwt_token/);
+  assert.match(backgroundSrc, /sspai_cross_token/);
+  assert.match(backgroundSrc, /NICEMD_GET_SSPAI_PROFILE/);
+  assert.match(automationSrc, /NICEMD_GET_SSPAI_PROFILE/);
+  assert.match(automationSrc, /localStorage\.getItem\('ssToken'\)/);
+  assert.match(desktopBridgeSrc, /sspai_jwt_token/);
+  assert.match(desktopBridgeSrc, /sspai_cross_token/);
+});
+
+test('Baijiahao uses edit?type=news, UEditor/ProseMirror injection, and full-payload requiresTabFill fallback', async () => {
+  assert.match(launchpadSrc, /baijiahao\.baidu\.com\/builder\/rc\/edit\?type=news/);
+  assert.match(backgroundSrc, /baijiahao\.baidu\.com\/builder\/rc\/edit\?type=news/);
+  assert.match(automationSrc, /#ueditor_0/);
+  assert.match(automationSrc, /else if \(platform === 'baijiahao'\)/);
+  assert.match(automationSrc, /window\.UE\.instants/);
+
+  const { publishAdapters } = require(path.join(ROOT, 'electron/publish-adapters.cjs'));
+  const res = await publishAdapters.baijiahao.publish({
+    title: '百家号测试标题',
+    markdown: '# 标题\n\n正文内容',
+    html: '<h1>标题</h1><p>正文内容</p>',
+    cover: ''
+  });
+  assert.equal(res.requiresTabFill, true);
+  assert.equal(res.title, '百家号测试标题');
+  assert.equal(res.html, '<h1>标题</h1><p>正文内容</p>');
+  assert.equal(res.postUrl, 'https://baijiahao.baidu.com/builder/rc/edit?type=news');
+});
+
+test('Facebook and Instagram resolve real names via SSR PolarisViewer/CurrentUserInitialData, open tabs, and cache eviction', () => {
+  assert.doesNotMatch(backgroundSrc, /Facebook 已登录/);
+  assert.doesNotMatch(desktopBridgeSrc, /Facebook 已登录/);
+  assert.match(backgroundSrc, /nicemd_fb_profile_cache_v1/);
+  assert.match(backgroundSrc, /NICEMD_CACHE_SOCIAL_PROFILE/);
+  assert.match(backgroundSrc, /NICEMD_GET_IG_PROFILE/);
+  assert.match(backgroundSrc, /PolarisViewer/);
+  assert.match(desktopBridgeSrc, /PolarisViewer/);
+  assert.match(automationSrc, /extractFacebookPageProfile/);
+  assert.match(automationSrc, /extractInstagramPageProfile/);
+  assert.match(launchpadSrc, /cache\.statuses\.facebook/);
+  assert.match(launchpadSrc, /cache\.statuses\.instagram/);
+});
+
+test('Weibo Toutiao attempts draft/save, clamps 32-char title, and falls back to requiresTabFill with title/html/cover', async () => {
+  assert.match(extAdaptersSrc, /aj\/editor\/draft\/save/);
+  assert.match(automationSrc, /else if \(platform === 'weibo'\)/);
+  assert.match(automationSrc, /isExistingDraftUrl && platform !== 'weibo'/);
+  assert.doesNotMatch(
+    automationSrc.match(/weibo:\s*\{[\s\S]*?\}/)?.[0] || '',
+    /(?:^|,)\s*input\s*['"]/,
+    'Weibo title selector must not end with bare input'
+  );
+
+  const { publishAdapters } = require(path.join(ROOT, 'electron/publish-adapters.cjs'));
+  const longTitle = '这是一个超过三十二个字符长度限制的微博头条同步测试文章标题示例内容';
+  const res = await publishAdapters.weibo.publish({
+    title: longTitle,
+    markdown: '# 标题\n\n微博正文内容',
+    html: '<h1>标题</h1><p>微博正文内容</p>',
+    cover: 'https://example.com/cover.png'
+  });
+  assert.equal(res.requiresTabFill, true);
+  assert.equal(res.title.length, 32);
+  assert.equal(res.html, '<h1>标题</h1><p>微博正文内容</p>');
+  assert.equal(res.cover, 'https://example.com/cover.png');
+  assert.match(res.postUrl, /^https:\/\/card\.weibo\.com\/article\/v5\/editor/);
+});
+
 
 
