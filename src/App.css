@@ -1283,12 +1283,12 @@ html.dark .tab-menu-divider {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(255, 255, 255, 0.72);
+  background: var(--bg-editor, #ffffff);
   padding: 24px;
 }
 
 html.dark .workspace-empty-tabs-state {
-  background: #14151a;
+  background: var(--bg-editor, #161A23);
 }
 
 .empty-tabs-card {
@@ -1296,127 +1296,9 @@ html.dark .workspace-empty-tabs-state {
   flex-direction: column;
   align-items: center;
   text-align: center;
-  max-width: 340px;
-  gap: 10px;
-  color: #718198;
-}
-
-/* ── 空白文档状态的小动画：一张会自己写字的纸 ──
-      纸轻轻浮着，三行字一行行写出来，一支笔在旁边动，
-      两颗小星星一闪一闪，背后一团青色的光晕。只用 transform /
-      opacity 做动画，不触发布局；减弱动效时全部静止。 ── */
-.empty-tabs-scene {
-  position: relative;
-  width: 140px;
-  height: 132px;
-  margin-bottom: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  animation: empty-scene-in 0.55s cubic-bezier(.22, 1, .36, 1) both;
-}
-
-.empty-tabs-glow {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 156px;
-  height: 156px;
-  background: radial-gradient(circle, rgba(0, 200, 215, 0.14) 0%, rgba(0, 200, 215, 0.04) 55%, rgba(0, 200, 215, 0) 72%);
-  border-radius: 50%;
-  pointer-events: none;
-  animation: empty-glow-pulse 4s ease-in-out infinite;
-}
-
-.empty-tabs-paper {
-  position: relative;
-  width: 84px;
-  height: 104px;
-  background: #ffffff;
-  border: 1px solid rgba(15, 23, 42, 0.1);
-  border-radius: 10px;
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.07);
-  padding: 16px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  box-sizing: border-box;
-  overflow: hidden;
-  animation: empty-paper-float 3.6s ease-in-out infinite;
-}
-
-/* 折角：右上角翻起的一小块 */
-.empty-tabs-paper::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 0;
-  height: 0;
-  border-style: solid;
-  border-width: 0 15px 15px 0;
-  border-color: transparent #E2E8F0 transparent transparent;
-}
-
-.empty-tabs-line {
-  display: block;
-  height: 5px;
-  border-radius: 3px;
-  background: #E2E8F0;
-  transform-origin: left center;
-  animation: empty-line-draw 0.55s cubic-bezier(.22, 1, .36, 1) both;
-}
-
-.empty-tabs-line.l1 { width: 78%; animation-delay: 0.2s; }
-.empty-tabs-line.l2 { width: 92%; animation-delay: 0.42s; background: #BAEBF0; }
-.empty-tabs-line.l3 { width: 58%; animation-delay: 0.64s; }
-
-.empty-tabs-pen {
-  position: absolute;
-  right: 16px;
-  bottom: 4px;
-  color: #00B8C9;
-  filter: drop-shadow(0 2px 4px rgba(0, 184, 201, 0.28));
-  animation: empty-pen-bob 2.4s ease-in-out infinite;
-}
-
-.empty-tabs-spark {
-  position: absolute;
-  color: var(--brand-primary, #00C8D7);
-  animation: empty-spark-twinkle 2.6s ease-in-out infinite;
-}
-
-.empty-tabs-spark.s1 { top: 6px; right: 22px; animation-delay: 0s; }
-.empty-tabs-spark.s2 { bottom: 14px; left: 14px; color: #94A3B8; animation-delay: 1.3s; }
-
-@keyframes empty-scene-in {
-  from { opacity: 0; transform: translateY(10px) scale(0.96); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-@keyframes empty-paper-float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-5px); }
-}
-
-@keyframes empty-line-draw {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
-}
-
-@keyframes empty-pen-bob {
-  0%, 100% { transform: rotate(-32deg) translateY(0); }
-  50% { transform: rotate(-24deg) translateY(-2px); }
-}
-
-@keyframes empty-spark-twinkle {
-  0%, 100% { transform: scale(0.6) rotate(0deg); opacity: 0.35; }
-  50% { transform: scale(1) rotate(15deg); opacity: 1; }
-}
-
-@keyframes empty-glow-pulse {
-  0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 0.55; }
-  50% { transform: translate(-50%, -50%) scale(1.07); opacity: 0.9; }
+  max-width: 360px;
+  gap: 8px;
+  color: var(--text-muted, #64748B);
 }
 
 @keyframes empty-fade-up {
@@ -1425,53 +1307,11 @@ html.dark .workspace-empty-tabs-state {
 }
 
 .empty-tabs-title {
-  animation: empty-fade-up 0.5s cubic-bezier(.22, 1, .36, 1) 0.15s both;
-}
-
-.empty-tabs-desc {
-  animation: empty-fade-up 0.5s cubic-bezier(.22, 1, .36, 1) 0.28s both;
-}
-
-.btn-empty-new-tab {
-  animation: empty-fade-up 0.5s cubic-bezier(.22, 1, .36, 1) 0.4s both;
-}
-
-/* 深色模式：纸变深，线变亮，笔和星星更亮 */
-html.dark .empty-tabs-paper {
-  background: #1B202B;
-  border-color: rgba(255, 255, 255, 0.12);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
-}
-
-html.dark .empty-tabs-paper::after {
-  border-color: transparent rgba(255, 255, 255, 0.14) transparent transparent;
-}
-
-html.dark .empty-tabs-line { background: #334155; }
-html.dark .empty-tabs-line.l2 { background: #164E63; }
-html.dark .empty-tabs-pen { color: #1FD1E0; }
-html.dark .empty-tabs-glow {
-  background: radial-gradient(circle, rgba(31, 209, 224, 0.18) 0%, rgba(31, 209, 224, 0.05) 55%, rgba(31, 209, 224, 0) 70%);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .empty-tabs-scene,
-  .empty-tabs-glow,
-  .empty-tabs-paper,
-  .empty-tabs-line,
-  .empty-tabs-pen,
-  .empty-tabs-spark,
-  .empty-tabs-title,
-  .empty-tabs-desc,
-  .btn-empty-new-tab {
-    animation: none !important;
-  }
-}
-
-.empty-tabs-title {
+  margin-top: 2px;
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-main, #0F172A);
+  animation: empty-fade-up 0.5s cubic-bezier(.22, 1, .36, 1) 0.14s both;
 }
 
 html.dark .empty-tabs-title {
@@ -1479,32 +1319,52 @@ html.dark .empty-tabs-title {
 }
 
 .empty-tabs-desc {
-  font-size: 12.5px;
-  line-height: 1.5;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-muted, #64748B);
+  animation: empty-fade-up 0.5s cubic-bezier(.22, 1, .36, 1) 0.24s both;
+}
+
+html.dark .empty-tabs-desc {
+  color: #94A3B8;
 }
 
 .btn-empty-new-tab {
-  margin-top: 6px;
+  margin-top: 8px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 34px;
-  padding: 0 16px;
+  height: 36px;
+  padding: 0 18px;
   border-radius: 9999px;
   border: 1px solid var(--btn-primary-border);
   background: var(--btn-primary-bg);
   color: var(--btn-primary-text);
   box-shadow: var(--btn-primary-shadow);
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 500;
   font-family: var(--font-sans);
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+  animation: empty-fade-up 0.5s cubic-bezier(.22, 1, .36, 1) 0.34s both;
 }
 
 .btn-empty-new-tab:hover {
   background: var(--btn-primary-hover);
   box-shadow: var(--btn-primary-hover-shadow);
+  transform: translateY(-1px);
+}
+
+.btn-empty-new-tab:active {
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .empty-tabs-title,
+  .empty-tabs-desc,
+  .btn-empty-new-tab {
+    animation: none !important;
+  }
 }
 
 .workspace-toolbar {

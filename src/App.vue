@@ -5,7 +5,7 @@ import {
   Eye, EyeOff, Download, Undo2, Redo2, Code2, MoreHorizontal,
   ChevronDown, ChevronRight, FileCode, FileText, Globe, Settings, Check, X,
   History, Copy, Plus, Pencil, PenLine, ArrowLeftToLine, ArrowRightToLine, CircleX, ListX, Send, Palette,
-  LayoutGrid, Maximize, Minimize, Sparkles
+  LayoutGrid, Maximize, Minimize
 } from '@lucide/vue';
 import { applyTheme, getThemeDefaultStyles, getThemeSavedStyles, groupThemesByCategory, themes as themePresets } from './utils/themePresets';
 import { codeThemes } from './utils/codeThemes';
@@ -35,6 +35,7 @@ import {
 import SyntaxPreviewDrawer from './components/SyntaxPreviewDrawer.vue';
 import HomeLandingView from './components/HomeLandingView.vue';
 import BrandLogo from './components/BrandLogo.vue';
+import EmptyWorkspaceIllustration from './components/EmptyWorkspaceIllustration.vue';
 import { createSnapshot, getAllDocSnapshots, saveAllDocSnapshots } from './utils/docHistory';
 import { loadCustomThemes, saveCustomThemes, mergeCustomThemes } from './utils/themePresets';
 import { loadCustomPlatforms, mergeCustomPlatforms } from './utils/customPlatforms';
@@ -4352,19 +4353,9 @@ watch(customStyles, () => {
           </template>
           <div v-else class="workspace-empty-tabs-state">
             <div class="empty-tabs-card">
-              <div class="empty-tabs-scene" aria-hidden="true">
-                <div class="empty-tabs-glow"></div>
-                <div class="empty-tabs-paper">
-                  <span class="empty-tabs-line l1"></span>
-                  <span class="empty-tabs-line l2"></span>
-                  <span class="empty-tabs-line l3"></span>
-                </div>
-                <PenLine size="20" class="empty-tabs-pen" />
-                <Sparkles size="14" class="empty-tabs-spark s1" />
-                <Sparkles size="10" class="empty-tabs-spark s2" />
-              </div>
+              <EmptyWorkspaceIllustration />
               <div class="empty-tabs-title">暂无打开的文档标签</div>
-              <div class="empty-tabs-desc">可从左侧文档列表点击打开已有文档，或直接新建空白文档开始写作。</div>
+              <div class="empty-tabs-desc">从左侧文档列表打开已有内容，或新建空白文档开始写作。</div>
               <button type="button" class="btn-empty-new-tab" @click="handleCreateDoc(null)">
                 <Plus size="14" />
                 <span>新建空白文档</span>
