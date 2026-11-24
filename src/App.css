@@ -777,10 +777,8 @@ html[data-color-mode="dark"] .toast-hud-text {
   align-items: flex-end;
   gap: 0;
   padding: 6px 10px 0 6px;
-  background: linear-gradient(180deg, rgba(239, 244, 248, 0.92) 0%, rgba(235, 240, 246, 0.86) 100%);
-  backdrop-filter: blur(18px) saturate(165%);
-  -webkit-backdrop-filter: blur(18px) saturate(165%);
-  border-bottom: 1px solid rgba(15, 23, 42, 0.045);
+  background: #EEF2F6;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
   flex-shrink: 0;
   width: 100%;
   box-sizing: border-box;
@@ -789,8 +787,8 @@ html[data-color-mode="dark"] .toast-hud-text {
 }
 
 html.dark .workspace-tabs {
-  background: linear-gradient(180deg, rgba(16, 18, 23, 0.94) 0%, rgba(19, 22, 28, 0.88) 100%);
-  border-bottom-color: rgba(255, 255, 255, 0.05);
+  background: var(--bg-rail, #12151C);
+  border-bottom-color: rgba(255, 255, 255, 0.06);
 }
 
 .workspace-tabs-scroll {
@@ -833,7 +831,7 @@ html.dark .workspace-tabs {
   background: var(--bg-editor, #ffffff);
   border: none;
   border-radius: 10px 10px 0 0;
-  box-shadow: 0 -1px 4px rgba(15, 23, 42, 0.045);
+  box-shadow: 0 -1px 3px rgba(15, 23, 42, 0.04);
   box-sizing: border-box;
   opacity: 0;
   pointer-events: none;
@@ -1019,14 +1017,14 @@ html.dark .workspace-tab-item::after {
 }
 
 .workspace-tab-item:hover:not(.is-active) {
-  color: #1E293B;
+  color: #0F172A;
 }
 
 /* 激活态底色与弧形耳角由下层 .workspace-tab-glider 承担，这里保持透明只改字重与字色 */
 .workspace-tab-item.is-active {
   background: transparent;
   box-shadow: none;
-  color: #0F172A;
+  color: var(--text-main, #0F172A);
   font-weight: 600;
   z-index: 2;
 }
@@ -1034,12 +1032,12 @@ html.dark .workspace-tab-item::after {
 html.dark .workspace-tab-item.is-active {
   background: transparent;
   box-shadow: none;
-  color: #f8fafc;
+  color: #F1F5F9;
 }
 
 .workspace-tab-icon {
   flex-shrink: 0;
-  color: #94a3b8;
+  color: #94A3B8;
   transition: color var(--motion-fast) var(--ease-out);
 }
 
@@ -1048,11 +1046,11 @@ html.dark .workspace-tab-item.is-active {
 }
 
 .workspace-tab-item.is-active .workspace-tab-icon {
-  color: #00A9B8;
+  color: var(--brand-primary, #00B8C9);
 }
 
 html.dark .workspace-tab-item.is-active .workspace-tab-icon {
-  color: var(--brand-primary-light, #C9F2F6);
+  color: var(--brand-primary, #1FD1E0);
 }
 
 .workspace-tab-title {
@@ -1077,10 +1075,10 @@ html.dark .workspace-tab-item.is-active .workspace-tab-icon {
   height: 24px;
   padding: 0 6px;
   border-radius: 6px;
-  border: 1px solid #00A9B8;
-  box-shadow: 0 0 0 2px rgba(0, 169, 184, 0.14);
+  border: 1px solid var(--brand-primary, #00C8D7);
+  box-shadow: 0 0 0 2px var(--brand-primary-subtle);
   background: #ffffff;
-  color: #0f172a;
+  color: #0F172A;
   font-size: 12.5px;
   font-weight: 600;
   font-family: inherit;
@@ -1089,10 +1087,10 @@ html.dark .workspace-tab-item.is-active .workspace-tab-icon {
 }
 
 html.dark .workspace-tab-input {
-  background: #14161c;
-  border-color: var(--brand-primary-light, #C9F2F6);
-  box-shadow: 0 0 0 2px rgba(0, 200, 215, 0.18);
-  color: #f1f5f9;
+  background: #14171F;
+  border-color: var(--brand-primary, #1FD1E0);
+  box-shadow: 0 0 0 2px var(--brand-primary-subtle);
+  color: #F1F5F9;
 }
 
 .workspace-tab-close {
@@ -1322,9 +1320,9 @@ html.dark .workspace-empty-tabs-state {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 160px;
-  height: 160px;
-  background: radial-gradient(circle, rgba(0, 200, 215, 0.16) 0%, rgba(0, 200, 215, 0.05) 55%, rgba(0, 200, 215, 0) 70%);
+  width: 156px;
+  height: 156px;
+  background: radial-gradient(circle, rgba(0, 200, 215, 0.14) 0%, rgba(0, 200, 215, 0.04) 55%, rgba(0, 200, 215, 0) 72%);
   border-radius: 50%;
   pointer-events: none;
   animation: empty-glow-pulse 4s ease-in-out infinite;
@@ -1335,9 +1333,9 @@ html.dark .workspace-empty-tabs-state {
   width: 84px;
   height: 104px;
   background: #ffffff;
-  border: 1px solid #e2e8f0;
+  border: 1px solid rgba(15, 23, 42, 0.1);
   border-radius: 10px;
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.07);
   padding: 16px 12px;
   display: flex;
   flex-direction: column;
@@ -1357,39 +1355,39 @@ html.dark .workspace-empty-tabs-state {
   height: 0;
   border-style: solid;
   border-width: 0 15px 15px 0;
-  border-color: transparent #e2e8f0 transparent transparent;
+  border-color: transparent #E2E8F0 transparent transparent;
 }
 
 .empty-tabs-line {
   display: block;
   height: 5px;
   border-radius: 3px;
-  background: #cbd5e1;
+  background: #E2E8F0;
   transform-origin: left center;
   animation: empty-line-draw 0.55s cubic-bezier(.22, 1, .36, 1) both;
 }
 
 .empty-tabs-line.l1 { width: 78%; animation-delay: 0.2s; }
-.empty-tabs-line.l2 { width: 92%; animation-delay: 0.42s; background: #a5d8de; }
+.empty-tabs-line.l2 { width: 92%; animation-delay: 0.42s; background: #BAEBF0; }
 .empty-tabs-line.l3 { width: 58%; animation-delay: 0.64s; }
 
 .empty-tabs-pen {
   position: absolute;
   right: 16px;
   bottom: 4px;
-  color: #008A99;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.18));
+  color: #00B8C9;
+  filter: drop-shadow(0 2px 4px rgba(0, 184, 201, 0.28));
   animation: empty-pen-bob 2.4s ease-in-out infinite;
 }
 
 .empty-tabs-spark {
   position: absolute;
-  color: #00C8D7;
+  color: var(--brand-primary, #00C8D7);
   animation: empty-spark-twinkle 2.6s ease-in-out infinite;
 }
 
 .empty-tabs-spark.s1 { top: 6px; right: 22px; animation-delay: 0s; }
-.empty-tabs-spark.s2 { bottom: 14px; left: 14px; color: #38bdf8; animation-delay: 1.3s; }
+.empty-tabs-spark.s2 { bottom: 14px; left: 14px; color: #94A3B8; animation-delay: 1.3s; }
 
 @keyframes empty-scene-in {
   from { opacity: 0; transform: translateY(10px) scale(0.96); }
@@ -1440,20 +1438,20 @@ html.dark .workspace-empty-tabs-state {
 
 /* 深色模式：纸变深，线变亮，笔和星星更亮 */
 html.dark .empty-tabs-paper {
-  background: #1e293b;
-  border-color: rgba(255, 255, 255, 0.14);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+  background: #1B202B;
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
 }
 
 html.dark .empty-tabs-paper::after {
   border-color: transparent rgba(255, 255, 255, 0.14) transparent transparent;
 }
 
-html.dark .empty-tabs-line { background: #475569; }
-html.dark .empty-tabs-line.l2 { background: #0e7490; }
-html.dark .empty-tabs-pen { color: #00C8D7; }
+html.dark .empty-tabs-line { background: #334155; }
+html.dark .empty-tabs-line.l2 { background: #164E63; }
+html.dark .empty-tabs-pen { color: #1FD1E0; }
 html.dark .empty-tabs-glow {
-  background: radial-gradient(circle, rgba(0, 200, 215, 0.22) 0%, rgba(0, 200, 215, 0.07) 55%, rgba(0, 200, 215, 0) 70%);
+  background: radial-gradient(circle, rgba(31, 209, 224, 0.18) 0%, rgba(31, 209, 224, 0.05) 55%, rgba(31, 209, 224, 0) 70%);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1473,11 +1471,11 @@ html.dark .empty-tabs-glow {
 .empty-tabs-title {
   font-size: 15px;
   font-weight: 600;
-  color: #1e293b;
+  color: var(--text-main, #0F172A);
 }
 
 html.dark .empty-tabs-title {
-  color: #f1f5f9;
+  color: #F1F5F9;
 }
 
 .empty-tabs-desc {
@@ -1490,23 +1488,23 @@ html.dark .empty-tabs-title {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 32px;
-  padding: 0 14px;
-  border-radius: 8px;
-  border: 1px solid #d5e5fb;
-  background: #edf4ff;
-  color: #00A9B8;
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 9999px;
+  border: 1px solid var(--btn-primary-border);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  box-shadow: var(--btn-primary-shadow);
   font-size: 12.5px;
   font-weight: 600;
   font-family: var(--font-sans);
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .btn-empty-new-tab:hover {
-  background: var(--brand-primary, #00C8D7);
-  border-color: var(--brand-primary, #00C8D7);
-  color: #ffffff;
+  background: var(--btn-primary-hover);
+  box-shadow: var(--btn-primary-hover-shadow);
 }
 
 .workspace-toolbar {
@@ -1576,7 +1574,7 @@ html.dark .workspace-toolbar {
 
 .workspace-toolbar .btn-icon:hover {
   color: var(--text-main, #0F172A);
-  background: #F3F5F8;
+  background: #F1F5F9;
   border-color: transparent;
   box-shadow: none;
 }
@@ -1586,9 +1584,9 @@ html.dark .workspace-toolbar .btn-icon:hover {
 }
 
 .workspace-toolbar .btn-icon.is-active {
-  color: var(--brand-primary, #116ACC);
-  background: var(--brand-primary-subtle, var(--brand-primary-tint, rgba(0, 200, 215, 0.15)));
-  border-color: var(--brand-primary-tint, rgba(0, 200, 215, 0.15));
+  color: var(--brand-primary);
+  background: var(--brand-primary-subtle);
+  border-color: var(--brand-primary-border);
 }
 
 /* 窄屏“···”更多工具按钮：桌面端不展示，只在 ≤640px 出现（见下）。 */
@@ -1935,23 +1933,23 @@ html.dark .syntax-search-input {
 }
 
 .syntax-popout-item.is-active .syntax-item-hint {
-  color: var(--brand-primary, #00a9b8);
+  color: var(--brand-primary);
 }
 
 .syntax-popout-empty {
   padding: 20px 12px;
   text-align: center;
   font-size: 12px;
-  color: var(--text-muted, #94a3b8);
+  color: var(--text-muted, #64748B);
 }
 
 .syntax-fill-full-btn {
   font-weight: 600;
-  color: var(--brand-primary, #00a9b8);
+  color: var(--brand-primary);
 }
 
 html.dark .syntax-fill-full-btn {
-  color: #2dd4bf;
+  color: var(--brand-primary);
 }
 
 .popout-status {
@@ -2081,23 +2079,23 @@ html.dark .popout-item.is-active {
   gap: 6px;
   height: 30px;
   background: #FFFFFF;
-  border: 1px solid rgba(15, 23, 42, 0.09);
+  border: 1px solid rgba(15, 23, 42, 0.1);
   color: var(--text-main, #0F172A);
   padding: 0 9px 0 6px;
-  border-radius: 7px;
+  border-radius: 8px;
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, color 0.16s ease;
   white-space: nowrap;
   font-family: var(--font-sans);
 }
 
 html.dark .btn-toolbar-dropdown {
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.045);
   border-color: rgba(255, 255, 255, 0.11);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
 }
 
 .toolbar-doc-theme-container {
@@ -2175,7 +2173,7 @@ html[data-color-mode="dark"] .doc-theme-mini-swatch {
 }
 
 .dropdown-label-prefix {
-  color: #8C97A8;
+  color: #64748B;
   font-size: 11.5px;
   font-weight: 500;
   letter-spacing: 0.01em;
@@ -2188,7 +2186,7 @@ html.dark .dropdown-label-prefix {
 .dropdown-label-sep {
   width: 1px;
   height: 10px;
-  background: rgba(15, 23, 42, 0.1);
+  background: rgba(15, 23, 42, 0.12);
   flex-shrink: 0;
 }
 
@@ -2197,19 +2195,19 @@ html.dark .dropdown-label-sep {
 }
 
 .dropdown-label-val {
-  color: #1E293B;
+  color: #0F172A;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 550;
   letter-spacing: -0.01em;
 }
 
 html.dark .dropdown-label-val {
-  color: #E2E8F0;
+  color: #F1F5F9;
 }
 
 .dropdown-code-icon {
-  color: var(--brand-primary, #116ACC);
-  opacity: 0.85;
+  color: var(--brand-primary);
+  opacity: 0.9;
 }
 
 .dropdown-chevron {
@@ -2221,12 +2219,12 @@ html.dark .dropdown-label-val {
 
 .dropdown-chevron.is-open {
   transform: rotate(180deg);
-  color: #0891B2;
+  color: var(--brand-primary);
 }
 
 .btn-toolbar-dropdown:hover {
   background: #F8FAFC;
-  border-color: rgba(15, 23, 42, 0.16);
+  border-color: rgba(15, 23, 42, 0.18);
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
 }
 
@@ -2236,23 +2234,23 @@ html.dark .dropdown-label-val {
 
 .btn-toolbar-dropdown.is-active {
   background: #FFFFFF;
-  border-color: rgba(0, 180, 197, 0.45);
-  box-shadow: 0 0 0 2.5px rgba(0, 200, 215, 0.10);
+  border-color: rgba(0, 200, 215, 0.5);
+  box-shadow: 0 0 0 2.5px rgba(0, 200, 215, 0.14);
 }
 
 html.dark .btn-toolbar-dropdown:hover {
-  background: rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.08);
   border-color: rgba(255, 255, 255, 0.2);
 }
 
 html.dark .btn-toolbar-dropdown:hover .dropdown-label-val {
-  color: #F8FAFC;
+  color: #FFFFFF;
 }
 
 html.dark .btn-toolbar-dropdown.is-active {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(0, 200, 215, 0.5);
-  box-shadow: 0 0 0 2.5px rgba(0, 200, 215, 0.14);
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(31, 209, 224, 0.52);
+  box-shadow: 0 0 0 2.5px rgba(31, 209, 224, 0.16);
 }
 
 .code-theme-popout,

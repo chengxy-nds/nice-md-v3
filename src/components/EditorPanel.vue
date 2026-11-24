@@ -2795,13 +2795,13 @@ textarea::placeholder {
 
 html.dark .codemirror-markdown-editor,
 html[data-color-mode="dark"] .codemirror-markdown-editor {
-  --cm-md-heading: #7DD3FC;
-  --cm-md-heading-lg: #F4F6F9;
+  --cm-md-heading: #F1F5F9;
+  --cm-md-heading-lg: #FFFFFF;
   --cm-md-strong: #F8FAFC;
   --cm-md-emphasis: #CBD5E1;
   --cm-md-strike: #64748B;
   --cm-md-link: #1FD1E0;
-  --cm-md-url: #38BDF8;
+  --cm-md-url: #67E8F9;
   --cm-md-quote: #94A3B8;
   --cm-md-list: #1FD1E0;
   --cm-md-mono: #CBD5E1;
@@ -2809,7 +2809,6 @@ html[data-color-mode="dark"] .codemirror-markdown-editor {
 }
 
 @media (max-width: 960px) {
-  /* 移动端与桌面端统一的中性洁白画纸 + 克制品牌青语法体系 */
   .codemirror-markdown-editor {
     background: #FFFFFF;
     --cm-md-heading: #0F172A;
@@ -2817,8 +2816,8 @@ html[data-color-mode="dark"] .codemirror-markdown-editor {
     --cm-md-strong: #0F172A;
     --cm-md-emphasis: #475569;
     --cm-md-strike: #94A3B8;
-    --cm-md-link: #0099A8;
-    --cm-md-url: #0284C7;
+    --cm-md-link: #00B8C9;
+    --cm-md-url: #0098A6;
     --cm-md-quote: #64748B;
     --cm-md-list: #00B8C9;
     --cm-md-mono: #334155;
@@ -2846,13 +2845,13 @@ html[data-color-mode="dark"] .codemirror-markdown-editor {
 
   html.dark .codemirror-markdown-editor,
   html[data-color-mode="dark"] .codemirror-markdown-editor {
-    background: #16181D;
-    --cm-md-heading: #F4F6F9;
+    background: #161A23;
+    --cm-md-heading: #F1F5F9;
     --cm-md-heading-lg: #FFFFFF;
-    --cm-md-strong: #F4F6F9;
+    --cm-md-strong: #F8FAFC;
     --cm-md-emphasis: #CBD5E1;
     --cm-md-link: #1FD1E0;
-    --cm-md-url: #38BDF8;
+    --cm-md-url: #67E8F9;
     --cm-md-quote: #94A3B8;
     --cm-md-list: #1FD1E0;
     --cm-md-mono: #CBD5E1;
@@ -3667,9 +3666,9 @@ html.dark .btn-submit-url:hover:not(:disabled) {
 
 .btn-toolbar-dropdown:hover,
 .btn-toolbar-dropdown.is-active {
-  background: var(--brand-primary-subtle, rgba(0, 200, 215, 0.08));
-  border-color: var(--brand-primary, #00C8D7);
-  color: var(--brand-primary, #00C8D7);
+  background: var(--brand-primary-subtle);
+  border-color: var(--brand-primary-border);
+  color: var(--brand-primary);
 }
 
 .popout-item {
@@ -3679,7 +3678,7 @@ html.dark .btn-submit-url:hover:not(:disabled) {
   padding: 7px 12px;
   border: none;
   background: transparent;
-  color: var(--text-main, #374151);
+  color: var(--text-main, #0F172A);
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
@@ -3687,12 +3686,12 @@ html.dark .btn-submit-url:hover:not(:disabled) {
   transition: all 0.12s ease;
 }
 .popout-item:hover {
-  background: var(--bg-capsule, #F3F4F6);
-  color: var(--text-main, #1F2937);
+  background: var(--bg-capsule, #F1F5F9);
+  color: var(--text-main, #0F172A);
 }
 .popout-item.is-active {
-  background: var(--brand-primary-subtle, rgba(0, 200, 215, 0.08));
-  color: var(--brand-primary, #00C8D7);
+  background: var(--brand-primary-subtle);
+  color: var(--brand-primary);
   font-weight: 600;
 }
 

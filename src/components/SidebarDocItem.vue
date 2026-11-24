@@ -464,40 +464,45 @@ onUnmounted(() => {
   padding: 8px 10px;
   min-height: 48px;
   margin: 2px 0;
-  border-radius: 8px;
+  border-radius: 9px;
+  border: 1px solid transparent;
   cursor: pointer;
-  transition: background .2s var(--ease-glide),
-              box-shadow .2s var(--ease-glide);
+  transition: background .18s var(--ease-glide),
+              border-color .18s var(--ease-glide),
+              box-shadow .18s var(--ease-glide);
   background: transparent;
   user-select: none;
   box-sizing: border-box;
 }
 
 .file-row:hover {
-  background: rgba(15, 23, 42, 0.045);
+  background: rgba(15, 23, 42, 0.04);
 }
 
 html.dark .file-row:hover {
   background: rgba(255, 255, 255, 0.05);
 }
 
-/* 选中态：无边框、无阴影的柔和冷青底块，干净贴合侧栏与品牌主色 */
 .file-row.selected {
-  background: #E6F4F7;
+  background: var(--sidebar-selected, #E6F4F7);
+  border-color: rgba(0, 184, 201, 0.22);
   box-shadow: none;
 }
 
 .file-row.selected:hover {
-  background: #DFF0F4;
+  background: #DCF1F6;
+  border-color: rgba(0, 184, 201, 0.28);
 }
 
 html.dark .file-row.selected {
-  background: rgba(0, 200, 215, 0.14);
+  background: rgba(31, 209, 224, 0.14);
+  border-color: rgba(31, 209, 224, 0.28);
   box-shadow: none;
 }
 
 html.dark .file-row.selected:hover {
-  background: rgba(0, 200, 215, 0.18);
+  background: rgba(31, 209, 224, 0.18);
+  border-color: rgba(31, 209, 224, 0.34);
 }
 
 .file-row.is-drag-source {
@@ -518,7 +523,7 @@ html.dark .file-row.selected:hover {
   right: 8px;
   height: 2px;
   border-radius: 1px;
-  background: #00A8B8;
+  background: var(--brand-primary, #00C8D7);
   pointer-events: none;
   z-index: 12;
 }
@@ -532,7 +537,7 @@ html.dark .file-row.selected:hover {
   height: 7px;
   border-radius: 999px;
   background: #FFFFFF;
-  border: 2px solid #00A8B8;
+  border: 2px solid var(--brand-primary, #00C8D7);
   box-sizing: border-box;
   pointer-events: none;
   z-index: 13;
@@ -556,13 +561,13 @@ html.dark .file-row.selected:hover {
 
 html.dark .file-row.is-drop-before::before,
 html.dark .file-row.is-drop-after::before {
-  background: #22D3EE;
+  background: var(--brand-primary, #1FD1E0);
 }
 
 html.dark .file-row.is-drop-before::after,
 html.dark .file-row.is-drop-after::after {
-  background: #18191f;
-  border-color: #22D3EE;
+  background: #14171F;
+  border-color: var(--brand-primary, #1FD1E0);
 }
 
 .file-copy {
@@ -592,42 +597,42 @@ html.dark .file-row.is-drop-after::after {
 
 /* 搜索匹配高亮（只在搜索时出现，纯文本片段，无 v-html） */
 .search-match {
-  background: rgba(38, 120, 232, 0.16);
-  color: var(--brand-primary-hover, #00A9B8);
+  background: var(--brand-primary-subtle);
+  color: var(--brand-primary);
   border-radius: 3px;
-  padding: 0 1px;
+  padding: 0 2px;
 }
 
 html.dark .search-match {
-  background: rgba(96, 165, 250, 0.25);
-  color: var(--brand-primary-border, #A8E6EC);
+  background: var(--brand-primary-subtle);
+  color: var(--brand-primary);
 }
 
 .file-row.selected .file-name {
-  color: #0F172A;
+  color: #008B98;
   font-weight: 600;
 }
 
 html.dark .file-name {
-  color: var(--sidebar-text, #cbd5e1);
+  color: var(--sidebar-text, #CBD5E1);
 }
 
 html.dark .file-row.selected .file-name {
-  color: #f8fafc;
+  color: #67E8F9;
 }
 
 .pin-badge {
   flex-shrink: 0;
-  color: #d97706;
+  color: #B47420;
 }
 
 html.dark .pin-badge {
-  color: #fbbf24;
+  color: #E2A952;
 }
 
 .meta {
   margin-top: 3px;
-  color: #718198;
+  color: #94A3B8;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -637,11 +642,15 @@ html.dark .pin-badge {
 }
 
 .file-row.selected .meta {
-  color: #546A7B;
+  color: #64748B;
 }
 
 html.dark .meta {
-  color: #94a3b8;
+  color: #64748B;
+}
+
+html.dark .file-row.selected .meta {
+  color: #94A3B8;
 }
 
 .more {
@@ -687,15 +696,15 @@ html.dark .more {
 
 .more:hover,
 .more.is-active {
-  background: rgba(38, 120, 232, 0.1);
-  color: #00A9B8;
+  background: rgba(15, 23, 42, 0.06);
+  color: var(--text-main, #0F172A);
 }
 
 /* Search match snippet */
 .doc-search-snippet {
   font-size: 11px;
-  color: #00A9B8;
-  background: rgba(38, 120, 232, 0.08);
+  color: var(--brand-primary);
+  background: var(--brand-primary-subtle);
   padding: 1px 5px;
   border-radius: 4px;
   white-space: nowrap;
@@ -716,10 +725,10 @@ html.dark .more {
   font-weight: 600;
   line-height: 20px;
   padding: 0 6px;
-  border: 1px solid #c8d8ed;
+  border: 1px solid #CBD5E1;
   border-radius: 6px;
   background: #fff;
-  color: #1e293b;
+  color: #0F172A;
   outline: none;
   box-sizing: border-box;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
@@ -727,20 +736,20 @@ html.dark .more {
 }
 
 .rename-input:focus {
-  border-color: #8bb7ee;
-  box-shadow: 0 0 0 2px rgba(38, 120, 232, 0.1);
+  border-color: var(--brand-primary);
+  box-shadow: 0 0 0 2px var(--brand-primary-subtle);
 }
 
 html.dark .rename-input {
-  border-color: #46566b;
-  background: #202733;
-  color: #f1f5f9;
+  border-color: rgba(255, 255, 255, 0.14);
+  background: #1B202B;
+  color: #F1F5F9;
   box-shadow: none;
 }
 
 html.dark .rename-input:focus {
-  border-color: #679be0;
-  box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.14);
+  border-color: var(--brand-primary);
+  box-shadow: 0 0 0 2px var(--brand-primary-subtle);
 }
 
 /* Floating Dropdown Context Menu (Liquid Glass) */
@@ -796,27 +805,27 @@ html.dark .rename-input:focus {
 }
 
 .menu-item:hover {
-  background: #f0f5fb;
-  color: #00A9B8;
+  background: #F1F5F9;
+  color: #0F172A;
 }
 
 .menu-item.text-danger {
-  color: #ef4444;
+  color: #dc2626;
 }
 
 .menu-item.text-danger:hover {
-  background: rgba(239, 68, 68, 0.08);
-  color: #dc2626;
+  background: rgba(220, 38, 38, 0.08);
+  color: #b91c1c;
 }
 
 .menu-item-icon {
   flex-shrink: 0;
-  opacity: 0.8;
+  opacity: 0.78;
 }
 
 .menu-divider {
   height: 1px;
-  background: #e7edf5;
+  background: var(--border-subtle, #EEF2F6);
   margin: 3px 0;
 }
 
@@ -863,62 +872,59 @@ html.dark .menu-divider {
     transform: scale(0.975);
   }
   .file-row.selected {
-    background: linear-gradient(160deg, rgba(255, 255, 255, 0.96) 0%, rgba(235, 249, 251, 0.86) 100%);
+    background: #E6F4F7;
+    border-color: rgba(0, 184, 201, 0.22);
     box-shadow:
-      inset 0 1.25px 0 rgba(255, 255, 255, 1),
-      inset 0 0 0 1px rgba(0, 184, 201, 0.22),
-      0 6px 18px -6px rgba(15, 23, 42, 0.10),
-      0 1.5px 4px rgba(15, 23, 42, 0.04);
+      0 2px 8px rgba(0, 184, 201, 0.08),
+      0 1px 2px rgba(15, 23, 42, 0.04);
   }
   .file-row.selected:not(.is-drop-before):not(.is-drop-after)::before {
     display: none;
   }
   .file-row.selected .file-name {
-    color: #0f172a;
+    color: #008B98;
     font-weight: 600;
   }
   .file-row .meta {
-    color: #64748b;
+    color: #64748B;
   }
   .file-row .more {
-    color: #64748b;
+    color: #64748B;
     border-radius: 999px;
     transition: background 180ms ease, color 180ms ease, transform 260ms var(--ios-ease-droplet);
   }
   .file-row.selected .more {
-    color: var(--brand-primary-hover);
+    color: #008B98;
   }
   .file-row .more:active {
     transform: scale(0.86);
   }
   .file-row.selected:hover {
-    background: linear-gradient(160deg, rgba(255, 255, 255, 0.99) 0%, rgba(230, 247, 250, 0.92) 100%);
+    background: #DCEFF3;
   }
   html.dark .file-row.selected,
   html[data-color-mode="dark"] .file-row.selected {
-    background: linear-gradient(160deg, rgba(31, 209, 224, 0.14) 0%, rgba(31, 209, 224, 0.06) 100%);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.16),
-      inset 0 0 0 1px rgba(31, 209, 224, 0.26),
-      0 8px 20px rgba(0, 0, 0, 0.36);
+    background: rgba(31, 209, 224, 0.14);
+    border-color: rgba(31, 209, 224, 0.26);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.36);
   }
   html.dark .file-row.selected .file-name,
   html[data-color-mode="dark"] .file-row.selected .file-name {
-    color: #f8fafc;
+    color: #67E8F9;
   }
   html.dark .file-row .meta,
   html[data-color-mode="dark"] .file-row .meta,
   html.dark .file-row .more,
   html[data-color-mode="dark"] .file-row .more {
-    color: #94a0b2;
+    color: #94A3B8;
   }
   html.dark .file-row.selected .more,
   html[data-color-mode="dark"] .file-row.selected .more {
-    color: var(--brand-primary);
+    color: #67E8F9;
   }
   html.dark .file-row.selected:hover,
   html[data-color-mode="dark"] .file-row.selected:hover {
-    background: linear-gradient(160deg, rgba(31, 209, 224, 0.18) 0%, rgba(31, 209, 224, 0.09) 100%);
+    background: rgba(31, 209, 224, 0.2);
   }
   .file-row .more:hover,
   .file-row .more.is-active {

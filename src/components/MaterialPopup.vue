@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, watch, nextTick } from 'vue';
-import { X, Check, Search, ChevronDown, Sparkles } from '@lucide/vue';
+import { X, Check, Search, ChevronDown } from '@lucide/vue';
 import { getMaterialTemplatesForKey, normalizeBackgroundTemplateId, styleCategories, styleCategoryMap } from '../utils/materialTemplates';
 import { sanitizeWeChatHtml } from '../utils/sanitizeHtml';
 
@@ -137,10 +137,9 @@ function getRenderHtml(item) {
     return `<div style="min-height: 150px; padding: 22px 20px; background-color: #ffffff; background-image: ${bgImg}; background-size: ${bgSize}; background-position: ${bgPos}; background-repeat: repeat; border: 1px solid #e2e8f0; border-radius: 12px; display: flex; flex-direction: column; justify-content: center; box-sizing: border-box; box-shadow: 0 2px 8px rgba(0,0,0,0.03);">
       <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
         <div style="font-size: 14.5px; font-weight: 700; color: #0f172a; display: flex; align-items: center; gap: 6px;">
-          <span>🎨</span>
-          <span>${item.name}</span>
+          <span>🎨 ${item.name}</span>
         </div>
-        <span style="font-size: 11px; font-weight: 600; color: #00C8D7; background: rgba(0,200,215,0.08); padding: 2px 8px; border-radius: 9999px;">${item.tag || '底纹'}</span>
+        <span style="font-size: 11px; font-weight: 600; color: #00A9B8; background: rgba(0,200,215,0.08); padding: 2px 8px; border-radius: 9999px;">${item.tag || '底纹'}</span>
       </div>
       <p style="margin: 0; font-size: 13px; color: #475569; line-height: 1.8; font-weight: 400;">
         ${item.description || '细腻排版背景肌理，为整篇公众号长文营造沉浸式纸张呼吸感与层次美学。'}
@@ -661,14 +660,14 @@ function hasPrefixOption(id) {
 
 .stream-material-row:hover {
   background: #ffffff;
-  border-color: var(--brand-primary-border);
-  box-shadow: 0 6px 18px -6px rgba(15, 23, 42, 0.09);
+  border-color: rgba(0, 184, 201, 0.35);
+  box-shadow: 0 6px 18px -6px rgba(0, 184, 201, 0.14);
 }
 
 .stream-material-row.is-selected {
-  background: rgba(0, 184, 201, 0.05);
-  border-color: var(--brand-primary, #00B8C9);
-  box-shadow: 0 0 0 2px var(--brand-primary-tint);
+  background: var(--brand-primary-subtle);
+  border-color: var(--brand-primary);
+  box-shadow: 0 0 0 2px var(--brand-primary-subtle);
 }
 
 /* Selected Pill */
@@ -680,12 +679,12 @@ function hasPrefixOption(id) {
   align-items: center;
   gap: 0.1875rem;
   font-size: 0.625rem;
-  font-weight: 700;
-  color: #ffffff;
-  background: var(--brand-primary, #00B8C9);
-  padding: 0.125rem 0.4375rem;
-  border-radius: 6px;
-  box-shadow: 0 2px 6px rgba(0, 184, 201, 0.28);
+  font-weight: 600;
+  color: var(--btn-primary-text);
+  background: var(--btn-primary-bg);
+  padding: 0.125rem 0.5rem;
+  border-radius: 9999px;
+  box-shadow: var(--btn-primary-shadow);
   z-index: 5;
 }
 
@@ -841,7 +840,7 @@ html.dark .search-input,
 html[data-color-mode="dark"] .search-input {
   background: rgba(255, 255, 255, 0.06);
   border-color: rgba(255, 255, 255, 0.09);
-  color: #f4f4f5;
+  color: #F1F5F9;
 }
 
 html.dark .search-input:focus,
@@ -854,7 +853,7 @@ html.dark .color-filter-btn,
 html[data-color-mode="dark"] .color-filter-btn {
   background: rgba(255, 255, 255, 0.06);
   border-color: rgba(255, 255, 255, 0.09);
-  color: #a1a1aa;
+  color: #94A3B8;
 }
 
 html.dark .color-filter-btn:hover,
@@ -862,7 +861,7 @@ html[data-color-mode="dark"] .color-filter-btn:hover,
 html.dark .color-filter-btn.is-active,
 html[data-color-mode="dark"] .color-filter-btn.is-active {
   background: rgba(255, 255, 255, 0.12);
-  color: #f4f4f5;
+  color: #F1F5F9;
 }
 
 html.dark .color-filter-dropdown,
@@ -874,19 +873,19 @@ html[data-color-mode="dark"] .color-filter-dropdown {
 
 html.dark .color-filter-opt,
 html[data-color-mode="dark"] .color-filter-opt {
-  color: #d4d4d8;
+  color: #CBD5E1;
 }
 
 html.dark .color-filter-opt:hover,
 html[data-color-mode="dark"] .color-filter-opt:hover {
   background: rgba(255, 255, 255, 0.08);
-  color: #ffffff;
+  color: #F8FAFC;
 }
 
 html.dark .color-filter-opt.is-selected,
 html[data-color-mode="dark"] .color-filter-opt.is-selected {
-  background: rgba(31, 209, 224, 0.15);
-  color: #67e8f9;
+  background: var(--brand-primary-subtle);
+  color: var(--brand-primary);
 }
 
 html.dark .drawer-materials-stream,
@@ -903,13 +902,13 @@ html[data-color-mode="dark"] .stream-material-row {
 html.dark .stream-material-row:hover,
 html[data-color-mode="dark"] .stream-material-row:hover {
   background: rgba(255, 255, 255, 0.07);
-  border-color: rgba(31, 209, 224, 0.34);
+  border-color: rgba(31, 209, 224, 0.35);
 }
 
 html.dark .stream-material-row.is-selected,
 html[data-color-mode="dark"] .stream-material-row.is-selected {
-  background: rgba(31, 209, 224, 0.10);
-  border-color: var(--brand-primary, #1FD1E0);
+  background: var(--brand-primary-subtle);
+  border-color: var(--brand-primary);
 }
 
 html.dark .stream-material-canvas,
@@ -921,8 +920,8 @@ html[data-color-mode="dark"] .stream-material-canvas {
 
 html.dark .stream-apply-btn,
 html[data-color-mode="dark"] .stream-apply-btn {
-  background: rgba(24, 27, 34, 0.92);
-  color: #f4f4f5;
+  background: rgba(24, 28, 38, 0.92);
+  color: #F1F5F9;
   border-color: rgba(255, 255, 255, 0.16);
 }
 
@@ -930,6 +929,6 @@ html.dark .stream-apply-btn:hover,
 html[data-color-mode="dark"] .stream-apply-btn:hover {
   background: var(--btn-primary-bg);
   border-color: var(--btn-primary-border);
-  color: #ffffff;
+  color: var(--btn-primary-text);
 }
 </style>

@@ -33,11 +33,11 @@ const shadowId = `easymd-paper-${uid}`;
           <stop offset="100%" stop-color="#0093A3" />
         </linearGradient>
         <filter :id="shadowId" x="11" y="8" width="43" height="54" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
-          <feDropShadow dx="0" dy="1.5" stdDeviation="1.5" flood-color="#005560" flood-opacity="0.18" />
+          <feDropShadow dx="0" dy="1.5" stdDeviation="1.5" flood-color="#005B66" flood-opacity="0.24" />
         </filter>
       </defs>
 
-      <!-- Studio Cyan-Teal Squircle -->
+      <!-- Cyan Squircle -->
       <rect width="64" height="64" rx="16" :fill="`url(#${bgGradId})`" />
       <rect
         x="0.75"
@@ -69,7 +69,7 @@ const shadowId = `easymd-paper-${uid}`;
         stroke-linejoin="round"
       />
 
-      <!-- Editorial Rule + Live Cursor -->
+      <!-- Rule + Cyan Cursor -->
       <path d="M22.5 47H33.5" stroke="#B7E4EA" stroke-width="2.6" stroke-linecap="round" />
       <rect x="36.5" y="43.5" width="3.2" height="7" rx="1.6" fill="#00C8D7" />
     </svg>
@@ -92,28 +92,28 @@ const shadowId = `easymd-paper-${uid}`;
   height: 100%;
   border-radius: 25%;
   box-shadow:
-    0 1px 3px rgba(15, 23, 42, 0.14),
-    0 3px 8px -2px rgba(0, 147, 163, 0.24);
+    0 2px 8px rgba(0, 184, 201, 0.28),
+    0 1px 2px rgba(0, 147, 163, 0.18);
   transition: transform 0.18s ease, box-shadow 0.22s ease;
 }
 
 .easymd-brand-logo-container:hover .logo-svg {
   transform: scale(1.04);
   box-shadow:
-    0 2px 5px rgba(15, 23, 42, 0.16),
-    0 5px 12px -2px rgba(0, 147, 163, 0.30);
+    0 4px 12px rgba(0, 184, 201, 0.36),
+    0 2px 4px rgba(0, 147, 163, 0.22);
 }
 
 html.dark .logo-svg {
   box-shadow:
-    0 2px 6px rgba(0, 0, 0, 0.50),
-    0 4px 10px -2px rgba(0, 147, 163, 0.24);
+    0 0 0 1px rgba(31, 209, 224, 0.18),
+    0 3px 10px rgba(0, 0, 0, 0.45);
 }
 
 html.dark .easymd-brand-logo-container:hover .logo-svg {
   box-shadow:
-    0 3px 8px rgba(0, 0, 0, 0.60),
-    0 6px 14px -2px rgba(0, 147, 163, 0.30);
+    0 0 0 1px rgba(31, 209, 224, 0.30),
+    0 5px 14px rgba(0, 0, 0, 0.55);
 }
 
 @media (prefers-reduced-motion: reduce) {

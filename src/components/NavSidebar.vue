@@ -441,26 +441,26 @@ onUnmounted(() => {
   transition: background-color 260ms var(--ease-out), box-shadow 260ms var(--ease-out), border-color 260ms var(--ease-out);
 }
 .nav-sidebar.has-right-shadow {
-  border-right-color: transparent;
-  box-shadow: 4px 0 14px -4px rgba(15, 23, 42, 0.08), 1px 0 3px rgba(15, 23, 42, 0.04);
+  border-right-color: var(--border-color);
+  box-shadow: none;
 }
 .nav-sidebar.is-unified-with-docs {
-  background: #F6F8FB;
-  border-right-color: rgba(15, 23, 42, 0.032);
+  background: var(--bg-sidebar, #F8FAFC);
+  border-right-color: transparent;
   box-shadow: none;
 }
 html.dark .nav-sidebar {
-  background: var(--bg-rail, #18181B);
+  background: var(--bg-rail, #12151C);
   border-right-color: transparent;
   box-shadow: none;
 }
 html.dark .nav-sidebar.has-right-shadow {
-  border-right-color: transparent;
-  box-shadow: 6px 0 18px -4px rgba(0, 0, 0, 0.45), 1px 0 4px rgba(0, 0, 0, 0.25);
+  border-right-color: rgba(255, 255, 255, 0.075);
+  box-shadow: none;
 }
 html.dark .nav-sidebar.is-unified-with-docs {
-  background: #18191f;
-  border-right-color: rgba(255, 255, 255, 0.035);
+  background: var(--bg-sidebar, #14171F);
+  border-right-color: transparent;
   box-shadow: none;
 }
 .nav-rail {
@@ -516,7 +516,7 @@ html.dark .nav-sidebar.is-unified-with-docs .nav-rail-bottom {
   opacity: 1;
 }
 html.dark .nav-glider {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.1);
 }
 
 /* ── Logo：32px，滑过有果冻弹动 ── */
@@ -595,12 +595,12 @@ html.dark .nav-rail-btn:hover {
   transform: scale(0.93);
 }
 .nav-rail-btn.is-active {
-  color: var(--text-secondary, #334155);
-  background: rgba(15, 23, 42, 0.055);
+  color: var(--brand-primary, #00B8C9);
+  background: var(--brand-primary-subtle, rgba(0, 184, 201, 0.10));
 }
 html.dark .nav-rail-btn.is-active {
-  color: #F1F5F9;
-  background: rgba(255, 255, 255, 0.09);
+  color: var(--brand-primary, #1FD1E0);
+  background: rgba(31, 209, 224, 0.14);
 }
 
 /* ── 云同步按钮：上下结构（上方同步图标变色表征状态 + 下方精简时间） ── */
@@ -641,7 +641,7 @@ html.dark .nav-rail-btn.is-active {
 .nav-sync-caption-text {
   font-size: 9.5px;
   font-weight: 500;
-  color: #64748b;
+  color: var(--text-muted, #64748B);
   line-height: 1;
   letter-spacing: -0.2px;
   font-variant-numeric: tabular-nums;
@@ -650,12 +650,12 @@ html.dark .nav-rail-btn.is-active {
 }
 .nav-sync-btn:hover .nav-sync-caption-text,
 .nav-sync-btn.is-active .nav-sync-caption-text {
-  color: var(--text-main, #0f172a);
+  color: var(--text-main, #0F172A);
 }
 .nav-sync-btn.is-syncing,
 .nav-sync-btn.is-syncing .ic-sync,
 .nav-sync-btn.is-syncing .nav-sync-caption-text {
-  color: var(--brand-primary-hover, #00A9B8);
+  color: var(--brand-primary, #00B8C9);
   cursor: wait;
 }
 html.dark .nav-sync-btn.is-configured .ic-sync {
@@ -666,16 +666,16 @@ html.dark .nav-sync-btn.is-configured.is-active .ic-sync {
   color: #6ee7b7;
 }
 html.dark .nav-sync-caption-text {
-  color: #94a3b8;
+  color: #94A3B8;
 }
 html.dark .nav-sync-btn:hover .nav-sync-caption-text,
 html.dark .nav-sync-btn.is-active .nav-sync-caption-text {
-  color: #f1f5f9;
+  color: #F1F5F9;
 }
 html.dark .nav-sync-btn.is-syncing,
 html.dark .nav-sync-btn.is-syncing .ic-sync,
 html.dark .nav-sync-btn.is-syncing .nav-sync-caption-text {
-  color: var(--brand-primary-light, #C9F2F6);
+  color: var(--brand-primary, #1FD1E0);
 }
 
 /* 同步图标微动效 & 旋转 */

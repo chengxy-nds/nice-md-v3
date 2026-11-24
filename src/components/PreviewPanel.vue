@@ -869,10 +869,10 @@ onUnmounted(() => {
 
 /* ── 右侧侧边栏 (Right Navigation Bar with Muse Glider) ── */
 .preview-right-bar {
-  width: 50px;
+  width: 52px;
   flex-shrink: 0;
-  background: var(--bg-rail, #FAFAFC);
-  border-left: 1px solid var(--border-subtle, #ECEEF3);
+  background: #FFFFFF;
+  border-left: 1px solid var(--border-subtle, #EDEDF0);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -885,8 +885,8 @@ onUnmounted(() => {
 }
 
 html.dark .preview-right-bar {
-  background: var(--bg-rail, #18181B);
-  border-left-color: var(--border-subtle, #27272A);
+  background: var(--bg-sidebar, #14171F);
+  border-left-color: var(--border-color, rgba(255, 255, 255, 0.08));
 }
 
 .bar-top,
@@ -1045,7 +1045,7 @@ html.dark .preview-right-bar {
 }
 
 html.dark .right-glider {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .mode-icon-swap-enter-active,
@@ -1095,21 +1095,23 @@ html.dark .bar-divider {
 }
 
 .bar-publish-btn {
-  width: 40px;
-  height: 40px;
-  color: var(--brand-primary, #00C8D7);
+  color: var(--brand-primary, #00B8C9);
 }
 
 .bar-publish-btn:hover {
-  color: #00A9B8;
+  color: var(--brand-primary-hover, #00A0AF);
 }
 
 .bar-action-btn:hover {
   color: var(--text-main, #0F172A);
 }
 
+html.dark .bar-publish-btn {
+  color: var(--brand-primary, #1FD1E0);
+}
+
 html.dark .bar-publish-btn:hover {
-  color: #38E4F0;
+  color: var(--brand-primary-hover, #38E0EC);
 }
 
 html.dark .bar-action-btn:hover {
@@ -1123,11 +1125,11 @@ html.dark .bar-action-btn:hover {
 }
 
 .bar-action-btn.is-active {
-  color: var(--text-main, #0F172A);
+  color: var(--brand-primary, #00B8C9);
 }
 
 html.dark .bar-action-btn.is-active {
-  color: #FFFFFF;
+  color: var(--brand-primary, #1FD1E0);
 }
 
 /* ── 右侧图标微动效 (Icon Micro-motions) ── */
