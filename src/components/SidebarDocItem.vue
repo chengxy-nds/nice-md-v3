@@ -610,7 +610,7 @@ html.dark .search-match {
 
 .file-row.selected .file-name {
   color: #008B98;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 html.dark .file-name {
@@ -883,7 +883,7 @@ html.dark .menu-divider {
   }
   .file-row.selected .file-name {
     color: #008B98;
-    font-weight: 600;
+    font-weight: 500;
   }
   .file-row .meta {
     color: #64748B;

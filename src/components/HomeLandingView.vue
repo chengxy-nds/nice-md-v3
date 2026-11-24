@@ -753,7 +753,7 @@ html.dark .section-pretitle {
 }
 
 .section-main-title {
-  font-family: var(--font-heading, 'Inter Tight', -apple-system, BlinkMacSystemFont, sans-serif);
+  font-family: var(--font-heading, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif);
   font-size: 2.125rem;
   font-weight: 800;
   color: var(--text-main, #0F172A);
@@ -791,7 +791,7 @@ html.dark .section-subtext {
   border-radius: 9999px;
   font-family: var(--font-sans);
   font-size: 0.8125rem;
-  font-weight: 550;
+  font-weight: 500;
   color: #475569;
   cursor: pointer;
   transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
@@ -930,7 +930,7 @@ html.dark .channel-logo-wrap {
 
 .channel-name {
   font-size: 0.875rem;
-  font-weight: 650;
+  font-weight: 600;
   color: var(--text-main, #0F172A);
   white-space: nowrap;
   overflow: hidden;
@@ -1034,7 +1034,7 @@ html.dark .icon-purple {
 
 .feature-name {
   font-size: 1.0625rem;
-  font-weight: 650;
+  font-weight: 600;
   color: var(--text-main, #0F172A);
   letter-spacing: -0.015em;
   margin: 0;
@@ -1205,7 +1205,7 @@ html.dark .footer-wordmark {
   padding: 8px 0;
   color: #526178;
   font-size: 13px;
-  font-weight: 550;
+  font-weight: 500;
   letter-spacing: 0;
 }
 
@@ -1281,7 +1281,7 @@ html.dark .hero-start-button {
   margin-bottom: 20px;
   color: #00A9B8;
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: 0.02em;
 }
 
@@ -1417,7 +1417,7 @@ html.dark .wandor-prompt-card {
 .prompt-card-heading strong {
   color: #172033;
   font-size: 14px;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .prompt-card-heading span:not(.prompt-format-label) {
@@ -1483,7 +1483,7 @@ html.dark .wandor-card-input {
   color: #526178;
   box-shadow: none;
   font-size: 12px;
-  font-weight: 550;
+  font-weight: 500;
 }
 
 .btn-card-upload-icon:hover,
@@ -1553,7 +1553,7 @@ html.dark .section-main-title {
   border-radius: 9999px;
   background: transparent;
   color: #64748B;
-  font-weight: 550;
+  font-weight: 500;
 }
 
 .channel-tab-item:hover {
@@ -1747,7 +1747,7 @@ html[data-color-mode="dark"] .icon-purple {
 .feature-name {
   color: #0F172A;
   font-size: 15px;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: -0.01em;
 }
 
@@ -2254,7 +2254,7 @@ html.dark .wandor-card-input:focus {
   color: #334155;
   box-shadow: none;
   font-size: 12.5px;
-  font-weight: 550;
+  font-weight: 500;
 }
 
 .btn-card-upload-icon:hover,
@@ -2300,7 +2300,7 @@ html.dark .btn-card-sample-pill:hover {
 
 .proof-label {
   color: #475569;
-  font-weight: 550;
+  font-weight: 500;
 }
 
 .proof-names {

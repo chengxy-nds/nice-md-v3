@@ -1530,7 +1530,7 @@ html.dark .sidebar-container {
   background: linear-gradient(90deg, #4CD7E9 0%, #76E3F5 52%, #6DE0F1 100%);
   color: #0E0E11;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
   font-family: inherit;
   cursor: pointer;
   flex-shrink: 0;
@@ -1635,7 +1635,7 @@ html.dark .sidebar-fab-create {
 }
 .sidebar-nav-item.is-active {
   background: var(--sidebar-selected, #F0F2F5);
-  font-weight: 600;
+  font-weight: 500;
 }
 .sidebar-nav-item svg {
   flex-shrink: 0;
@@ -1680,8 +1680,8 @@ html.dark .sidebar-fab-create {
 
 .sidebar-section-title {
   font-size: 13px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-weight: 500;
+  letter-spacing: 0;
   line-height: 1;
   color: var(--text-main, #0F172A);
   white-space: nowrap;
@@ -1730,7 +1730,7 @@ html.dark .toolbar-actions-sep {
   color: #52647d;
   font-family: inherit;
   font-size: 0.78125rem;
-  font-weight: 550;
+  font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
   transition: background 0.12s var(--ease-glide), color 0.12s var(--ease-glide), border-color 0.12s var(--ease-glide);
@@ -1950,7 +1950,7 @@ html.dark .toolbar-actions-sep {
 
 .sync-item-copy strong {
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
   color: #1e293b;
   line-height: 1.25;
 }

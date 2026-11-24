@@ -343,7 +343,7 @@ async function handleElementClick(sectionName) {
   overflow: hidden;
   background: var(--bg-app, #f8fafc);
   color: var(--text-main, #222222);
-  font-family: var(--font-sans, 'Inter Tight', -apple-system, BlinkMacSystemFont, sans-serif);
+  font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif);
 }
 
 /* Ambient subtle space light */
@@ -388,7 +388,7 @@ async function handleElementClick(sectionName) {
   background: transparent;
   color: var(--text-muted, #64748B);
   font-size: 0.75rem;
-  font-weight: 550;
+  font-weight: 500;
   cursor: pointer;
   transition: color var(--motion-fast) var(--ease-out);
   user-select: none;
@@ -676,7 +676,7 @@ async function handleElementClick(sectionName) {
   background: #F1F5F9;
   color: #64748B;
   font-size: 0.6875rem;
-  font-weight: 550;
+  font-weight: 500;
 }
 
 .tc-list-state.is-applied {

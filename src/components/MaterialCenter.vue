@@ -411,7 +411,7 @@ function handleApplyBackground(mat) {
   width: 100%;
   background: var(--bg-app, #f8fafc);
   color: var(--text-main, #222222);
-  font-family: var(--font-sans, 'Inter Tight', -apple-system, BlinkMacSystemFont, sans-serif);
+  font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif);
   overflow: hidden;
 }
 
@@ -457,7 +457,7 @@ function handleApplyBackground(mat) {
   background: transparent;
   color: var(--text-muted, #64748B);
   font-size: 0.75rem;
-  font-weight: 550;
+  font-weight: 500;
   cursor: pointer;
   transition: color var(--motion-fast) var(--ease-out);
   user-select: none;
@@ -475,7 +475,7 @@ function handleApplyBackground(mat) {
 }
 
 .mc-title {
-  font-family: var(--font-heading, 'Inter Tight', -apple-system, BlinkMacSystemFont, sans-serif);
+  font-family: var(--font-heading, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif);
   font-size: 1.45rem;
   font-weight: 700;
   color: var(--text-main, #0F172A);
@@ -1052,7 +1052,7 @@ function handleApplyBackground(mat) {
   overflow: hidden;
   color: #1e293b;
   font-size: 0.9375rem;
-  font-weight: 650;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

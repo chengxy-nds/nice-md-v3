@@ -351,7 +351,7 @@ function hasPrefixOption(id) {
   display: flex;
   flex-direction: column;
   z-index: 999999;
-  font-family: var(--font-sans, 'Inter Tight', -apple-system, BlinkMacSystemFont, sans-serif);
+  font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif);
   animation: slideInRight 0.22s cubic-bezier(0.16, 1, 0.3, 1);
   user-select: none;
 }
