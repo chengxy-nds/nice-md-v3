@@ -10,12 +10,16 @@ import {
   realtimeDeleteHistory,
   realtimeClearDocHistories
 } from './cloudSync';
+import { idbReadRecord, idbWriteRecord } from './workspaceIndexedDb';
 
 const HISTORY_PREFIX = 'nicemd_history_';
 export const MAX_SNAPSHOTS_PER_DOC = 10;
 const QUOTA_FALLBACK_LIMIT = Math.max(1, Math.floor(MAX_SNAPSHOTS_PER_DOC / 2));
 
-function readRawDocSnapshots(docId) {
+let historiesHydrated = false;
+const memorySnapshotsByDocId = new Map();
+
+function readLocalStorageSnapshots(docId) {
   if (!docId) return [];
   try {
     const raw = localStorage.getItem(HISTORY_PREFIX + docId);
@@ -26,6 +30,80 @@ function readRawDocSnapshots(docId) {
     logger.warn('[NiceMD] Failed to get doc snapshots:', e);
     return [];
   }
+}
+
+function readAllLocalStorageSnapshots() {
+  const all = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith(HISTORY_PREFIX)) {
+        const raw = localStorage.getItem(key);
+        if (raw) {
+          const list = JSON.parse(raw);
+          if (Array.isArray(list)) {
+            all.push(...pruneDocSnapshots(list).kept);
+          }
+        }
+      }
+    }
+  } catch (e) {
+    logger.warn('[NiceMD] Failed to load all doc snapshots:', e);
+  }
+  return all;
+}
+
+function flushAllHistoriesToIdb() {
+  const flat = [];
+  for (const list of memorySnapshotsByDocId.values()) {
+    if (Array.isArray(list)) flat.push(...list);
+  }
+  void idbWriteRecord('histories', flat, Date.now());
+}
+
+/**
+ * Hydrate document version histories from IndexedDB (migrating legacy localStorage entries).
+ */
+export async function hydrateDocHistories() {
+  const idbRecord = await idbReadRecord('histories');
+  const legacyList = readAllLocalStorageSnapshots();
+
+  const mergedByDocId = new Map();
+  const ingest = (items) => {
+    for (const h of items) {
+      if (!h || !h.docId) continue;
+      if (!mergedByDocId.has(h.docId)) {
+        mergedByDocId.set(h.docId, new Map());
+      }
+      const byId = mergedByDocId.get(h.docId);
+      const key = h.id || `${h.createdAt}_${h.title || ''}`;
+      const existing = byId.get(key);
+      if (!existing || (h.updatedAt || h.createdAt || 0) >= (existing.updatedAt || existing.createdAt || 0)) {
+        byId.set(key, h);
+      }
+    }
+  };
+
+  if (legacyList.length > 0) ingest(legacyList);
+  if (idbRecord?.exists && Array.isArray(idbRecord.items)) ingest(idbRecord.items);
+
+  memorySnapshotsByDocId.clear();
+  for (const [docId, byId] of mergedByDocId.entries()) {
+    memorySnapshotsByDocId.set(docId, pruneDocSnapshots([...byId.values()]).kept);
+  }
+  historiesHydrated = true;
+
+  if (!idbRecord?.exists && legacyList.length > 0) {
+    flushAllHistoriesToIdb();
+  }
+}
+
+function readRawDocSnapshots(docId) {
+  if (!docId) return [];
+  if (historiesHydrated) {
+    return memorySnapshotsByDocId.get(docId) || [];
+  }
+  return readLocalStorageSnapshots(docId);
 }
 
 function pruneDocSnapshots(snapshots = [], maxCount = MAX_SNAPSHOTS_PER_DOC) {
@@ -73,32 +151,26 @@ export function getDocSnapshots(docId) {
  * Returns all snapshots across all documents in local storage
  */
 export function getAllDocSnapshots() {
-  const all = [];
-  try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (key && key.startsWith(HISTORY_PREFIX)) {
-        const raw = localStorage.getItem(key);
-        if (raw) {
-          const list = JSON.parse(raw);
-          if (Array.isArray(list)) {
-            all.push(...pruneDocSnapshots(list).kept);
-          }
-        }
-      }
+  if (historiesHydrated) {
+    const all = [];
+    for (const list of memorySnapshotsByDocId.values()) {
+      if (Array.isArray(list)) all.push(...pruneDocSnapshots(list).kept);
     }
-  } catch (e) {
-    logger.warn('[NiceMD] Failed to load all doc snapshots:', e);
+    return all;
   }
-  return all;
+  return readAllLocalStorageSnapshots();
 }
 
 /**
  * Saves snapshots array for a document
  */
-export function saveDocSnapshots(docId, snapshots) {
+export function saveDocSnapshots(docId, snapshots, { flushIdb = true } = {}) {
   if (!docId) return;
   const { kept } = pruneDocSnapshots(snapshots);
+  memorySnapshotsByDocId.set(docId, kept);
+  if (flushIdb) {
+    flushAllHistoriesToIdb();
+  }
   try {
     localStorage.setItem(HISTORY_PREFIX + docId, JSON.stringify(kept));
   } catch (e) {
@@ -110,7 +182,7 @@ export function saveDocSnapshots(docId, snapshots) {
 }
 
 /**
- * Saves a flat list of histories back into localStorage grouped by docId
+ * Saves a flat list of histories back into IndexedDB & localStorage grouped by docId
  */
 export function saveAllDocSnapshots(allHistories = []) {
   if (!Array.isArray(allHistories)) return;
@@ -124,8 +196,9 @@ export function saveAllDocSnapshots(allHistories = []) {
   }
 
   for (const [docId, list] of map.entries()) {
-    saveDocSnapshots(docId, list);
+    saveDocSnapshots(docId, list, { flushIdb: false });
   }
+  flushAllHistoriesToIdb();
 }
 
 /**
@@ -208,6 +281,8 @@ export function deleteSnapshot(docId, snapshotId) {
  * Clears all snapshots for a document
  */
 export function clearDocSnapshots(docId) {
+  memorySnapshotsByDocId.delete(docId);
+  flushAllHistoriesToIdb();
   try {
     localStorage.removeItem(HISTORY_PREFIX + docId);
   } catch {}

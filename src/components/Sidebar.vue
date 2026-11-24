@@ -21,13 +21,19 @@ import {
   Check,
   X,
   RotateCcw,
+  RefreshCw,
   ArrowDownWideNarrow,
   FoldVertical,
   UnfoldVertical
 } from '@lucide/vue';
 import { showConfirm } from '../utils/confirmDialog';
 import { attachCompactDragGhost } from '../utils/dragGhost';
-import { isGroupOrDescendant, resolveFolderDropPosition } from '../utils/groupTreeOrder';
+import {
+  isGroupOrDescendant,
+  resolveFolderDropPosition,
+  computeGroupExpansionState,
+  applyGroupExpansionAction
+} from '../utils/groupTreeOrder';
 import SidebarDocItem from './SidebarDocItem.vue';
 
 onMounted(() => {
@@ -48,7 +54,8 @@ const props = defineProps({
   groups: { type: Array, required: true },
   activeDocId: { type: String, default: null },
   currentView: { type: String, default: 'editor' },
-  isCloudSyncing: { type: Boolean, default: false }
+  isCloudSyncing: { type: Boolean, default: false },
+  isBootSyncing: { type: Boolean, default: false }
 });
 
 const emit = defineEmits([
@@ -57,7 +64,7 @@ const emit = defineEmits([
   'create-group', 'rename-group', 'delete-group',
   'move-doc', 'reorder-docs', 'reorder-groups', 'toggle-collapse',
   'open-templates', 'open-materials', 'open-doc-history', 'go-home',
-  'duplicate-doc', 'toggle-pin',
+  'duplicate-doc', 'toggle-pin', 'copy-doc-title',
   'cloud-sync-action', 'open-cloud-settings', 'swipe-close', 'close-drawer',
   'width-change', 'resize-state'
 ]);
@@ -106,19 +113,30 @@ const expandableGroupIds = computed(() => {
   return props.groups.map(group => group.id);
 });
 
-const areAllGroupsExpanded = computed(() =>
-  expandableGroupIds.value.length > 0 && expandableGroupIds.value.every(id => expandedGroups.value.has(id))
+const groupExpansionState = computed(() =>
+  computeGroupExpansionState(expandableGroupIds.value, expandedGroups.value)
 );
 
-function toggleAllGroups() {
-  if (searchQuery.value.trim()) return;
-  const next = new Set(expandedGroups.value);
-  if (areAllGroupsExpanded.value) {
-    expandableGroupIds.value.forEach(id => next.delete(id));
-  } else {
-    expandableGroupIds.value.forEach(id => next.add(id));
-  }
-  expandedGroups.value = next;
+const areAllGroupsExpanded = computed(() => groupExpansionState.value.allExpanded);
+const areAllGroupsCollapsed = computed(() => groupExpansionState.value.allCollapsed);
+
+function expandAllGroups() {
+  if (searchQuery.value.trim() || areAllGroupsExpanded.value) return;
+  expandedGroups.value = applyGroupExpansionAction(
+    expandedGroups.value,
+    expandableGroupIds.value,
+    'expandAll'
+  );
+  saveExpandedGroups();
+}
+
+function collapseAllGroups() {
+  if (searchQuery.value.trim() || areAllGroupsCollapsed.value) return;
+  expandedGroups.value = applyGroupExpansionAction(
+    expandedGroups.value,
+    expandableGroupIds.value,
+    'collapseAll'
+  );
   saveExpandedGroups();
 }
 
@@ -901,16 +919,22 @@ function resetSidebarWidth() {
         <button
           v-if="groups.length > 0"
           class="sidebar-toolbar-btn"
-          @click="toggleAllGroups"
-          :title="areAllGroupsExpanded ? '折叠全部' : '展开全部'"
-          :aria-label="areAllGroupsExpanded ? '折叠全部' : '展开全部'"
-          :aria-pressed="areAllGroupsExpanded"
-          :disabled="Boolean(searchQuery.trim())"
+          @click="expandAllGroups"
+          title="展开全部"
+          aria-label="展开全部"
+          :disabled="Boolean(searchQuery.trim()) || areAllGroupsExpanded"
         >
-          <Transition name="toggle-icon-swap" mode="out-in">
-            <FoldVertical v-if="areAllGroupsExpanded" key="collapse" size="14" stroke-width="1.85" />
-            <UnfoldVertical v-else key="expand" size="14" stroke-width="1.85" />
-          </Transition>
+          <UnfoldVertical size="14" stroke-width="1.85" />
+        </button>
+        <button
+          v-if="groups.length > 0"
+          class="sidebar-toolbar-btn"
+          @click="collapseAllGroups"
+          title="合并全部"
+          aria-label="合并全部"
+          :disabled="Boolean(searchQuery.trim()) || areAllGroupsCollapsed"
+        >
+          <FoldVertical size="14" stroke-width="1.85" />
         </button>
         <button
           class="sidebar-toolbar-btn"
@@ -998,9 +1022,37 @@ function resetSidebarWidth() {
         </div>
       </div>
 
+      <!-- Subtle Syncing Strip (when local cache is already shown and cloud sync is refreshing) -->
+      <div
+        v-if="isCloudSyncing && !isBootSyncing"
+        class="sidebar-sync-strip"
+        role="status"
+        aria-live="polite"
+      >
+        <RefreshCw size="12" stroke-width="2" class="sidebar-sync-spin" />
+        <span>正在同步云端文档…</span>
+      </div>
+
+      <!-- Boot Cloud Hydration Skeleton (when local cache is empty and cloud sync is enabled) -->
+      <div
+        v-if="isBootSyncing && documents.length === 0"
+        class="sidebar-boot-skeleton"
+        role="status"
+        aria-live="polite"
+      >
+        <div class="sidebar-boot-skeleton-head">
+          <RefreshCw size="12" stroke-width="2" class="sidebar-sync-spin" />
+          <span>正在从云端拉取文档…</span>
+        </div>
+        <div v-for="n in 4" :key="n" class="sidebar-skeleton-row">
+          <span class="sidebar-skeleton-title" :style="{ width: `${68 + ((n * 11) % 24)}%` }"></span>
+          <span class="sidebar-skeleton-meta"></span>
+        </div>
+      </div>
+
       <!-- Mode A: 无自定义分组时平铺展示文档 -->
       <div
-        v-if="groups.length === 0"
+        v-else-if="groups.length === 0"
         class="doc-list flat-doc-list"
         @dragover="onListDragOver($event, null)"
         @drop="onListDrop($event, null)"
@@ -1020,6 +1072,7 @@ function resetSidebarWidth() {
             @history="doc => $emit('open-doc-history', doc)"
             @duplicate="doc => $emit('duplicate-doc', doc)"
             @toggle-pin="doc => $emit('toggle-pin', doc)"
+            @copy-title="payload => $emit('copy-doc-title', payload)"
             @drag-start="handleDocDragStart"
             @drag-end="handleDocDragEnd"
           />
@@ -1259,6 +1312,7 @@ function resetSidebarWidth() {
                         @history="doc => $emit('open-doc-history', doc)"
                         @duplicate="doc => $emit('duplicate-doc', doc)"
                         @toggle-pin="doc => $emit('toggle-pin', doc)"
+                        @copy-title="payload => $emit('copy-doc-title', payload)"
                         @drag-start="handleDocDragStart"
                         @drag-end="handleDocDragEnd"
                         @drag-hover="handleDocRowDragHover"
@@ -1290,6 +1344,7 @@ function resetSidebarWidth() {
                   @history="doc => $emit('open-doc-history', doc)"
                   @duplicate="doc => $emit('duplicate-doc', doc)"
                   @toggle-pin="doc => $emit('toggle-pin', doc)"
+                  @copy-title="payload => $emit('copy-doc-title', payload)"
                   @drag-start="handleDocDragStart"
                   @drag-end="handleDocDragEnd"
                   @drag-hover="handleDocRowDragHover"
@@ -1333,6 +1388,7 @@ function resetSidebarWidth() {
               @history="doc => $emit('open-doc-history', doc)"
               @duplicate="doc => $emit('duplicate-doc', doc)"
               @toggle-pin="doc => $emit('toggle-pin', doc)"
+              @copy-title="payload => $emit('copy-doc-title', payload)"
               @drag-start="handleDocDragStart"
               @drag-end="handleDocDragEnd"
               @drag-hover="handleDocRowDragHover"
@@ -1643,6 +1699,101 @@ html.dark .sidebar-fab-create {
 }
 .sidebar-nav-item.is-active svg {
   color: var(--text-main);
+}
+
+/* ── Cloud Sync Refresh Strip & Boot Hydration Skeleton ── */
+.sidebar-sync-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 2px 6px;
+  padding: 5px 9px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  color: var(--text-muted, #64748B);
+  background: rgba(15, 23, 42, 0.035);
+  user-select: none;
+}
+
+html.dark .sidebar-sync-strip {
+  color: #94A3B8;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.sidebar-sync-spin {
+  flex-shrink: 0;
+  color: var(--brand-primary, #00B8C9);
+  animation: sidebarSyncSpin 1s linear infinite;
+}
+
+@keyframes sidebarSyncSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.sidebar-boot-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px 2px 8px;
+}
+
+.sidebar-boot-skeleton-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 6px;
+  font-size: 12px;
+  color: var(--text-muted, #64748B);
+}
+
+html.dark .sidebar-boot-skeleton-head {
+  color: #94A3B8;
+}
+
+.sidebar-skeleton-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 10px;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.025);
+}
+
+html.dark .sidebar-skeleton-row {
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.sidebar-skeleton-title,
+.sidebar-skeleton-meta {
+  display: block;
+  border-radius: 4px;
+  background: linear-gradient(90deg, rgba(148, 163, 184, 0.14) 25%, rgba(148, 163, 184, 0.24) 50%, rgba(148, 163, 184, 0.14) 75%);
+  background-size: 200% 100%;
+  animation: sidebarSkeletonShimmer 1.4s ease-in-out infinite;
+}
+
+.sidebar-skeleton-title {
+  height: 12px;
+}
+
+.sidebar-skeleton-meta {
+  width: 34%;
+  height: 9px;
+  opacity: 0.72;
+}
+
+@keyframes sidebarSkeletonShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-sync-spin,
+  .sidebar-skeleton-title,
+  .sidebar-skeleton-meta {
+    animation: none;
+  }
 }
 
 /* ── 1.6 宽栏底部：设置 / 发布 ── */
@@ -2062,21 +2213,6 @@ html.dark .sync-channel-name {
 .sidebar-toolbar-btn:active,
 .icon-btn:active {
   background: rgba(15, 23, 42, 0.1);
-}
-
-.toggle-icon-swap-enter-active,
-.toggle-icon-swap-leave-active {
-  transition: opacity 0.12s ease, transform 0.12s ease;
-}
-
-.toggle-icon-swap-enter-from {
-  opacity: 0;
-  transform: scale(0.8);
-}
-
-.toggle-icon-swap-leave-to {
-  opacity: 0;
-  transform: scale(0.8);
 }
 
 .sidebar-toolbar-btn.is-active,

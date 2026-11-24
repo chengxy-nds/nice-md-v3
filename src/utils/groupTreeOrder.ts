@@ -97,3 +97,54 @@ export function applyFolderDrop(
 
   return { groups: nextGroups, movedGroup: moved, newParentId: nextParentId };
 }
+
+export interface GroupExpansionState {
+  allExpanded: boolean;
+  allCollapsed: boolean;
+}
+
+/**
+ * Compute whether all given group IDs are expanded or collapsed.
+ */
+export function computeGroupExpansionState(
+  groupIds: string[],
+  expandedIds: Set<string>
+): GroupExpansionState {
+  if (!Array.isArray(groupIds) || groupIds.length === 0) {
+    return { allExpanded: false, allCollapsed: false };
+  }
+  let expandedCount = 0;
+  for (const id of groupIds) {
+    if (expandedIds.has(id)) expandedCount++;
+  }
+  return {
+    allExpanded: expandedCount === groupIds.length,
+    allCollapsed: expandedCount === 0
+  };
+}
+
+/**
+ * Return a new Set of expanded group IDs after applying 'expandAll' or 'collapseAll'.
+ */
+export function applyGroupExpansionAction(
+  currentExpanded: Set<string>,
+  groupIds: string[],
+  action: 'expandAll' | 'collapseAll'
+): Set<string> {
+  const next = new Set(currentExpanded);
+  if (action === 'expandAll') {
+    for (const id of groupIds) next.add(id);
+  } else {
+    for (const id of groupIds) next.delete(id);
+  }
+  return next;
+}
+
+/**
+ * Resolve a clean document title string for copying to the clipboard.
+ */
+export function resolveDocCopyTitle(doc?: { title?: string | null } | null): string {
+  const title = typeof doc?.title === 'string' ? doc.title.trim() : '';
+  return title || '未命名文档';
+}
+

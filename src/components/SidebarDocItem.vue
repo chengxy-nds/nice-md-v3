@@ -4,9 +4,11 @@ let closeActiveDocMenu = null;
 
 <script setup>
 import { ref, computed, nextTick, watch, onUnmounted } from 'vue';
-import { Pencil, Trash2, History, Copy, Pin, MoreHorizontal } from '@lucide/vue';
+import { Pencil, Trash2, History, Copy, ClipboardCopy, Pin, MoreHorizontal } from '@lucide/vue';
 import { showConfirm } from '../utils/confirmDialog';
 import { attachCompactDragGhost } from '../utils/dragGhost';
+import { writeTextToClipboard } from '../utils/clipboard';
+import { resolveDocCopyTitle } from '../utils/groupTreeOrder';
 
 const props = defineProps({
   doc: { type: Object, required: true },
@@ -14,7 +16,7 @@ const props = defineProps({
   searchQuery: { type: String, default: '' }
 });
 
-const emit = defineEmits(['select', 'rename', 'delete', 'move-doc', 'history', 'duplicate', 'toggle-pin', 'drag-start', 'drag-end', 'drag-hover']);
+const emit = defineEmits(['select', 'rename', 'delete', 'move-doc', 'history', 'duplicate', 'toggle-pin', 'copy-title', 'drag-start', 'drag-end', 'drag-hover']);
 
 const isRenaming = ref(false);
 const renameValue = ref('');
@@ -248,6 +250,17 @@ function startRenameFromMenu() {
   startRename();
 }
 
+async function handleCopyTitle() {
+  closeMenu();
+  const title = resolveDocCopyTitle(props.doc);
+  try {
+    await writeTextToClipboard(title);
+    emit('copy-title', { doc: props.doc, title, ok: true });
+  } catch {
+    emit('copy-title', { doc: props.doc, title, ok: false });
+  }
+}
+
 function handleDuplicate() {
   closeMenu();
   emit('duplicate', props.doc);
@@ -435,6 +448,10 @@ onUnmounted(() => {
           <button class="menu-item" role="menuitem" @click="startRenameFromMenu">
             <Pencil size="14" stroke-width="2" class="menu-item-icon" />
             <span>重命名 (双击)</span>
+          </button>
+          <button class="menu-item" role="menuitem" @click="handleCopyTitle">
+            <ClipboardCopy size="14" stroke-width="2" class="menu-item-icon" />
+            <span>复制名称</span>
           </button>
           <button class="menu-item" role="menuitem" @click="handleDuplicate">
             <Copy size="14" stroke-width="2" class="menu-item-icon" />

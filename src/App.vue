@@ -36,13 +36,14 @@ import SyntaxPreviewDrawer from './components/SyntaxPreviewDrawer.vue';
 import HomeLandingView from './components/HomeLandingView.vue';
 import BrandLogo from './components/BrandLogo.vue';
 import EmptyWorkspaceIllustration from './components/EmptyWorkspaceIllustration.vue';
-import { createSnapshot, getAllDocSnapshots, saveAllDocSnapshots } from './utils/docHistory';
+import { createSnapshot, getAllDocSnapshots, saveAllDocSnapshots, hydrateDocHistories } from './utils/docHistory';
 import { loadCustomThemes, saveCustomThemes, mergeCustomThemes } from './utils/themePresets';
 import { loadCustomPlatforms, mergeCustomPlatforms } from './utils/customPlatforms';
 import { attachMobileLiquidRipples, getDropletGlideDirection } from './utils/liquidDroplet';
 import {
-  loadDocuments, saveDocuments, normalizeDoc,
-  loadGroups, saveGroups,
+  saveDocuments, normalizeDoc,
+  saveGroups,
+  hydrateWorkspaceDocumentsAndGroups,
   loadActiveDocId, saveActiveDocId,
   loadOpenTabs, hasPersistedOpenTabs, saveOpenTabs,
   loadSidebarVisible, saveSidebarVisible,
@@ -50,6 +51,10 @@ import {
 } from './utils/docStorage';
 import { prependImportedRootDocument } from './utils/importedArticleDoc';
 import { applyFolderDrop } from './utils/groupTreeOrder';
+import {
+  shouldDeferDefaultSeed,
+  shouldTriggerVisibilitySync
+} from './utils/workspaceSyncState';
 import {
   triggerAutoSyncDebounced,
   triggerAutoSyncImmediate,
@@ -919,6 +924,15 @@ function handleTogglePinDoc(doc) {
   }
 }
 
+function handleCopyDocTitle(payload) {
+  soundEngine.playClick();
+  if (payload?.ok) {
+    triggerAppToast('已复制文档名称', 'success');
+  } else {
+    triggerAppToast('复制名称失败', 'error');
+  }
+}
+
 function handleApplyTemplate(template) {
   const content = typeof template === 'string' ? template : template.content;
   const title = (typeof template === 'object' && template.title) ? template.title : '已套用模板';
@@ -1245,11 +1259,18 @@ function handleSyncComplete(payload) {
     mergeCustomPlatforms(payload.customPlatforms);
   }
   const activeDocs = documents.value.filter(d => !d.isDeleted && !d.is_deleted);
+  const activeDocIdSet = new Set(activeDocs.map(d => d.id));
   if (activeDocs.length > 0) {
-    if (!activeDocs.some(d => d.id === activeDocId.value)) {
+    if (!activeDocIdSet.has(activeDocId.value)) {
       activeDocId.value = activeDocs[0].id;
       saveActiveDocId(activeDocId.value);
     }
+    const nextTabs = openTabIds.value.filter(id => activeDocIdSet.has(id));
+    if (activeDocId.value && !nextTabs.includes(activeDocId.value)) {
+      nextTabs.push(activeDocId.value);
+    }
+    openTabIds.value = nextTabs;
+    saveOpenTabs(nextTabs);
   }
   setTimeout(() => {
     isApplyingSync = false;
@@ -3087,6 +3108,117 @@ const handleEditorClick = () => {
   sidebarRef.value?.expandActiveGroup();
 };
 
+const isBootCloudHydrating = ref(false);
+let lastForegroundCloudSyncAt = 0;
+
+function seedDefaultWelcomeDocument() {
+  const id = generateId();
+  const now = Date.now();
+  documents.value = [{
+    id,
+    title: '欢迎文档',
+    content: defaultMarkdown,
+    groupId: null,
+    themeId: 'raw-markdown',
+    codeThemeId: 'mdnice-classic',
+    createdAt: now,
+    updatedAt: now,
+    customStyles: {}
+  }];
+  saveDocuments(documents.value);
+}
+
+function restoreInitialTabsAndActiveDoc() {
+  const persistedTabsExist = hasPersistedOpenTabs();
+  const savedTabs = loadOpenTabs().filter(id => activeDocMap.value.has(id));
+  const savedActiveId = loadActiveDocId();
+  const explicitClosedAll = persistedTabsExist && savedTabs.length === 0 && !savedActiveId;
+  const initialActiveId = explicitClosedAll
+    ? null
+    : (activeDocMap.value.has(savedActiveId)
+        ? savedActiveId
+        : (documents.value.find(d => !d.isDeleted && !d.is_deleted)?.id || documents.value[0]?.id || null));
+  if (initialActiveId && !savedTabs.includes(initialActiveId)) {
+    savedTabs.push(initialActiveId);
+  }
+  openTabIds.value = savedTabs;
+  saveOpenTabs(savedTabs);
+  activeDocId.value = initialActiveId;
+}
+
+function runImmediateCloudSync({ isBoot = false } = {}) {
+  let bootFinalized = false;
+  const finalizeBootHydration = () => {
+    if (!isBoot || bootFinalized) return;
+    bootFinalized = true;
+    const wasHydrating = isBootCloudHydrating.value;
+    isBootCloudHydrating.value = false;
+    if (documents.value.length === 0) {
+      seedDefaultWelcomeDocument();
+      restoreInitialTabsAndActiveDoc();
+    } else if (wasHydrating && !activeDocId.value) {
+      restoreInitialTabsAndActiveDoc();
+    }
+  };
+
+  if (!isCloudSyncEnabled()) {
+    finalizeBootHydration();
+    return;
+  }
+  lastForegroundCloudSyncAt = Date.now();
+  Promise.resolve(
+    triggerAutoSyncImmediate(
+      documents.value,
+      groups.value,
+      getAllDocSnapshots(),
+      loadCustomThemes(),
+      () => {
+        isSidebarSyncing.value = true;
+        docCloudSyncState.value = 'syncing';
+        docCloudSyncError.value = '';
+      },
+      (err, res) => {
+        isSidebarSyncing.value = false;
+        lastForegroundCloudSyncAt = Date.now();
+        refreshCloudSyncMeta();
+        if (err) {
+          docCloudSyncState.value = 'error';
+          docCloudSyncError.value = err?.message || '同步失败';
+        } else {
+          docCloudSyncState.value = 'synced';
+          docCloudSyncError.value = '';
+          if (res) {
+            handleSyncComplete(res);
+          }
+        }
+        finalizeBootHydration();
+      }
+    )
+  ).finally(() => {
+    finalizeBootHydration();
+  });
+}
+
+function maybeSyncOnForegroundReturn() {
+  if (!shouldTriggerVisibilitySync({
+    hidden: document.visibilityState !== 'visible',
+    cloudSyncEnabled: isCloudSyncEnabled(),
+    isSyncing: isSidebarSyncing.value,
+    isLocalSaving: docLocalSaveState.value === 'saving',
+    lastSyncAt: lastForegroundCloudSyncAt,
+    now: Date.now()
+  })) {
+    return;
+  }
+  runImmediateCloudSync({ isBoot: false });
+}
+
+function handlePageShowResume(event) {
+  if (event?.persisted) {
+    maybeSyncOnForegroundReturn();
+  }
+}
+
 onMounted(async () => {
   // Item 4: decrypt stored credential envelopes into the session cache
   // BEFORE any cloud-sync init reads the configs (step 5 below). Legacy
@@ -3108,9 +3240,13 @@ onMounted(async () => {
     }
   } catch {}
 
-  // 1. Load persisted state
-  documents.value = loadDocuments();
-  groups.value = loadGroups();
+  // 1. Hydrate persisted state from IndexedDB + localStorage (preferring the fresher snapshot)
+  const [hydratedWorkspace] = await Promise.all([
+    hydrateWorkspaceDocumentsAndGroups(),
+    hydrateDocHistories()
+  ]);
+  documents.value = hydratedWorkspace.documents;
+  groups.value = hydratedWorkspace.groups;
   sidebarVisible.value = loadSidebarVisible();
 
   // 1.5 Sanitize legacy auto-generated h1 background from document customStyles
@@ -3138,40 +3274,21 @@ onMounted(async () => {
     saveDocuments(documents.value);
   }
 
-  // 2. First-time migration: seed default document
-  if (documents.value.length === 0) {
-    const id = generateId();
-    const now = Date.now();
-    documents.value = [{
-      id,
-      title: '欢迎文档',
-      content: defaultMarkdown,
-      groupId: null,
-      themeId: 'raw-markdown',
-      codeThemeId: 'mdnice-classic',
-      createdAt: now,
-      updatedAt: now,
-      customStyles: {}
-    }];
-    saveDocuments(documents.value);
+  // 2. First-time migration: defer seeding default document if cloud sync is active and local cache is empty
+  const cloudBootEnabled = isCloudSyncEnabled();
+  const deferDefaultSeed = shouldDeferDefaultSeed({
+    localDocCount: documents.value.length,
+    cloudSyncEnabled: cloudBootEnabled
+  });
+  if (deferDefaultSeed) {
+    isBootCloudHydrating.value = true;
+  } else {
+    if (documents.value.length === 0) {
+      seedDefaultWelcomeDocument();
+    }
+    // 3. Restore open tabs & active document
+    restoreInitialTabsAndActiveDoc();
   }
-
-  // 3. Restore open tabs & active document
-  const persistedTabsExist = hasPersistedOpenTabs();
-  const savedTabs = loadOpenTabs().filter(id => activeDocMap.value.has(id));
-  const savedActiveId = loadActiveDocId();
-  const explicitClosedAll = persistedTabsExist && savedTabs.length === 0 && !savedActiveId;
-  const initialActiveId = explicitClosedAll
-    ? null
-    : (activeDocMap.value.has(savedActiveId)
-        ? savedActiveId
-        : (documents.value.find(d => !d.isDeleted && !d.is_deleted)?.id || documents.value[0]?.id || null));
-  if (initialActiveId && !savedTabs.includes(initialActiveId)) {
-    savedTabs.push(initialActiveId);
-  }
-  openTabIds.value = savedTabs;
-  saveOpenTabs(savedTabs);
-  activeDocId.value = initialActiveId;
 
   // 4. Apply theme
   applyTheme(currentTheme.value);
@@ -3185,6 +3302,8 @@ onMounted(async () => {
   document.addEventListener('mousedown', handleToolbarDropdownPointerDown);
   document.addEventListener('keydown', handleToolbarMenuKeyDown);
   document.addEventListener('scroll', closeToolbarPopoutsOnScroll, { capture: true, passive: true });
+  document.addEventListener('visibilitychange', maybeSyncOnForegroundReturn);
+  window.addEventListener('pageshow', handlePageShowResume);
   narrowToolbarQuery = window.matchMedia('(max-width: 640px)');
   updateNarrowToolbar();
   narrowToolbarQuery.addEventListener('change', updateNarrowToolbar);
@@ -3205,32 +3324,8 @@ onMounted(async () => {
 
   // 5. Immediate Cloud Sync on boot if enabled (refresh NavSidebar after credential unlock)
   window.dispatchEvent(new CustomEvent('nicemd-cloud-sync-completed'));
-  if (isCloudSyncEnabled()) {
-    triggerAutoSyncImmediate(
-      documents.value,
-      groups.value,
-      getAllDocSnapshots(),
-      loadCustomThemes(),
-      () => {
-        isSidebarSyncing.value = true;
-        docCloudSyncState.value = 'syncing';
-        docCloudSyncError.value = '';
-      },
-      (err, res) => {
-        isSidebarSyncing.value = false;
-        refreshCloudSyncMeta();
-        if (err) {
-          docCloudSyncState.value = 'error';
-          docCloudSyncError.value = err?.message || '同步失败';
-        } else {
-          docCloudSyncState.value = 'synced';
-          docCloudSyncError.value = '';
-          if (res) {
-            handleSyncComplete(res);
-          }
-        }
-      }
-    );
+  if (cloudBootEnabled) {
+    runImmediateCloudSync({ isBoot: true });
   }
 
   // 6. Listen to messages from Chrome Assistant Extension
@@ -3307,7 +3402,10 @@ onUnmounted(() => {
   document.removeEventListener('mousedown', handleToolbarDropdownPointerDown);
   document.removeEventListener('keydown', handleToolbarMenuKeyDown);
   document.removeEventListener('scroll', closeToolbarPopoutsOnScroll, { capture: true });
+  document.removeEventListener('visibilitychange', maybeSyncOnForegroundReturn);
+  window.removeEventListener('pageshow', handlePageShowResume);
   narrowToolbarQuery?.removeEventListener('change', updateNarrowToolbar);
+  narrowDrawerQuery?.removeEventListener('change', updateNarrowDrawer);
   window.removeEventListener(EDITOR_SETTINGS_UPDATED_EVENT, refreshGeneralSettings);
   window.removeEventListener('nicemd-cloud-provider-changed', handleCloudMetaRefreshEvent);
   window.removeEventListener('nicemd-cloud-sync-completed', handleCloudSyncCompletedEvent);
@@ -3572,6 +3670,7 @@ watch(customStyles, () => {
                 :activeDocId="activeDocId"
                 :currentView="currentView"
                 :isCloudSyncing="isSidebarSyncing"
+                :isBootSyncing="isBootCloudHydrating"
                 @width-change="(w) => { customSidebarSlotWidth = w; }"
                 @resize-state="(val) => { isSidebarResizing = val; }"
                 @select-doc="(id) => { handleSelectDoc(id); currentView = 'editor'; mobileSidebarOpen = false; }"
@@ -3592,6 +3691,7 @@ watch(customStyles, () => {
                 @reorder-groups="handleReorderGroups"
                 @duplicate-doc="handleDuplicateDoc"
                 @toggle-pin="handleTogglePinDoc"
+                @copy-doc-title="handleCopyDocTitle"
                 @go-home="currentView = 'home'; mobileSidebarOpen = false"
                 @open-templates="currentView = 'templates'; mobileSidebarOpen = false"
                 @open-materials="currentView = 'materials'; mobileSidebarOpen = false"
