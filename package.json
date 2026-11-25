@@ -13,9 +13,9 @@
     "preview": "vite preview",
     "extension:zip": "node scripts/package-extension.cjs",
     "electron:dev": "concurrently -k \"cross-env DISABLE_HMR=false vite --port=3000\" \"wait-on tcp:3000 && electron .\"",
-    "electron:build": "vite build && electron-builder --win",
-    "electron:build:dir": "vite build && electron-builder --win --dir",
-    "electron:build:portable": "vite build && electron-builder --win portable",
+    "electron:build": "cross-env ELECTRON_BUILD=1 vite build && electron-builder --win",
+    "electron:build:dir": "cross-env ELECTRON_BUILD=1 vite build && electron-builder --win --dir",
+    "electron:build:portable": "cross-env ELECTRON_BUILD=1 vite build && electron-builder --win portable",
     "lint": "eslint src/",
     "format": "prettier --check \"src/**/*.{js,vue}\" \"api/**/*.js\" \"electron/**/*.{cjs,js}\" \"scripts/**/*.cjs\" vite.config.js eslint.config.js"
   },

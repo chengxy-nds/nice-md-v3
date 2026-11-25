@@ -19,6 +19,21 @@
           root.setAttribute('data-appearance-mode', mode);
           root.style.colorScheme = effective;
         } catch (e) {}
+        try {
+          window.addEventListener('error', function (ev) {
+            var target = ev && ev.target;
+            if (!target || (target.tagName !== 'SCRIPT' && target.tagName !== 'LINK')) return;
+            var isModule = target.type === 'module' || target.rel === 'modulepreload';
+            if (!isModule) return;
+            var key = 'easymd_entry_reload_at';
+            var last = Number(sessionStorage.getItem(key) || 0);
+            var now = Date.now();
+            if (!last || now - last > 30000) {
+              sessionStorage.setItem(key, String(now));
+              window.location.reload();
+            }
+          }, true);
+        } catch (e) {}
       })();
     </script>
     <style>

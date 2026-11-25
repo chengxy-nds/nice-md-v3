@@ -203,7 +203,7 @@ function createTidbProxyMiddleware() {
 
 // https://vite.dev/config/
 export default defineConfig({
-  base: './',
+  base: process.env.ELECTRON_BUILD === '1' ? './' : '/',
   plugins: [
     vue(),
     {
