@@ -1652,7 +1652,7 @@ export const materials = [
     title: "暖阳米黄·柔和荧光马克笔",
     description: "135爆款暖阳米黄微底衬，温润舒适，重点标注第一推荐",
     tags: ["下划线", "暖阳", "米黄", "马克笔", "低饱和", "重点"],
-    html: `<u style="text-decoration: none; background: linear-gradient(180deg, transparent 58%, rgba(254, 240, 138, 0.75) 58%); padding: 0 4px 1px; border-radius: 2px; color: inherit; font-weight: 600; display: inline;" data-material="true">暖阳米黄柔和划重点</u>`
+    html: `<span style="text-decoration: none; background: linear-gradient(180deg, transparent 58%, rgba(254, 240, 138, 0.75) 58%); padding: 0 4px 1px; border-radius: 2px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">暖阳米黄柔和划重点</span>`
   },
   {
     id: "u-sage-green",
@@ -1662,7 +1662,7 @@ export const materials = [
     title: "鼠尾草绿·低饱和清新微衬",
     description: "莫兰迪低饱和鼠尾草浅绿，护眼文艺，干货科普首选",
     tags: ["下划线", "鼠尾草绿", "莫兰迪", "清新", "护眼", "干货"],
-    html: `<u style="text-decoration: none; background: linear-gradient(180deg, transparent 58%, rgba(209, 250, 229, 0.8) 58%); padding: 0 4px 1px; border-radius: 2px; color: inherit; font-weight: 600; display: inline;" data-material="true">鼠尾草绿清新划重点</u>`
+    html: `<span style="text-decoration: none; background: linear-gradient(180deg, transparent 58%, rgba(209, 250, 229, 0.8) 58%); padding: 0 4px 1px; border-radius: 2px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">鼠尾草绿清新划重点</span>`
   },
   {
     id: "u-morandi-blue",
@@ -1672,7 +1672,7 @@ export const materials = [
     title: "雾霾灰蓝·极简双轨科技线",
     description: "莫兰迪雾霾灰蓝双层细线，克制严谨，科技与职场必备",
     tags: ["下划线", "双轨", "灰蓝", "莫兰迪", "科技", "极简"],
-    html: `<u style="text-decoration: none; border-bottom: 3px double #64748b; padding-bottom: 2px; color: inherit; font-weight: 600; display: inline;" data-material="true">雾霾灰蓝双轨科技线</u>`
+    html: `<span style="text-decoration: none; border-bottom: 3px double #64748b; padding-bottom: 2px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">雾霾灰蓝双轨科技线</span>`
   },
   {
     id: "u-kraft-coffee",
@@ -1682,7 +1682,7 @@ export const materials = [
     title: "复古暖咖·牛皮纸质感微衬",
     description: "复古牛皮纸暖咖底衬 + 雅致细线，人文阅读与生活志质感",
     tags: ["下划线", "暖咖", "牛皮纸", "复古", "质感", "人文"],
-    html: `<u style="text-decoration: none; background: linear-gradient(180deg, transparent 60%, rgba(245, 230, 211, 0.9) 60%); border-bottom: 1.5px solid #a87d51; padding: 0 4px 2px; border-radius: 2px; color: inherit; font-weight: 600; display: inline;" data-material="true">复古暖咖牛皮纸微衬</u>`
+    html: `<span style="text-decoration: none; background: linear-gradient(180deg, transparent 60%, rgba(245, 230, 211, 0.9) 60%); border-bottom: 1.5px solid #a87d51; padding: 0 4px 2px; border-radius: 2px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">复古暖咖牛皮纸微衬</span>`
   },
   {
     id: "u-slate-wavy",
@@ -1692,7 +1692,7 @@ export const materials = [
     title: "低调炭灰·手绘波浪细线",
     description: "壹伴同款低饱和炭灰手绘波浪线，不突兀，轻盈灵动",
     tags: ["下划线", "波浪", "炭灰", "手绘", "低饱和", "极简"],
-    html: `<u style="text-decoration: underline wavy rgba(71, 85, 105, 0.75); text-underline-offset: 4px; text-decoration-thickness: 1.2px; color: inherit; font-weight: 600; display: inline;" data-material="true">低调炭灰手绘波浪强调</u>`
+    html: `<span style="text-decoration: none; background-image: url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='4' viewBox='0 0 10 4'%3E%3Cpath d='M0 2.5 Q 2.5 0.5, 5 2.5 T 10 2.5' fill='none' stroke='%23475569' stroke-opacity='0.75' stroke-width='1.3'/%3E%3C/svg%3E&quot;); background-repeat: repeat-x; background-position: 0 100%; background-size: 10px 4px; padding-bottom: 4px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">低调炭灰手绘波浪强调</span>`
   },
   {
     id: "u-apricot-wavy",
@@ -1702,7 +1702,7 @@ export const materials = [
     title: "温润暖杏·柔和手绘波浪",
     description: "暖杏橙黄波浪细线，温暖亲切，小红书与情感文首选",
     tags: ["下划线", "暖杏", "波浪", "温暖", "小红书", "生活"],
-    html: `<u style="text-decoration: underline wavy #f97316; text-underline-offset: 4px; text-decoration-thickness: 1.2px; color: inherit; font-weight: 600; display: inline;" data-material="true">温润暖杏柔和波浪强调</u>`
+    html: `<span style="text-decoration: none; background-image: url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='4' viewBox='0 0 10 4'%3E%3Cpath d='M0 2.5 Q 2.5 0.5, 5 2.5 T 10 2.5' fill='none' stroke='%23f97316' stroke-width='1.3'/%3E%3C/svg%3E&quot;); background-repeat: repeat-x; background-position: 0 100%; background-size: 10px 4px; padding-bottom: 4px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">温润暖杏柔和波浪强调</span>`
   },
   {
     id: "u-green-wavy",
@@ -1712,7 +1712,7 @@ export const materials = [
     title: "青翠生机·大波浪绿色细线",
     description: "135/壹伴爆款清新大波浪绿色细线，舒展灵动，护眼活泼",
     tags: ["下划线", "大波浪", "绿色", "细线", "清新", "手绘", "护眼"],
-    html: `<u style="text-decoration: underline wavy #10b981; text-underline-offset: 5px; text-decoration-thickness: 1.5px; color: inherit; font-weight: 600; display: inline;" data-material="true">青翠生机大波浪绿色细线</u>`
+    html: `<span style="text-decoration: none; background-image: url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='5' viewBox='0 0 12 5'%3E%3Cpath d='M0 3 Q 3 0.5, 6 3 T 12 3' fill='none' stroke='%2310b981' stroke-width='1.5'/%3E%3C/svg%3E&quot;); background-repeat: repeat-x; background-position: 0 100%; background-size: 12px 5px; padding-bottom: 5px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">青翠生机大波浪绿色细线</span>`
   },
   {
     id: "u-editorial-minimal",
@@ -1722,7 +1722,7 @@ export const materials = [
     title: "大刊社论·1.5px精致沉静底线",
     description: "纽约客/GQ杂志社论风 1.5px 纯净炭黑悬浮细线，极简高端",
     tags: ["下划线", "大刊", "杂志", "极简", "沉静", "高端"],
-    html: `<u style="text-decoration: none; border-bottom: 1.5px solid #1e293b; padding-bottom: 2px; color: inherit; font-weight: 700; display: inline;" data-material="true">大刊社论沉静极简底线</u>`
+    html: `<span style="text-decoration: none; border-bottom: 1.5px solid #1e293b; padding-bottom: 2px; color: inherit; font-weight: 700; display: inline;" data-tag="u" data-material="true">大刊社论沉静极简底线</span>`
   },
   {
     id: "u-notion-pill",
@@ -1732,7 +1732,7 @@ export const materials = [
     title: "晨雾浅灰·Notion极简胶囊底衬",
     description: "Notion风格浅灰胶囊微衬 + 极细底边，结构清晰现代",
     tags: ["下划线", "Notion", "胶囊", "浅灰", "极简", "现代"],
-    html: `<u style="text-decoration: none; background: rgba(241, 245, 249, 0.95); border-bottom: 2px solid #cbd5e1; padding: 2px 6px 3px; border-radius: 4px; color: #1e293b; font-weight: 600; display: inline;" data-material="true">Notion极简胶囊高亮</u>`
+    html: `<span style="text-decoration: none; background: rgba(241, 245, 249, 0.95); border-bottom: 2px solid #cbd5e1; padding: 2px 6px 3px; border-radius: 4px; color: #1e293b; font-weight: 600; display: inline;" data-tag="u" data-material="true">Notion极简胶囊高亮</span>`
   },
   {
     id: "u-fine-dotted",
@@ -1742,7 +1742,7 @@ export const materials = [
     title: "复古印品·细密微墨点阵线",
     description: "1.5px 极细点阵墨滴印线，细腻精致，极具书籍印刷质感",
     tags: ["下划线", "点阵", "印品", "虚线", "复古", "墨滴"],
-    html: `<u style="text-decoration: none; border-bottom: 1.5px dotted #64748b; padding-bottom: 2px; color: inherit; font-weight: 600; display: inline;" data-material="true">复古书籍细密微墨点阵</u>`
+    html: `<span style="text-decoration: none; border-bottom: 1.5px dotted #64748b; padding-bottom: 2px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">复古书籍细密微墨点阵</span>`
   },
   {
     id: "u-indigo-silk",
@@ -1752,7 +1752,7 @@ export const materials = [
     title: "沉香藏青·国风雅致宋韵细线",
     description: "沉香藏青雅致细线 + 典雅宋体加粗，古雅沉稳，文化气息浓厚",
     tags: ["下划线", "国风", "藏青", "宋韵", "雅致", "水墨"],
-    html: `<u style="text-decoration: none; border-bottom: 1.5px solid #1e3a8a; padding-bottom: 2px; color: #1e3a8a; font-weight: 700; font-family: 'Songti SC', SimSun, serif; display: inline;" data-material="true">沉香藏青宋韵雅致下划线</u>`
+    html: `<span style="text-decoration: none; border-bottom: 1.5px solid #1e3a8a; padding-bottom: 2px; color: #1e3a8a; font-weight: 700; font-family: 'Songti SC', SimSun, serif; display: inline;" data-tag="u" data-material="true">沉香藏青宋韵雅致下划线</span>`
   },
   {
     id: "u-terracotta-dash",
@@ -1762,7 +1762,7 @@ export const materials = [
     title: "陶土赭石·手绘断点虚线",
     description: "低饱和陶土暖赭色断点虚线，大地色系，质朴温暖",
     tags: ["下划线", "陶土", "大地色", "虚线", "赭石", "质朴"],
-    html: `<u style="text-decoration: none; border-bottom: 2px dashed #b45309; padding-bottom: 2px; color: #92400e; font-weight: 600; display: inline;" data-material="true">陶土暖赭手绘断点虚线</u>`
+    html: `<span style="text-decoration: none; border-bottom: 2px dashed #b45309; padding-bottom: 2px; color: #92400e; font-weight: 600; display: inline;" data-tag="u" data-material="true">陶土暖赭手绘断点虚线</span>`
   },
   {
     id: "u-vintage-gold",
@@ -1772,7 +1772,7 @@ export const materials = [
     title: "黑金工坊·暖琥珀双轨轻奢线",
     description: "暖琥珀双轨细线条，低调奢华，高端商业排版品质",
     tags: ["下划线", "黑金", "轻奢", "琥珀", "双轨", "高端"],
-    html: `<u style="text-decoration: none; border-bottom: 3px double #b45309; padding-bottom: 2px; color: inherit; font-weight: 600; display: inline;" data-material="true">暖琥珀双轨轻奢下划线</u>`
+    html: `<span style="text-decoration: none; border-bottom: 3px double #b45309; padding-bottom: 2px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">暖琥珀双轨轻奢下划线</span>`
   },
   {
     id: "u-ink-tint",
@@ -1782,7 +1782,7 @@ export const materials = [
     title: "水墨微澜·极简渐变水墨底托",
     description: "水墨微渐变柔和底衬 + 沉水青蓝底线，东方意境，文雅清透",
     tags: ["下划线", "水墨", "国风", "渐变", "意境", "文雅"],
-    html: `<u style="text-decoration: none; background: linear-gradient(90deg, rgba(30, 41, 59, 0.08) 0%, rgba(30, 41, 59, 0.02) 100%); border-bottom: 2px solid #475569; padding: 2px 6px; border-radius: 2px; color: inherit; font-weight: 600; display: inline;" data-material="true">水墨微澜渐变水墨底托</u>`
+    html: `<span style="text-decoration: none; background: linear-gradient(90deg, rgba(30, 41, 59, 0.08) 0%, rgba(30, 41, 59, 0.02) 100%); border-bottom: 2px solid #475569; padding: 2px 6px; border-radius: 2px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">水墨微澜渐变水墨底托</span>`
   },
   {
     id: "u-ice-mist",
@@ -1792,7 +1792,7 @@ export const materials = [
     title: "极地冰雾·浅蓝半透微底衬",
     description: "极浅海盐冰蓝微底衬，现代科技冷静感，清新通透",
     tags: ["下划线", "浅蓝", "冰雾", "科技", "通透", "清新"],
-    html: `<u style="text-decoration: none; background: linear-gradient(180deg, transparent 58%, rgba(186, 230, 253, 0.65) 58%); padding: 0 4px 1px; border-radius: 2px; color: inherit; font-weight: 600; display: inline;" data-material="true">极地冰雾清透微底衬</u>`
+    html: `<span style="text-decoration: none; background: linear-gradient(180deg, transparent 58%, rgba(186, 230, 253, 0.65) 58%); padding: 0 4px 1px; border-radius: 2px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">极地冰雾清透微底衬</span>`
   },
   {
     id: "u-blush-rose",
@@ -1802,7 +1802,7 @@ export const materials = [
     title: "莫兰迪粉·温柔晚风浅底衬",
     description: "莫兰迪低饱和灰粉微底衬，温柔治愈，美妆女性生活首选",
     tags: ["下划线", "莫兰迪", "灰粉", "温柔", "美妆", "女性"],
-    html: `<u style="text-decoration: none; background: linear-gradient(180deg, transparent 58%, rgba(251, 207, 232, 0.65) 58%); padding: 0 4px 1px; border-radius: 2px; color: inherit; font-weight: 600; display: inline;" data-material="true">莫兰迪灰粉温柔微底衬</u>`
+    html: `<span style="text-decoration: none; background: linear-gradient(180deg, transparent 58%, rgba(251, 207, 232, 0.65) 58%); padding: 0 4px 1px; border-radius: 2px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">莫兰迪灰粉温柔微底衬</span>`
   },
   {
     id: "d-sparkle-diamond",

@@ -65,7 +65,7 @@
         @click="handleNavClick($event, 'open-templates')"
         @mouseenter="onButtonHover" @focus="onButtonHover"
       >
-        <span class="nav-btn-icon ic-templates"><LayoutTemplate size="18" stroke-width="1.7" /></span>
+        <span class="nav-btn-icon ic-templates"><Palette size="18" stroke-width="1.7" /></span>
         <div class="nav-tooltip" role="tooltip"><span class="nav-tooltip-label">模板中心</span></div>
       </button>
       <button
@@ -75,7 +75,7 @@
         @click="handleNavClick($event, 'open-materials')"
         @mouseenter="onButtonHover" @focus="onButtonHover"
       >
-        <span class="nav-btn-icon ic-materials"><Image size="18" stroke-width="1.7" /></span>
+        <span class="nav-btn-icon ic-materials"><Boxes size="18" stroke-width="1.7" /></span>
         <div class="nav-tooltip" role="tooltip"><span class="nav-tooltip-label">素材中心</span></div>
       </button>
     </div>
@@ -189,8 +189,8 @@ import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import {
   House,
   FileText,
-  LayoutTemplate,
-  Image,
+  Palette,
+  Boxes,
   Settings,
   RefreshCw,
   Upload,

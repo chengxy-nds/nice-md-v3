@@ -57,8 +57,6 @@ export function shouldEmitDropletRipple(input: RippleEligibilityInput): boolean 
 
 const SPECULAR_SURFACE_SELECTOR = [
   '.nx-modal-card',
-  '.right-drawer-panel',
-  '.article-overview-card',
   '.doc-menu-dropdown',
   '.tab-context-menu',
   '.copy-popout-panel',
@@ -71,7 +69,6 @@ const SPECULAR_SURFACE_SELECTOR = [
   '.nav-sidebar',
   '.preview-right-bar',
   '.syntax-drawer-panel',
-  '.material-right-drawer',
   '.petal-center-btn'
 ].join(', ');
 

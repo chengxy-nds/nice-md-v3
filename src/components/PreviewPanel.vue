@@ -26,6 +26,7 @@ import ThemeCustomizer from './ThemeCustomizer.vue';
 import ArticlePreview from './ArticlePreview.vue';
 import { fireConfetti } from '../utils/celebrate';
 import { themes } from '../utils/themePresets';
+import { resolveEffectivePreviewStyles, resolveEffectiveCustomCss } from '../utils/previewStyles';
 import { logger } from '../utils/logger.js';
 
 const props = defineProps({
@@ -211,17 +212,79 @@ watch(() => props.themePanelVisible, async (visible) => {
   }
 });
 
-// 预览显隐切换时冻结液体滑块：点“隐藏/显示预览区”后，右侧栏随网格
-// 收起/展开平移，鼠标还停在眼睛按钮上——此时按旧 rect 定位滑块会追着
-// 按钮来回晃。切换瞬间先藏起滑块、冻结 420ms（盖过 .36s 的网格过渡），
-// 再解冻；解冻后下次 hover 重新定位。
-watch(() => props.previewVisible, () => {
+// 预览显隐切换时冻结液体滑块与预览内部宽度：网格收起/展开的 420ms 里，
+// 1) 冻结滑块防止按钮移动时滑块来回追；
+// 2) 锁定预览文章宽度并走纯 GPU opacity + transform 滑入滑出，彻底避免文字在过渡中逐帧重排折行。
+const previewPanelRef = ref(null);
+const mainContentRef = ref(null);
+const previewMotion = ref('idle'); // 'idle' | 'collapsing' | 'expanding-from' | 'expanding'
+const previewFreezeWidth = ref(0);
+let previewMotionRaf = 0;
+let previewMotionTimer = 0;
+
+function cancelPreviewMotion() {
+  cancelAnimationFrame(previewMotionRaf);
+  clearTimeout(previewMotionTimer);
+  previewMotionRaf = 0;
+  previewMotionTimer = 0;
+}
+
+function estimateExpandedMainWidth() {
+  const colsEl = previewPanelRef.value?.closest('.workspace-columns');
+  const colsW = colsEl ? colsEl.clientWidth : 0;
+  if (!colsW) return 0;
+  const rootFont = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const targetColW = !props.editorVisible
+    ? colsW
+    : (props.themePanelVisible ? (colsW * 0.5 + 12 * rootFont) : (colsW * 0.5));
+  const themeW = props.themePanelVisible
+    ? Math.min(Math.max(16.5 * rootFont, window.innerWidth * 0.2), 26 * rootFont)
+    : 0;
+  return Math.max(280, Math.round(targetColW - 52 - themeW));
+}
+
+watch(() => props.previewVisible, (visible) => {
   if (rightGliderRef.value) rightGliderRef.value.classList.remove('is-visible');
   clearTimeout(rightStretchTimer);
   rightGliderSuppressed = true;
   clearTimeout(rightGliderSuppressTimer);
-  rightGliderSuppressTimer = setTimeout(() => { rightGliderSuppressed = false; }, 420);
-});
+  rightGliderSuppressTimer = setTimeout(() => { rightGliderSuppressed = false; }, 460);
+
+  const isDesktop = typeof window !== 'undefined' && window.innerWidth > 960;
+  const prefersReduced = typeof window !== 'undefined'
+    && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if (!isDesktop || prefersReduced) {
+    cancelPreviewMotion();
+    previewMotion.value = 'idle';
+    previewFreezeWidth.value = 0;
+    return;
+  }
+
+  cancelPreviewMotion();
+  if (!visible) {
+    const currentW = mainContentRef.value?.offsetWidth || previewFreezeWidth.value || estimateExpandedMainWidth();
+    if (currentW > 0) previewFreezeWidth.value = currentW;
+    previewMotion.value = 'collapsing';
+    previewMotionTimer = setTimeout(() => {
+      previewMotion.value = 'idle';
+      previewMotionTimer = 0;
+    }, 430);
+  } else {
+    const targetW = estimateExpandedMainWidth();
+    if (targetW > 0) previewFreezeWidth.value = targetW;
+    previewMotion.value = 'expanding-from';
+    previewMotionRaf = requestAnimationFrame(() => {
+      previewMotionRaf = requestAnimationFrame(() => {
+        previewMotion.value = 'expanding';
+        previewMotionTimer = setTimeout(() => {
+          previewMotion.value = 'idle';
+          previewFreezeWidth.value = 0;
+          previewMotionTimer = 0;
+        }, 440);
+      });
+    });
+  }
+}, { flush: 'pre' });
 
 const toastList = ref([]);
 let toastCounter = 0;
@@ -280,14 +343,17 @@ const handleCopyWeChat = async () => {
   soundEngine.playChime();
   const rawHtml = parseMarkdownWithDocToc(props.markdown || '');
   const previewDom = document.querySelector('.article-preview-container') || document.querySelector('.markdown-body') || document.querySelector('#preview-content');
-  const targetCodeTheme = activeCustomStyles.value?.code?.codeThemeId || props.codeThemeId || 'mdnice-classic';
+  const activeThemeObj = themes.find(t => t.id === props.themeId) || themes[0];
+  const effectiveStyles = resolveEffectivePreviewStyles(activeCustomStyles.value, activeThemeObj);
+  const effectiveCustomCss = resolveEffectiveCustomCss(effectiveStyles, activeThemeObj);
+  const targetCodeTheme = effectiveStyles?.code?.codeThemeId || props.codeThemeId || 'mdnice-classic';
   const success = await copyToWeChat(
     rawHtml,
     props.markdown,
     props.themeId,
     targetCodeTheme,
-    activeCustomStyles.value?.customCss || '',
-    activeCustomStyles.value,
+    effectiveCustomCss,
+    effectiveStyles,
     previewDom
   );
   if (success) {
@@ -510,35 +576,49 @@ onUnmounted(() => {
   clearCopyHoverTimer();
   clearTimeout(rightStretchTimer);
   clearTimeout(rightGliderSuppressTimer);
+  cancelPreviewMotion();
   detachCopyMenuListeners();
 });
 </script>
 
 <template>
   <div 
+    ref="previewPanelRef"
     class="preview-panel" 
     :class="{ 'is-standalone-rail': !previewVisible }"
     @mouseenter="emit('focusActive', 'preview')"
   >
-    <!-- Left Area: Main Preview header and body -->
-    <div class="preview-main-content" :class="{ 'is-collapsed': !previewVisible }">
-      <ArticlePreview
-        :docId="props.docId"
-        :markdown="props.markdown"
-        :docTitle="props.docTitle"
-        :themeId="props.themeId"
-        :codeThemeId="props.codeThemeId"
-        :customStyles="activeCustomStyles"
-        :isWeChatMode="isWeChatMode"
-        :editorVisible="props.editorVisible"
-        :scrollPercentage="props.scrollPercentage"
-        :activePane="props.activePane"
-        @element-click="handleElementClick"
-        @update:customStyles="handleLiveStyleUpdate"
-        @open-customizer="handleElementClick"
-        @scroll="p => emit('scroll', p)"
-        @focusActive="p => emit('focusActive', p)"
-      />
+    <!-- Left Area: Main Preview header and body (clipped inside slot so frozen width never bleeds into editor) -->
+    <div class="preview-clip-slot" :class="{ 'is-collapsed': !previewVisible }">
+      <div
+        ref="mainContentRef"
+        class="preview-main-content"
+        :class="{
+          'is-collapsed': !previewVisible,
+          'is-motion-collapsing': previewMotion === 'collapsing',
+          'is-motion-expanding-from': previewMotion === 'expanding-from',
+          'is-motion-expanding': previewMotion === 'expanding'
+        }"
+        :style="previewMotion !== 'idle' && previewFreezeWidth > 0 ? { '--preview-freeze-w': `${previewFreezeWidth}px` } : undefined"
+      >
+        <ArticlePreview
+          :docId="props.docId"
+          :markdown="props.markdown"
+          :docTitle="props.docTitle"
+          :themeId="props.themeId"
+          :codeThemeId="props.codeThemeId"
+          :customStyles="activeCustomStyles"
+          :isWeChatMode="isWeChatMode"
+          :editorVisible="props.editorVisible"
+          :scrollPercentage="props.scrollPercentage"
+          :activePane="props.activePane"
+          @element-click="handleElementClick"
+          @update:customStyles="handleLiveStyleUpdate"
+          @open-customizer="handleElementClick"
+          @scroll="p => emit('scroll', p)"
+          @focusActive="p => emit('focusActive', p)"
+        />
+      </div>
     </div>
 
     <!-- Theme Customizer Panel (between preview and slider) -->
@@ -781,8 +861,24 @@ onUnmounted(() => {
   overflow: visible;
 }
 
+.preview-clip-slot {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  max-height: 100%;
+  height: 100%;
+  display: flex;
+  overflow: hidden;
+  position: relative;
+}
+
+.preview-clip-slot.is-collapsed {
+  pointer-events: none;
+}
+
 .preview-main-content {
   flex: 1;
+  width: 100%;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -792,16 +888,41 @@ onUnmounted(() => {
   overflow: hidden;
   background: var(--bg-preview);
   opacity: 1;
-  transform: translateX(0);
-  /* 收起只做淡出（.36s，与网格收起同速同曲线），不再 translateX(12px) 平移：
-     以前 .46s 的平移和 .36s 的网格收起不同步，预览内容一边右滑一边被压窄，
-     末尾的右侧栏跟着来回晃。 */
-  transition: background 0.3s ease, opacity 0.36s var(--ease-glide);
+  transform: translate3d(0, 0, 0) scale(1);
+  transform-origin: right center;
+  will-change: transform, opacity;
+  transition: background 0.3s ease,
+              opacity 220ms cubic-bezier(0.32, 0, 0.24, 1),
+              transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.preview-main-content.is-motion-collapsing {
+  flex: 0 0 var(--preview-freeze-w, 100%);
+  width: var(--preview-freeze-w, 100%);
 }
 
 .preview-main-content.is-collapsed {
   opacity: 0;
+  transform: translate3d(24px, 0, 0) scale(0.985);
   pointer-events: none;
+}
+
+.preview-main-content.is-motion-expanding-from {
+  flex: 0 0 var(--preview-freeze-w, 100%);
+  width: var(--preview-freeze-w, 100%);
+  opacity: 0;
+  transform: translate3d(24px, 0, 0) scale(0.985);
+  transition: none;
+}
+
+.preview-main-content.is-motion-expanding {
+  flex: 0 0 var(--preview-freeze-w, 100%);
+  width: var(--preview-freeze-w, 100%);
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  transition: background 0.3s ease,
+              opacity 280ms cubic-bezier(0.22, 1, 0.36, 1) 70ms,
+              transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .theme-sidebar-wrapper {
@@ -934,10 +1055,12 @@ html.dark .preview-right-bar::before {
   .preview-panel {
     flex-direction: column;
   }
+  .preview-clip-slot,
   .preview-main-content {
     order: 1;
     flex: 1 1 auto;
     min-height: 0;
+    width: 100%;
   }
   /* 主题侧栏若开着：移动端改为底部抽屉风格，给足操作高度并改用垂直滑入避免横滑灰框闪烁。 */
   .theme-sidebar-wrapper {

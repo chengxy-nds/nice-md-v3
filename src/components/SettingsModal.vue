@@ -1760,7 +1760,7 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || Bo
             </button>
 
             <div class="sidebar-divider"></div>
-            <div class="sidebar-title platform-management-title">发布平台</div>
+            <div class="sidebar-title platform-management-title">内容分发</div>
             <button
               type="button"
               class="platform-tab-btn platform-management-btn"
@@ -1768,7 +1768,7 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || Bo
               @click="openPlatformManagement"
             >
               <Globe size="14" />
-              <span class="tab-label">平台管理</span>
+              <span class="tab-label">分发平台</span>
             </button>
 
           </div>
@@ -2508,8 +2508,8 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || Bo
         <!-- Custom Platform Config View (Only User-Created Platforms) -->
         <div class="settings-main-form publishing-settings-main" v-else-if="isPlatformTabActive">
           <div class="publishing-settings-layout">
-            <div class="publishing-platform-nav" aria-label="自建平台列表">
-              <div class="publishing-platform-heading">自建平台</div>
+            <div class="publishing-platform-nav" aria-label="分发平台列表">
+              <div class="publishing-platform-heading">分发平台</div>
               <button
                 v-for="plat in customPlatforms"
                 :key="plat.id"
@@ -2519,11 +2519,11 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || Bo
                 @click="selectPlatform(plat.id)"
               >
                 <span class="color-indicator" :style="{ backgroundColor: plat.color }"></span>
-                <span class="tab-label">{{ plat.name || '自建平台' }}</span>
+                <span class="tab-label">{{ plat.name || '分发平台' }}</span>
               </button>
               <button type="button" @click="addCustomPlatform" class="btn-add-platform">
                 <Plus size="14" />
-                <span>自建平台通道</span>
+                <span>新建分发平台</span>
               </button>
             </div>
 
@@ -2533,7 +2533,7 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || Bo
                   type="button"
                   @click="deletePlatform(activePlatform.id)"
                   class="btn-delete-plat"
-                  title="删除自建平台"
+                  title="删除分发平台"
                 >
                   <Trash2 size="14" />
                   <span>删除</span>
@@ -2620,11 +2620,11 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || Bo
                 <div class="publishing-empty-icon">
                   <Globe size="22" />
                 </div>
-                <h3>暂无自建平台通道</h3>
-                <p>内置渠道已在发布面板中开箱即用。如需接入独立博客或内部 CMS，点击下方新建自建平台，保存后将随云端同步一同备份。</p>
+                <h3>暂无分发平台</h3>
+                <p>内置渠道已在分发面板中开箱即用。如需接入独立博客或内部 CMS，点击下方新建分发平台，保存后将随云端同步一同备份。</p>
                 <button type="button" @click="addCustomPlatform" class="btn-create-custom-platform">
                   <Plus size="15" />
-                  <span>新建自建平台通道</span>
+                  <span>新建分发平台</span>
                 </button>
               </div>
             </div>

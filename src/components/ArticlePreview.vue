@@ -695,6 +695,9 @@ const injectedCustomCss = computed(() => {
       if (tag === 'img') {
         return `.preview-body img${NOT_MAT}, .wechat-body img${NOT_MAT}, .tc-rendered-paper img${NOT_MAT}`;
       }
+      if (tag === 'u' || tag === 'ins') {
+        return `.preview-body ${tag}${NOT_MAT}, .preview-body span[data-tag="${tag}"]${NOT_MAT}, .wechat-body ${tag}${NOT_MAT}, .wechat-body span[data-tag="${tag}"]${NOT_MAT}, .phone-screen-scroll ${tag}${NOT_MAT}, .phone-screen-scroll span[data-tag="${tag}"]${NOT_MAT}, .tc-rendered-paper ${tag}${NOT_MAT}, .tc-rendered-paper span[data-tag="${tag}"]${NOT_MAT}`;
+      }
       return `.preview-body ${tag}${NOT_MAT}, .wechat-body ${tag}${NOT_MAT}, .phone-screen-scroll ${tag}${NOT_MAT}, .tc-rendered-paper ${tag}${NOT_MAT}`;
     }).filter(Boolean);
 

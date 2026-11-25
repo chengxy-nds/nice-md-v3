@@ -1,26 +1,154 @@
 <script setup>
-import { ref } from 'vue';
-import { 
-  Upload, 
-  ArrowRight, 
-  Zap, 
-  Palette, 
-  FileText, 
-  Globe, 
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
+import {
+  Upload,
+  ArrowRight,
+  FileCode2,
+  Layers,
+  Send,
+  ShieldCheck,
 } from '@lucide/vue';
 import BrandLogo from './BrandLogo.vue';
+import { APPEARANCE_MODE_UPDATED_EVENT } from '../utils/appearanceMode';
 
 const emit = defineEmits([
-  'enter-editor', 
-  'open-templates', 
-  'open-materials', 
+  'enter-editor',
+  'open-templates',
+  'open-materials',
   'open-launchpad',
   'import-file',
-  'insert-sample'
+  'insert-sample',
 ]);
 
 const promptText = ref('');
 const fileInputRef = ref(null);
+const selectedCategoryIndex = ref(0);
+const activePresetId = ref('tech');
+
+const studioPresets = [
+  {
+    id: 'tech',
+    label: '技术专栏',
+    themeLabel: '曜石极客 · 公众号兼容',
+    accent: '#0d9488',
+    underlineStyle: 'border-bottom: 2px solid #0d9488; padding-bottom: 2px; font-weight: 600;',
+    title: '从零构建高性能富文本编译引擎',
+    markdownLines: [
+      { kind: 'h1', text: '# 从零构建高性能富文本编译引擎' },
+      { kind: 'quote', text: '> 一次写作，全网渠道保持像素级排版一致。' },
+      { kind: 'p', text: '通过 AST 解析与 `CSS 行内内联`，关键术语如 ==答案A== 在微信粘贴时依然稳固。' },
+      { kind: 'code', text: 'const html = compileToWeChatHtml(ast, theme);' },
+    ],
+    excerptBefore: '通过 AST 解析与样式内联，重点标注 ',
+    highlightText: '答案A',
+    excerptAfter: ' 在复制至公众号编辑器后依旧保留边框与字色。',
+    codeSnippet: 'const html = compileToWeChatHtml(ast, theme);',
+  },
+  {
+    id: 'weekly',
+    label: '产品周报',
+    themeLabel: '琥珀编辑部 · 公众号兼容',
+    accent: '#b45309',
+    underlineStyle: 'border-bottom: 2px dashed #d97706; padding-bottom: 2px; font-weight: 600;',
+    title: 'Q3 内容分发流水线迭代纪要',
+    markdownLines: [
+      { kind: 'h1', text: '# Q3 内容分发流水线迭代纪要' },
+      { kind: 'quote', text: '> 覆盖公众号、知乎与掘金 23 个核心创作渠道。' },
+      { kind: 'p', text: '本周上线样式直出器，重点修复下划线与代码块高亮兼容问题。' },
+      { kind: 'code', text: 'syncDrafts({ targets: ["wechat", "zhihu", "juejin"] });' },
+    ],
+    excerptBefore: '本周上线全渠道排版直出器，',
+    highlightText: '虚线着重标记',
+    excerptAfter: ' 与多级列表缩进在移动端阅读器中保持完全一致。',
+    codeSnippet: 'syncDrafts({ targets: ["wechat", "zhihu", "juejin"] });',
+  },
+  {
+    id: 'essay',
+    label: '深度长文',
+    themeLabel: '素笺人文 · 公众号兼容',
+    accent: '#334155',
+    underlineStyle: 'border-bottom: 2px dotted #475569; padding-bottom: 2px; font-weight: 600;',
+    title: '技术写作中的克制与信息密度',
+    markdownLines: [
+      { kind: 'h1', text: '# 技术写作中的克制与信息密度' },
+      { kind: 'quote', text: '> 好排版隐于文字之后，让读者专注论证本身。' },
+      { kind: 'p', text: '删去冗余装饰，以清晰层级与留白构建阅读节奏。' },
+      { kind: 'code', text: 'export const layout = { measure: "68ch", leading: 1.75 };' },
+    ],
+    excerptBefore: '克制的字距与行高设定，让 ',
+    highlightText: '长文核心观点',
+    excerptAfter: ' 在不同分辨率屏幕下维持稳定的阅读呼吸感。',
+    codeSnippet: 'export const layout = { measure: "68ch", leading: 1.75 };',
+  },
+];
+
+const activePreset = computed(
+  () => studioPresets.find((p) => p.id === activePresetId.value) || studioPresets[0]
+);
+
+const livePreviewTitle = computed(() => {
+  const raw = promptText.value.trim();
+  if (!raw) return activePreset.value.title;
+  const firstLine = raw.split(/\r?\n/)[0].replace(/^#+\s*/, '').trim();
+  return firstLine || activePreset.value.title;
+});
+
+const livePreviewBody = computed(() => {
+  const raw = promptText.value.trim();
+  if (!raw) return null;
+  const lines = raw.split(/\r?\n/).slice(1).join(' ').trim();
+  return lines || raw;
+});
+
+const heroChannelLogos = [
+  { id: 'wechat', name: '微信公众号', icon: '/svg/微信.svg' },
+  { id: 'zhihu', name: '知乎', icon: '/svg/知乎.svg' },
+  { id: 'juejin', name: '稀土掘金', icon: '/svg/juejin.svg' },
+  { id: 'csdn', name: 'CSDN', icon: '/svg/csdn.svg' },
+  { id: 'yuque', name: '语雀', icon: '/svg/语雀.svg' },
+  { id: 'infoq', name: 'InfoQ', icon: '/svg/infoq.svg' },
+];
+
+const channelCategories = [
+  {
+    name: '自媒体与主流专栏',
+    channels: [
+      { id: 'wechat', name: '微信公众号', icon: '/svg/微信.svg', tag: '无损富文本复制', desc: 'CSS 全行内编译，下划线、代码块与公式贴入即用' },
+      { id: 'zhihu', name: '知乎专栏', icon: '/svg/知乎.svg', tag: '公式与代码块', desc: '兼容知乎长文排版与专业技术内容渲染' },
+      { id: 'toutiao', name: '今日头条', icon: '/svg/今日头条.svg', tag: '静默草稿装载', desc: '自动填装标题、封面与正文至头条草稿箱' },
+      { id: 'baijiahao', name: '百家号', icon: '/svg/百家号.svg', tag: '搜索生态同步', desc: '同步内容至百度创作平台，保持段落与图片清晰' },
+      { id: 'jianshu', name: '简书', icon: '/svg/简书.svg', tag: 'Markdown 原生', desc: '保留简洁结构化语法，快速提交长文草稿' },
+      { id: 'bilibili', name: '哔哩哔哩专栏', icon: '/svg/哔哩哔哩.svg', tag: '图文长专栏', desc: '适配 B 站图文专栏样式与多图混排节奏' },
+      { id: 'weibo', name: '微博头条文章', icon: '/svg/微博.svg', tag: '社交长图排版', desc: '适应信息流阅读的紧凑段落与配图规范' },
+      { id: 'douban', name: '豆瓣日记', icon: '/svg/豆瓣网.svg', tag: '随笔与长评', desc: '适合书影音评论与长篇随笔的清晰排版输出' },
+    ],
+  },
+  {
+    name: '技术极客与开发者社区',
+    channels: [
+      { id: 'juejin', name: '稀土掘金', icon: '/svg/juejin.svg', tag: 'Markdown 直出', desc: '适配掘金技术专栏与代码高亮块结构' },
+      { id: 'csdn', name: 'CSDN 博客', icon: '/svg/csdn.svg', tag: '双模编辑器', desc: '自动装载博客正文并支持快速整理专栏分类' },
+      { id: 'cnblogs', name: '博客园', icon: '/svg/博客园.svg', tag: '纯技术随笔', desc: '保持经典极客社区代码块与引用清晰度' },
+      { id: 'segmentfault', name: '思否 SegmentFault', icon: '/svg/思否.svg', tag: '专栏与问答', desc: '针对工程实践与代码片段的友好排版' },
+      { id: 'oschina', name: '开源中国', icon: '/svg/开源中国.svg', tag: '开源资讯博客', desc: '适合开源项目发布与技术深度总结' },
+      { id: '51cto', name: '51CTO 博客', icon: '/svg/51.svg', tag: '企业架构实践', desc: '兼容系统架构图、表格与长段代码说明' },
+      { id: 'infoq', name: 'InfoQ 写作平台', icon: '/svg/infoq.svg', tag: '架构深度观察', desc: '满足工程团队分享与专业技术专栏标准' },
+      { id: 'imooc', name: '慕课网手记', icon: '/svg/慕课网.svg', tag: '实战教程沉淀', desc: '步骤清单与命令行示例直观呈现' },
+    ],
+  },
+  {
+    name: '云厂商与知识协作平台',
+    channels: [
+      { id: 'aliyun', name: '阿里云开发者', icon: '/svg/aliyun.svg', tag: '云原生实战', desc: '适配云架构实践指南与技术专题同步' },
+      { id: 'tencentcloud', name: '腾讯云开发者', icon: '/svg/tencentcloud.svg', tag: '开发者专栏', desc: '一键携带完整代码与图注同步至专栏草稿' },
+      { id: 'yuque', name: '语雀知识库', icon: '/svg/语雀.svg', tag: '结构化文档', desc: '兼容语雀文档层级、高亮提示块与目录结构' },
+      { id: 'nowcoder', name: '牛客网', icon: '/svg/nowcoder.svg', tag: '面经与笔记', desc: '保持面试复盘清单与算法解析清晰可读' },
+      { id: 'leetcode', name: '力扣 LeetCode', icon: '/svg/leetcode.svg', tag: '算法题解', desc: '公式、复杂度表格与多语言代码块完整保留' },
+      { id: 'woshipm', name: '人人都是产品经理', icon: '/svg/woshipm.svg', tag: '产品与运营', desc: '聚焦逻辑框架拆解与业务复盘图文呈现' },
+      { id: 'xueqiu', name: '雪球财经', icon: '/svg/xueqiu.svg', tag: '研报长文', desc: '数据对比表格与观点着重标注清晰呈现' },
+    ],
+  },
+];
 
 function triggerFileUpload() {
   fileInputRef.value?.click();
@@ -38,2384 +166,1544 @@ function handleStartCreate() {
   emit('enter-editor', promptText.value);
 }
 
-// 36 Supported Channels categorized for display
-const channelCategories = [
-  {
-    name: '自媒体与主流专栏',
-    channels: [
-      { id: 'wechat', name: '微信公众号', icon: '/svg/微信.svg', tag: '格式免登无损复制', desc: 'CSS 全行内化，富文本与代码完美呈现' },
-      { id: 'zhihu', name: '知乎专栏', icon: '/svg/知乎.svg', tag: 'KaTeX 公式 / 代码块', desc: '支持技术长文、问答与专栏原生渲染' },
-      { id: 'toutiao', name: '今日头条', icon: '/svg/今日头条.svg', tag: '图文静默排版', desc: '全自动填装草稿箱与封面尺寸自适应' },
-      { id: 'baijiahao', name: '百家号', icon: '/svg/百家号.svg', tag: '百度搜索加权', desc: '一键同步至百度创作平台与搜索收录' },
-      { id: 'jianshu', name: '简书', icon: '/svg/简书.svg', tag: 'Markdown 原生', desc: '文青与开发者创作社区一键草稿发布' },
-      { id: 'bilibili', name: '哔哩哔哩专栏', icon: '/svg/哔哩哔哩.svg', tag: '图文专栏', desc: 'B站优质长图文与技术专栏同步' },
-      { id: 'weibo', name: '微博头条文章', icon: '/svg/微博.svg', tag: '长微博图文', desc: '全域社交触达与多图混排支持' },
-      { id: 'douban', name: '豆瓣日记', icon: '/svg/豆瓣网.svg', tag: '书影音随笔', desc: '文艺深度内容与长文随笔沉淀' },
-    ]
-  },
-  {
-    name: '技术极客与开发者社区',
-    channels: [
-      { id: 'juejin', name: '稀土掘金', icon: '/svg/juejin.svg', tag: '掘金 Markdown 注入', desc: '前端/后端热门技术圈与小册专栏' },
-      { id: 'csdn', name: 'CSDN 博客', icon: '/svg/csdn.svg', tag: '双模式编辑器填充', desc: '老牌技术博客自动装载与分类标签' },
-      { id: 'cnblogs', name: '博客园', icon: '/svg/博客园.svg', tag: '极客园子', desc: '纯粹技术文章分享与独立博客沉淀' },
-      { id: 'segmentfault', name: '思否 SegmentFault', icon: '/svg/思否.svg', tag: '问答与专栏', desc: '中国领先开发者技术社区' },
-      { id: 'oschina', name: '开源中国', icon: '/svg/开源中国.svg', tag: '开源动态', desc: '开源社区、Gitee 与技术资讯' },
-      { id: '51cto', name: '51CTO 博客', icon: '/svg/51.svg', tag: '企业 IT / 架构', desc: '系统运维与架构师聚集地' },
-      { id: 'infoq', name: 'InfoQ 写作平台', icon: '/svg/infoq.svg', tag: '深度技术观察', desc: '前沿软件架构与技术峰会专栏' },
-      { id: 'imooc', name: '慕课网手记', icon: '/svg/慕课网.svg', tag: '编程教程实战', desc: 'IT 职业技能实战教程输出' },
-    ]
-  },
-  {
-    name: '云厂商与前沿编程专区',
-    channels: [
-      { id: 'aliyun', name: '阿里云开发者', icon: '/svg/aliyun.svg', tag: '云原生实战', desc: '阿里云官方技术社区与算力专栏' },
-      { id: 'tencentcloud', name: '腾讯云开发者', icon: '/svg/tencentcloud.svg', tag: '开发者专栏', desc: '腾讯技术生态输出与云上实战' },
-      { id: 'yuque', name: '语雀知识库', icon: '/svg/语雀.svg', tag: '专业知识管理', desc: '阿里沉淀的企业级结构化知识库' },
-      { id: 'nowcoder', name: '牛客网', icon: '/svg/nowcoder.svg', tag: '求职与技术面试', desc: '程序员笔试面试交流与经验贴' },
-      { id: 'leetcode', name: '力扣 LeetCode', icon: '/svg/leetcode.svg', tag: '算法题解', desc: '刷题题解与算法思路高清呈现' },
-      { id: 'woshipm', name: '人人都是产品经理', icon: '/svg/woshipm.svg', tag: '产品 / 运营', desc: '互联网产品设计深度思考' },
-      { id: 'xueqiu', name: '雪球财经', icon: '/svg/xueqiu.svg', tag: '投资研究笔记', desc: '聪明投资者社区与深度研报' },
-    ]
-  }
-];
-
-const selectedCategoryIndex = ref(0);
-
 function scrollToChannels() {
   const el = document.getElementById('supported-channels-section');
   if (el) {
     el.scrollIntoView({ behavior: 'smooth' });
   }
 }
+
+const isDark = ref(false);
+let rootObserver = null;
+
+function syncDarkState() {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  isDark.value =
+    root.classList.contains('dark') ||
+    root.getAttribute('data-color-mode') === 'dark';
+}
+
+onMounted(() => {
+  syncDarkState();
+  window.addEventListener(APPEARANCE_MODE_UPDATED_EVENT, syncDarkState);
+  if (typeof MutationObserver !== 'undefined') {
+    rootObserver = new MutationObserver(syncDarkState);
+    rootObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class', 'data-color-mode'],
+    });
+  }
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener(APPEARANCE_MODE_UPDATED_EVENT, syncDarkState);
+  if (rootObserver) {
+    rootObserver.disconnect();
+    rootObserver = null;
+  }
+});
 </script>
 
 <template>
-  <div class="wandor-landing-wrapper">
-    <!-- Product hero -->
-    <section class="wandor-hero-viewport">
-      <!-- Top navigation -->
-      <header class="wandor-header-nav">
-        <div class="wandor-brand-box" @click="emit('enter-editor')">
-          <BrandLogo :size="36" />
-          <span class="wandor-wordmark">EASY MD</span>
-        </div>
+  <div class="landing-shell" :class="{ 'is-dark': isDark }">
+    <!-- Background architectural hairline grid -->
+    <div class="landing-grid-backdrop" aria-hidden="true"></div>
 
-        <nav class="wandor-nav-menu">
-          <button class="nav-text-link" @click="scrollToChannels">支持渠道</button>
-          <button class="nav-text-link" @click="emit('open-templates')">精选模板</button>
-          <button class="nav-text-link" @click="emit('open-materials')">素材中心</button>
-          <button class="nav-text-link" @click="emit('open-launchpad')">多平台分发</button>
+    <!-- Top Navigation Bar (Strict 3-zone contract) -->
+    <header class="landing-topbar">
+      <div class="topbar-inner">
+        <!-- Zone 1: Brand wordmark -->
+        <button
+          type="button"
+          class="topbar-brand"
+          @click="emit('enter-editor')"
+          aria-label="进入 EASY MD 编辑器"
+        >
+          <BrandLogo :size="28" />
+          <span class="topbar-wordmark">EASY MD</span>
+        </button>
+
+        <!-- Zone 2: Single-line navigation links -->
+        <nav class="topbar-nav" aria-label="主导航">
+          <button type="button" class="topbar-link" @click="scrollToChannels">支持渠道</button>
+          <button type="button" class="topbar-link" @click="emit('open-templates')">精选模板</button>
+          <button type="button" class="topbar-link" @click="emit('open-materials')">素材中心</button>
+          <button type="button" class="topbar-link" @click="emit('open-launchpad')">多平台分发</button>
         </nav>
 
-        <div class="wandor-nav-actions">
-          <button class="btn-wandor-cta" @click="emit('enter-editor')">
+        <!-- Zone 3: Single primary action -->
+        <div class="topbar-cta-wrap">
+          <button type="button" class="topbar-primary-btn" @click="emit('enter-editor')">
             进入工作台
           </button>
         </div>
-      </header>
+      </div>
+    </header>
 
-      <!-- Editorial headline and focused writing entry -->
-      <div class="wandor-hero-body">
-        <div class="hero-intro">
-          <div class="hero-eyebrow">Markdown 创作与多平台发布</div>
-          <h1 class="wandor-hero-title">写好一篇文章，<br /><span>从容发布到全网。</span></h1>
-          <p class="wandor-hero-subtitle">
-            专注写作、排版与发布。用熟悉的 Markdown 完成创作，再把内容带到你常用的平台。
-          </p>
+    <main class="landing-main">
+      <!-- Hero Split Viewport -->
+      <section class="ld-hero-section">
+        <div class="hero-grid">
+          <!-- Left Column: Proposition + Integrated Composer -->
+          <div class="hero-copy-col">
+            <p class="hero-kicker">Markdown 排版编译 · 多平台草稿同步</p>
+            <h1 class="hero-headline">
+              写好一篇文章，
+              <br />
+              全网无损排版。
+            </h1>
+            <p class="hero-subcopy">
+              专注 Markdown 纯粹写作，自动将主题样式编译为微信公众号及主流平台兼容的行内富文本，并一键装载至常用创作平台。
+            </p>
+
+            <!-- Integrated Writing Entry Card (Single-elevation surface) -->
+            <div class="composer-surface">
+              <div class="composer-head">
+                <span class="composer-title">快速草稿入口</span>
+                <span class="composer-meta">支持 .md / .docx / 纯文本</span>
+              </div>
+
+              <textarea
+                v-model="promptText"
+                class="composer-textarea"
+                rows="4"
+                aria-label="快速输入创作大纲或 Markdown 内容"
+                placeholder="输入文章标题或 Markdown 片段，点击右侧进入工作台即可开始排版……"
+              ></textarea>
+
+              <div class="composer-footer">
+                <div class="composer-secondary-actions">
+                  <input
+                    ref="fileInputRef"
+                    type="file"
+                    accept=".md,.markdown,.docx,.txt"
+                    class="hidden-file-input"
+                    aria-label="导入本地文档"
+                    @change="handleFileChange"
+                  />
+                  <button
+                    type="button"
+                    class="btn-composer-ghost"
+                    @click="triggerFileUpload"
+                    title="导入 Markdown / Word / TXT 文档"
+                  >
+                    <Upload size="14" />
+                    <span>导入文档</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-composer-ghost"
+                    @click="emit('insert-sample'); emit('enter-editor');"
+                  >
+                    <span>示例文档</span>
+                  </button>
+                </div>
+
+                <button type="button" class="btn-composer-primary" @click="handleStartCreate">
+                  <span>进入编辑器</span>
+                  <ArrowRight size="15" />
+                </button>
+              </div>
+            </div>
+
+            <!-- Quiet unboxed proof line -->
+            <div class="hero-proof-row">
+              <span class="proof-muted">兼容平台</span>
+              <span class="proof-sep" aria-hidden="true">·</span>
+              <span class="proof-text">微信公众号 · 知乎 · 稀土掘金 · CSDN · 语雀 · InfoQ</span>
+              <span class="proof-sep" aria-hidden="true">·</span>
+              <button type="button" class="proof-anchor" @click="scrollToChannels">
+                全部渠道
+              </button>
+            </div>
+          </div>
+
+          <!-- Right Column: Live Split Studio Workbench Showcase -->
+          <div class="hero-studio-col">
+            <div class="studio-frame">
+              <div class="studio-toolbar">
+                <div class="studio-tabs" role="tablist" aria-label="排版风格预览切换">
+                  <button
+                    v-for="preset in studioPresets"
+                    :key="preset.id"
+                    type="button"
+                    role="tab"
+                    class="studio-tab-btn"
+                    :class="{ 'is-active': activePresetId === preset.id }"
+                    :aria-selected="activePresetId === preset.id"
+                    @click="activePresetId = preset.id"
+                  >
+                    {{ preset.label }}
+                  </button>
+                </div>
+                <span class="studio-mode-caption">{{ activePreset.themeLabel }}</span>
+              </div>
+
+              <div class="studio-panes">
+                <!-- Left Pane: Markdown Syntax -->
+                <div class="studio-pane studio-pane-source">
+                  <div class="pane-label">Markdown 源码</div>
+                  <div v-if="promptText.trim()" class="source-code-block source-user-live">
+                    <pre class="source-pre">{{ promptText }}</pre>
+                  </div>
+                  <div v-else class="source-code-block">
+                    <div
+                      v-for="(line, i) in activePreset.markdownLines"
+                      :key="i"
+                      class="source-line"
+                      :class="`line-${line.kind}`"
+                    >
+                      <span class="line-num">{{ i + 1 }}</span>
+                      <span class="line-text">{{ line.text }}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Right Pane: Compiled WeChat Rich Output -->
+                <div class="studio-pane studio-pane-preview">
+                  <div class="pane-label">
+                    <span>行内样式直出预览</span>
+                    <span class="pane-compat">span 兼容</span>
+                  </div>
+                  <article class="preview-sheet">
+                    <h2
+                      class="preview-sheet-title"
+                      :style="{ borderBottomColor: activePreset.accent }"
+                    >
+                      {{ livePreviewTitle }}
+                    </h2>
+
+                    <p v-if="livePreviewBody" class="preview-sheet-para">
+                      {{ livePreviewBody }}
+                    </p>
+                    <template v-else>
+                      <blockquote class="preview-sheet-quote">
+                        {{ activePreset.markdownLines[1].text.replace(/^>\s*/, '') }}
+                      </blockquote>
+                      <p class="preview-sheet-para">
+                        {{ activePreset.excerptBefore }}<span :style="activePreset.underlineStyle">{{ activePreset.highlightText }}</span>{{ activePreset.excerptAfter }}
+                      </p>
+                      <div class="preview-sheet-code">
+                        <div class="code-chrome" aria-hidden="true">
+                          <span></span><span></span><span></span>
+                        </div>
+                        <code>{{ activePreset.codeSnippet }}</code>
+                      </div>
+                    </template>
+                  </article>
+                </div>
+              </div>
+
+              <!-- Studio bottom live ecosystem strip -->
+              <div class="studio-bottom-bar">
+                <div class="studio-logos">
+                  <button
+                    v-for="logo in heroChannelLogos"
+                    :key="logo.id"
+                    type="button"
+                    class="studio-logo-btn"
+                    :title="`分发至${logo.name}`"
+                    :aria-label="`分发至${logo.name}`"
+                    @click="emit('open-launchpad')"
+                  >
+                    <img
+                      :src="logo.icon"
+                      :alt="logo.name"
+                      referrerpolicy="no-referrer"
+                      class="studio-logo-img"
+                    />
+                    <span>{{ logo.name }}</span>
+                  </button>
+                </div>
+                <button type="button" class="studio-action-link" @click="emit('open-launchpad')">
+                  <span>一键同步</span>
+                  <ArrowRight size="13" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Workflow Architecture Section (Asymmetric 12-col Bento) -->
+      <section class="ld-workflow-section" aria-label="核心工作流">
+        <div class="section-intro">
+          <p class="section-kicker">排版与分发引擎</p>
+          <h2 class="section-heading">从 Markdown 草稿到全网成稿，去除繁琐中间步骤</h2>
         </div>
 
-        <div class="wandor-prompt-card">
-          <div class="prompt-card-heading">
-            <div>
-              <strong>开始写作</strong>
-              <span>写下主题或大纲，也可以导入已有文档</span>
+        <div class="bento-grid">
+          <article class="bento-card bento-span-7">
+            <div class="bento-card-head">
+              <span class="bento-index">01</span>
+              <FileCode2 size="18" class="bento-icon" />
             </div>
-            <span class="prompt-format-label">Markdown</span>
+            <h3 class="bento-title">微信公众号行内样式无损编译</h3>
+            <p class="bento-desc">
+              自动展开 CSS 变量并将所有样式精确写入元素行内属性，同步转译下划线、波浪着重线与代码块高亮，避免粘贴到公众平台后格式丢失。
+            </p>
+            <div class="bento-inline-spec">
+              <span>转译规范：</span>
+              <code>&lt;span style="border-bottom: ..."&gt;</code>
+              <span aria-hidden="true">·</span>
+              <span>零外部依赖</span>
+            </div>
+          </article>
+
+          <article class="bento-card bento-span-5">
+            <div class="bento-card-head">
+              <span class="bento-index">02</span>
+              <Send size="18" class="bento-icon" />
+            </div>
+            <div class="bento-metric-row">
+              <span class="bento-metric">23+</span>
+              <span class="bento-metric-unit">内置内容分发渠道</span>
+            </div>
+            <h3 class="bento-title">多平台草稿自动同步</h3>
+            <p class="bento-desc">
+              关联浏览器扩展后，一键打开并填装知乎、掘金、CSDN、头条、InfoQ 等平台编辑器草稿，无需逐个复制调整。
+            </p>
+            <button type="button" class="bento-text-cta" @click="emit('open-launchpad')">
+              <span>打开分发面板</span>
+              <ArrowRight size="14" />
+            </button>
+          </article>
+
+          <article class="bento-card bento-span-5">
+            <div class="bento-card-head">
+              <span class="bento-index">03</span>
+              <Layers size="18" class="bento-icon" />
+            </div>
+            <h3 class="bento-title">主题系统与视觉素材库</h3>
+            <p class="bento-desc">
+              内置多套文章主题、Mac 代码配色与开头导读 / 文末名片组件，支持可视化调节与源码级 CSS 自定义。
+            </p>
+            <div class="bento-dual-links">
+              <button type="button" class="bento-text-cta" @click="emit('open-templates')">
+                <span>浏览精选模板</span>
+                <ArrowRight size="14" />
+              </button>
+              <button type="button" class="bento-text-cta" @click="emit('open-materials')">
+                <span>素材中心</span>
+                <ArrowRight size="14" />
+              </button>
+            </div>
+          </article>
+
+          <article class="bento-card bento-span-7">
+            <div class="bento-card-head">
+              <span class="bento-index">04</span>
+              <ShieldCheck size="18" class="bento-icon" />
+            </div>
+            <h3 class="bento-title">本地优先编辑与多端云同步</h3>
+            <p class="bento-desc">
+              所有文稿、历史快照、自定义主题与自建分发平台配置默认即时保存于本地，支持随时绑定 TiDB、Neon 或 GitHub 仓库实现跨设备加密备份。
+            </p>
+            <div class="bento-inline-spec">
+              <span>实时本地落盘</span>
+              <span aria-hidden="true">·</span>
+              <span>历史版本回溯</span>
+              <span aria-hidden="true">·</span>
+              <span>自定义渠道扩展</span>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Supported Channels Matrix -->
+      <section id="supported-channels-section" class="channels-section">
+        <div class="channels-header-row">
+          <div class="section-intro">
+            <p class="section-kicker">分发矩阵</p>
+            <h2 class="section-heading">覆盖全网主流写作与技术社区</h2>
           </div>
-          <textarea
-            v-model="promptText"
-            class="wandor-card-input"
-            rows="5"
-            placeholder="写下你想表达的内容，或粘贴文章大纲……"
-          ></textarea>
 
-          <div class="wandor-card-footer">
-            <div class="card-footer-left">
-              <input
-                ref="fileInputRef"
-                type="file"
-                accept=".md,.markdown,.docx,.txt"
-                class="hidden-file-input"
-                @change="handleFileChange"
-              />
-              <button
-                class="btn-card-upload-icon"
-                @click="triggerFileUpload"
-                title="导入 Markdown / Word / TXT 文档"
-              >
-                <Upload size="17" stroke-width="2.2" />
-                <span class="upload-text">导入文档</span>
-              </button>
-              <button
-                class="btn-card-sample-pill"
-                @click="emit('insert-sample'); emit('enter-editor');"
-              >
-                <span>示例文档</span>
-              </button>
-            </div>
-
-            <button class="btn-card-submit-cta" @click="handleStartCreate">
-              <span>进入编辑器</span>
-              <ArrowRight size="15" />
+          <!-- Interactive Filter Segmented Tabs -->
+          <div class="channels-tablist" role="tablist" aria-label="渠道分类筛选">
+            <button
+              v-for="(cat, idx) in channelCategories"
+              :key="cat.name"
+              type="button"
+              role="tab"
+              class="channels-tab-btn"
+              :class="{ 'is-active': selectedCategoryIndex === idx }"
+              :aria-selected="selectedCategoryIndex === idx"
+              @click="selectedCategoryIndex = idx"
+            >
+              <span>{{ cat.name }}</span>
+              <span class="channels-tab-count">{{ cat.channels.length }}</span>
             </button>
           </div>
         </div>
 
-        <div class="hero-platform-proof">
-          <span class="proof-label">适配常用内容平台</span>
-          <span class="proof-names">微信公众号 · 知乎 · 掘金 · CSDN · 更多</span>
-          <button class="proof-link" @click="scrollToChannels">查看全部渠道</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- Supported Channels Section (30+ 渠道全景矩阵) -->
-    <section id="supported-channels-section" class="wandor-section channels-section-wrap">
-      <div class="section-header-box">
-        <span class="section-pretitle">SUPPORTED PLATFORMS</span>
-        <h2 class="section-main-title">覆盖全网主流生态，一处编写全网发布</h2>
-        <p class="section-subtext">支持浏览器原生注入、静默草稿同步与一键无损富文本复制</p>
-      </div>
-
-      <!-- Categories Segmented Control -->
-      <div class="channels-tab-bar">
-        <button
-          v-for="(cat, idx) in channelCategories"
-          :key="cat.name"
-          class="channel-tab-item"
-          :class="{ 'is-active': selectedCategoryIndex === idx }"
-          @click="selectedCategoryIndex = idx"
-        >
-          <span>{{ cat.name }}</span>
-          <span class="tab-badge">{{ cat.channels.length }}</span>
-        </button>
-      </div>
-
-      <!-- Channels Grid Cards -->
-      <div class="channels-card-grid">
-        <div
-          v-for="c in channelCategories[selectedCategoryIndex].channels"
-          :key="c.id"
-          class="channel-item-card"
-          @click="emit('open-launchpad')"
-        >
-          <div class="channel-logo-wrap">
-            <img :src="c.icon" :alt="c.name" class="channel-logo-img" />
-          </div>
-          <div class="channel-detail-col">
-            <div class="channel-title-row">
-              <span class="channel-name">{{ c.name }}</span>
-              <span class="channel-feature-tag">{{ c.tag }}</span>
+        <div class="channels-matrix-grid">
+          <button
+            v-for="c in channelCategories[selectedCategoryIndex].channels"
+            :key="c.id"
+            type="button"
+            class="channel-row-card"
+            @click="emit('open-launchpad')"
+          >
+            <div class="channel-icon-frame">
+              <img
+                :src="c.icon"
+                :alt="c.name"
+                referrerpolicy="no-referrer"
+                class="channel-icon-img"
+              />
             </div>
-            <p class="channel-desc">{{ c.desc }}</p>
-          </div>
+            <div class="channel-info">
+              <div class="channel-title-line">
+                <span class="channel-title-text">{{ c.name }}</span>
+                <span class="channel-sep" aria-hidden="true">·</span>
+                <span class="channel-tag-text">{{ c.tag }}</span>
+              </div>
+              <p class="channel-summary">{{ c.desc }}</p>
+            </div>
+          </button>
         </div>
-      </div>
-    </section>
+      </section>
+    </main>
 
-    <!-- Core Features Trio Section -->
-    <section class="wandor-section features-section-wrap">
-      <div class="features-grid">
-        <div class="feature-card">
-          <div class="feature-icon-pill icon-blue">
-            <Zap size="20" />
-          </div>
-          <h3 class="feature-name">CSS 行内无损排版</h3>
-          <p class="feature-detail">
-            全自动将现代 CSS 转换为微信公众号及各大平台严格兼容的行内样式，完美呈现 Mac 代码高亮、数学公式与精美列表。
-          </p>
-        </div>
-
-        <div class="feature-card">
-          <div class="feature-icon-pill icon-terracotta">
-            <Globe size="20" />
-          </div>
-          <h3 class="feature-name">全网多渠道自动化分发</h3>
-          <p class="feature-detail">
-            一键将文章同步至知乎、掘金、CSDN、头条等 30+ 渠道草稿箱，标题、封面与正文全自动装载，无需反复粘贴。
-          </p>
+    <!-- Quiet Architectural Footer -->
+    <footer class="landing-footer">
+      <div class="footer-inner">
+        <div class="footer-brand">
+          <BrandLogo :size="22" />
+          <span class="footer-wordmark">EASY MD</span>
+          <span class="footer-copy">© 2026 EASY MD · 让优质内容自由流动</span>
         </div>
 
-        <div class="feature-card">
-          <div class="feature-icon-pill icon-purple">
-            <Palette size="20" />
-          </div>
-          <h3 class="feature-name">深度主题与素材定制</h3>
-          <p class="feature-detail">
-            内置 20+ 精选排版主题与 50+ 视觉模块组件库，支持实时 CSS 联想编辑与沉淀，打造极具辨识度的个人专栏风格。
-          </p>
-        </div>
-      </div>
-    </section>
-
-    <!-- Minimalist Wandor Footer -->
-    <footer class="wandor-footer">
-      <div class="footer-brand-side">
-        <BrandLogo :size="24" />
-        <span class="footer-wordmark">EASY MD</span>
-        <span class="footer-copyright">© 2026 EASY MD Studio · 让优质内容自由流动</span>
-      </div>
-      <div class="footer-links-side">
-        <button class="footer-link" @click="emit('enter-editor')">排版工作台</button>
-        <button class="footer-link" @click="emit('open-launchpad')">多渠道分发</button>
-        <button class="footer-link" @click="emit('open-templates')">精选模板</button>
-        <button class="footer-link" @click="emit('open-materials')">素材中心</button>
+        <nav class="footer-nav" aria-label="底部导航">
+          <button type="button" class="footer-nav-link" @click="emit('enter-editor')">排版工作台</button>
+          <button type="button" class="footer-nav-link" @click="emit('open-launchpad')">多平台分发</button>
+          <button type="button" class="footer-nav-link" @click="emit('open-templates')">精选模板</button>
+          <button type="button" class="footer-nav-link" @click="emit('open-materials')">素材中心</button>
+        </nav>
       </div>
     </footer>
   </div>
 </template>
 
 <style scoped>
-.wandor-landing-wrapper {
-  position: relative;
-  width: 100vw;
-  height: 100vh;
-  height: 100dvh;
-  overflow-x: hidden;
-  overflow-y: auto;
-  background-color: #fdfbf7;
-  color: var(--wandor-text, #1a1a1a);
-  /* C. 首页挂载入场动画（见 style.css 的 nx-view-in 说明） */
-  animation: nx-view-in var(--motion-slow) var(--ease-out) both;
-  font-family: var(--font-sans, 'Geist', -apple-system, BlinkMacSystemFont, sans-serif);
-  box-sizing: border-box;
-}
+/* ─── Design Tokens: Crisp Editorial Studio (Light default + Dark optical pair) ─── */
+.landing-shell {
+  --ld-bg: #f6f7f9;
+  --ld-surface: #ffffff;
+  --ld-surface-muted: #f0f2f5;
+  --ld-surface-code: #f3f5f8;
+  --ld-border: rgba(15, 23, 42, 0.09);
+  --ld-border-strong: rgba(15, 23, 42, 0.16);
+  --ld-ink: #111318;
+  --ld-ink-secondary: #475569;
+  --ld-ink-muted: #64748b;
+  --ld-accent: #0f766e;
+  --ld-accent-soft: rgba(15, 118, 110, 0.08);
+  --ld-cta-bg: #111318;
+  --ld-cta-ink: #ffffff;
+  --ld-cta-hover: #272b36;
+  --ld-grid-line: rgba(15, 23, 42, 0.045);
+  --ld-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 32px -16px rgba(15, 23, 42, 0.09);
+  --ld-nav-bg: rgba(246, 247, 249, 0.86);
 
-html.dark .wandor-landing-wrapper {
-  background-color: #0a0a0a;
-  color: #fafafa;
-}
-
-/* ── Hero Full Viewport ── */
-.wandor-hero-viewport {
   position: relative;
-  width: 100%;
+  height: 100%;
   min-height: 100vh;
-  min-height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  box-sizing: border-box;
-  padding-bottom: 2.5rem;
+  width: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background-color: var(--ld-bg);
+  color: var(--ld-ink);
+  font-family: 'Plus Jakarta Sans', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', 'Noto Sans CJK SC', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* ── Ambient Background Canvas ── */
-.wandor-bg-canvas {
-  position: absolute;
+.landing-shell.is-dark,
+:global(html.dark) .landing-shell,
+:global(html[data-color-mode='dark']) .landing-shell {
+  --ld-bg: #171b22;
+  --ld-surface: #1f242e;
+  --ld-surface-muted: #262c38;
+  --ld-surface-code: #161a22;
+  --ld-border: rgba(255, 255, 255, 0.09);
+  --ld-border-strong: rgba(255, 255, 255, 0.17);
+  --ld-ink: #f1f5f9;
+  --ld-ink-secondary: #cbd5e1;
+  --ld-ink-muted: #94a3b8;
+  --ld-accent: #22d3ee;
+  --ld-accent-soft: rgba(34, 211, 238, 0.12);
+  --ld-cta-bg: #f1f5f9;
+  --ld-cta-ink: #0f172a;
+  --ld-cta-hover: #ffffff;
+  --ld-grid-line: rgba(255, 255, 255, 0.045);
+  --ld-shadow-card: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 20px 44px -20px rgba(0, 0, 0, 0.45);
+  --ld-nav-bg: rgba(23, 27, 34, 0.86);
+}
+
+.landing-grid-backdrop {
+  position: fixed;
   inset: 0;
-  width: 100%;
-  height: 100%;
   pointer-events: none;
-  overflow: hidden;
   z-index: 0;
+  background-image:
+    linear-gradient(to right, var(--ld-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--ld-grid-line) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0.25) 48%, transparent 88%);
 }
 
-.wandor-bg-video {
+/* ─── Top Bar (Strict 1-row 3-zone Contract) ─── */
+.landing-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
   width: 100%;
-  height: 100%;
-  object-fit: cover;
-  opacity: 0.45;
-  filter: saturate(110%);
+  background: var(--ld-nav-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--ld-border);
 }
 
-html.dark .wandor-bg-video {
-  opacity: 0.2;
-}
-
-/* Bottom Vector Landscape Art */
-.wandor-landscape-illustration {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: 48%;
-  background: 
-    radial-gradient(ellipse 90% 70% at 50% 100%, rgba(210, 180, 140, 0.22) 0%, rgba(253, 251, 247, 0) 75%),
-    linear-gradient(180deg, rgba(253, 251, 247, 0) 0%, rgba(245, 235, 224, 0.4) 100%);
-  pointer-events: none;
-}
-
-html.dark .wandor-landscape-illustration {
-  background: 
-    radial-gradient(ellipse 90% 70% at 50% 100%, rgba(144, 88, 49, 0.15) 0%, rgba(10, 10, 10, 0) 75%),
-    linear-gradient(180deg, rgba(10, 10, 10, 0) 0%, rgba(20, 20, 24, 0.6) 100%);
-}
-
-/* Top Gradient Overlay */
-.wandor-top-gradient-mask {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    180deg,
-    #fdfbf7 0%,
-    rgba(253, 251, 247, 0.92) 20%,
-    rgba(253, 251, 247, 0.45) 50%,
-    rgba(253, 251, 247, 0.9) 100%
-  );
-  pointer-events: none;
-}
-
-html.dark .wandor-top-gradient-mask {
-  background: linear-gradient(
-    180deg,
-    #0a0a0a 0%,
-    rgba(10, 10, 10, 0.92) 20%,
-    rgba(10, 10, 10, 0.45) 50%,
-    rgba(10, 10, 10, 0.92) 100%
-  );
-}
-
-/* ── Wandor Top Navigation Bar ── */
-.wandor-header-nav {
-  position: relative;
-  z-index: 10;
+.topbar-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  height: 60px;
+  padding: 0 28px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 1.5rem 3.5rem;
-  max-width: 1400px;
-  margin: 0 auto;
-  width: 100%;
-  box-sizing: border-box;
+  gap: 32px;
 }
 
-@media (max-width: 768px) {
-  .wandor-header-nav {
-    padding: 1.25rem 1.25rem;
-  }
-}
-
-.wandor-brand-box {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  cursor: pointer;
-  user-select: none;
-}
-
-.brand-logo-wrapper {
-  position: relative;
-  width: 2.5rem;
-  height: 2.5rem;
+.topbar-brand {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  gap: 10px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: var(--ld-ink);
+  cursor: pointer;
+  white-space: nowrap;
   flex-shrink: 0;
 }
 
-.brand-logo-img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  border-radius: 9px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-  border: 1px solid rgba(0, 0, 0, 0.04);
-  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.wandor-brand-box:hover .brand-logo-img {
-  transform: scale(1.08) rotate(-2deg);
-}
-
-.logo-light {
-  display: block;
-}
-.logo-dark {
-  display: none;
-}
-
-html.dark .logo-light {
-  display: none;
-}
-html.dark .logo-dark {
-  display: block;
-}
-
-.wandor-wordmark {
-  font-family: 'Special Elite', serif;
-  font-size: 2rem;
+.topbar-wordmark {
+  font-size: 15px;
   font-weight: 700;
-  color: #0a0a0a;
-  letter-spacing: -0.04em;
-  line-height: 1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
 }
 
-html.dark .wandor-wordmark {
-  color: #ffffff;
-}
-
-.wandor-nav-menu {
+.topbar-nav {
   display: flex;
   align-items: center;
-  gap: 2.25rem;
+  gap: 28px;
 }
 
-@media (max-width: 960px) {
-  .wandor-nav-menu {
-    display: none;
-  }
-}
-
-.nav-text-link {
-  background: transparent;
-  border: none;
-  font-family: var(--font-sans);
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: #1a1a1a;
-  cursor: pointer;
-  padding: 0.25rem 0.5rem;
-  transition: opacity 0.18s ease;
-  letter-spacing: 0.02em;
-}
-
-.nav-text-link:hover {
-  opacity: 0.55;
-}
-
-html.dark .nav-text-link {
-  color: #e5e7eb;
-}
-
-.wandor-nav-actions {
-  display: flex;
-  align-items: center;
-  gap: 1.5rem;
-}
-
-.btn-wandor-cta {
-  background: linear-gradient(180deg, #00D9E3 0%, #00C8D7 100%);
-  color: #ffffff;
-  border: none;
-  border-radius: 9999px;
-  padding: 0.65rem 1.4rem;
-  font-family: var(--font-sans);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  cursor: pointer;
-  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-  box-shadow: 0 4px 14px rgba(0, 200, 215, 0.35);
-}
-
-.btn-wandor-cta:hover {
-  background: linear-gradient(180deg, #00C8D7 0%, #00A9B8 100%);
-  transform: translateY(-1px);
-  box-shadow: 0 6px 18px rgba(0, 200, 215, 0.45);
-}
-
-.btn-wandor-cta:active {
-  transform: scale(0.96);
-}
-
-html.dark .btn-wandor-cta {
-  background: #ffffff;
-  color: #0a0a0a;
-}
-
-/* ── Hero Center Content ── */
-.wandor-hero-body {
+.topbar-link {
   position: relative;
-  z-index: 10;
+  border: none;
+  background: transparent;
+  padding: 6px 2px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ld-ink-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: color 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.topbar-link:hover {
+  color: var(--ld-ink);
+}
+
+.topbar-link::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 2px;
+  height: 1.5px;
+  border-radius: 999px;
+  background: var(--ld-accent);
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.topbar-link:hover::after {
+  transform: scaleX(1);
+}
+
+.topbar-link:focus-visible,
+.topbar-brand:focus-visible,
+.topbar-primary-btn:focus-visible,
+.btn-composer-ghost:focus-visible,
+.btn-composer-primary:focus-visible,
+.studio-tab-btn:focus-visible,
+.channels-tab-btn:focus-visible,
+.channel-row-card:focus-visible,
+.bento-text-cta:focus-visible {
+  outline: 2px solid var(--ld-accent);
+  outline-offset: 2px;
+}
+
+.topbar-cta-wrap {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  text-align: center;
-  padding: 2.5rem 1.5rem 2rem;
-  max-width: 1000px;
+  flex-shrink: 0;
+}
+
+.topbar-primary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: var(--ld-cta-bg);
+  color: var(--ld-cta-ink);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 160ms ease, opacity 160ms ease;
+}
+
+.topbar-primary-btn:hover {
+  background: var(--ld-cta-hover);
+}
+
+/* ─── Main Content Container ─── */
+.landing-main {
+  position: relative;
+  z-index: 1;
+  max-width: 1280px;
   margin: 0 auto;
+  padding: 0 28px;
 }
 
-.wandor-hero-title {
-  font-family: Georgia, 'Times New Roman', 'Songti SC', 'Noto Serif SC', serif;
-  font-style: italic;
-  font-size: clamp(2.5rem, 5.5vw, 4.25rem);
-  font-weight: 600;
-  color: #1a1a1a;
-  line-height: 1.15;
-  letter-spacing: -0.01em;
-  margin: 0 0 1.25rem 0;
+/* ─── Hero Split Section ─── */
+.ld-hero-section {
+  padding: 52px 0 68px;
+  text-align: left;
 }
 
-html.dark .wandor-hero-title {
-  color: #ffffff;
+.hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 36px;
+  align-items: stretch;
 }
 
-.wandor-hero-subtitle {
-  font-family: var(--font-sans);
-  font-size: clamp(1rem, 1.3vw, 1.2rem);
-  font-weight: 500;
-  color: #64748b;
-  line-height: 1.65;
-  max-width: 44rem;
-  margin: 0 0 2.5rem 0;
-}
-
-html.dark .wandor-hero-subtitle {
-  color: #94a3b8;
-}
-
-/* ── Frosted Liquid Glass Prompt Card ── */
-.wandor-prompt-card {
-  position: relative;
-  width: min(44rem, 92vw);
-  background: #ffffff;
-  border: 1px solid #E8EAED;
-  border-radius: 1.5rem; /* 24px：CapCut 式大圆角输入框 */
-  box-shadow:
-    0 1rem 2.5rem rgba(15, 23, 42, 0.06),
-    0 0.125rem 0.5rem rgba(15, 23, 42, 0.03);
-  padding: 1.75rem 2rem 1.375rem;
+.hero-copy-col {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  justify-content: center;
+  align-items: flex-start;
   text-align: left;
-  box-sizing: border-box;
-  transition: transform 0.25s ease, box-shadow 0.25s ease;
+  min-width: 0;
 }
 
-html.dark .wandor-prompt-card {
-  background: rgba(20, 20, 25, 0.72);
-  border-color: rgba(255, 255, 255, 0.18);
-  box-shadow: 
-    0 1.25rem 3.5rem rgba(0, 0, 0, 0.45),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+.hero-kicker {
+  margin: 0 0 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ld-accent);
+  letter-spacing: 0.015em;
+  text-align: left;
 }
 
-.wandor-prompt-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 
-    0 1.75rem 4.5rem rgba(0, 0, 0, 0.1),
-    0 0.25rem 0.75rem rgba(0, 0, 0, 0.04);
+.hero-headline {
+  margin: 0 0 16px;
+  font-size: clamp(2.25rem, 3.6vw, 3.2rem);
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: -0.012em;
+  color: var(--ld-ink);
+  text-align: left;
+  text-wrap: balance;
 }
 
-.wandor-card-input {
+.hero-subcopy {
+  margin: 0 0 26px;
+  font-size: 15px;
+  line-height: 1.68;
+  color: var(--ld-ink-secondary);
+  max-width: 48ch;
+  text-align: left;
+}
+
+/* Integrated Composer Surface */
+.composer-surface {
   width: 100%;
-  background: transparent;
-  border: none;
-  font-family: var(--font-sans);
-  font-size: 1.125rem;
-  font-weight: 500;
-  color: #905831; /* Wandor terracotta accent */
-  line-height: 1.6;
-  outline: none;
-  resize: none;
   box-sizing: border-box;
+  background: var(--ld-surface);
+  border: 1px solid var(--ld-border);
+  border-radius: 14px;
+  padding: 16px;
+  box-shadow: var(--ld-shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
-html.dark .wandor-card-input {
-  color: #fbbf24;
-}
-
-.wandor-card-footer {
+.composer-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-top: 0.5rem;
+  gap: 12px;
 }
 
-.card-footer-left {
+.composer-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ld-ink);
+}
+
+.composer-meta {
+  font-size: 12px;
+  color: var(--ld-ink-muted);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+.composer-textarea {
+  width: 100%;
+  min-height: 92px;
+  resize: vertical;
+  border-radius: 10px;
+  border: 1px solid var(--ld-border);
+  background: var(--ld-surface-muted);
+  padding: 12px 14px;
+  color: var(--ld-ink);
+  font-family: 'JetBrains Mono', 'PingFang SC', ui-monospace, monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.composer-textarea:focus {
+  border-color: var(--ld-accent);
+  background: var(--ld-surface);
+}
+
+.composer-textarea::placeholder {
+  color: var(--ld-ink-muted);
+}
+
+.composer-footer {
   display: flex;
   align-items: center;
-  gap: 0.625rem;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.composer-secondary-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .hidden-file-input {
   display: none;
 }
 
-/* Upload Button */
-.btn-card-upload-icon {
+.btn-composer-ghost {
   display: inline-flex;
   align-items: center;
-  gap: 0.375rem;
-  padding: 0.5rem 0.875rem;
-  border-radius: 0.875rem;
-  background: rgba(255, 255, 255, 0.85);
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  color: #1a1a1a;
-  font-family: var(--font-sans);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
-}
-
-html.dark .btn-card-upload-icon {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.15);
-  color: #ffffff;
-}
-
-.btn-card-upload-icon:hover {
-  background: rgba(0, 0, 0, 0.04);
-  transform: translateY(-1px);
-}
-
-html.dark .btn-card-upload-icon:hover {
-  background: rgba(255, 255, 255, 0.18);
-}
-
-.btn-card-sample-pill {
-  padding: 0.5rem 0.875rem;
-  border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.65);
-  border: 1px solid rgba(0, 0, 0, 0.06);
-  color: #64748b;
-  font-family: var(--font-sans);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.btn-card-sample-pill:hover {
-  background: rgba(255, 255, 255, 0.95);
-  color: #1a1a1a;
-}
-
-html.dark .btn-card-sample-pill {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.12);
-  color: #94a3b8;
-}
-
-/* Submit CTA Button */
-.btn-card-submit-cta {
-  background: linear-gradient(180deg, #00D9E3 0%, #00C8D7 100%);
-  color: #ffffff;
-  border: none;
-  border-radius: 9999px;
-  padding: 0.75rem 1.625rem;
-  font-family: var(--font-sans);
-  font-size: 0.8125rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  cursor: pointer;
-  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-  box-shadow: 0 4px 14px rgba(0, 200, 215, 0.35);
-}
-
-.btn-card-submit-cta:hover {
-  background: linear-gradient(180deg, #00C8D7 0%, #00A9B8 100%);
-  transform: translateY(-1px);
-  box-shadow: 0 6px 18px rgba(0, 200, 215, 0.45);
-}
-
-.btn-card-submit-cta:active {
-  transform: scale(0.96);
-}
-
-html.dark .btn-card-submit-cta {
-  background: #ffffff;
-  color: #0a0a0a;
-}
-
-/* ── Supported Channels Section ── */
-.wandor-section {
-  position: relative;
-  z-index: 5;
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 5rem 2rem 2rem;
-  box-sizing: border-box;
-}
-
-.section-header-box {
-  text-align: center;
-  margin-bottom: 2.5rem;
-}
-
-.section-pretitle {
-  font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  color: var(--brand-primary, #00B8C9);
-  text-transform: uppercase;
-  display: inline-block;
-  margin-bottom: 0.5rem;
-}
-
-html.dark .section-pretitle {
-  color: var(--brand-primary, #1FD1E0);
-}
-
-.section-main-title {
-  font-family: var(--font-heading, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif);
-  font-size: 2.125rem;
-  font-weight: 800;
-  color: var(--text-main, #0F172A);
-  letter-spacing: -0.025em;
-  margin: 0 0 0.625rem 0;
-}
-
-html.dark .section-main-title {
-  color: #F1F5F9;
-}
-
-.section-subtext {
-  font-size: 0.95rem;
-  color: var(--text-muted, #64748B);
-  margin: 0;
-}
-
-html.dark .section-subtext {
-  color: #94A3B8;
-}
-
-/* Category Tab Bar */
-.channels-tab-bar {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-bottom: 2rem;
-}
-
-.channel-tab-item {
-  background: #F1F5F9;
-  border: 1px solid #E2E8F0;
-  padding: 0.5rem 1.05rem;
-  border-radius: 9999px;
-  font-family: var(--font-sans);
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: #475569;
-  cursor: pointer;
-  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
-  display: flex;
-  align-items: center;
-  gap: 0.4375rem;
-}
-
-.channel-tab-item:hover {
-  background: #E2E8F0;
-  color: #0F172A;
-}
-
-.channel-tab-item.is-active {
-  background: var(--brand-primary, #00B8C9);
-  color: #FFFFFF;
-  box-shadow: 0 2px 8px rgba(0, 184, 201, 0.28);
-  border-color: var(--brand-primary, #00B8C9);
-}
-
-html.dark .channel-tab-item {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: rgba(255, 255, 255, 0.08);
-  color: #94A3B8;
-}
-
-html.dark .channel-tab-item:hover {
-  background: rgba(255, 255, 255, 0.09);
-  color: #F1F5F9;
-}
-
-html.dark .channel-tab-item.is-active {
-  background: var(--brand-primary, #1FD1E0);
-  color: #062228;
-  border-color: var(--brand-primary, #1FD1E0);
-}
-
-.tab-badge {
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  font-variant-numeric: tabular-nums;
-  opacity: 0.72;
-}
-
-/* Channels Grid */
-.channels-card-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 1rem;
-  width: 100%;
-}
-
-@media (max-width: 1080px) {
-  .channels-card-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-@media (max-width: 640px) {
-  .channels-card-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.channel-item-card {
-  background: #FFFFFF;
-  border: 1px solid #E2E8F0;
-  border-radius: 14px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-  padding: 1rem 1.125rem;
-  display: flex;
-  align-items: center;
-  gap: 0.875rem;
-  cursor: pointer;
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.18s ease, box-shadow 0.2s ease;
-  box-sizing: border-box;
-}
-
-html.dark .channel-item-card {
-  background: #161A23;
-  border-color: rgba(255, 255, 255, 0.08);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22);
-}
-
-.channel-item-card:hover {
-  transform: translateY(-2px);
-  background: #FFFFFF;
-  box-shadow: 0 8px 22px -6px rgba(0, 184, 201, 0.14);
-  border-color: rgba(0, 184, 201, 0.4);
-}
-
-html.dark .channel-item-card:hover {
-  background: #1B202B;
-  border-color: rgba(31, 209, 224, 0.35);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.36);
-}
-
-.channel-logo-wrap {
-  width: 2.625rem;
-  height: 2.625rem;
-  border-radius: 10px;
-  background: #F8FAFC;
-  border: 1px solid #EEF2F6;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  box-shadow: none;
-}
-
-html.dark .channel-logo-wrap {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.08);
-}
-
-.channel-logo-img {
-  width: 1.5rem;
-  height: 1.5rem;
-  object-fit: contain;
-}
-
-.channel-detail-col {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-}
-
-.channel-title-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-
-.channel-name {
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--text-main, #0F172A);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-html.dark .channel-name {
-  color: #F1F5F9;
-}
-
-.channel-feature-tag {
-  font-size: 0.6875rem;
-  font-weight: 500;
-  color: var(--brand-primary, #00A9B8);
-  background: #F1F4F8;
-  padding: 2px 6px;
-  border-radius: 4px;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-html.dark .channel-feature-tag {
-  color: var(--brand-primary, #1FD1E0);
-  background: rgba(31, 209, 224, 0.12);
-}
-
-.channel-desc {
-  font-size: 0.75rem;
-  color: var(--text-muted, #64748B);
-  line-height: 1.38;
-  margin: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-html.dark .channel-desc {
-  color: #94A3B8;
-}
-
-/* ── Core Features Trio ── */
-.features-section-wrap {
-  padding: 3.5rem 2rem 3rem;
-}
-
-.features-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 1.25rem;
-  width: 100%;
-}
-
-@media (max-width: 860px) {
-  .features-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.feature-card {
-  background: #FFFFFF;
-  border: 1px solid #E2E8F0;
-  border-radius: 16px;
-  padding: 1.75rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-}
-
-html.dark .feature-card {
-  background: #161A23;
-  border-color: rgba(255, 255, 255, 0.08);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
-}
-
-.feature-icon-pill {
-  width: 2.625rem;
-  height: 2.625rem;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 0.25rem;
-  border: 1px solid rgba(0, 184, 201, 0.18);
-}
-
-.icon-blue,
-.icon-terracotta,
-.icon-purple {
-  background: #E6F7F9;
-  color: #00A9B8;
-}
-
-html.dark .icon-blue,
-html.dark .icon-terracotta,
-html.dark .icon-purple {
-  background: rgba(31, 209, 224, 0.12);
-  border-color: rgba(31, 209, 224, 0.22);
-  color: #1FD1E0;
-}
-
-.feature-name {
-  font-size: 1.0625rem;
-  font-weight: 600;
-  color: var(--text-main, #0F172A);
-  letter-spacing: -0.015em;
-  margin: 0;
-}
-
-html.dark .feature-name {
-  color: #F1F5F9;
-}
-
-.feature-detail {
-  font-size: 0.875rem;
-  color: var(--text-muted, #64748B);
-  line-height: 1.65;
-  margin: 0;
-}
-
-html.dark .feature-detail {
-  color: #94A3B8;
-}
-
-/* ── Minimal Wandor Footer ── */
-.wandor-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 3.5rem 3.5rem 2rem;
-  max-width: 1400px;
-  margin: 0 auto;
-  border-top: 1px solid rgba(0, 0, 0, 0.06);
-  box-sizing: border-box;
-}
-
-html.dark .wandor-footer {
-  border-top-color: rgba(255, 255, 255, 0.1);
-}
-
-@media (max-width: 768px) {
-  .wandor-footer {
-    flex-direction: column;
-    gap: 1.5rem;
-    padding: 2.5rem 1.5rem 2rem;
-    text-align: center;
-  }
-}
-
-.footer-brand-side {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.footer-logo-wrapper {
-  position: relative;
-  width: 1.625rem;
-  height: 1.625rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.footer-logo-img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  border-radius: 0.375rem;
-}
-
-.footer-wordmark {
-  font-family: 'Special Elite', serif;
-  font-size: 1.375rem;
-  font-weight: 700;
-  color: #0a0a0a;
-}
-
-html.dark .footer-wordmark {
-  color: #ffffff;
-}
-
-.footer-copyright {
-  font-size: 0.75rem;
-  color: #94a3b8;
-  margin-left: 0.5rem;
-}
-
-.footer-links-side {
-  display: flex;
-  gap: 1.5rem;
-}
-
-.footer-link {
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--ld-border);
   background: transparent;
-  border: none;
-  font-family: var(--font-sans);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: #64748b;
-  cursor: pointer;
-  transition: color 0.15s ease;
-}
-
-.footer-link:hover {
-  color: #0a0a0a;
-}
-
-html.dark .footer-link:hover {
-  color: #ffffff;
-}
-
-/* ── Refined SaaS landing page ── */
-.wandor-landing-wrapper {
-  width: 100%;
-  height: 100%;
-  min-height: 100vh;
-  min-height: 100dvh;
-  overflow-x: hidden;
-  overflow-y: auto;
-  background: #f7f9fc;
-  color: #172033;
-}
-
-html.dark .wandor-landing-wrapper {
-  background: #11151c;
-  color: #e8edf5;
-}
-
-.wandor-hero-viewport {
-  min-height: min(800px, 100vh);
-  min-height: min(800px, 100dvh);
-  padding: 0 32px 64px;
-  justify-content: flex-start;
-  background: #f7f9fc;
-}
-
-html.dark .wandor-hero-viewport {
-  background: #11151c;
-}
-
-.wandor-header-nav {
-  height: 76px;
-  max-width: 1240px;
-  padding: 0;
-}
-
-.wandor-brand-box {
-  gap: 10px;
-}
-
-.wandor-wordmark,
-.footer-wordmark {
-  font-family: var(--font-sans, Inter, sans-serif);
-  font-size: 20px;
-  font-weight: 750;
-  letter-spacing: -0.04em;
-  color: #172033;
-}
-
-html.dark .wandor-wordmark,
-html.dark .footer-wordmark {
-  color: #f1f5f9;
-}
-
-.wandor-nav-menu {
-  gap: 28px;
-}
-
-.nav-text-link {
-  padding: 8px 0;
-  color: #526178;
+  color: var(--ld-ink-secondary);
   font-size: 13px;
   font-weight: 500;
-  letter-spacing: 0;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
 }
 
-.nav-text-link:hover {
-  color: #00A9B8;
-  opacity: 1;
+.btn-composer-ghost:hover {
+  border-color: var(--ld-border-strong);
+  color: var(--ld-ink);
+  background: var(--ld-surface-muted);
 }
 
-html.dark .nav-text-link {
-  color: #c0c9d7;
-}
-
-.btn-wandor-cta,
-.btn-card-submit-cta,
-.hero-start-button {
+.btn-composer-primary {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   gap: 8px;
+  height: 38px;
+  padding: 0 18px;
+  border-radius: 8px;
   border: 1px solid transparent;
-  border-radius: 9999px;
-  background: linear-gradient(180deg, #00D9E3 0%, #00C8D7 100%);
-  color: #fff;
-  box-shadow: 0 4px 14px rgba(0, 200, 215, 0.35);
-  font-family: inherit;
-  font-size: 13px;
+  background: var(--ld-cta-bg);
+  color: var(--ld-cta-ink);
+  font-size: 13.5px;
   font-weight: 600;
-  letter-spacing: 0;
-  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 160ms ease;
 }
 
-.btn-wandor-cta {
-  min-height: 38px;
-  padding: 0 16px;
+.btn-composer-primary:hover {
+  background: var(--ld-cta-hover);
 }
 
-.btn-wandor-cta:hover,
-.btn-card-submit-cta:hover,
-.hero-start-button:hover {
-  background: linear-gradient(180deg, #00C8D7 0%, #00A9B8 100%);
-  border-color: transparent;
-  box-shadow: 0 6px 18px rgba(0, 200, 215, 0.45);
-  transform: translateY(-1px);
-}
-
-html.dark .btn-wandor-cta,
-html.dark .btn-card-submit-cta,
-html.dark .hero-start-button {
-  background: var(--brand-primary, #00C8D7);
-  border-color: var(--brand-primary, #00C8D7);
-  color: #fff;
-}
-
-.wandor-hero-body {
-  display: grid;
-  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1fr);
+.hero-proof-row {
+  margin-top: 18px;
+  display: flex;
   align-items: center;
-  gap: clamp(44px, 7vw, 96px);
-  width: 100%;
-  max-width: 1180px;
-  padding: clamp(76px, 12vh, 120px) 0 48px;
-  text-align: left;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--ld-ink-muted);
 }
 
-.hero-copy {
+.proof-muted {
+  color: var(--ld-ink-secondary);
+  font-weight: 500;
+}
+
+.proof-sep {
+  opacity: 0.45;
+}
+
+.proof-anchor {
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: var(--ld-accent);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.proof-anchor:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ─── Right Column: Interactive Split Workbench Frame ─── */
+.hero-studio-col {
+  min-width: 0;
+  display: flex;
+}
+
+.studio-frame {
+  width: 100%;
+  background: var(--ld-surface);
+  border: 1px solid var(--ld-border);
+  border-radius: 14px;
+  box-shadow: var(--ld-shadow-card);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.studio-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--ld-border);
+  background: var(--ld-surface-muted);
+}
+
+.studio-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--ld-surface);
+  border: 1px solid var(--ld-border);
+}
+
+.studio-tab-btn {
+  border: none;
+  background: transparent;
+  padding: 5px 11px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ld-ink-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.studio-tab-btn:hover:not(.is-active) {
+  color: var(--ld-ink);
+}
+
+.studio-tab-btn.is-active {
+  background: var(--ld-cta-bg);
+  color: var(--ld-cta-ink);
+  font-weight: 600;
+}
+
+.studio-mode-caption {
+  font-size: 12px;
+  color: var(--ld-ink-muted);
+  white-space: nowrap;
+}
+
+.studio-panes {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+  min-height: 312px;
+}
+
+.studio-pane {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   min-width: 0;
 }
 
-.hero-eyebrow {
-  display: inline-flex;
+.studio-pane-source {
+  background: var(--ld-surface-code);
+  border-right: 1px solid var(--ld-border);
+}
+
+.pane-label {
+  display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 20px;
-  color: #00A9B8;
-  font-size: 12px;
+  justify-content: space-between;
+  font-size: 11.5px;
   font-weight: 600;
+  color: var(--ld-ink-muted);
   letter-spacing: 0.02em;
 }
 
-.hero-eyebrow-dot {
+.pane-compat {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11px;
+  color: var(--ld-accent);
+  font-weight: 500;
+}
+
+.source-code-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-family: 'JetBrains Mono', 'PingFang SC', ui-monospace, monospace;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.source-pre {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--ld-ink-secondary);
+  font-family: inherit;
+}
+
+.source-line {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.line-num {
+  flex-shrink: 0;
+  width: 16px;
+  text-align: right;
+  color: var(--ld-ink-muted);
+  opacity: 0.6;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.line-text {
+  color: var(--ld-ink-secondary);
+  word-break: break-word;
+}
+
+.line-h1 .line-text {
+  color: var(--ld-ink);
+  font-weight: 600;
+}
+
+.line-code .line-text {
+  color: var(--ld-accent);
+}
+
+/* Compiled WeChat Output Sheet */
+.preview-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 13.5px;
+  line-height: 1.72;
+  color: var(--ld-ink);
+}
+
+.preview-sheet-title {
+  margin: 0;
+  padding-bottom: 8px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+  border-bottom: 2px solid var(--ld-accent);
+  color: var(--ld-ink);
+}
+
+.preview-sheet-quote {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--ld-surface-muted);
+  border: 1px solid var(--ld-border);
+  font-size: 12.5px;
+  color: var(--ld-ink-secondary);
+}
+
+.preview-sheet-para {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ld-ink-secondary);
+}
+
+.preview-sheet-code {
+  border-radius: 8px;
+  background: #161a23;
+  color: #e2e8f0;
+  padding: 10px 12px;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11.5px;
+  overflow-x: auto;
+}
+
+.code-chrome {
+  display: flex;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+
+.code-chrome span {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #00A9B8;
+  background: rgba(255, 255, 255, 0.22);
 }
 
-.wandor-hero-title {
-  margin: 0 0 18px;
-  color: #172033;
-  font-size: clamp(38px, 4.2vw, 58px);
-  font-weight: 720;
-  letter-spacing: -0.055em;
-  line-height: 1.16;
-}
-
-.wandor-hero-title span {
-  color: #00A9B8;
-}
-
-html.dark .wandor-hero-title {
-  color: #f1f5f9;
-}
-
-html.dark .wandor-hero-title span,
-html.dark .hero-eyebrow {
-  color: var(--brand-primary-light, #C9F2F6);
-}
-
-html.dark .hero-eyebrow-dot {
-  background: var(--brand-primary-light, #C9F2F6);
-}
-
-.wandor-hero-subtitle {
-  max-width: 490px;
-  margin: 0 0 26px;
-  color: #617089;
-  font-size: 16px;
-  font-weight: 400;
-  line-height: 1.75;
-}
-
-html.dark .wandor-hero-subtitle {
-  color: #a4afc0;
-}
-
-.hero-primary-actions {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.hero-start-button {
-  min-height: 44px;
-  padding: 0 17px;
-  cursor: pointer;
-}
-
-.hero-secondary-button {
-  min-height: 40px;
-  padding: 0 4px;
-  border: 0;
-  background: transparent;
-  color: #526178;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.hero-secondary-button:hover {
-  color: #00A9B8;
-}
-
-.hero-capabilities {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 34px;
-  color: #8290a4;
-  font-size: 11px;
-  font-weight: 500;
-}
-
-.hero-capabilities i {
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: #aab5c4;
-}
-
-.wandor-prompt-card {
-  width: 100%;
-  padding: 20px;
-  gap: 14px;
-  border: 1px solid #E8EAED;
-  border-radius: 24px;
-  background: #fff;
-  box-shadow: 0 12px 32px rgba(20, 38, 66, 0.07);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease;
-}
-
-.wandor-prompt-card:hover {
-  transform: none;
-  border-color: #cbd8e8;
-  box-shadow: 0 14px 36px rgba(20, 38, 66, 0.09);
-}
-
-html.dark .wandor-prompt-card {
-  border-color: #303a49;
-  background: #1a202a;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
-}
-
-.prompt-card-heading {
+/* Studio Footer Bar */
+.studio-bottom-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--ld-border);
+  background: var(--ld-surface-muted);
 }
 
-.prompt-card-heading > div {
+.studio-logos {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.studio-logos::-webkit-scrollbar {
+  display: none;
+}
+
+.studio-logo-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--ld-border);
+  background: var(--ld-surface);
+  color: var(--ld-ink-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: border-color 150ms ease, color 150ms ease;
+}
+
+.studio-logo-btn:hover {
+  border-color: var(--ld-border-strong);
+  color: var(--ld-ink);
+}
+
+.studio-logo-img {
+  width: 15px;
+  height: 15px;
+  object-fit: contain;
+  border-radius: 3px;
+  background: #ffffff;
+  padding: 1px;
+}
+
+.studio-action-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: transparent;
+  padding: 4px 2px;
+  color: var(--ld-accent);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.studio-action-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ─── Section 2: Workflow Bento Grid ─── */
+.ld-workflow-section {
+  padding: 48px 0 64px;
+  border-top: 1px solid var(--ld-border);
+  text-align: left;
+}
+
+.section-intro {
+  margin-bottom: 28px;
+  text-align: left;
+}
+
+.section-kicker {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ld-accent);
+  text-align: left;
+}
+
+.section-heading {
+  margin: 0;
+  font-size: clamp(1.5rem, 2.4vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.28;
+  color: var(--ld-ink);
+  text-align: left;
+  text-wrap: balance;
+}
+
+.bento-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.bento-span-7 {
+  grid-column: span 7;
+}
+
+.bento-span-5 {
+  grid-column: span 5;
+}
+
+.bento-card {
+  background: var(--ld-surface);
+  border: 1px solid var(--ld-border);
+  border-radius: 14px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bento-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.bento-index {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ld-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.bento-icon {
+  color: var(--ld-ink-muted);
+}
+
+.bento-metric-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.bento-metric {
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: var(--ld-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.bento-metric-unit {
+  font-size: 13px;
+  color: var(--ld-ink-muted);
+}
+
+.bento-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  color: var(--ld-ink);
+}
+
+.bento-desc {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--ld-ink-secondary);
+}
+
+.bento-inline-spec {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--ld-border);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ld-ink-muted);
+}
+
+.bento-inline-spec code {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11.5px;
+  color: var(--ld-ink-secondary);
+}
+
+.bento-dual-links {
+  margin-top: auto;
+  padding-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.bento-text-cta {
+  margin-top: auto;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  padding: 2px 0;
+  color: var(--ld-accent);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.bento-text-cta:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ─── Section 3: Supported Channels Matrix ─── */
+.channels-section {
+  padding: 48px 0 72px;
+  border-top: 1px solid var(--ld-border);
+}
+
+.channels-header-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+
+.channels-header-row .section-intro {
+  margin-bottom: 0;
+}
+
+.channels-tablist {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--ld-surface);
+  border: 1px solid var(--ld-border);
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.channels-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 13px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: var(--ld-ink-muted);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.channels-tab-btn:hover:not(.is-active) {
+  color: var(--ld-ink);
+}
+
+.channels-tab-btn.is-active {
+  background: var(--ld-cta-bg);
+  color: var(--ld-cta-ink);
+  font-weight: 600;
+}
+
+.channels-tab-count {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.78;
+}
+
+.channels-matrix-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.channel-row-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--ld-border);
+  background: var(--ld-surface);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.channel-row-card:hover {
+  border-color: var(--ld-border-strong);
+  background: var(--ld-surface-muted);
+}
+
+.channel-icon-frame {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.channel-icon-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.channel-info {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
-.prompt-card-heading strong {
-  color: #172033;
+.channel-title-line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.channel-title-text {
   font-size: 14px;
   font-weight: 600;
+  color: var(--ld-ink);
 }
 
-.prompt-card-heading span:not(.prompt-format-label) {
-  color: #8290a4;
-  font-size: 11px;
-}
-
-html.dark .prompt-card-heading strong {
-  color: #e8edf5;
-}
-
-.prompt-format-label {
-  padding: 4px 7px;
-  border: 1px solid #e5eaf1;
-  border-radius: 5px;
-  color: #6d7b90;
-  font-size: 10px;
-  font-weight: 600;
-}
-
-.wandor-card-input {
-  min-height: 142px;
-  padding: 12px;
-  border: 1px solid #e3e9f1;
-  border-radius: 8px;
-  background: #f9fafc;
-  color: #28364a;
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 1.65;
-}
-
-.wandor-card-input::placeholder {
-  color: #9aa6b7;
-}
-
-.wandor-card-input:focus {
-  border-color: #8cb6ed;
-  box-shadow: 0 0 0 3px rgba(23, 105, 210, 0.1);
-}
-
-html.dark .wandor-card-input {
-  border-color: #354052;
-  background: #141922;
-  color: #e8edf5;
-}
-
-.wandor-card-footer {
-  padding-top: 0;
-}
-
-.card-footer-left {
-  gap: 8px;
-}
-
-.btn-card-upload-icon,
-.btn-card-sample-pill {
-  min-height: 34px;
-  padding: 0 10px;
-  border: 1px solid #dfe6ef;
-  border-radius: 6px;
-  background: #fff;
-  color: #526178;
-  box-shadow: none;
+.channel-sep {
+  color: var(--ld-ink-muted);
   font-size: 12px;
+}
+
+.channel-tag-text {
+  font-size: 12px;
+  color: var(--ld-accent);
   font-weight: 500;
 }
 
-.btn-card-upload-icon:hover,
-.btn-card-sample-pill:hover {
-  transform: none;
-  border-color: #b8c9df;
-  background: #f8fafc;
-  color: #00A9B8;
+.channel-summary {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ld-ink-muted);
 }
 
-html.dark .btn-card-upload-icon,
-html.dark .btn-card-sample-pill {
-  border-color: #354052;
-  background: #202733;
-  color: #c1cbd8;
+/* ─── Quiet Footer ─── */
+.landing-footer {
+  position: relative;
+  z-index: 1;
+  border-top: 1px solid var(--ld-border);
+  background: var(--ld-bg);
 }
 
-.btn-card-submit-cta {
-  min-height: 36px;
-  padding: 0 12px;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.wandor-section {
-  max-width: 1240px;
-  padding: 76px 32px 32px;
-}
-
-.section-header-box {
-  margin-bottom: 28px;
-}
-
-.section-pretitle {
-  color: #00A9B8;
-  font-size: 10px;
-  letter-spacing: 0.1em;
-}
-
-.section-main-title {
-  color: #172033;
-  font-size: clamp(25px, 3vw, 34px);
-  font-weight: 680;
-  letter-spacing: -0.04em;
-}
-
-html.dark .section-main-title {
-  color: #eef2f7;
-}
-
-.section-subtext {
-  color: #718096;
-  font-size: 14px;
-}
-
-.channels-tab-bar {
-  justify-content: flex-start;
-  gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 4px;
-}
-
-.channel-tab-item {
-  flex: 0 0 auto;
-  padding: 7px 14px;
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  border-radius: 9999px;
-  background: transparent;
-  color: #64748B;
-  font-weight: 500;
-}
-
-.channel-tab-item:hover {
-  border-color: rgba(0, 184, 201, 0.25);
-  background: rgba(0, 184, 201, 0.06);
-  color: #0F172A;
-}
-
-.channel-tab-item.is-active {
-  border-color: rgba(0, 184, 201, 0.35);
-  background: rgba(0, 184, 201, 0.10);
-  color: #0098A6;
-  box-shadow: none;
-}
-
-html.dark .channel-tab-item,
-html[data-color-mode="dark"] .channel-tab-item {
-  border-color: rgba(255, 255, 255, 0.1);
-  color: #94A3B8;
-}
-
-html.dark .channel-tab-item:hover,
-html[data-color-mode="dark"] .channel-tab-item:hover {
-  border-color: rgba(31, 209, 224, 0.28);
-  background: rgba(31, 209, 224, 0.08);
-  color: #F1F5F9;
-}
-
-html.dark .channel-tab-item.is-active,
-html[data-color-mode="dark"] .channel-tab-item.is-active {
-  border-color: rgba(31, 209, 224, 0.4);
-  background: rgba(31, 209, 224, 0.14);
-  color: #67E8F9;
-}
-
-.channels-card-grid {
-  gap: 12px;
-}
-
-.channel-item-card {
-  min-width: 0;
-  padding: 15px;
-  gap: 12px;
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
-  transition: transform 0.18s var(--ease-out), border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
-}
-
-html.dark .channel-item-card,
-html[data-color-mode="dark"] .channel-item-card {
-  border-color: rgba(255, 255, 255, 0.08);
-  background: #161A23;
-  box-shadow: none;
-}
-
-.channel-item-card:hover {
-  transform: translateY(-2px);
-  border-color: rgba(0, 184, 201, 0.32);
-  background: #FFFFFF;
-  box-shadow: 0 10px 24px -10px rgba(0, 184, 201, 0.16);
-}
-
-html.dark .channel-item-card:hover,
-html[data-color-mode="dark"] .channel-item-card:hover {
-  border-color: rgba(31, 209, 224, 0.35);
-  background: #1B202B;
-  box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.5);
-}
-
-.channel-logo-wrap {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  border: 1px solid rgba(15, 23, 42, 0.07);
-  background: #F8FAFC;
-  box-shadow: none;
-}
-
-html.dark .channel-logo-wrap {
-  border-color: rgba(255, 255, 255, 0.09);
-  background: #222736;
-}
-
-.channel-title-row {
-  justify-content: flex-start;
+.footer-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 24px 28px;
+  display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: space-between;
+  gap: 20px;
   flex-wrap: wrap;
 }
 
-.channel-name {
-  color: #0F172A;
-  font-size: 13.5px;
-  font-weight: 620;
-}
-
-html.dark .channel-name {
-  color: #F1F5F9;
-}
-
-.channel-feature-tag {
-  padding: 2px 7px;
-  border-radius: 9999px;
-  color: #475569;
-  background: #F1F4F8;
-  font-size: 10.5px;
-  font-weight: 500;
-}
-
-html.dark .channel-feature-tag {
-  color: #94A3B8;
-  background: rgba(255, 255, 255, 0.07);
-}
-
-.channel-desc {
-  font-size: 11.5px;
-  color: #64748B;
-  line-height: 1.5;
-}
-
-html.dark .channel-desc {
-  color: #94A3B8;
-}
-
-.features-section-wrap {
-  padding-top: 48px;
-  padding-bottom: 76px;
-}
-
-.features-grid {
-  gap: 0;
-  border-top: 1px solid rgba(15, 23, 42, 0.08);
-  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
-}
-
-html.dark .features-grid {
-  border-color: rgba(255, 255, 255, 0.085);
-}
-
-.feature-card {
+.footer-brand {
+  display: flex;
+  align-items: center;
   gap: 10px;
-  padding: 26px 24px;
-  border: 0;
-  border-right: 1px solid rgba(15, 23, 42, 0.08);
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-
-.feature-card:last-child {
-  border-right: 0;
-}
-
-html.dark .feature-card {
-  border-color: rgba(255, 255, 255, 0.085);
-  background: transparent;
-}
-
-.feature-icon-pill,
-.icon-blue,
-.icon-terracotta,
-.icon-purple {
-  width: 34px;
-  height: 34px;
-  margin-bottom: 4px;
-  border-radius: 10px;
-  border: 1px solid rgba(0, 184, 201, 0.18);
-  background: #E6F7F9;
-  color: #00A9B8;
-}
-
-html.dark .feature-icon-pill,
-html.dark .icon-blue,
-html.dark .icon-terracotta,
-html.dark .icon-purple,
-html[data-color-mode="dark"] .feature-icon-pill,
-html[data-color-mode="dark"] .icon-blue,
-html[data-color-mode="dark"] .icon-terracotta,
-html[data-color-mode="dark"] .icon-purple {
-  border-color: rgba(31, 209, 224, 0.24);
-  background: rgba(31, 209, 224, 0.12);
-  color: #1FD1E0;
-}
-
-.feature-name {
-  color: #0F172A;
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-html.dark .feature-name {
-  color: #F1F5F9;
-}
-
-.feature-detail {
-  color: #64748B;
-  font-size: 12.5px;
-  line-height: 1.68;
-}
-
-html.dark .feature-detail {
-  color: #94A3B8;
-}
-
-.wandor-footer {
-  max-width: 1240px;
-  padding: 22px 32px 26px;
-  border-top-color: rgba(15, 23, 42, 0.08);
-}
-
-html.dark .wandor-footer {
-  border-top-color: rgba(255, 255, 255, 0.085);
+  flex-wrap: wrap;
 }
 
 .footer-wordmark {
-  font-size: 16px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ld-ink);
+  letter-spacing: -0.01em;
 }
 
-.footer-copyright {
-  color: #65748A;
+.footer-copy {
+  font-size: 12.5px;
+  color: var(--ld-ink-muted);
 }
 
-.footer-links-side {
-  gap: 18px;
+.footer-nav {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
 }
 
-.footer-link {
-  color: #65748A;
-  font-weight: 500;
+.footer-nav-link {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-size: 13px;
+  color: var(--ld-ink-secondary);
+  cursor: pointer;
+  white-space: nowrap;
 }
 
-.footer-link:hover {
-  color: #00A9B8;
+.footer-nav-link:hover {
+  color: var(--ld-ink);
 }
 
-html.dark .footer-link:hover {
-  color: #1FD1E0;
-}
-
-@media (max-width: 960px) {
-  .wandor-hero-viewport {
-    min-height: auto;
-    padding: 0 24px 64px;
-  }
-
-  .wandor-header-nav {
-    height: 68px;
-  }
-
-  .wandor-hero-body {
-    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr);
-    gap: 32px;
-    padding: 74px 0 24px;
-  }
-
-  .wandor-hero-title {
-    font-size: clamp(36px, 5.2vw, 48px);
-  }
-
-  .wandor-card-input {
-    min-height: 120px;
-  }
-}
-
-@media (max-width: 720px) {
-  .wandor-hero-viewport {
-    padding: 0 18px 48px;
-  }
-
-  .wandor-header-nav {
-    height: 64px;
-  }
-
-  .wandor-brand-box {
-    gap: 8px;
-  }
-
-  .wandor-wordmark {
-    font-size: 18px;
-  }
-
-  .btn-wandor-cta {
-    min-height: 34px;
-    padding: 0 11px;
-    font-size: 11px;
-  }
-
-  .wandor-hero-body {
+/* ─── Responsive Breakpoints ─── */
+@media (max-width: 1120px) {
+  .hero-grid {
     grid-template-columns: minmax(0, 1fr);
-    gap: 30px;
-    padding: 62px 0 0;
+    gap: 28px;
   }
 
-  .wandor-hero-title {
-    margin-bottom: 14px;
-    font-size: clamp(36px, 10vw, 48px);
+  .channels-matrix-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .topbar-inner {
+    height: 54px;
+    padding: 0 16px;
+    gap: 12px;
   }
 
-  .wandor-hero-subtitle {
-    margin-bottom: 20px;
-    font-size: 14px;
-  }
-
-  .hero-capabilities {
-    margin-top: 22px;
-    gap: 8px;
-    font-size: 10px;
-  }
-
-  .wandor-prompt-card {
-    padding: 15px;
-  }
-
-  .wandor-card-input {
-    min-height: 112px;
-    font-size: 13px;
-  }
-
-  .btn-card-upload-icon .upload-text {
+  .topbar-nav {
     display: none;
   }
 
-  .wandor-section {
-    padding: 54px 18px 24px;
+  .landing-main {
+    padding: 0 16px;
   }
 
-  .section-header-box {
-    text-align: left;
+  .ld-hero-section {
+    padding: 28px 0 40px;
   }
 
-  .section-main-title {
-    font-size: 25px;
-    line-height: 1.3;
+  .studio-panes {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .channels-tab-bar {
-    justify-content: flex-start;
+  .studio-pane-source {
+    border-right: none;
+    border-bottom: 1px solid var(--ld-border);
   }
 
-  .features-section-wrap {
-    padding-top: 24px;
-    padding-bottom: 50px;
+  .bento-span-7,
+  .bento-span-5 {
+    grid-column: span 12;
   }
 
-  .features-grid {
-    grid-template-columns: 1fr;
+  .channels-matrix-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .feature-card {
-    padding: 18px 0;
-    border-right: 0;
-    border-bottom: 1px solid #e1e7ef;
-  }
-
-  .feature-card:last-child {
-    border-bottom: 0;
-  }
-
-  .wandor-footer {
-    align-items: flex-start;
-    padding: 20px 18px 24px;
-    text-align: left;
-  }
-
-  .footer-brand-side {
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .footer-copyright {
-    flex-basis: 100%;
-    margin-left: 0;
-  }
-
-  .footer-links-side {
-    flex-wrap: wrap;
-    gap: 8px 14px;
-  }
-}
-
-/* ── Clean Studio Home Composition (CapCut Cyan + Crisp Light/Dark) ── */
-.wandor-landing-wrapper {
-  background: #FFFFFF;
-  color: var(--text-main, #0F172A);
-}
-
-html.dark .wandor-landing-wrapper {
-  background: #0F1117;
-  color: #F1F5F9;
-}
-
-.wandor-hero-viewport {
-  min-height: min(790px, 100vh);
-  min-height: min(790px, 100dvh);
-  padding: 0 32px 48px;
-  background: #FFFFFF;
-}
-
-html.dark .wandor-hero-viewport {
-  background: #0F1117;
-}
-
-.wandor-header-nav {
-  width: min(100%, 1160px);
-  height: 70px;
-  padding: 0;
-  border-bottom: 1px solid rgba(15, 23, 42, 0.07);
-}
-
-html.dark .wandor-header-nav {
-  border-bottom-color: rgba(255, 255, 255, 0.08);
-}
-
-.wandor-brand-box {
-  gap: 10px;
-}
-
-.wandor-brand-box :deep(*) {
-  cursor: pointer;
-}
-
-.wandor-wordmark {
-  color: #0F172A;
-  font-family: var(--font-sans);
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-}
-
-html.dark .wandor-wordmark {
-  color: #F1F5F9;
-}
-
-.wandor-nav-menu {
-  gap: 26px;
-}
-
-.nav-text-link {
-  padding: 8px 0;
-  color: #475569;
-  font-size: 13.5px;
-  font-weight: 500;
-  letter-spacing: 0;
-}
-
-.nav-text-link:hover {
-  color: #0F172A;
-  opacity: 1;
-}
-
-html.dark .nav-text-link {
-  color: #94A3B8;
-}
-
-html.dark .nav-text-link:hover {
-  color: #F1F5F9;
-}
-
-.btn-wandor-cta,
-.btn-card-submit-cta {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  border: 1px solid var(--btn-primary-border);
-  border-radius: 9999px;
-  background: var(--btn-primary-bg);
-  color: var(--btn-primary-text);
-  box-shadow: var(--btn-primary-shadow);
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0;
-  transition: background 150ms ease, border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
-}
-
-.btn-wandor-cta {
-  min-height: 36px;
-  padding: 0 18px;
-}
-
-.btn-wandor-cta:hover,
-.btn-card-submit-cta:hover {
-  transform: translateY(-1px);
-  border-color: var(--btn-primary-border);
-  background: var(--btn-primary-hover);
-  box-shadow: var(--btn-primary-hover-shadow);
-}
-
-html.dark .btn-wandor-cta,
-html.dark .btn-card-submit-cta,
-html[data-color-mode="dark"] .btn-wandor-cta,
-html[data-color-mode="dark"] .btn-card-submit-cta {
-  border-color: var(--btn-primary-border);
-  background: var(--btn-primary-bg);
-  color: var(--btn-primary-text);
-  box-shadow: var(--btn-primary-shadow);
-}
-
-html.dark .btn-wandor-cta:hover,
-html.dark .btn-card-submit-cta:hover,
-html[data-color-mode="dark"] .btn-wandor-cta:hover,
-html[data-color-mode="dark"] .btn-card-submit-cta:hover {
-  background: var(--btn-primary-hover);
-  box-shadow: var(--btn-primary-hover-shadow);
-}
-
-.wandor-hero-body {
-  display: flex;
-  width: min(100%, 880px);
-  padding: clamp(64px, 9vh, 96px) 0 0;
-  flex-direction: column;
-  align-items: center;
-  gap: 0;
-  text-align: center;
-}
-
-.hero-intro {
-  width: min(100%, 760px);
-  margin-bottom: 34px;
-}
-
-.hero-eyebrow {
-  margin: 0 0 16px;
-  color: #00A9B8;
-  font-size: 12.5px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-}
-
-.hero-eyebrow-dot {
-  display: inline-block;
-}
-
-.wandor-hero-title {
-  margin: 0 0 18px;
-  color: #0F172A;
-  font-family: var(--font-heading);
-  font-style: normal;
-  font-size: clamp(38px, 4.7vw, 54px);
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1.2;
-}
-
-.wandor-hero-title span {
-  color: #00B8C9;
-  font-weight: 700;
-}
-
-html.dark .wandor-hero-title,
-html[data-color-mode="dark"] .wandor-hero-title {
-  color: #F8FAFC;
-}
-
-html.dark .wandor-hero-title span,
-html[data-color-mode="dark"] .wandor-hero-title span {
-  color: #1FD1E0;
-}
-
-.wandor-hero-subtitle {
-  max-width: 640px;
-  margin: 0 auto;
-  color: #64748B;
-  font-size: 15px;
-  line-height: 1.75;
-  text-wrap: balance;
-}
-
-html.dark .hero-eyebrow {
-  color: #1FD1E0;
-}
-
-html.dark .wandor-hero-subtitle {
-  color: #94A3B8;
-}
-
-.wandor-prompt-card {
-  width: min(100%, 740px);
-  padding: 18px;
-  gap: 12px;
-  border: 1px solid rgba(15, 23, 42, 0.09);
-  border-radius: 16px;
-  background: #FFFFFF;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  box-shadow: 0 14px 36px -12px rgba(15, 23, 42, 0.10), 0 1px 3px rgba(15, 23, 42, 0.04);
-  text-align: left;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-.wandor-prompt-card:hover {
-  border-color: rgba(0, 184, 201, 0.28);
-  box-shadow: 0 18px 42px -12px rgba(0, 184, 201, 0.14), 0 2px 6px rgba(15, 23, 42, 0.05);
-}
-
-html.dark .wandor-prompt-card,
-html[data-color-mode="dark"] .wandor-prompt-card {
-  border-color: rgba(255, 255, 255, 0.1);
-  background: #161A23;
-  box-shadow: 0 18px 42px -12px rgba(0, 0, 0, 0.52);
-}
-
-.prompt-card-heading {
-  min-height: 28px;
-}
-
-.prompt-card-heading > div {
-  gap: 3px;
-}
-
-.prompt-card-heading strong {
-  color: #0F172A;
-  font-size: 14px;
-  font-weight: 620;
-}
-
-.prompt-card-heading span:not(.prompt-format-label) {
-  color: #64748B;
-  font-size: 12px;
-}
-
-html.dark .prompt-card-heading strong {
-  color: #F1F5F9;
-}
-
-html.dark .prompt-card-heading span:not(.prompt-format-label) {
-  color: #94A3B8;
-}
-
-.prompt-format-label {
-  padding: 2px 9px;
-  border: 1px solid rgba(0, 184, 201, 0.22);
-  border-radius: 9999px;
-  background: rgba(0, 184, 201, 0.08);
-  color: #0098A6;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.02em;
-}
-
-.wandor-card-input {
-  min-height: 124px;
-  padding: 13px 14px;
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  border-radius: 10px;
-  background: #F8FAFC;
-  color: #0F172A;
-  font-size: 14px;
-  line-height: 1.68;
-}
-
-.wandor-card-input:focus {
-  background: #FFFFFF;
-  border-color: rgba(0, 200, 215, 0.55);
-  box-shadow: 0 0 0 3px rgba(0, 200, 215, 0.14);
-}
-
-.wandor-card-input::placeholder {
-  color: #94A3B8;
-}
-
-html.dark .wandor-card-input {
-  border-color: rgba(255, 255, 255, 0.08);
-  background: #12151C;
-  color: #F1F5F9;
-}
-
-html.dark .wandor-card-input:focus {
-  background: #161A23;
-  border-color: rgba(31, 209, 224, 0.55);
-  box-shadow: 0 0 0 3px rgba(31, 209, 224, 0.16);
-}
-
-.wandor-card-footer {
-  padding-top: 2px;
-}
-
-.card-footer-left {
-  gap: 8px;
-}
-
-.btn-card-upload-icon,
-.btn-card-sample-pill {
-  min-height: 34px;
-  padding: 0 12px;
-  border: 1px solid rgba(15, 23, 42, 0.10);
-  border-radius: 9999px;
-  background: #FFFFFF;
-  color: #334155;
-  box-shadow: none;
-  font-size: 12.5px;
-  font-weight: 500;
-}
-
-.btn-card-upload-icon:hover,
-.btn-card-sample-pill:hover {
-  transform: none;
-  border-color: rgba(0, 184, 201, 0.35);
-  background: #F8FAFC;
-  color: #0F172A;
-}
-
-html.dark .btn-card-upload-icon,
-html.dark .btn-card-sample-pill {
-  border-color: rgba(255, 255, 255, 0.12);
-  background: #1B202B;
-  color: #CBD5E1;
-}
-
-html.dark .btn-card-upload-icon:hover,
-html.dark .btn-card-sample-pill:hover {
-  border-color: rgba(31, 209, 224, 0.35);
-  background: #222736;
-  color: #F8FAFC;
-}
-
-.btn-card-submit-cta {
-  min-height: 36px;
-  padding: 0 18px;
-  border-radius: 9999px;
-  cursor: pointer;
-}
-
-.hero-platform-proof {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 9px 13px;
-  margin-top: 24px;
-  color: #64748B;
-  font-size: 12.5px;
-  line-height: 1.5;
-}
-
-.proof-label {
-  color: #475569;
-  font-weight: 500;
-}
-
-.proof-names {
-  color: #94A3B8;
-}
-
-.proof-link {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--brand-primary, #00B8C9);
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.proof-link:hover {
-  color: var(--brand-primary-hover, #00A0AF);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-html.dark .proof-label,
-html.dark .proof-names {
-  color: #94A3B8;
-}
-
-.wandor-section {
-  padding-top: 64px;
-}
-
-.section-pretitle {
-  color: var(--brand-primary, #00B8C9);
-  letter-spacing: 0.1em;
-}
-
-html.dark .section-pretitle,
-html[data-color-mode="dark"] .section-pretitle {
-  color: var(--brand-primary, #1FD1E0);
-}
-
-.channel-item-card {
-  cursor: pointer;
-}
-
-@media (max-width: 960px) {
-  .wandor-hero-viewport {
-    min-height: auto;
-    padding: 0 24px 56px;
-  }
-
-  .wandor-hero-body {
-    width: min(100%, 820px);
-    padding-top: clamp(64px, 9vh, 88px);
-  }
-}
-
-@media (max-width: 720px) {
-  .wandor-hero-viewport {
-    padding: 0 18px 42px;
-  }
-
-  .wandor-header-nav {
-    height: 64px;
-  }
-
-  .wandor-hero-body {
-    padding-top: 58px;
-  }
-
-  .hero-intro {
-    margin-bottom: 25px;
-  }
-
-  .hero-eyebrow {
-    margin-bottom: 14px;
-    font-size: 12px;
-  }
-
-  .wandor-hero-title {
-    font-size: clamp(34px, 9vw, 46px);
-    line-height: 1.24;
-  }
-
-  .wandor-hero-subtitle {
-    max-width: 460px;
-    font-size: 14px;
-    line-height: 1.7;
-  }
-
-  .wandor-prompt-card {
-    padding: 13px;
-  }
-
-  .wandor-card-input {
-    min-height: 112px;
-    font-size: 13px;
-  }
-
-  .hero-platform-proof {
-    gap: 5px 9px;
-    margin-top: 18px;
-    font-size: 11px;
-  }
-
-  .proof-link {
-    font-size: 11px;
+  .footer-inner {
+    padding: 20px 16px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .btn-wandor-cta,
-  .btn-card-submit-cta,
-  .nav-text-link {
+  .topbar-link,
+  .topbar-primary-btn,
+  .btn-composer-ghost,
+  .btn-composer-primary,
+  .studio-tab-btn,
+  .studio-logo-btn,
+  .channels-tab-btn,
+  .channel-row-card {
     transition: none;
   }
 }

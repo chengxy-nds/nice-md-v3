@@ -1,11 +1,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue';
-/* P1-1: 图标语义修正（均已核对 @lucide/vue 存在）。
-   Files → FileText（文档列表是单文档/写作为主）、Palette → LayoutTemplate
-   （模板是版式不是调色板）、Boxes → Image（素材以图片为主）、
-   CircleHelp → Rocket：该按钮实际触发 toggle-tab('launch')，打开的是
-   启动台分发弹窗（App.vue:2177），不是帮助文档。 */
-import { House, FileText, LayoutTemplate, Image, Settings, Rocket, PanelLeftOpen } from '@lucide/vue';
+/* 图标与对应视图语义对齐：模板中心使用 Palette，素材中心使用 Boxes */
+import { House, FileText, Palette, Boxes, Settings, Rocket, PanelLeftOpen } from '@lucide/vue';
 import BrandLogo from './BrandLogo.vue';
 
 const props = defineProps({
@@ -251,7 +247,7 @@ onUnmounted(() => {
         aria-label="模板中心"
       >
         <span class="nav-glyph ic-palette">
-          <LayoutTemplate size="20" stroke-width="2" />
+          <Palette size="20" stroke-width="2" />
         </span>
         <div class="nav-tooltip" role="tooltip">
           <span class="nav-tooltip-label">模板中心</span>
@@ -271,7 +267,7 @@ onUnmounted(() => {
         aria-label="素材中心"
       >
         <span class="nav-glyph ic-boxes">
-          <Image size="20" stroke-width="2" />
+          <Boxes size="20" stroke-width="2" />
         </span>
         <div class="nav-tooltip" role="tooltip">
           <span class="nav-tooltip-label">素材中心</span>

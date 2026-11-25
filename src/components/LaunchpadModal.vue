@@ -27,6 +27,8 @@ import {
 } from '@lucide/vue';
 import { soundEngine } from '../utils/synthAudio';
 import { compileToWeChatHtml, stripOssProcessFromHtml } from '../utils/wechatStyles';
+import { themes } from '../utils/themePresets';
+import { resolveEffectivePreviewStyles, resolveEffectiveCustomCss } from '../utils/previewStyles';
 import { fireConfetti } from '../utils/celebrate';
 import BrandLogo from './BrandLogo.vue';
 import { logger } from '../utils/logger.js';
@@ -62,6 +64,10 @@ const props = defineProps({
   codeThemeId: {
     type: String,
     default: 'mdnice-classic'
+  },
+  customStyles: {
+    type: Object,
+    default: () => ({})
   }
 });
 
@@ -1677,10 +1683,14 @@ const handleLaunch = async () => {
       return;
     }
 
+    const activeThemeObj = themes.find(t => t.id === props.themeId) || themes[0];
+    const effectiveStyles = resolveEffectivePreviewStyles(props.customStyles, activeThemeObj);
+    const effectiveCustomCss = resolveEffectiveCustomCss(effectiveStyles, activeThemeObj);
+    const targetCodeTheme = effectiveStyles?.code?.codeThemeId || props.codeThemeId;
     // 仅微信公众号等需要内联样式的 HTML 渠道使用 WeChat 排版编译；
     // 知乎等平台（Draft.js / Markdown）需要干净的语义化 HTML，避免被微信 <section> 包装导致段落/行距异常
     const targetHtml = plat.format === 'html'
-      ? compileToWeChatHtml(props.html, props.themeId, props.codeThemeId, '', null, null, { isExport: true })
+      ? compileToWeChatHtml(props.html, props.themeId, targetCodeTheme, effectiveCustomCss, effectiveStyles, null, { isExport: true })
       : stripOssProcessFromHtml(props.html || '');
 
     // Dynamic Image Conversion Steps if images exist
@@ -1732,7 +1742,11 @@ const handleLaunch = async () => {
 
   // Write fully styled HTML & Markdown to clipboard for instant pasting anywhere
   try {
-    const finalHtml = compileToWeChatHtml(props.html, props.themeId, props.codeThemeId, '', null, null, { isExport: true });
+    const activeThemeObj = themes.find(t => t.id === props.themeId) || themes[0];
+    const effectiveStyles = resolveEffectivePreviewStyles(props.customStyles, activeThemeObj);
+    const effectiveCustomCss = resolveEffectiveCustomCss(effectiveStyles, activeThemeObj);
+    const targetCodeTheme = effectiveStyles?.code?.codeThemeId || props.codeThemeId;
+    const finalHtml = compileToWeChatHtml(props.html, props.themeId, targetCodeTheme, effectiveCustomCss, effectiveStyles, null, { isExport: true });
     const htmlBlob = new Blob([finalHtml], { type: 'text/html' });
     const textBlob = new Blob([props.markdown], { type: 'text/plain' });
     const item = new ClipboardItem({
@@ -1769,7 +1783,11 @@ const copyPlatformContent = async (platform) => {
     }
     
     if (platform.format === 'html') {
-      const finalHtml = compileToWeChatHtml(props.html, props.themeId, props.codeThemeId, '', null, null, { isExport: true });
+      const activeThemeObj = themes.find(t => t.id === props.themeId) || themes[0];
+      const effectiveStyles = resolveEffectivePreviewStyles(props.customStyles, activeThemeObj);
+      const effectiveCustomCss = resolveEffectiveCustomCss(effectiveStyles, activeThemeObj);
+      const targetCodeTheme = effectiveStyles?.code?.codeThemeId || props.codeThemeId;
+      const finalHtml = compileToWeChatHtml(props.html, props.themeId, targetCodeTheme, effectiveCustomCss, effectiveStyles, null, { isExport: true });
       const htmlBlob = new Blob([finalHtml], { type: 'text/html' });
       const textBlob = new Blob([props.markdown], { type: 'text/plain' });
       const item = new ClipboardItem({

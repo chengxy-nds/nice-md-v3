@@ -34,6 +34,7 @@ import {
 } from './materialTemplates';
 import { CONTAINER_CONFIGS } from './markdownExtensions';
 import { buildWeChatMathImageUrl } from './mathAndMermaid';
+import { normalizeUnderlineStyleForWeChat } from './wechatUnderline';
 import { logger } from './logger.js';
 
 function isMaterialEl(el) {
@@ -370,11 +371,11 @@ export function compileToWeChatHtml(htmlContent, themeId = 'raw-markdown', codeT
     });
   }
 
-  // Underlines (下划线 u / ins) Material Replacement
+  // Underlines (下划线 u / ins / span[data-tag="u"]) Material Replacement
   const uMatId = customStyles?.u?.materialTemplateId || themeStyles?.u?.materialTemplateId;
   if (uMatId && uMatId !== 'none' && underlineTemplatesMap[uMatId]) {
     const tmpl = underlineTemplatesMap[uMatId];
-    root.querySelectorAll('u, ins').forEach(el => {
+    root.querySelectorAll('u, ins, [data-tag="u"], [data-tag="ins"]').forEach(el => {
       if (isMaterialEl(el)) return;
       const textHtml = el.innerHTML.trim();
       const renderedHtml = tmpl.render ? tmpl.render(textHtml) : null;
@@ -1434,8 +1435,24 @@ export function compileToWeChatHtml(htmlContent, themeId = 'raw-markdown', codeT
     display: inline;
   `);
 
-  styleEl('u', `text-decoration: underline; color: inherit; display: inline;`);
-  styleEl('ins', `text-decoration: underline; color: inherit; display: inline;`);
+  const uCustomColor = customStyles?.u?.color || themeStyles?.u?.color || '';
+  root.querySelectorAll('u, ins, span[data-tag="u"], span[data-tag="ins"]').forEach(el => {
+    if (isMaterialEl(el)) return;
+    const existing = el.getAttribute('style') || '';
+    const hasOwnDecorationOrHighlight = /text-decoration|border-bottom|background/i.test(existing);
+    const parts = [];
+    if (existing) parts.push(existing.trim().replace(/;+$/, ''));
+    if (!hasOwnDecorationOrHighlight) {
+      parts.push('text-decoration: underline');
+    }
+    if (!/\bcolor\s*:/i.test(existing)) {
+      parts.push(`color: ${uCustomColor || 'inherit'}`);
+    }
+    if (!/\bdisplay\s*:/i.test(existing)) {
+      parts.push('display: inline');
+    }
+    el.setAttribute('style', cleanCss(parts.filter(Boolean).join('; ') + ';'));
+  });
   styleEl('del', `text-decoration: line-through; color: ${colors.muted}; display: inline;`);
   styleEl('s', `text-decoration: line-through; color: ${colors.muted}; display: inline;`);
   styleEl('strike', `text-decoration: line-through; color: ${colors.muted}; display: inline;`);
@@ -2372,8 +2389,8 @@ export function compileToWeChatHtml(htmlContent, themeId = 'raw-markdown', codeT
   // Apply custom CSS source rules (e.g. #nice code, xiaofu code, h1) written in Theme Customizer
   applyCustomCssRules(root, customCss);
 
-  // Convert inline non-standard tags (mark, del, kbd, sub, sup, code) & li p to <span> for WeChat
-  convertNonStandardInlineTagsToSpans(root);
+  // Convert inline non-standard tags (mark, del, kbd, sub, sup, code, u, ins) & li p to <span> for WeChat
+  convertNonStandardInlineTagsToSpans(root, options, customStyles);
 
   // Insert Global Header and Footer Widgets if configured in customStyles or themeStyles
   const headerWidgetId = customStyles?.globalWidgets?.headerWidgetId || themeStyles?.globalWidgets?.headerWidgetId;
@@ -2790,7 +2807,11 @@ function convertHeadingsToSections(root) {
 /**
  * Clean whitespace/newlines inside <li> and ensure native inline formatting tags carry inline styles.
  */
-function convertNonStandardInlineTagsToSpans(root) {
+function convertNonStandardInlineTagsToSpans(root, options = {}, customStyles = null) {
+  const doc = root.ownerDocument || document;
+  const shouldNormalizeForWeChat = Boolean(options?.isExport || !options?.isPreview);
+  const uCustomColor = customStyles?.u?.color || '';
+
   // 1. Clean all newlines recursively inside <li> text nodes so WeChat paste filter doesn't convert \n to <br> or paragraphs
   root.querySelectorAll('li').forEach(li => {
     const cleanNode = (node) => {
@@ -2854,13 +2875,61 @@ function convertNonStandardInlineTagsToSpans(root) {
     }
   });
 
-  root.querySelectorAll('u, ins').forEach(el => {
-    if (isMaterialEl(el)) return;
-    const existing = el.getAttribute('style') || '';
-    if (!/text-decoration/i.test(existing)) {
-      el.setAttribute('style', (existing ? existing + '; ' : '') + 'text-decoration: underline;');
-    }
-  });
+  if (shouldNormalizeForWeChat) {
+    // WeChat MP Editor treats <u>/<ins> as a strict native underline mark and strips custom inline styles
+    // (border-bottom, padding, background-image, linear-gradient, color). Convert all <u>/<ins> to <span>
+    // and normalize wavy SVG / CSS wavy / gradient highlight declarations so styles survive 1:1 on paste.
+    root.querySelectorAll('u, ins').forEach(el => {
+      if (!el.parentNode) return;
+      const origTag = el.tagName.toLowerCase();
+      const span = doc.createElement('span');
+      for (let i = 0; i < el.attributes.length; i++) {
+        const attr = el.attributes[i];
+        if (attr.name !== 'style') {
+          span.setAttribute(attr.name, attr.value);
+        }
+      }
+      if (!span.getAttribute('data-tag')) {
+        span.setAttribute('data-tag', origTag);
+      }
+      const isMat = el.hasAttribute('data-material');
+      const existingStyle = el.getAttribute('style') || '';
+      const normalizedStyle = normalizeUnderlineStyleForWeChat(existingStyle, {
+        ensureUnderlineIfEmpty: !isMat,
+        defaultColor: !isMat ? uCustomColor : undefined
+      });
+      if (normalizedStyle) {
+        span.setAttribute('style', cleanCss(normalizedStyle));
+      }
+      while (el.firstChild) {
+        span.appendChild(el.firstChild);
+      }
+      el.parentNode.replaceChild(span, el);
+    });
+
+    root.querySelectorAll('span[data-tag="u"], span[data-tag="ins"], span[data-material="true"]').forEach(el => {
+      const existingStyle = el.getAttribute('style') || '';
+      const isTaggedUnderline = el.getAttribute('data-tag') === 'u' || el.getAttribute('data-tag') === 'ins';
+      const hasUnderlineCss = /border-bottom|data:image\/svg\+xml|\bwavy\b|linear-gradient\(/i.test(existingStyle);
+      if (!isTaggedUnderline && !hasUnderlineCss) return;
+      const isMat = el.hasAttribute('data-material');
+      const normalizedStyle = normalizeUnderlineStyleForWeChat(existingStyle, {
+        ensureUnderlineIfEmpty: !isMat && isTaggedUnderline,
+        defaultColor: !isMat && isTaggedUnderline ? uCustomColor : undefined
+      });
+      if (normalizedStyle) {
+        el.setAttribute('style', cleanCss(normalizedStyle));
+      }
+    });
+  } else {
+    root.querySelectorAll('u, ins').forEach(el => {
+      if (isMaterialEl(el)) return;
+      const existing = el.getAttribute('style') || '';
+      if (!/text-decoration|border-bottom|background/i.test(existing)) {
+        el.setAttribute('style', (existing ? existing + '; ' : '') + 'text-decoration: underline;');
+      }
+    });
+  }
 
   root.querySelectorAll('del, s, strike').forEach(el => {
     if (isMaterialEl(el)) return;
@@ -3207,7 +3276,7 @@ export function previewDomToWechatHtml(previewEl, primaryColor, options = {}) {
   restructureCodeBlocks(clone);               // <pre> → <section> wrapper + Mac header
   convertHeadingsToSections(clone);           // h1-h6 → <section> (WeChat overrides headings)
   convertImageContainersAndMargins(clone, { muted: '#7f7f7f' }); // img → <section> wrapper + explicit 20px margins
-  convertNonStandardInlineTagsToSpans(clone); // convert inline non-standard tags & li p to <span> for WeChat
+  convertNonStandardInlineTagsToSpans(clone, { isExport: true }); // convert inline non-standard tags & li p to <span> for WeChat
   stripExternalLinks(clone);                  // external <a> → <span> (WeChat link policy)
 
   // 5. Wrap in WeChat container (no background — WeChat provides its own)

@@ -1532,20 +1532,26 @@ const cssLineCount = computed(() => {
         class="mode-tab-btn"
         :class="{ 'is-active': activeTab === 'form' }"
         :aria-selected="activeTab === 'form'"
+        aria-label="可视化配置"
+        title="可视化配置"
         @click="activeTab = 'form'"
       >
-        <Sliders size="13" />
-        <span>可视化配置</span>
+        <Sliders size="13" class="mode-tab-icon" />
+        <span class="mode-tab-label-full">可视化配置</span>
+        <span class="mode-tab-label-short">可视化</span>
       </button>
       <button
         role="tab"
         class="mode-tab-btn"
         :class="{ 'is-active': activeTab === 'code' }"
         :aria-selected="activeTab === 'code'"
+        aria-label="源码编辑 (CSS)"
+        title="源码编辑 (CSS)"
         @click="activeTab = 'code'"
       >
-        <Code2 size="13" />
-        <span>源码编辑 (CSS)</span>
+        <Code2 size="13" class="mode-tab-icon" />
+        <span class="mode-tab-label-full">源码编辑 (CSS)</span>
+        <span class="mode-tab-label-short">源码</span>
       </button>
     </div>
 

@@ -1038,7 +1038,7 @@ export const underlineTemplates = [
     tag: '暖阳微光',
     styleCategory: 'fresh',
     previewHtml: `<span style="background: linear-gradient(180deg, transparent 58%, rgba(254, 240, 138, 0.75) 58%); padding: 0 4px 1px; border-radius: 2px; font-weight: 600; color: inherit;">暖阳米黄划线</span>`,
-    render: (text) => `<u style="text-decoration: none; background: linear-gradient(180deg, transparent 58%, rgba(254, 240, 138, 0.75) 58%); padding: 0 4px 1px; border-radius: 2px; color: inherit; font-weight: 600; display: inline;" data-material="true">${text}</u>`
+    render: (text) => `<span style="text-decoration: none; background: linear-gradient(180deg, transparent 58%, rgba(254, 240, 138, 0.75) 58%); padding: 0 4px 1px; border-radius: 2px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">${text}</span>`
   },
   {
     id: 'u-sage-green',
@@ -1048,7 +1048,7 @@ export const underlineTemplates = [
     tag: '莫兰迪绿',
     styleCategory: 'fresh',
     previewHtml: `<span style="background: linear-gradient(180deg, transparent 58%, rgba(209, 250, 229, 0.8) 58%); padding: 0 4px 1px; border-radius: 2px; font-weight: 600; color: inherit;">鼠尾草绿划线</span>`,
-    render: (text) => `<u style="text-decoration: none; background: linear-gradient(180deg, transparent 58%, rgba(209, 250, 229, 0.8) 58%); padding: 0 4px 1px; border-radius: 2px; color: inherit; font-weight: 600; display: inline;" data-material="true">${text}</u>`
+    render: (text) => `<span style="text-decoration: none; background: linear-gradient(180deg, transparent 58%, rgba(209, 250, 229, 0.8) 58%); padding: 0 4px 1px; border-radius: 2px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">${text}</span>`
   },
   {
     id: 'u-morandi-blue',
@@ -1058,7 +1058,7 @@ export const underlineTemplates = [
     tag: '极简双轨',
     styleCategory: 'tech',
     previewHtml: `<span style="border-bottom: 3px double #64748b; padding-bottom: 2px; color: inherit; font-weight: 600;">雾霾灰蓝双轨</span>`,
-    render: (text) => `<u style="text-decoration: none; border-bottom: 3px double #64748b; padding-bottom: 2px; color: inherit; font-weight: 600; display: inline;" data-material="true">${text}</u>`
+    render: (text) => `<span style="text-decoration: none; border-bottom: 3px double #64748b; padding-bottom: 2px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">${text}</span>`
   },
   {
     id: 'u-kraft-coffee',
@@ -1068,7 +1068,7 @@ export const underlineTemplates = [
     tag: '复古暖咖',
     styleCategory: 'minimal',
     previewHtml: `<span style="background: linear-gradient(180deg, transparent 60%, rgba(245, 230, 211, 0.9) 60%); border-bottom: 1.5px solid #a87d51; padding: 0 4px 2px; border-radius: 2px; font-weight: 600; color: inherit;">复古暖咖微衬</span>`,
-    render: (text) => `<u style="text-decoration: none; background: linear-gradient(180deg, transparent 60%, rgba(245, 230, 211, 0.9) 60%); border-bottom: 1.5px solid #a87d51; padding: 0 4px 2px; border-radius: 2px; color: inherit; font-weight: 600; display: inline;" data-material="true">${text}</u>`
+    render: (text) => `<span style="text-decoration: none; background: linear-gradient(180deg, transparent 60%, rgba(245, 230, 211, 0.9) 60%); border-bottom: 1.5px solid #a87d51; padding: 0 4px 2px; border-radius: 2px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">${text}</span>`
   },
   {
     id: 'u-slate-wavy',
@@ -1078,7 +1078,7 @@ export const underlineTemplates = [
     tag: '手绘波浪',
     styleCategory: 'minimal',
     previewHtml: `<span style="background-image: url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='4' viewBox='0 0 10 4'%3E%3Cpath d='M0 2.5 Q 2.5 0.5, 5 2.5 T 10 2.5' fill='none' stroke='%23475569' stroke-opacity='0.75' stroke-width='1.3'/%3E%3C/svg%3E&quot;); background-repeat: repeat-x; background-position: 0 100%; background-size: 10px 4px; padding-bottom: 4px; font-weight: 600; color: inherit;">炭灰手绘波浪</span>`,
-    render: (text) => `<u style="text-decoration: none; background-image: url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='4' viewBox='0 0 10 4'%3E%3Cpath d='M0 2.5 Q 2.5 0.5, 5 2.5 T 10 2.5' fill='none' stroke='%23475569' stroke-opacity='0.75' stroke-width='1.3'/%3E%3C/svg%3E&quot;); background-repeat: repeat-x; background-position: 0 100%; background-size: 10px 4px; padding-bottom: 4px; color: inherit; font-weight: 600; display: inline;" data-material="true">${text}</u>`
+    render: (text) => `<span style="text-decoration: none; background-image: url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='4' viewBox='0 0 10 4'%3E%3Cpath d='M0 2.5 Q 2.5 0.5, 5 2.5 T 10 2.5' fill='none' stroke='%23475569' stroke-opacity='0.75' stroke-width='1.3'/%3E%3C/svg%3E&quot;); background-repeat: repeat-x; background-position: 0 100%; background-size: 10px 4px; padding-bottom: 4px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">${text}</span>`
   },
   {
     id: 'u-apricot-wavy',
@@ -1088,7 +1088,7 @@ export const underlineTemplates = [
     tag: '温润暖杏',
     styleCategory: 'fresh',
     previewHtml: `<span style="background-image: url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='4' viewBox='0 0 10 4'%3E%3Cpath d='M0 2.5 Q 2.5 0.5, 5 2.5 T 10 2.5' fill='none' stroke='%23f97316' stroke-width='1.3'/%3E%3C/svg%3E&quot;); background-repeat: repeat-x; background-position: 0 100%; background-size: 10px 4px; padding-bottom: 4px; font-weight: 600; color: inherit;">暖杏手绘波浪</span>`,
-    render: (text) => `<u style="text-decoration: none; background-image: url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='4' viewBox='0 0 10 4'%3E%3Cpath d='M0 2.5 Q 2.5 0.5, 5 2.5 T 10 2.5' fill='none' stroke='%23f97316' stroke-width='1.3'/%3E%3C/svg%3E&quot;); background-repeat: repeat-x; background-position: 0 100%; background-size: 10px 4px; padding-bottom: 4px; color: inherit; font-weight: 600; display: inline;" data-material="true">${text}</u>`
+    render: (text) => `<span style="text-decoration: none; background-image: url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='4' viewBox='0 0 10 4'%3E%3Cpath d='M0 2.5 Q 2.5 0.5, 5 2.5 T 10 2.5' fill='none' stroke='%23f97316' stroke-width='1.3'/%3E%3C/svg%3E&quot;); background-repeat: repeat-x; background-position: 0 100%; background-size: 10px 4px; padding-bottom: 4px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">${text}</span>`
   },
   {
     id: 'u-green-wavy',
@@ -1098,7 +1098,7 @@ export const underlineTemplates = [
     tag: '翠绿大波浪',
     styleCategory: 'fresh',
     previewHtml: `<span style="background-image: url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='5' viewBox='0 0 12 5'%3E%3Cpath d='M0 3 Q 3 0.5, 6 3 T 12 3' fill='none' stroke='%2310b981' stroke-width='1.5'/%3E%3C/svg%3E&quot;); background-repeat: repeat-x; background-position: 0 100%; background-size: 12px 5px; padding-bottom: 5px; font-weight: 600; color: inherit;">翠绿大波浪细线</span>`,
-    render: (text) => `<u style="text-decoration: none; background-image: url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='5' viewBox='0 0 12 5'%3E%3Cpath d='M0 3 Q 3 0.5, 6 3 T 12 3' fill='none' stroke='%2310b981' stroke-width='1.5'/%3E%3C/svg%3E&quot;); background-repeat: repeat-x; background-position: 0 100%; background-size: 12px 5px; padding-bottom: 5px; color: inherit; font-weight: 600; display: inline;" data-material="true">${text}</u>`
+    render: (text) => `<span style="text-decoration: none; background-image: url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='5' viewBox='0 0 12 5'%3E%3Cpath d='M0 3 Q 3 0.5, 6 3 T 12 3' fill='none' stroke='%2310b981' stroke-width='1.5'/%3E%3C/svg%3E&quot;); background-repeat: repeat-x; background-position: 0 100%; background-size: 12px 5px; padding-bottom: 5px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">${text}</span>`
   },
   {
     id: 'u-editorial-minimal',
@@ -1108,7 +1108,7 @@ export const underlineTemplates = [
     tag: '杂志大刊',
     styleCategory: 'minimal',
     previewHtml: `<span style="border-bottom: 1.5px solid #1e293b; padding-bottom: 2px; font-weight: 700; color: inherit;">大刊社论底线</span>`,
-    render: (text) => `<u style="text-decoration: none; border-bottom: 1.5px solid #1e293b; padding-bottom: 2px; color: inherit; font-weight: 700; display: inline;" data-material="true">${text}</u>`
+    render: (text) => `<span style="text-decoration: none; border-bottom: 1.5px solid #1e293b; padding-bottom: 2px; color: inherit; font-weight: 700; display: inline;" data-tag="u" data-material="true">${text}</span>`
   },
   {
     id: 'u-notion-pill',
@@ -1118,7 +1118,7 @@ export const underlineTemplates = [
     tag: 'Notion风',
     styleCategory: 'minimal',
     previewHtml: `<span style="background: rgba(241, 245, 249, 0.95); border-bottom: 2px solid #cbd5e1; padding: 2px 6px 3px; border-radius: 4px; font-weight: 600; color: #1e293b;">Notion极简胶囊</span>`,
-    render: (text) => `<u style="text-decoration: none; background: rgba(241, 245, 249, 0.95); border-bottom: 2px solid #cbd5e1; padding: 2px 6px 3px; border-radius: 4px; color: #1e293b; font-weight: 600; display: inline;" data-material="true">${text}</u>`
+    render: (text) => `<span style="text-decoration: none; background: rgba(241, 245, 249, 0.95); border-bottom: 2px solid #cbd5e1; padding: 2px 6px 3px; border-radius: 4px; color: #1e293b; font-weight: 600; display: inline;" data-tag="u" data-material="true">${text}</span>`
   },
   {
     id: 'u-fine-dotted',
@@ -1128,7 +1128,7 @@ export const underlineTemplates = [
     tag: '点阵印线',
     styleCategory: 'minimal',
     previewHtml: `<span style="border-bottom: 1.5px dotted #64748b; padding-bottom: 2px; font-weight: 600; color: inherit;">复古点阵印线</span>`,
-    render: (text) => `<u style="text-decoration: none; border-bottom: 1.5px dotted #64748b; padding-bottom: 2px; color: inherit; font-weight: 600; display: inline;" data-material="true">${text}</u>`
+    render: (text) => `<span style="text-decoration: none; border-bottom: 1.5px dotted #64748b; padding-bottom: 2px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">${text}</span>`
   },
   {
     id: 'u-indigo-silk',
@@ -1138,7 +1138,7 @@ export const underlineTemplates = [
     tag: '国风雅致',
     styleCategory: 'guofeng',
     previewHtml: `<span style="border-bottom: 1.5px solid #1e3a8a; padding-bottom: 2px; font-family: serif; font-weight: 700; color: #1e3a8a;">沉香藏青宋韵</span>`,
-    render: (text) => `<u style="text-decoration: none; border-bottom: 1.5px solid #1e3a8a; padding-bottom: 2px; color: #1e3a8a; font-weight: 700; font-family: 'Songti SC', SimSun, serif; display: inline;" data-material="true">${text}</u>`
+    render: (text) => `<span style="text-decoration: none; border-bottom: 1.5px solid #1e3a8a; padding-bottom: 2px; color: #1e3a8a; font-weight: 700; font-family: 'Songti SC', SimSun, serif; display: inline;" data-tag="u" data-material="true">${text}</span>`
   },
   {
     id: 'u-terracotta-dash',
@@ -1148,7 +1148,7 @@ export const underlineTemplates = [
     tag: '陶土大地',
     styleCategory: 'minimal',
     previewHtml: `<span style="border-bottom: 2px dashed #b45309; padding-bottom: 2px; font-weight: 600; color: #92400e;">陶土手绘虚线</span>`,
-    render: (text) => `<u style="text-decoration: none; border-bottom: 2px dashed #b45309; padding-bottom: 2px; color: #92400e; font-weight: 600; display: inline;" data-material="true">${text}</u>`
+    render: (text) => `<span style="text-decoration: none; border-bottom: 2px dashed #b45309; padding-bottom: 2px; color: #92400e; font-weight: 600; display: inline;" data-tag="u" data-material="true">${text}</span>`
   },
   {
     id: 'u-vintage-gold',
@@ -1158,7 +1158,7 @@ export const underlineTemplates = [
     tag: '黑金轻奢',
     styleCategory: 'business',
     previewHtml: `<span style="border-bottom: 3px double #b45309; padding-bottom: 2px; font-weight: 600; color: inherit;">暖琥珀双轨线</span>`,
-    render: (text) => `<u style="text-decoration: none; border-bottom: 3px double #b45309; padding-bottom: 2px; color: inherit; font-weight: 600; display: inline;" data-material="true">${text}</u>`
+    render: (text) => `<span style="text-decoration: none; border-bottom: 3px double #b45309; padding-bottom: 2px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">${text}</span>`
   },
   {
     id: 'u-ink-tint',
@@ -1168,7 +1168,7 @@ export const underlineTemplates = [
     tag: '水墨清透',
     styleCategory: 'guofeng',
     previewHtml: `<span style="background: linear-gradient(90deg, rgba(30, 41, 59, 0.08) 0%, rgba(30, 41, 59, 0.02) 100%); border-bottom: 2px solid #475569; padding: 2px 6px; border-radius: 2px; font-weight: 600; color: inherit;">水墨渐变微托</span>`,
-    render: (text) => `<u style="text-decoration: none; background: linear-gradient(90deg, rgba(30, 41, 59, 0.08) 0%, rgba(30, 41, 59, 0.02) 100%); border-bottom: 2px solid #475569; padding: 2px 6px; border-radius: 2px; color: inherit; font-weight: 600; display: inline;" data-material="true">${text}</u>`
+    render: (text) => `<span style="text-decoration: none; background: linear-gradient(90deg, rgba(30, 41, 59, 0.08) 0%, rgba(30, 41, 59, 0.02) 100%); border-bottom: 2px solid #475569; padding: 2px 6px; border-radius: 2px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">${text}</span>`
   },
   {
     id: 'u-ice-mist',
@@ -1178,7 +1178,7 @@ export const underlineTemplates = [
     tag: '冰雾浅蓝',
     styleCategory: 'tech',
     previewHtml: `<span style="background: linear-gradient(180deg, transparent 58%, rgba(186, 230, 253, 0.65) 58%); padding: 0 4px 1px; border-radius: 2px; font-weight: 600; color: inherit;">极地冰雾微衬</span>`,
-    render: (text) => `<u style="text-decoration: none; background: linear-gradient(180deg, transparent 58%, rgba(186, 230, 253, 0.65) 58%); padding: 0 4px 1px; border-radius: 2px; color: inherit; font-weight: 600; display: inline;" data-material="true">${text}</u>`
+    render: (text) => `<span style="text-decoration: none; background: linear-gradient(180deg, transparent 58%, rgba(186, 230, 253, 0.65) 58%); padding: 0 4px 1px; border-radius: 2px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">${text}</span>`
   },
   {
     id: 'u-blush-rose',
@@ -1188,7 +1188,7 @@ export const underlineTemplates = [
     tag: '莫兰迪粉',
     styleCategory: 'fresh',
     previewHtml: `<span style="background: linear-gradient(180deg, transparent 58%, rgba(251, 207, 232, 0.65) 58%); padding: 0 4px 1px; border-radius: 2px; font-weight: 600; color: inherit;">莫兰迪灰粉</span>`,
-    render: (text) => `<u style="text-decoration: none; background: linear-gradient(180deg, transparent 58%, rgba(251, 207, 232, 0.65) 58%); padding: 0 4px 1px; border-radius: 2px; color: inherit; font-weight: 600; display: inline;" data-material="true">${text}</u>`
+    render: (text) => `<span style="text-decoration: none; background: linear-gradient(180deg, transparent 58%, rgba(251, 207, 232, 0.65) 58%); padding: 0 4px 1px; border-radius: 2px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">${text}</span>`
   }
 ];
 

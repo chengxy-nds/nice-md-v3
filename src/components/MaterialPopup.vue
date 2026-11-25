@@ -183,7 +183,7 @@ function hasPrefixOption(id) {
 
 <template>
   <Teleport to="body">
-    <Transition name="material-drawer">
+    <Transition name="material-drawer" :duration="240">
       <div v-if="visible" class="material-popup-wrapper">
         <!-- Translucent Backdrop (click to close) -->
         <div class="material-popup-backdrop" @click="emit('close')"></div>
@@ -326,12 +326,15 @@ function hasPrefixOption(id) {
 .material-popup-backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(15, 23, 42, 0.24);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  background: rgba(15, 23, 42, 0.36);
 }
 
-/* ── Right Drawer Popup Panel (Liquid Glass Droplet Elasticity) ── */
+html.dark .material-popup-backdrop,
+html[data-color-mode="dark"] .material-popup-backdrop {
+  background: rgba(6, 10, 18, 0.56);
+}
+
+/* ── Right Drawer Popup Panel (Clean Glide without Scale Overshoot) ── */
 .material-right-drawer {
   position: absolute;
   top: 0;
@@ -351,32 +354,29 @@ function hasPrefixOption(id) {
   z-index: 999999;
   font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif);
   user-select: none;
-  transform-origin: right center;
+  will-change: transform;
 }
 
-.material-drawer-enter-active {
-  transition: opacity 260ms var(--ease-out);
+.material-drawer-enter-active .material-popup-backdrop {
+  transition: opacity 110ms cubic-bezier(0.16, 1, 0.3, 1);
 }
-.material-drawer-leave-active {
-  transition: opacity 190ms var(--ease-exit);
+.material-drawer-leave-active .material-popup-backdrop {
+  transition: opacity 160ms ease-in;
 }
-.material-drawer-enter-from,
-.material-drawer-leave-to {
+.material-drawer-enter-from .material-popup-backdrop,
+.material-drawer-leave-to .material-popup-backdrop {
   opacity: 0;
 }
+
 .material-drawer-enter-active .material-right-drawer {
-  transition: transform 420ms cubic-bezier(0.20, 1.15, 0.30, 1), opacity 220ms var(--ease-out);
+  transition: transform 230ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .material-drawer-leave-active .material-right-drawer {
-  transition: transform 200ms var(--ease-exit), opacity 180ms var(--ease-exit);
+  transition: transform 180ms cubic-bezier(0.4, 0, 1, 1);
 }
-.material-drawer-enter-from .material-right-drawer {
-  transform: translate3d(100%, 0, 0) scaleX(0.95);
-  opacity: 0.72;
-}
+.material-drawer-enter-from .material-right-drawer,
 .material-drawer-leave-to .material-right-drawer {
-  transform: translate3d(100%, 0, 0) scaleX(0.98);
-  opacity: 0.6;
+  transform: translate3d(100%, 0, 0);
 }
 
 /* 1. Drawer Header */

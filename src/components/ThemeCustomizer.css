@@ -3,6 +3,8 @@
   height: 100%;
   max-height: 100%;
   min-height: 0;
+  container-type: inline-size;
+  container-name: customizer-panel;
   background: linear-gradient(168deg, rgba(249, 251, 255, 0.94) 0%, rgba(241, 246, 252, 0.88) 54%, rgba(236, 243, 251, 0.92) 100%);
   backdrop-filter: blur(26px) saturate(175%);
   -webkit-backdrop-filter: blur(26px) saturate(175%);
@@ -269,6 +271,7 @@ html[data-color-mode="dark"] .customizer-mode-bar {
 
 .mode-tab-btn {
   flex: 1;
+  min-width: 0;
   position: relative;
   display: flex;
   align-items: center;
@@ -282,8 +285,71 @@ html[data-color-mode="dark"] .customizer-mode-bar {
   color: var(--text-muted, #64748B);
   font-size: 12px;
   font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
   cursor: pointer;
   transition: color 0.16s ease, background 0.18s ease, box-shadow 0.2s ease, border-color 0.18s ease;
+}
+
+.mode-tab-icon {
+  flex-shrink: 0;
+}
+
+.mode-tab-label-full {
+  display: inline;
+  white-space: nowrap;
+}
+
+.mode-tab-label-short {
+  display: none;
+  white-space: nowrap;
+}
+
+@container customizer-panel (max-width: 300px) {
+  .customizer-mode-bar {
+    margin: 8px 10px 2px;
+  }
+
+  .mode-tab-btn {
+    padding: 5px 6px;
+    gap: 5px;
+    font-size: 12px;
+  }
+
+  .mode-tab-label-full {
+    display: none;
+  }
+
+  .mode-tab-label-short {
+    display: inline;
+  }
+}
+
+@container customizer-panel (max-width: 210px) {
+  .mode-tab-btn {
+    padding: 5px 4px;
+    gap: 0;
+  }
+
+  .mode-tab-label-full,
+  .mode-tab-label-short {
+    display: none;
+  }
+}
+
+@media (max-width: 360px) {
+  .mode-tab-btn {
+    padding: 5px 6px;
+    gap: 5px;
+  }
+
+  .mode-tab-label-full {
+    display: none;
+  }
+
+  .mode-tab-label-short {
+    display: inline;
+  }
 }
 
 .mode-tab-btn:hover:not(.is-active) {

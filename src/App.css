@@ -37,8 +37,9 @@ html[data-color-mode="dark"] .app-container:not(.is-standalone-home) {
   background: #ffffff;
 }
 
-html.dark .app-container.is-standalone-home {
-  background: #0a0a0a;
+html.dark .app-container.is-standalone-home,
+html[data-color-mode="dark"] .app-container.is-standalone-home {
+  background: #171b22;
 }
 
 .app-header {
@@ -2214,6 +2215,7 @@ html.dark .popout-item.is-active {
 }
 
 .btn-toolbar-dropdown {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -2233,32 +2235,27 @@ html.dark .popout-item.is-active {
     0 2px 8px -2px rgba(15, 23, 42, 0.07),
     0 0 0 1px rgba(15, 23, 42, 0.06);
   transition:
-    background-color 0.18s ease,
-    border-color 0.18s ease,
-    box-shadow 0.2s var(--ease-out),
-    color 0.18s ease,
-    transform 0.22s var(--ease-spring);
+    background 0.16s ease,
+    border-color 0.16s ease,
+    box-shadow 0.18s ease,
+    color 0.16s ease,
+    transform 0.14s var(--ease-out);
   white-space: nowrap;
   font-family: var(--font-sans);
 }
 
 .btn-toolbar-dropdown:hover {
-  transform: translateY(-1px);
-  border-color: rgba(255, 255, 255, 0.98);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.98) 0%, rgba(245, 249, 253, 0.92) 100%);
+  border-color: rgba(15, 23, 42, 0.14);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 6px 16px -4px rgba(15, 23, 42, 0.13),
-    0 0 0 1px rgba(15, 23, 42, 0.08);
+    0 3px 10px -2px rgba(15, 23, 42, 0.10),
+    0 0 0 1px rgba(15, 23, 42, 0.07);
 }
 
 .btn-toolbar-dropdown .dropdown-chevron,
 .btn-toolbar-dropdown svg:last-child {
-  transition: transform 0.24s var(--ease-spring);
-}
-
-.btn-toolbar-dropdown:hover .dropdown-chevron,
-.btn-toolbar-dropdown:hover svg:last-child {
-  transform: translateY(1.5px);
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), color 0.15s ease;
 }
 
 html.dark .btn-toolbar-dropdown {
@@ -2270,10 +2267,11 @@ html.dark .btn-toolbar-dropdown {
 }
 
 html.dark .btn-toolbar-dropdown:hover {
+  background: rgba(255, 255, 255, 0.09);
   border-color: rgba(255, 255, 255, 0.22);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.20),
-    0 5px 14px rgba(0, 0, 0, 0.42);
+    0 4px 12px rgba(0, 0, 0, 0.38);
 }
 
 .toolbar-doc-theme-container {
@@ -2400,23 +2398,12 @@ html.dark .dropdown-label-val {
   color: var(--brand-primary);
 }
 
-.btn-toolbar-dropdown:hover {
-  background: #F8FAFC;
-  border-color: rgba(15, 23, 42, 0.18);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
-}
-
 .btn-toolbar-dropdown:hover .dropdown-label-val {
   color: #0F172A;
 }
 
-.btn-toolbar-dropdown {
-  position: relative;
-  transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.18s ease, transform 0.14s var(--ease-spring);
-}
-
 .btn-toolbar-dropdown:active {
-  transform: scale(0.95, 0.97);
+  transform: scale(0.96);
 }
 
 .btn-toolbar-dropdown.is-active {
@@ -2425,11 +2412,6 @@ html.dark .dropdown-label-val {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 1),
     0 0 0 2.5px rgba(0, 200, 215, 0.14);
-}
-
-html.dark .btn-toolbar-dropdown:hover {
-  background: rgba(255, 255, 255, 0.09);
-  border-color: rgba(255, 255, 255, 0.2);
 }
 
 html.dark .btn-toolbar-dropdown:hover .dropdown-label-val {
@@ -2568,7 +2550,7 @@ html.dark .code-theme-check {
   min-height: 0;
   width: 100%;
   overflow: hidden;
-  transition: grid-template-columns 0.36s var(--ease-glide);
+  transition: grid-template-columns 0.42s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .workspace-column {
@@ -2588,6 +2570,7 @@ html.dark .code-theme-check {
 
 .workspace-column.editor-column {
   border-right: 1px solid #EAECEF;
+  transition: border-right-color 0.24s ease, opacity 0.24s ease;
 }
 
 html.dark .workspace-column.editor-column {
@@ -2595,14 +2578,12 @@ html.dark .workspace-column.editor-column {
 }
 
 .workspace-grid.preview-hidden .workspace-columns {
-  /* 收起后的预览列宽度必须等于右侧栏本身的宽度（50px，border-box）。
-     以前是 46px，列比栏窄 4px：网格收起的 .36s 里栏被 overflow:hidden
-     持续挤压裁切，按钮跟着左右晃；改成 50px 后栏不再被挤。 */
-  grid-template-columns: minmax(0, 1fr) minmax(0, 50px);
+  /* 收起后的预览列宽度必须与右侧栏本身（52px）像素级对齐，避免末尾 2px 裁切回弹。 */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 52px);
 }
 
 .workspace-grid.preview-hidden .workspace-column.editor-column {
-  border-right: none;
+  border-right-color: transparent;
 }
 
 .workspace-grid.editor-hidden .workspace-columns,
@@ -2613,7 +2594,7 @@ html.dark .workspace-column.editor-column {
 .workspace-grid.editor-hidden .workspace-column.editor-column {
   opacity: 0;
   pointer-events: none;
-  border-right: none;
+  border-right-color: transparent;
 }
 
 .workspace-grid.theme-panel-open:not(.preview-hidden):not(.editor-hidden) .workspace-columns {
@@ -2621,8 +2602,8 @@ html.dark .workspace-column.editor-column {
 }
 
 .workspace-grid.theme-panel-open.preview-hidden .workspace-columns {
-  /* 同上：收起宽度与右侧栏 50px 对齐，不挤栏。 */
-  grid-template-columns: minmax(0, 1fr) minmax(0, 50px);
+  /* 同上：收起宽度与右侧栏 52px 对齐，不挤栏。 */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 52px);
 }
 
 /* ── 专注模式（笔记页 artifact 的做法）──

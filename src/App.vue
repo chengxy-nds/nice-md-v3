@@ -4645,9 +4645,10 @@ watch(customStyles, () => {
       :isOpen="isLaunchpadOpen"
       :articleTitle="activeDocument?.title || ''"
       :markdown="markdownContent"
-      :html="getCompiledHtml()"
+      :html="isLaunchpadOpen ? getCompiledHtml() : ''"
       :themeId="currentTheme"
       :codeThemeId="currentCodeTheme"
+      :customStyles="customStyles"
       @close="closeLaunchpad"
     />
 

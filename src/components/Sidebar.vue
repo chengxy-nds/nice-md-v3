@@ -2292,86 +2292,42 @@ html.dark .search-row {
   width: 32px;
   height: 32px;
   flex: 0 0 32px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.58);
+  border-radius: 9px;
+  border: 1px solid rgba(15, 23, 42, 0.09);
   padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background:
-    radial-gradient(circle at 28% 18%, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0) 46%),
-    linear-gradient(168deg, rgba(44, 232, 242, 0.96) 0%, rgba(0, 200, 215, 0.94) 54%, rgba(0, 164, 186, 0.98) 100%);
-  backdrop-filter: blur(12px) saturate(185%);
-  -webkit-backdrop-filter: blur(12px) saturate(185%);
-  color: #FFFFFF;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.92) 0%, rgba(242, 246, 252, 0.86) 100%);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  color: #334155;
   box-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.90),
-    inset 0 -2.5px 4px rgba(0, 92, 114, 0.36),
-    inset 0 -7px 10px -5px rgba(178, 254, 255, 0.56),
-    0 6px 15px -3px rgba(0, 178, 200, 0.50),
-    0 2px 5px rgba(0, 112, 134, 0.22);
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.04),
+    0 2px 8px -2px rgba(15, 23, 42, 0.08);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: background 0.18s ease, box-shadow 0.22s ease, transform 0.22s cubic-bezier(0.22, 1.32, 0.36, 1), border-color 0.18s ease;
-}
-
-.sidebar-search-create-btn::before {
-  content: '';
-  position: absolute;
-  top: 1px;
-  left: 2px;
-  right: 2px;
-  height: 48%;
-  border-radius: 8px 8px 50% 50% / 8px 8px 42% 42%;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.74) 0%, rgba(255, 255, 255, 0.18) 68%, rgba(255, 255, 255, 0) 100%);
-  pointer-events: none;
-  z-index: 0;
-}
-
-.sidebar-search-create-btn::after {
-  content: '';
-  position: absolute;
-  left: 4px;
-  right: 4px;
-  bottom: 1px;
-  height: 36%;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at 50% 100%, rgba(190, 254, 255, 0.72) 0%, rgba(255, 255, 255, 0) 74%);
-  pointer-events: none;
-  z-index: 0;
+  transition: background 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.14s ease;
 }
 
 .sidebar-search-create-icon {
   position: relative;
   z-index: 1;
-  filter: drop-shadow(0 1px 1.5px rgba(0, 88, 110, 0.36));
-  transition: transform 0.28s cubic-bezier(0.22, 1.32, 0.36, 1);
 }
 
 .sidebar-search-create-btn:hover {
-  transform: translateY(-1px) scale(1.04);
-  border-color: rgba(255, 255, 255, 0.80);
-  background:
-    radial-gradient(circle at 26% 16%, rgba(255, 255, 255, 0.64) 0%, rgba(255, 255, 255, 0) 48%),
-    linear-gradient(168deg, rgba(64, 238, 248, 0.98) 0%, rgba(0, 206, 222, 0.96) 52%, rgba(0, 174, 198, 1) 100%);
+  border-color: rgba(15, 23, 42, 0.16);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.98) 0%, rgba(246, 249, 254, 0.94) 100%);
+  color: #0F172A;
   box-shadow:
-    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.96),
-    inset 0 -2.5px 4px rgba(0, 92, 114, 0.32),
-    inset 0 -8px 12px -5px rgba(198, 255, 255, 0.68),
-    0 9px 20px -4px rgba(0, 186, 210, 0.58),
-    0 3px 6px rgba(0, 112, 134, 0.24);
-}
-
-.sidebar-search-create-btn:hover .sidebar-search-create-icon {
-  transform: rotate(90deg) scale(1.05);
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.05),
+    0 4px 12px -3px rgba(15, 23, 42, 0.12);
 }
 
 .sidebar-search-create-btn:active {
-  transform: translateY(1px) scale(0.93);
-  box-shadow:
-    inset 0 2px 4px rgba(0, 86, 108, 0.38),
-    inset 0 -1px 2px rgba(255, 255, 255, 0.45),
-    0 2px 6px rgba(0, 160, 182, 0.34);
+  transform: scale(0.95);
 }
 
 .sidebar-search-create-btn:focus-visible {
@@ -2380,27 +2336,23 @@ html.dark .search-row {
 }
 
 html.dark .sidebar-search-create-btn {
-  border-color: rgba(165, 243, 252, 0.48);
-  background:
-    radial-gradient(circle at 28% 18%, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0) 48%),
-    linear-gradient(168deg, rgba(56, 226, 240, 0.92) 0%, rgba(6, 192, 212, 0.90) 56%, rgba(4, 152, 176, 0.96) 100%);
-  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.18);
+  background: linear-gradient(160deg, rgba(58, 67, 86, 0.92) 0%, rgba(45, 52, 67, 0.88) 100%);
+  color: #E2E8F0;
   box-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.72),
-    inset 0 -2px 4px rgba(2, 46, 62, 0.46),
-    inset 0 -7px 10px -5px rgba(165, 243, 252, 0.48),
-    0 6px 16px -3px rgba(6, 182, 212, 0.44),
-    0 2px 6px rgba(0, 0, 0, 0.34);
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.28),
+    0 3px 10px -2px rgba(0, 0, 0, 0.34);
 }
 
 html.dark .sidebar-search-create-btn:hover {
-  border-color: rgba(207, 250, 254, 0.72);
+  border-color: rgba(255, 255, 255, 0.28);
+  background: linear-gradient(160deg, rgba(70, 81, 104, 0.95) 0%, rgba(54, 62, 80, 0.92) 100%);
+  color: #FFFFFF;
   box-shadow:
-    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.85),
-    inset 0 -2px 4px rgba(2, 46, 62, 0.42),
-    inset 0 -8px 12px -4px rgba(186, 248, 255, 0.62),
-    0 9px 22px -4px rgba(34, 211, 238, 0.52),
-    0 3px 8px rgba(0, 0, 0, 0.4);
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.30),
+    0 5px 14px -2px rgba(0, 0, 0, 0.42);
 }
 
 @media (max-width: 960px) {

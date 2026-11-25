@@ -80,41 +80,29 @@
   will-change: transform, opacity;
 }
 
-/* ── B. 右侧抽屉（Launchpad）── 水滴张力弹性滑入 + 柔收 */
+/* ── B. 右侧抽屉（Launchpad）── 平滑阻尼滑入，无横向缩放过冲 */
 .nx-drawer-enter-active {
-  transition: opacity 260ms var(--ease-out);
+  transition: opacity 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .nx-drawer-leave-active {
-  transition: opacity 190ms var(--ease-exit);
+  transition: opacity 170ms var(--ease-exit);
 }
 .nx-drawer-enter-from,
 .nx-drawer-leave-to { opacity: 0; }
 .nx-drawer-enter-active .right-drawer-panel {
-  transform-origin: right center;
-  transition: transform 420ms cubic-bezier(0.20, 1.14, 0.30, 1), opacity 220ms var(--ease-out);
+  will-change: transform, opacity;
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1), opacity 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .nx-drawer-leave-active .right-drawer-panel {
-  transform-origin: right center;
-  transition: transform 200ms var(--ease-exit), opacity 180ms var(--ease-exit);
+  transition: transform 180ms var(--ease-exit), opacity 160ms var(--ease-exit);
 }
 .nx-drawer-enter-from .right-drawer-panel {
-  transform: translate3d(100%, 0, 0) scaleX(0.95);
-  opacity: 0.72;
+  transform: translate3d(100%, 0, 0);
+  opacity: 0.96;
 }
 .nx-drawer-leave-to .right-drawer-panel {
-  transform: translate3d(100%, 0, 0) scaleX(0.98);
-  opacity: 0.6;
-}
-/* 抽屉内编排：头部先到，内容随后（只做透明度+位移，不改布局） */
-.nx-drawer-enter-active .drawer-top-bar {
-  animation: nx-fade-slide-in var(--motion-base) var(--ease-out) 60ms both;
-}
-.nx-drawer-enter-active .drawer-body {
-  animation: nx-fade-slide-in var(--motion-base) var(--ease-out) 120ms both;
-}
-@keyframes nx-fade-slide-in {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
+  transform: translate3d(100%, 0, 0);
+  opacity: 0.92;
 }
 
 /* ── B2. 全局水滴凝聚弹出动效（所有桌面端 & 移动端菜单/气泡统一物理曲线）── */
@@ -263,9 +251,7 @@ html[data-color-mode="dark"] .lg-droplet-ripple {
 }
 
 .nx-modal-card.is-lg-lit,
-.right-drawer-panel.is-lg-lit,
-.syntax-drawer-panel.is-lg-lit,
-.material-right-drawer.is-lg-lit {
+.syntax-drawer-panel.is-lg-lit {
   background:
     radial-gradient(380px circle at var(--lg-x, 50%) var(--lg-y, 50%), rgba(255, 255, 255, 0.30), transparent 66%),
     var(--glass-modal-bg);
@@ -283,9 +269,7 @@ html.dark .find-bar.is-lg-lit {
 }
 
 html.dark .nx-modal-card.is-lg-lit,
-html.dark .right-drawer-panel.is-lg-lit,
-html.dark .syntax-drawer-panel.is-lg-lit,
-html.dark .material-right-drawer.is-lg-lit {
+html.dark .syntax-drawer-panel.is-lg-lit {
   background:
     radial-gradient(380px circle at var(--lg-x, 50%) var(--lg-y, 50%), rgba(255, 255, 255, 0.065), transparent 66%),
     var(--glass-modal-bg);
