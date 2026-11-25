@@ -23,8 +23,8 @@ import {
   RotateCcw,
   RefreshCw,
   ArrowDownWideNarrow,
-  FoldVertical,
-  UnfoldVertical
+  ChevronsDown,
+  ChevronsUp
 } from '@lucide/vue';
 import { showConfirm } from '../utils/confirmDialog';
 import { attachCompactDragGhost } from '../utils/dragGhost';
@@ -920,21 +920,21 @@ function resetSidebarWidth() {
           v-if="groups.length > 0"
           class="sidebar-toolbar-btn"
           @click="expandAllGroups"
-          title="展开全部"
-          aria-label="展开全部"
+          title="全部展开"
+          aria-label="全部展开"
           :disabled="Boolean(searchQuery.trim()) || areAllGroupsExpanded"
         >
-          <UnfoldVertical size="14" stroke-width="1.85" />
+          <ChevronsDown size="14" stroke-width="1.9" />
         </button>
         <button
           v-if="groups.length > 0"
           class="sidebar-toolbar-btn"
           @click="collapseAllGroups"
-          title="合并全部"
-          aria-label="合并全部"
+          title="全部折叠"
+          aria-label="全部折叠"
           :disabled="Boolean(searchQuery.trim()) || areAllGroupsCollapsed"
         >
-          <FoldVertical size="14" stroke-width="1.85" />
+          <ChevronsUp size="14" stroke-width="1.9" />
         </button>
         <button
           class="sidebar-toolbar-btn"

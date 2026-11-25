@@ -2810,14 +2810,14 @@ html[data-color-mode="dark"] .codemirror-markdown-editor {
   --cm-md-heading: #F1F5F9;
   --cm-md-heading-lg: #FFFFFF;
   --cm-md-strong: #F8FAFC;
-  --cm-md-emphasis: #CBD5E1;
-  --cm-md-strike: #64748B;
-  --cm-md-link: #1FD1E0;
+  --cm-md-emphasis: #D4DCE8;
+  --cm-md-strike: #8E9BB0;
+  --cm-md-link: #38D9E6;
   --cm-md-url: #67E8F9;
-  --cm-md-quote: #94A3B8;
-  --cm-md-list: #1FD1E0;
-  --cm-md-mono: #CBD5E1;
-  --cm-md-meta: #64748B;
+  --cm-md-quote: #A4B1C4;
+  --cm-md-list: #38D9E6;
+  --cm-md-mono: #D4DCE8;
+  --cm-md-meta: #8E9BB0;
 }
 
 @media (max-width: 960px) {
@@ -2857,29 +2857,30 @@ html[data-color-mode="dark"] .codemirror-markdown-editor {
 
   html.dark .codemirror-markdown-editor,
   html[data-color-mode="dark"] .codemirror-markdown-editor {
-    background: #161A23;
+    background: var(--bg-editor, #242934);
     --cm-md-heading: #F1F5F9;
     --cm-md-heading-lg: #FFFFFF;
     --cm-md-strong: #F8FAFC;
-    --cm-md-emphasis: #CBD5E1;
-    --cm-md-link: #1FD1E0;
+    --cm-md-emphasis: #D4DCE8;
+    --cm-md-strike: #8E9BB0;
+    --cm-md-link: #38D9E6;
     --cm-md-url: #67E8F9;
-    --cm-md-quote: #94A3B8;
-    --cm-md-list: #1FD1E0;
-    --cm-md-mono: #CBD5E1;
-    --cm-md-meta: #64748B;
+    --cm-md-quote: #A4B1C4;
+    --cm-md-list: #38D9E6;
+    --cm-md-mono: #D4DCE8;
+    --cm-md-meta: #8E9BB0;
   }
 
   html.dark .codemirror-markdown-editor :deep(.cm-editor),
   html[data-color-mode="dark"] .codemirror-markdown-editor :deep(.cm-editor) {
-    color: #E2E8F0;
+    color: #E8EEF6;
     caret-color: var(--brand-primary);
   }
 
   html.dark .codemirror-markdown-editor :deep(.cm-gutters),
   html[data-color-mode="dark"] .codemirror-markdown-editor :deep(.cm-gutters) {
     border-right-color: var(--ios-separator-dark) !important;
-    color: #526072 !important;
+    color: #78869C !important;
   }
 }
 
@@ -3044,10 +3045,10 @@ html[data-color-mode="dark"] .codemirror-markdown-editor {
 
 html.dark .editor-footer,
 html[data-color-mode="dark"] .editor-footer {
-  background: linear-gradient(180deg, rgba(24, 29, 40, 0.72) 0%, rgba(18, 21, 30, 0.66) 100%);
-  border-top-color: rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
-  color: var(--text-muted, #a1a1aa);
+  background: linear-gradient(180deg, rgba(38, 44, 57, 0.84) 0%, rgba(31, 36, 47, 0.78) 100%);
+  border-top-color: rgba(255, 255, 255, 0.10);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  color: var(--text-muted, #aeb7c6);
 }
 
 .editor-footer-img-btn {

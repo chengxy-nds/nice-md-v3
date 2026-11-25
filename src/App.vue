@@ -18,6 +18,7 @@ import ConfirmDialog from './components/ConfirmDialog.vue';
 import Sidebar from './components/Sidebar.vue';
 import NavSidebar from './components/NavSidebar.vue';
 import DocSaveStatus from './components/DocSaveStatus.vue';
+import FloatingPetalDock from './components/FloatingPetalDock.vue';
 import { compileToWeChatHtml, cleanEmptyListItems, stripOssProcessFromMarkdown } from './utils/wechatStyles';
 import { getCompiledWeChatPreviewHtml } from './utils/previewCompiler';
 import { writeTextToClipboard } from './utils/clipboard';
@@ -3053,6 +3054,22 @@ if (!previewVisible.value && !editorVisible.value) {
   localStorage.setItem('nicemd_preview_visible', 'true');
 }
 
+function handleToggleThemeFromDock() {
+  if (showThemePanel.value && previewVisible.value) {
+    showThemePanel.value = false;
+    return;
+  }
+  if (!previewVisible.value) {
+    previewVisible.value = true;
+    localStorage.setItem('nicemd_preview_visible', 'true');
+  }
+  showThemePanel.value = true;
+}
+
+function handlePetalImportDoc() {
+  editorPanelRef.value?.triggerFileInput('.md,.markdown,.docx,.doc,.html,.htm,.txt');
+}
+
 const togglePreview = () => {
   soundEngine.playClick();
   previewVisible.value = !previewVisible.value;
@@ -4574,6 +4591,16 @@ watch(customStyles, () => {
               />
             </div>
           </div>
+          <FloatingPetalDock
+            :themePanelOpen="showThemePanel"
+            :previewVisible="previewVisible"
+            @toggle-theme="handleToggleThemeFromDock"
+            @import-doc="handlePetalImportDoc"
+            @export-doc="exportMD"
+            @upload-image="handleToolbarImageUpload"
+            @copy-doc="handleCopyDocContent"
+            @open-publish="openLaunchpad"
+          />
           </template>
           <div v-else class="workspace-empty-tabs-state">
             <div class="empty-tabs-card">

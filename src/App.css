@@ -23,9 +23,9 @@
 html.dark .app-container:not(.is-standalone-home),
 html[data-color-mode="dark"] .app-container:not(.is-standalone-home) {
   background-image:
-    radial-gradient(ellipse 74% 38% at 16% -6%, rgba(31, 209, 224, 0.065), transparent 58%),
-    radial-gradient(ellipse 62% 34% at 86% 2%, rgba(148, 163, 184, 0.06), transparent 58%),
-    linear-gradient(180deg, #0d0f14 0%, #11151d 32%, #0f1117 100%);
+    radial-gradient(ellipse 74% 38% at 16% -6%, rgba(45, 212, 191, 0.085), transparent 58%),
+    radial-gradient(ellipse 62% 34% at 86% 2%, rgba(148, 163, 184, 0.08), transparent 58%),
+    linear-gradient(180deg, #1b1f27 0%, #202530 34%, #1d2129 100%);
 }
 
 .app-container.is-standalone-home {
@@ -2950,16 +2950,16 @@ html.dark .btn-header-settings:hover {
 
   html.dark .app-container,
   html[data-color-mode="dark"] .app-container {
-    --bg-app: #101216;
-    --bg-card: #181b22;
-    --bg-subtle: #1e222b;
+    --bg-app: #1d2129;
+    --bg-card: #282e3b;
+    --bg-subtle: #2e3544;
     --text-main: #f1f5f9;
-    --text-muted: #94a0b2;
-    --border-color: rgba(255, 255, 255, 0.095);
+    --text-muted: #9ca8bc;
+    --border-color: rgba(255, 255, 255, 0.11);
     background:
-      radial-gradient(ellipse 85% 42% at 18% -4%, rgba(31, 209, 224, 0.075), transparent 58%),
-      radial-gradient(ellipse 70% 36% at 86% 4%, rgba(148, 163, 184, 0.07), transparent 58%),
-      linear-gradient(180deg, #0d0f13 0%, #12151b 30%, #101216 100%);
+      radial-gradient(ellipse 85% 42% at 18% -4%, rgba(56, 189, 248, 0.075), transparent 58%),
+      radial-gradient(ellipse 70% 36% at 86% 4%, rgba(148, 163, 184, 0.08), transparent 58%),
+      linear-gradient(180deg, #1c2028 0%, #212631 32%, #1e222c 100%);
   }
 
   /* ── 悬浮无界顶栏：三枚液态玻璃控件轻盈浮空 ── */
@@ -3204,14 +3204,14 @@ html.dark .btn-header-settings:hover {
 
   html.dark .workspace-toolbar,
   html[data-color-mode="dark"] .workspace-toolbar {
-    background: rgba(22, 24, 29, 0.98);
+    background: rgba(34, 40, 52, 0.96);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
     border: none;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.075);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.10);
     box-shadow:
-      0 -1px 0 rgba(255, 255, 255, 0.075),
-      0 -10px 28px rgba(0, 0, 0, 0.48);
+      0 -1px 0 rgba(255, 255, 255, 0.08),
+      0 -10px 26px rgba(0, 0, 0, 0.34);
   }
 
   .workspace-toolbar .btn-icon,

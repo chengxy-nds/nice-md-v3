@@ -264,6 +264,7 @@ html[data-color-mode="dark"] .lg-droplet-ripple {
 }
 
 .nx-modal-card.is-lg-lit,
+.right-drawer-panel.is-lg-lit,
 .syntax-drawer-panel.is-lg-lit,
 .material-right-drawer.is-lg-lit {
   background:
@@ -284,6 +285,7 @@ html.dark .find-bar.is-lg-lit {
 }
 
 html.dark .nx-modal-card.is-lg-lit,
+html.dark .right-drawer-panel.is-lg-lit,
 html.dark .syntax-drawer-panel.is-lg-lit,
 html.dark .material-right-drawer.is-lg-lit {
   background:
@@ -440,13 +442,13 @@ html[data-color-mode="light"] {
 
   /* ── 移动端与悬浮件质感令牌 ── */
   --ios-glass-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.92) 0%, rgba(241, 245, 249, 0.78) 52%, rgba(255, 255, 255, 0.88) 100%);
-  --ios-glass-bg-dark: linear-gradient(155deg, rgba(30, 35, 48, 0.86) 0%, rgba(20, 23, 31, 0.80) 54%, rgba(24, 28, 38, 0.84) 100%);
+  --ios-glass-bg-dark: linear-gradient(155deg, rgba(46, 54, 70, 0.88) 0%, rgba(35, 41, 54, 0.82) 54%, rgba(40, 47, 61, 0.86) 100%);
   --ios-glass-blur: blur(24px) saturate(160%);
   --ios-glass-blur-dark: blur(24px) saturate(150%);
   --ios-glass-thin-bg: rgba(255, 255, 255, 0.72);
   --ios-glass-clear-bg: rgba(255, 255, 255, 0.42);
   --ios-glass-stroke: rgba(255, 255, 255, 0.90);
-  --ios-glass-stroke-dark: rgba(255, 255, 255, 0.12);
+  --ios-glass-stroke-dark: rgba(255, 255, 255, 0.14);
   --ios-glass-shadow:
     inset 0 1px 0 0 rgba(255, 255, 255, 0.98),
     inset 0 -1px 1px 0 rgba(15, 23, 42, 0.05),
@@ -454,19 +456,19 @@ html[data-color-mode="light"] {
     0 10px 26px -8px rgba(15, 23, 42, 0.12),
     0 2px 6px rgba(15, 23, 42, 0.05);
   --ios-glass-shadow-dark:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.14),
-    inset 0 -1px 0 0 rgba(0, 0, 0, 0.48),
-    inset 0 0 0 0.5px rgba(255, 255, 255, 0.07),
-    0 14px 36px rgba(0, 0, 0, 0.56),
-    0 2px 8px rgba(0, 0, 0, 0.32);
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0 0 rgba(0, 0, 0, 0.36),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.09),
+    0 14px 34px rgba(0, 0, 0, 0.42),
+    0 2px 8px rgba(0, 0, 0, 0.24);
   --ios-glass-fallback: #F8FAFC;
-  --ios-glass-fallback-dark: #14171F;
+  --ios-glass-fallback-dark: #232833;
   --ios-popover-bg: linear-gradient(162deg, rgba(255, 255, 255, 0.97) 0%, rgba(248, 250, 252, 0.95) 100%);
-  --ios-popover-bg-dark: linear-gradient(162deg, rgba(27, 32, 43, 0.96) 0%, rgba(20, 23, 31, 0.94) 100%);
+  --ios-popover-bg-dark: linear-gradient(162deg, rgba(43, 50, 64, 0.96) 0%, rgba(34, 40, 52, 0.94) 100%);
   --ios-sheet-bg: linear-gradient(168deg, rgba(255, 255, 255, 0.97) 0%, rgba(248, 250, 252, 0.94) 100%);
-  --ios-sheet-bg-dark: linear-gradient(168deg, rgba(27, 32, 43, 0.95) 0%, rgba(18, 21, 28, 0.92) 100%);
+  --ios-sheet-bg-dark: linear-gradient(168deg, rgba(43, 50, 64, 0.95) 0%, rgba(33, 39, 50, 0.93) 100%);
   --ios-popover-fallback: #FFFFFF;
-  --ios-popover-fallback-dark: #181C26;
+  --ios-popover-fallback-dark: #262C38;
   --ios-accent: #00C8D7;
   --ios-accent-hover: #00A9B8;
   --ios-accent-soft: rgba(0, 200, 215, 0.10);
@@ -631,89 +633,89 @@ body.dark {
   --brand-primary-ring: rgba(31, 209, 224, 0.32);
   --brand-primary-glow: 0 6px 20px -4px rgba(31, 209, 224, 0.35);
 
-  /* ── 暗色分层液态磨砂与浮层令牌 ── */
-  --glass-chrome-bg: linear-gradient(155deg, rgba(28, 34, 48, 0.76) 0%, rgba(18, 22, 32, 0.68) 54%, rgba(24, 29, 41, 0.74) 100%);
-  --glass-chrome-blur: blur(26px) saturate(175%);
-  --glass-chrome-border: rgba(255, 255, 255, 0.095);
+  /* ── 暗色分层液态磨砂与浮层令牌（柔润炭灰玻璃） ── */
+  --glass-chrome-bg: linear-gradient(155deg, rgba(44, 51, 66, 0.78) 0%, rgba(33, 38, 50, 0.72) 54%, rgba(39, 45, 58, 0.76) 100%);
+  --glass-chrome-blur: blur(26px) saturate(170%);
+  --glass-chrome-border: rgba(255, 255, 255, 0.11);
   --glass-chrome-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.34),
-    0 4px 18px rgba(0, 0, 0, 0.26);
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.24),
+    0 4px 18px rgba(0, 0, 0, 0.22);
 
-  --glass-modal-bg: linear-gradient(158deg, rgba(30, 36, 50, 0.89) 0%, rgba(19, 23, 34, 0.85) 56%, rgba(25, 30, 43, 0.88) 100%);
-  --glass-modal-blur: blur(32px) saturate(185%);
-  --glass-modal-border: rgba(255, 255, 255, 0.15);
+  --glass-modal-bg: linear-gradient(158deg, rgba(44, 51, 66, 0.91) 0%, rgba(32, 37, 49, 0.88) 56%, rgba(38, 44, 57, 0.90) 100%);
+  --glass-modal-blur: blur(32px) saturate(180%);
+  --glass-modal-border: rgba(255, 255, 255, 0.16);
   --glass-modal-shadow:
     inset 0 1.25px 0 rgba(255, 255, 255, 0.22),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.48),
-    0 30px 72px -12px rgba(0, 0, 0, 0.70),
-    0 0 0 1px rgba(255, 255, 255, 0.065);
+    inset 0 -1px 0 rgba(0, 0, 0, 0.36),
+    0 28px 68px -12px rgba(0, 0, 0, 0.56),
+    0 0 0 1px rgba(255, 255, 255, 0.075);
 
-  --glass-popover-bg: linear-gradient(160deg, rgba(32, 39, 54, 0.89) 0%, rgba(20, 25, 36, 0.85) 100%);
-  --glass-popover-blur: blur(32px) saturate(185%);
-  --glass-popover-border: rgba(255, 255, 255, 0.16);
+  --glass-popover-bg: linear-gradient(160deg, rgba(46, 53, 69, 0.92) 0%, rgba(34, 39, 52, 0.89) 100%);
+  --glass-popover-blur: blur(32px) saturate(180%);
+  --glass-popover-border: rgba(255, 255, 255, 0.17);
   --glass-popover-shadow:
     inset 0 1.25px 0 rgba(255, 255, 255, 0.24),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.48),
-    0 22px 52px -8px rgba(0, 0, 0, 0.66),
-    0 0 0 1px rgba(255, 255, 255, 0.065);
+    inset 0 -1px 0 rgba(0, 0, 0, 0.36),
+    0 20px 48px -8px rgba(0, 0, 0, 0.52),
+    0 0 0 1px rgba(255, 255, 255, 0.075);
 
   /* Dark Mode Studio Tokens */
   --wandor-dark: #F1F5F9;
   --wandor-text: #F1F5F9;
-  --wandor-muted: #94A3B8;
+  --wandor-muted: #9CA8BC;
   --wandor-prompt: #1FD1E0;
   --modal-close-bg: transparent;
-  --modal-close-bg-hover: rgba(255, 255, 255, 0.08);
-  --modal-close-fg: #94A3B8;
+  --modal-close-bg-hover: rgba(255, 255, 255, 0.09);
+  --modal-close-fg: #9CA8BC;
   --modal-close-fg-hover: #F1F5F9;
-  --glass-bg: rgba(22, 26, 35, 0.90);
-  --glass-border: rgba(255, 255, 255, 0.11);
-  --glass-shadow: 0 1.25rem 3.125rem rgba(0, 0, 0, 0.52);
+  --glass-bg: rgba(35, 40, 52, 0.90);
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --glass-shadow: 0 1.25rem 3.125rem rgba(0, 0, 0, 0.42);
 
-  /* Cool Dark Slate Studio Surfaces */
-  --bg-app: #0F1117 !important;
-  --bg-rail: #12151C !important;
-  --bg-card: #1B202B !important;
-  --bg-header: rgba(22, 26, 35, 0.90) !important;
-  --bg-sidebar: #14171F !important;
-  --bg-toolbar: #161A23 !important;
-  --bg-editor: #161A23 !important;
-  --bg-preview-canvas: #0F1117 !important;
-  --bg-preview: #181C26 !important;
-  --bg-popover: rgba(27, 32, 43, 0.96) !important;
-  --bg-capsule: #222736 !important;
-  --bg-capsule-btn-hover: #2C3347 !important;
+  /* Refined Charcoal Slate Studio Surfaces (Breathable, Non-Pitch-Black) */
+  --bg-app: #1C1F26 !important;
+  --bg-rail: #1F232B !important;
+  --bg-card: #2A303D !important;
+  --bg-header: rgba(33, 38, 48, 0.90) !important;
+  --bg-sidebar: #21252E !important;
+  --bg-toolbar: #232833 !important;
+  --bg-editor: #242934 !important;
+  --bg-preview-canvas: #1D2129 !important;
+  --bg-preview: #252A36 !important;
+  --bg-popover: rgba(40, 46, 59, 0.96) !important;
+  --bg-capsule: #2E3544 !important;
+  --bg-capsule-btn-hover: #384052 !important;
 
   /* Typography */
   --text-main: #F1F5F9 !important;
-  --text-secondary: #CBD5E1 !important;
-  --text-muted: #94A3B8 !important;
-  --text-subtle: #64748B !important;
+  --text-secondary: #D4DCE8 !important;
+  --text-muted: #9CA8BC !important;
+  --text-subtle: #7B879B !important;
 
   /* Borders & Dividers */
-  --border-color: rgba(255, 255, 255, 0.085) !important;
-  --border-subtle: rgba(255, 255, 255, 0.055) !important;
-  --border-strong: rgba(255, 255, 255, 0.15) !important;
+  --border-color: rgba(255, 255, 255, 0.10) !important;
+  --border-subtle: rgba(255, 255, 255, 0.068) !important;
+  --border-strong: rgba(255, 255, 255, 0.17) !important;
   --border-focus: #1FD1E0 !important;
 
   /* Sidebar Tokens */
-  --sidebar-hover: rgba(255, 255, 255, 0.055) !important;
+  --sidebar-hover: rgba(255, 255, 255, 0.065) !important;
   --sidebar-selected: rgba(31, 209, 224, 0.14) !important;
-  --sidebar-text: #CBD5E1 !important;
+  --sidebar-text: #D4DCE8 !important;
   --sidebar-radius: 10px !important;
   --sidebar-radius-sm: 8px !important;
 
   /* Elevation / Shadows */
-  --shadow-header: 0 1px 0 rgba(255, 255, 255, 0.06) !important;
-  --shadow-sidebar-left: 1px 0 0 rgba(255, 255, 255, 0.07) !important;
-  --shadow-sidebar-right: -1px 0 0 rgba(255, 255, 255, 0.07) !important;
-  --shadow-toolbar: 0 1px 0 rgba(255, 255, 255, 0.06) !important;
-  --shadow-popover: 0 14px 36px rgba(0, 0, 0, 0.56) !important;
-  --shadow-capsule: 0 3px 12px rgba(0, 0, 0, 0.34) !important;
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.36) !important;
-  --shadow-md: 0 8px 28px rgba(0, 0, 0, 0.45) !important;
-  --shadow-lg: 0 14px 40px rgba(0, 0, 0, 0.56) !important;
+  --shadow-header: 0 1px 0 rgba(255, 255, 255, 0.075) !important;
+  --shadow-sidebar-left: 1px 0 0 rgba(255, 255, 255, 0.085) !important;
+  --shadow-sidebar-right: -1px 0 0 rgba(255, 255, 255, 0.085) !important;
+  --shadow-toolbar: 0 1px 0 rgba(255, 255, 255, 0.075) !important;
+  --shadow-popover: 0 14px 36px rgba(0, 0, 0, 0.46) !important;
+  --shadow-capsule: 0 3px 12px rgba(0, 0, 0, 0.28) !important;
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.28) !important;
+  --shadow-md: 0 8px 28px rgba(0, 0, 0, 0.36) !important;
+  --shadow-lg: 0 14px 40px rgba(0, 0, 0, 0.46) !important;
 
   /* Dark Mode Primary Button Tokens (Cyan) */
   --btn-primary-bg: linear-gradient(180deg, #1FD1E0 0%, #00B8C9 100%) !important;
@@ -729,7 +731,7 @@ body.dark {
   --accent-hover: #38E0EC !important;
   --accent-bg: rgba(31, 209, 224, 0.14) !important;
   --accent-coral: #ce9178 !important;
-  --code-bg: #222736 !important;
+  --code-bg: #2E3443 !important;
   --code-text: #67E8F9 !important;
 }
 
@@ -744,13 +746,13 @@ body.dark {
   html.dark,
   html[data-color-mode="dark"],
   body.dark {
-    --bg-app: #0F1117 !important;
-    --bg-editor: #161A23 !important;
-    --bg-preview: #161A23 !important;
-    --bg-preview-canvas: #161A23 !important;
-    --bg-card: #1B202B !important;
-    --bg-toolbar: #161A23 !important;
-    --bg-popover: #1B202B !important;
+    --bg-app: #1D2129 !important;
+    --bg-editor: #242934 !important;
+    --bg-preview: #252A36 !important;
+    --bg-preview-canvas: #1D2129 !important;
+    --bg-card: #2A303D !important;
+    --bg-toolbar: #212631 !important;
+    --bg-popover: #2A303D !important;
   }
 }
 

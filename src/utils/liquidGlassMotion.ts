@@ -57,6 +57,8 @@ export function shouldEmitDropletRipple(input: RippleEligibilityInput): boolean 
 
 const SPECULAR_SURFACE_SELECTOR = [
   '.nx-modal-card',
+  '.right-drawer-panel',
+  '.article-overview-card',
   '.header-popout-panel',
   '.doc-menu-dropdown',
   '.tab-context-menu',
@@ -70,7 +72,8 @@ const SPECULAR_SURFACE_SELECTOR = [
   '.nav-sidebar',
   '.preview-right-bar',
   '.syntax-drawer-panel',
-  '.material-right-drawer'
+  '.material-right-drawer',
+  '.petal-center-btn'
 ].join(', ');
 
 const RIPPLE_TARGET_SELECTOR = [
@@ -98,7 +101,18 @@ const RIPPLE_TARGET_SELECTOR = [
   '.btn-empty-new-tab',
   '.btn-primary',
   '.btn-slate-primary',
-  'button.is-primary'
+  'button.is-primary',
+  '.btn-drawer-close',
+  '.btn-action-tool',
+  '.btn-action-dark',
+  '.channel-filter-tab',
+  '.platform-row-item',
+  '.btn-gradient-launch',
+  '.btn-empty-primary',
+  '.btn-empty-secondary',
+  '.overview-cover-empty',
+  '.petal-center-btn',
+  '.petal-node-btn'
 ].join(', ');
 
 function prefersReducedMotion(): boolean {

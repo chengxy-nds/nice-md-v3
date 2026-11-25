@@ -956,9 +956,9 @@ html.dark .preview-right-bar::before {
   }
   html.dark .theme-sidebar-wrapper,
   html[data-color-mode="dark"] .theme-sidebar-wrapper {
-    background: #101216;
-    border-top-color: rgba(255, 255, 255, 0.12);
-    box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.62);
+    background: #212631;
+    border-top-color: rgba(255, 255, 255, 0.14);
+    box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.50);
   }
   .theme-slide-enter-active,
   .theme-slide-leave-active {

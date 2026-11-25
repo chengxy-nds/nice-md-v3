@@ -75,6 +75,11 @@ const isExtensionInstalled = ref(false);
 const showManagementMenu = ref(false);
 const showExtensionTip = ref(false);
 const channelFilter = ref('all'); // 'all' | 'logged' | 'unlogged'
+const channelFilterIndex = computed(() => {
+  if (channelFilter.value === 'logged') return 1;
+  if (channelFilter.value === 'unlogged') return 2;
+  return 0;
+});
 const checkProgress = reactive({ completed: 0, total: 0 });
 const lastCheckedAt = ref(0);
 let activeCheckRequestId = 0;
@@ -2055,7 +2060,14 @@ onUnmounted(() => {
           </div>
 
           <!-- Compact Segmented Filter Bar -->
-          <div v-if="visiblePlatforms.length > 0" class="channels-filter-bar" role="tablist" aria-label="渠道状态筛选">
+          <div
+            v-if="visiblePlatforms.length > 0"
+            class="channels-filter-bar"
+            role="tablist"
+            aria-label="渠道状态筛选"
+            :style="{ '--filter-active-idx': channelFilterIndex }"
+          >
+            <span class="filter-bar-glider" aria-hidden="true"></span>
             <button
               type="button"
               role="tab"
