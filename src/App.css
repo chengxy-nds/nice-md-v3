@@ -452,57 +452,6 @@ html[data-color-mode="dark"] .toast-hud-text {
   position: relative;
 }
 
-.header-popout-panel {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  margin-top: 6px;
-  background: var(--glass-popover-bg);
-  backdrop-filter: var(--glass-popover-blur);
-  -webkit-backdrop-filter: var(--glass-popover-blur);
-  border: 1px solid var(--glass-popover-border);
-  border-radius: 14px;
-  box-shadow: var(--glass-popover-shadow);
-  padding: 6px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 170px;
-  opacity: 0;
-  visibility: hidden;
-  transition: all 0.2s ease;
-  z-index: 100;
-}
-
-.export-trigger-container:hover .header-popout-panel {
-  opacity: 1;
-  visibility: visible;
-}
-
-.header-popout-panel .popout-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: transparent;
-  border: none;
-  color: var(--text-main);
-  padding: 7px 10px;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  text-align: left;
-  transition: all 0.15s ease;
-  white-space: nowrap;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.header-popout-panel .popout-item:hover {
-  background: var(--accent-bg);
-  color: var(--accent-color);
-}
-
 .toolbar-sep {
   width: 1px;
   height: 20px;
@@ -1790,8 +1739,46 @@ html.dark .workspace-toolbar .btn-icon:hover {
   transition: box-shadow 0.2s var(--ease-out), border-color 0.2s var(--ease-out);
 }
 
+/* Invisible pointer bridge across the 7px gap between trigger button and panel */
+.header-popout-panel::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -8px;
+  height: 8px;
+}
+
 .header-popout-panel .popout-item {
   position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-main);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  border-radius: 8px;
+  text-align: left;
+  white-space: nowrap;
+  width: 100%;
+  box-sizing: border-box;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.header-popout-panel .popout-item:hover {
+  background: var(--bg-capsule, #f1f5f9);
+  color: var(--text-main, #0f172a);
+}
+
+html.dark .header-popout-panel .popout-item:hover,
+html[data-color-mode="dark"] .header-popout-panel .popout-item:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: #f8fafc;
 }
 
 .header-popout-panel.align-left {

@@ -85,6 +85,7 @@ const emit = defineEmits([
   'update:customStyles',
   'save-theme',
   'save-custom-theme',
+  'rename-custom-theme',
   'update:themePanelVisible'
 ]);
 

@@ -2560,7 +2560,15 @@ html.dark .phone-empty-title {
 
 [data-theme="typora-dark"] .markdown-body :deep(.mermaid),
 [data-theme="typora-dark"] .wechat-body :deep(.mermaid) {
-  background-color: rgba(255, 255, 255, 0.96);
+  background-color: #f3f6fb;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow: 0 12px 28px -12px rgba(0, 0, 0, 0.36);
+  color: #1f2328 !important;
+}
+
+[data-theme="typora-dark"] .markdown-body :deep(.mermaid) :is(p, div, span, strong),
+[data-theme="typora-dark"] .wechat-body :deep(.mermaid) :is(p, div, span, strong) {
+  color: #1f2328 !important;
 }
 
 .markdown-body :deep(.mermaid-render-error),

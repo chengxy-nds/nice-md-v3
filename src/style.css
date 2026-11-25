@@ -251,7 +251,6 @@ html[data-color-mode="dark"] .lg-droplet-ripple {
 }
 
 /* 光标滑过液态玻璃浮层时的微妙光学高光折射（纯合成背景层，不干扰伪元素与文本） */
-.header-popout-panel.is-lg-lit,
 .doc-menu-dropdown.is-lg-lit,
 .tab-context-menu.is-lg-lit,
 .copy-popout-panel.is-lg-lit,
@@ -272,7 +271,6 @@ html[data-color-mode="dark"] .lg-droplet-ripple {
     var(--glass-modal-bg);
 }
 
-html.dark .header-popout-panel.is-lg-lit,
 html.dark .doc-menu-dropdown.is-lg-lit,
 html.dark .tab-context-menu.is-lg-lit,
 html.dark .copy-popout-panel.is-lg-lit,
@@ -633,105 +631,105 @@ body.dark {
   --brand-primary-ring: rgba(31, 209, 224, 0.32);
   --brand-primary-glow: 0 6px 20px -4px rgba(31, 209, 224, 0.35);
 
-  /* ── 暗色分层液态磨砂与浮层令牌（柔润炭灰玻璃） ── */
-  --glass-chrome-bg: linear-gradient(155deg, rgba(44, 51, 66, 0.78) 0%, rgba(33, 38, 50, 0.72) 54%, rgba(39, 45, 58, 0.76) 100%);
+  /* ── 暗色分层液态磨砂与浮层令牌（轻盈石墨板岩玻璃） ── */
+  --glass-chrome-bg: linear-gradient(155deg, rgba(56, 65, 83, 0.80) 0%, rgba(44, 51, 66, 0.74) 54%, rgba(50, 58, 74, 0.78) 100%);
   --glass-chrome-blur: blur(26px) saturate(170%);
-  --glass-chrome-border: rgba(255, 255, 255, 0.11);
+  --glass-chrome-border: rgba(255, 255, 255, 0.13);
   --glass-chrome-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.24),
-    0 4px 18px rgba(0, 0, 0, 0.22);
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.22),
+    0 4px 18px rgba(0, 0, 0, 0.20);
 
-  --glass-modal-bg: linear-gradient(158deg, rgba(44, 51, 66, 0.91) 0%, rgba(32, 37, 49, 0.88) 56%, rgba(38, 44, 57, 0.90) 100%);
+  --glass-modal-bg: linear-gradient(158deg, rgba(56, 65, 83, 0.92) 0%, rgba(43, 50, 64, 0.89) 56%, rgba(50, 58, 74, 0.91) 100%);
   --glass-modal-blur: blur(32px) saturate(180%);
-  --glass-modal-border: rgba(255, 255, 255, 0.16);
+  --glass-modal-border: rgba(255, 255, 255, 0.18);
   --glass-modal-shadow:
-    inset 0 1.25px 0 rgba(255, 255, 255, 0.22),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.36),
-    0 28px 68px -12px rgba(0, 0, 0, 0.56),
-    0 0 0 1px rgba(255, 255, 255, 0.075);
-
-  --glass-popover-bg: linear-gradient(160deg, rgba(46, 53, 69, 0.92) 0%, rgba(34, 39, 52, 0.89) 100%);
-  --glass-popover-blur: blur(32px) saturate(180%);
-  --glass-popover-border: rgba(255, 255, 255, 0.17);
-  --glass-popover-shadow:
     inset 0 1.25px 0 rgba(255, 255, 255, 0.24),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.36),
-    0 20px 48px -8px rgba(0, 0, 0, 0.52),
-    0 0 0 1px rgba(255, 255, 255, 0.075);
+    inset 0 -1px 0 rgba(0, 0, 0, 0.30),
+    0 28px 68px -12px rgba(0, 0, 0, 0.48),
+    0 0 0 1px rgba(255, 255, 255, 0.085);
+
+  --glass-popover-bg: linear-gradient(160deg, rgba(58, 67, 86, 0.93) 0%, rgba(45, 52, 67, 0.90) 100%);
+  --glass-popover-blur: blur(32px) saturate(180%);
+  --glass-popover-border: rgba(255, 255, 255, 0.19);
+  --glass-popover-shadow:
+    inset 0 1.25px 0 rgba(255, 255, 255, 0.25),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.30),
+    0 20px 48px -8px rgba(0, 0, 0, 0.44),
+    0 0 0 1px rgba(255, 255, 255, 0.085);
 
   /* Dark Mode Studio Tokens */
   --wandor-dark: #F1F5F9;
   --wandor-text: #F1F5F9;
-  --wandor-muted: #9CA8BC;
+  --wandor-muted: #A4B1C6;
   --wandor-prompt: #1FD1E0;
   --modal-close-bg: transparent;
-  --modal-close-bg-hover: rgba(255, 255, 255, 0.09);
-  --modal-close-fg: #9CA8BC;
-  --modal-close-fg-hover: #F1F5F9;
-  --glass-bg: rgba(35, 40, 52, 0.90);
-  --glass-border: rgba(255, 255, 255, 0.12);
-  --glass-shadow: 0 1.25rem 3.125rem rgba(0, 0, 0, 0.42);
+  --modal-close-bg-hover: rgba(255, 255, 255, 0.10);
+  --modal-close-fg: #A4B1C6;
+  --modal-close-fg-hover: #F8FAFC;
+  --glass-bg: rgba(46, 54, 70, 0.91);
+  --glass-border: rgba(255, 255, 255, 0.14);
+  --glass-shadow: 0 1.25rem 3.125rem rgba(0, 0, 0, 0.36);
 
-  /* Refined Charcoal Slate Studio Surfaces (Breathable, Non-Pitch-Black) */
-  --bg-app: #1C1F26 !important;
-  --bg-rail: #1F232B !important;
-  --bg-card: #2A303D !important;
-  --bg-header: rgba(33, 38, 48, 0.90) !important;
-  --bg-sidebar: #21252E !important;
-  --bg-toolbar: #232833 !important;
-  --bg-editor: #242934 !important;
-  --bg-preview-canvas: #1D2129 !important;
-  --bg-preview: #252A36 !important;
-  --bg-popover: rgba(40, 46, 59, 0.96) !important;
-  --bg-capsule: #2E3544 !important;
-  --bg-capsule-btn-hover: #384052 !important;
+  /* Airy Graphite Slate Studio Surfaces (Lighter, Balanced Dark Tone) */
+  --bg-app: #262C37 !important;
+  --bg-rail: #282F3B !important;
+  --bg-card: #363F50 !important;
+  --bg-header: rgba(44, 51, 64, 0.92) !important;
+  --bg-sidebar: #2A313E !important;
+  --bg-toolbar: #2C3341 !important;
+  --bg-editor: #2D3442 !important;
+  --bg-preview-canvas: #272D38 !important;
+  --bg-preview: #303846 !important;
+  --bg-popover: rgba(52, 60, 76, 0.96) !important;
+  --bg-capsule: #3B4456 !important;
+  --bg-capsule-btn-hover: #455066 !important;
 
   /* Typography */
   --text-main: #F1F5F9 !important;
-  --text-secondary: #D4DCE8 !important;
-  --text-muted: #9CA8BC !important;
-  --text-subtle: #7B879B !important;
+  --text-secondary: #D8E0EC !important;
+  --text-muted: #A4B1C6 !important;
+  --text-subtle: #8492A8 !important;
 
   /* Borders & Dividers */
-  --border-color: rgba(255, 255, 255, 0.10) !important;
-  --border-subtle: rgba(255, 255, 255, 0.068) !important;
-  --border-strong: rgba(255, 255, 255, 0.17) !important;
+  --border-color: rgba(255, 255, 255, 0.115) !important;
+  --border-subtle: rgba(255, 255, 255, 0.08) !important;
+  --border-strong: rgba(255, 255, 255, 0.19) !important;
   --border-focus: #1FD1E0 !important;
 
   /* Sidebar Tokens */
-  --sidebar-hover: rgba(255, 255, 255, 0.065) !important;
-  --sidebar-selected: rgba(31, 209, 224, 0.14) !important;
-  --sidebar-text: #D4DCE8 !important;
+  --sidebar-hover: rgba(255, 255, 255, 0.075) !important;
+  --sidebar-selected: rgba(31, 209, 224, 0.16) !important;
+  --sidebar-text: #D8E0EC !important;
   --sidebar-radius: 10px !important;
   --sidebar-radius-sm: 8px !important;
 
   /* Elevation / Shadows */
-  --shadow-header: 0 1px 0 rgba(255, 255, 255, 0.075) !important;
-  --shadow-sidebar-left: 1px 0 0 rgba(255, 255, 255, 0.085) !important;
-  --shadow-sidebar-right: -1px 0 0 rgba(255, 255, 255, 0.085) !important;
-  --shadow-toolbar: 0 1px 0 rgba(255, 255, 255, 0.075) !important;
-  --shadow-popover: 0 14px 36px rgba(0, 0, 0, 0.46) !important;
-  --shadow-capsule: 0 3px 12px rgba(0, 0, 0, 0.28) !important;
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.28) !important;
-  --shadow-md: 0 8px 28px rgba(0, 0, 0, 0.36) !important;
-  --shadow-lg: 0 14px 40px rgba(0, 0, 0, 0.46) !important;
+  --shadow-header: 0 1px 0 rgba(255, 255, 255, 0.09) !important;
+  --shadow-sidebar-left: 1px 0 0 rgba(255, 255, 255, 0.10) !important;
+  --shadow-sidebar-right: -1px 0 0 rgba(255, 255, 255, 0.10) !important;
+  --shadow-toolbar: 0 1px 0 rgba(255, 255, 255, 0.09) !important;
+  --shadow-popover: 0 14px 36px rgba(0, 0, 0, 0.38) !important;
+  --shadow-capsule: 0 3px 12px rgba(0, 0, 0, 0.24) !important;
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.24) !important;
+  --shadow-md: 0 8px 28px rgba(0, 0, 0, 0.30) !important;
+  --shadow-lg: 0 14px 40px rgba(0, 0, 0, 0.38) !important;
 
   /* Dark Mode Primary Button Tokens (Cyan) */
   --btn-primary-bg: linear-gradient(180deg, #1FD1E0 0%, #00B8C9 100%) !important;
   --btn-primary-hover: linear-gradient(180deg, #38E0EC 0%, #00C8D7 100%) !important;
   --btn-primary-active: #00A0AF !important;
   --btn-primary-text: #062228 !important;
-  --btn-primary-border: rgba(31, 209, 224, 0.35) !important;
+  --btn-primary-border: rgba(31, 209, 224, 0.38) !important;
   --btn-primary-shadow: 0 4px 14px rgba(31, 209, 224, 0.28) !important;
   --btn-primary-hover-shadow: 0 6px 20px rgba(31, 209, 224, 0.38) !important;
 
   /* Accents & Highlights */
   --accent-color: #1FD1E0 !important;
   --accent-hover: #38E0EC !important;
-  --accent-bg: rgba(31, 209, 224, 0.14) !important;
+  --accent-bg: rgba(31, 209, 224, 0.16) !important;
   --accent-coral: #ce9178 !important;
-  --code-bg: #2E3443 !important;
+  --code-bg: #353D4F !important;
   --code-text: #67E8F9 !important;
 }
 
@@ -1639,22 +1637,22 @@ html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-bod
   background-image: none !important;
 }
 
-html.dark .markdown-body p:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),
-html[data-color-mode="dark"] .markdown-body p:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *) {
+html.dark .markdown-body p:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *):not(.mermaid):not(.mermaid *),
+html[data-color-mode="dark"] .markdown-body p:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *):not(.mermaid):not(.mermaid *) {
   color: var(--text-main) !important;
 }
 
-html.dark .markdown-body li:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),
-html[data-color-mode="dark"] .markdown-body li:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),
-html.dark .markdown-body li > section:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),
-html[data-color-mode="dark"] .markdown-body li > section:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),
-html.dark .markdown-body li > span:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),
-html[data-color-mode="dark"] .markdown-body li > span:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *) {
+html.dark .markdown-body li:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *):not(.mermaid):not(.mermaid *),
+html[data-color-mode="dark"] .markdown-body li:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *):not(.mermaid):not(.mermaid *),
+html.dark .markdown-body li > section:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *):not(.mermaid):not(.mermaid *),
+html[data-color-mode="dark"] .markdown-body li > section:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *):not(.mermaid):not(.mermaid *),
+html.dark .markdown-body li > span:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *):not(.mermaid):not(.mermaid *),
+html[data-color-mode="dark"] .markdown-body li > span:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *):not(.mermaid):not(.mermaid *) {
   color: var(--text-main) !important;
 }
 
-html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body :is(h1, h2, h3, h4, h5, h6, [data-heading], [data-heading] > .content, [data-heading] > span, [data-tag="h1"], [data-tag="h2"], [data-tag="h3"], [data-tag="h4"], [data-tag="h5"], [data-tag="h6"]):not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),
-html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-body :is(h1, h2, h3, h4, h5, h6, [data-heading], [data-heading] > .content, [data-heading] > span, [data-tag="h1"], [data-tag="h2"], [data-tag="h3"], [data-tag="h4"], [data-tag="h5"], [data-tag="h6"]):not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *) {
+html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body :is(h1, h2, h3, h4, h5, h6, [data-heading], [data-heading] > .content, [data-heading] > span, [data-tag="h1"], [data-tag="h2"], [data-tag="h3"], [data-tag="h4"], [data-tag="h5"], [data-tag="h6"]):not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *):not(.mermaid):not(.mermaid *),
+html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-body :is(h1, h2, h3, h4, h5, h6, [data-heading], [data-heading] > .content, [data-heading] > span, [data-tag="h1"], [data-tag="h2"], [data-tag="h3"], [data-tag="h4"], [data-tag="h5"], [data-tag="h6"]):not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *):not(.mermaid):not(.mermaid *) {
   color: #f1f5f9 !important;
   border-color: rgba(255, 255, 255, 0.14) !important;
 }
@@ -1664,8 +1662,8 @@ html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-bod
   color: #cbd5e1 !important;
 }
 
-html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body strong:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),
-html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-body strong:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *) {
+html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body strong:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *):not(.mermaid):not(.mermaid *),
+html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-body strong:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *):not(.mermaid):not(.mermaid *) {
   color: #f8fafc !important;
 }
 
@@ -1681,24 +1679,24 @@ html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-bod
   color: #cbd5e1 !important;
 }
 
-html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body :is(table, tbody, tr, td):not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),
-html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-body :is(table, tbody, tr, td):not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *) {
+html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body :is(table, tbody, tr, td):not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *):not(.mermaid):not(.mermaid *),
+html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-body :is(table, tbody, tr, td):not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *):not(.mermaid):not(.mermaid *) {
   background-color: transparent !important;
 }
 
-html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body tbody tr:nth-child(even):not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),
-html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-body tbody tr:nth-child(even):not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *) {
+html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body tbody tr:nth-child(even):not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *):not(.mermaid):not(.mermaid *),
+html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-body tbody tr:nth-child(even):not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *):not(.mermaid):not(.mermaid *) {
   background-color: rgba(255, 255, 255, 0.035) !important;
 }
 
-html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body :is(th, td):not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),
-html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-body :is(th, td):not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *) {
+html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body :is(th, td):not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *):not(.mermaid):not(.mermaid *),
+html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-body :is(th, td):not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *):not(.mermaid):not(.mermaid *) {
   color: #e2e8f0 !important;
   border-color: rgba(255, 255, 255, 0.12) !important;
 }
 
-html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body th:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),
-html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-body th:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *) {
+html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body th:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *):not(.mermaid):not(.mermaid *),
+html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-body th:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *):not(.mermaid):not(.mermaid *) {
   background-color: rgba(255, 255, 255, 0.075) !important;
 }
 
@@ -1706,6 +1704,22 @@ html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body hr:not([data-mate
 html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-body hr:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *) {
   border-color: rgba(255, 255, 255, 0.14) !important;
   background-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+/* Dark Mode desktop preview: render Mermaid SVG diagrams on a crisp alabaster card
+   so Flowchart / Sequence / ER lines, arrows, and node labels stay high-contrast
+   without altering WeChat or exported theme output. */
+html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body .mermaid,
+html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-body .mermaid {
+  background-color: #f3f6fb !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  box-shadow: 0 12px 28px -12px rgba(0, 0, 0, 0.36) !important;
+  color: #1f2328 !important;
+}
+
+html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body .mermaid :is(p, div, span, strong, label),
+html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-body .mermaid :is(p, div, span, strong, label) {
+  color: #1f2328 !important;
 }
 
 /* ── Material Templates Absolute Immunity & Layout Protection ── */

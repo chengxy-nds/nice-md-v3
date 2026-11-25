@@ -59,7 +59,6 @@ const SPECULAR_SURFACE_SELECTOR = [
   '.nx-modal-card',
   '.right-drawer-panel',
   '.article-overview-card',
-  '.header-popout-panel',
   '.doc-menu-dropdown',
   '.tab-context-menu',
   '.copy-popout-panel',

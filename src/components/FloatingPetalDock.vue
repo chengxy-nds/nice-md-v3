@@ -324,15 +324,16 @@ onUnmounted(() => {
   margin-top: -21px;
   margin-left: -21px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.92);
+  overflow: visible;
+  border: 1px solid rgba(255, 255, 255, 0.96);
   background: linear-gradient(
     152deg,
-    rgba(255, 255, 255, 0.92) 0%,
-    rgba(241, 245, 249, 0.78) 56%,
-    rgba(255, 255, 255, 0.88) 100%
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(232, 240, 249, 0.80) 56%,
+    rgba(255, 255, 255, 0.92) 100%
   );
-  backdrop-filter: blur(20px) saturate(185%);
-  -webkit-backdrop-filter: blur(20px) saturate(185%);
+  backdrop-filter: blur(24px) saturate(195%);
+  -webkit-backdrop-filter: blur(24px) saturate(195%);
   color: #334155;
   display: flex;
   align-items: center;
@@ -345,10 +346,11 @@ onUnmounted(() => {
   filter: blur(4px);
   transform: translate3d(0, 0, 0) scale(0.32) rotate(-22deg);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.98),
-    inset 0 -1px 1px rgba(15, 23, 42, 0.05),
-    0 10px 22px -6px rgba(15, 23, 42, 0.16),
-    0 2px 6px rgba(15, 23, 42, 0.06);
+    inset 0 2px 3px rgba(255, 255, 255, 1),
+    inset 0 -3px 5px rgba(15, 23, 42, 0.08),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.58),
+    0 12px 26px -6px rgba(15, 23, 42, 0.22),
+    0 3px 8px rgba(15, 23, 42, 0.08);
   transition:
     transform 460ms cubic-bezier(0.22, 1.32, 0.36, 1) var(--petal-delay),
     opacity 240ms ease var(--petal-delay),
@@ -373,16 +375,17 @@ onUnmounted(() => {
   transition-delay: 0ms;
   background: linear-gradient(
     152deg,
-    rgba(255, 255, 255, 0.98) 0%,
-    rgba(248, 250, 252, 0.90) 60%,
-    rgba(255, 255, 255, 0.96) 100%
+    rgba(255, 255, 255, 0.99) 0%,
+    rgba(241, 248, 252, 0.90) 60%,
+    rgba(255, 255, 255, 0.97) 100%
   );
-  border-color: rgba(15, 118, 110, 0.32);
-  color: #0f766e;
+  border-color: rgba(0, 184, 201, 0.42);
+  color: #0e7490;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 14px 28px -8px rgba(15, 23, 42, 0.22),
-    0 0 0 3px rgba(15, 118, 110, 0.08);
+    inset 0 2px 3px rgba(255, 255, 255, 1),
+    inset 0 -3px 5px rgba(0, 169, 184, 0.12),
+    0 16px 32px -6px rgba(15, 23, 42, 0.24),
+    0 0 0 3px rgba(0, 200, 215, 0.12);
   z-index: 3;
 }
 
@@ -393,13 +396,20 @@ onUnmounted(() => {
 
 .petal-glass-sheen {
   position: absolute;
-  inset: 1px;
+  inset: 2px;
   border-radius: 50%;
-  background: radial-gradient(
-    circle at 32% 24%,
-    rgba(255, 255, 255, 0.85) 0%,
-    rgba(255, 255, 255, 0) 56%
-  );
+  background:
+    radial-gradient(
+      ellipse 72% 46% at 38% 18%,
+      rgba(255, 255, 255, 0.95) 0%,
+      rgba(255, 255, 255, 0.28) 54%,
+      rgba(255, 255, 255, 0) 100%
+    ),
+    radial-gradient(
+      ellipse 64% 30% at 50% 92%,
+      rgba(148, 163, 184, 0.20) 0%,
+      rgba(255, 255, 255, 0) 80%
+    );
   pointer-events: none;
 }
 
@@ -485,22 +495,22 @@ onUnmounted(() => {
   transform: translate(0, -50%) scale(1);
 }
 
-/* Center Liquid Glass Orb */
+/* Center Liquid Glass Orb — 3D Convex Water-Droplet Lens */
 .petal-center-btn {
   position: relative;
   z-index: 4;
-  width: 46px;
-  height: 46px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.97);
   background: linear-gradient(
-    152deg,
-    rgba(255, 255, 255, 0.95) 0%,
-    rgba(238, 244, 249, 0.84) 55%,
-    rgba(255, 255, 255, 0.92) 100%
+    155deg,
+    rgba(255, 255, 255, 0.98) 0%,
+    rgba(229, 239, 249, 0.84) 55%,
+    rgba(255, 255, 255, 0.94) 100%
   );
-  backdrop-filter: blur(24px) saturate(190%);
-  -webkit-backdrop-filter: blur(24px) saturate(190%);
+  backdrop-filter: blur(26px) saturate(200%);
+  -webkit-backdrop-filter: blur(26px) saturate(200%);
   color: #0f172a;
   display: flex;
   align-items: center;
@@ -509,10 +519,11 @@ onUnmounted(() => {
   padding: 0;
   outline: none;
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 1),
-    inset 0 -1px 2px rgba(15, 23, 42, 0.06),
-    0 12px 28px -8px rgba(15, 23, 42, 0.20),
-    0 2px 8px rgba(15, 23, 42, 0.08);
+    inset 0 2px 4px rgba(255, 255, 255, 1),
+    inset 0 -3px 6px rgba(15, 23, 42, 0.09),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.65),
+    0 14px 32px -8px rgba(15, 23, 42, 0.24),
+    0 4px 10px rgba(15, 23, 42, 0.09);
   transition:
     transform 300ms cubic-bezier(0.22, 1.32, 0.36, 1),
     background 200ms ease,
@@ -522,23 +533,25 @@ onUnmounted(() => {
 }
 
 .floating-petal-dock.is-expanded .petal-center-btn {
-  transform: scale(1.04);
-  border-color: rgba(15, 118, 110, 0.34);
-  color: #0f766e;
+  transform: scale(1.05);
+  border-color: rgba(0, 184, 201, 0.45);
+  color: #0e7490;
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 1),
-    0 14px 32px -8px rgba(15, 23, 42, 0.24),
-    0 0 0 4px rgba(15, 118, 110, 0.08);
+    inset 0 2px 4px rgba(255, 255, 255, 1),
+    inset 0 -3px 6px rgba(0, 184, 201, 0.14),
+    0 16px 36px -8px rgba(15, 23, 42, 0.26),
+    0 0 0 4px rgba(0, 200, 215, 0.12);
 }
 
 .petal-center-btn.is-active {
-  background: linear-gradient(150deg, #111827 0%, #1e293b 100%);
-  border-color: rgba(255, 255, 255, 0.24);
-  color: #f8fafc;
+  background: linear-gradient(155deg, #1b283a 0%, #0f172a 58%, #1e293b 100%);
+  border-color: rgba(125, 211, 252, 0.38);
+  color: #5eead4;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    0 14px 30px -8px rgba(15, 23, 42, 0.36),
-    0 0 0 3px rgba(15, 118, 110, 0.16);
+    inset 0 2px 3px rgba(255, 255, 255, 0.28),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.45),
+    0 16px 34px -8px rgba(15, 23, 42, 0.42),
+    0 0 0 3px rgba(0, 200, 215, 0.20);
 }
 
 .petal-center-btn:active {
@@ -547,22 +560,36 @@ onUnmounted(() => {
 
 .petal-center-specular {
   position: absolute;
-  inset: 1px;
+  inset: 2px;
   border-radius: 50%;
-  background: radial-gradient(
-    circle at 30% 22%,
-    rgba(255, 255, 255, 0.92) 0%,
-    rgba(255, 255, 255, 0) 54%
-  );
+  background:
+    radial-gradient(
+      ellipse 74% 46% at 38% 18%,
+      rgba(255, 255, 255, 0.98) 0%,
+      rgba(255, 255, 255, 0.32) 55%,
+      rgba(255, 255, 255, 0) 100%
+    ),
+    radial-gradient(
+      ellipse 64% 30% at 50% 92%,
+      rgba(0, 200, 215, 0.16) 0%,
+      rgba(255, 255, 255, 0) 80%
+    );
   pointer-events: none;
 }
 
 .petal-center-btn.is-active .petal-center-specular {
-  background: radial-gradient(
-    circle at 30% 22%,
-    rgba(255, 255, 255, 0.26) 0%,
-    rgba(255, 255, 255, 0) 56%
-  );
+  background:
+    radial-gradient(
+      ellipse 74% 44% at 38% 18%,
+      rgba(255, 255, 255, 0.34) 0%,
+      rgba(255, 255, 255, 0.06) 58%,
+      rgba(255, 255, 255, 0) 100%
+    ),
+    radial-gradient(
+      ellipse 64% 30% at 50% 92%,
+      rgba(45, 212, 191, 0.24) 0%,
+      rgba(255, 255, 255, 0) 80%
+    );
 }
 
 .petal-center-icon {
