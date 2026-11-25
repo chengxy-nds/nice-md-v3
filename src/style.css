@@ -194,6 +194,10 @@
   z-index: 0;
 }
 
+.file-row.is-renaming .lg-ripple-layer {
+  display: none;
+}
+
 .lg-droplet-ripple {
   position: absolute;
   border-radius: 9999px;

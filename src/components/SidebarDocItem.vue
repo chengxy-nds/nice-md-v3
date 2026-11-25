@@ -362,6 +362,7 @@ onUnmounted(() => {
     ref="elRef"
     :class="{ 
       'selected': isActive,
+      'is-renaming': isRenaming,
       'is-menu-open': isMenuOpen,
       'is-drag-source': isDraggingSelf,
       'is-drop-before': isDragOver && dragPosition === 'before',
@@ -609,7 +610,7 @@ html.dark .file-row.is-drop-after::after {
 .file-name {
   flex: 1 1 auto;
   min-width: 0;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
@@ -767,19 +768,29 @@ html.dark .more {
   margin-top: 2px;
 }
 
+.file-row.is-renaming {
+  padding: 1px;
+}
+
+.file-row.is-renaming .more {
+  display: none;
+}
+
 /* Inline rename input */
 .rename-input {
+  position: relative;
+  z-index: 2;
   display: block;
   width: 100%;
-  height: 22px;
+  height: 32px;
   min-width: 0;
   font: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
-  line-height: 20px;
-  padding: 0 6px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 30px;
+  padding: 0 9px;
   border: 1px solid #CBD5E1;
-  border-radius: 6px;
+  border-radius: 7px;
   background: #fff;
   color: #0F172A;
   outline: none;
@@ -1063,9 +1074,22 @@ html.dark .menu-divider {
   }
 }
 
+@media (max-width: 960px) {
+  .file-row.is-renaming {
+    padding: 3px;
+  }
+
+  .rename-input {
+    height: 36px;
+    line-height: 34px;
+    padding: 0 11px;
+    border-radius: 13px;
+  }
+}
+
 @media (max-width: 768px) {
   .file-name {
-    font-size: 12px;
+    font-size: 11.5px;
   }
 
   .meta {

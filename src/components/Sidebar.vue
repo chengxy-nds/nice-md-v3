@@ -3044,7 +3044,7 @@ html.dark .children {
 }
 
 /* 当根目录下存在文件夹时，根目录文档文字左边缘与根文件夹图标（8px padding + 14px chevron + 8px gap = 30px）精准对齐 */
-.root-doc-list.has-root-folders :deep(.file-row) {
+.root-doc-list.has-root-folders :deep(.file-row:not(.is-renaming)) {
   padding-left: 30px;
   border-radius: var(--sidebar-radius, 10px);
 }
