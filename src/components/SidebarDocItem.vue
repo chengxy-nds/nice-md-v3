@@ -379,41 +379,43 @@ onUnmounted(() => {
   >
     <!-- Content column -->
     <div class="file-copy">
-      <!-- Title -->
-      <div
-        v-if="!isRenaming"
-        class="file-name"
-        @dblclick.stop="startRename"
-        :data-tooltip="doc.title || '未命名文档'"
-        data-tooltip-truncated="true"
-        data-placement="top"
-      >
-        <span class="title-text"><span v-for="(part, i) in titleParts" :key="i" :class="{ 'search-match': part.isMatch }">{{ part.text }}</span></span>
-        <!-- P1-3: 置顶徽标用 Lucide Pin，不再用 emoji 📌（菜单里本来
-             就是 Pin，同一功能两种画风，且 emoji 在深色/不同系统字体
-             下大小颜色都不可控）。 -->
-        <Pin v-if="doc.isPinned" size="11" stroke-width="2" class="pin-badge" title="已置顶" />
-      </div>
+      <div class="file-head-row">
+        <!-- Title -->
+        <div
+          v-if="!isRenaming"
+          class="file-name"
+          @dblclick.stop="startRename"
+          :data-tooltip="doc.title || '未命名文档'"
+          data-tooltip-truncated="true"
+          data-placement="top"
+        >
+          <span class="title-text"><span v-for="(part, i) in titleParts" :key="i" :class="{ 'search-match': part.isMatch }">{{ part.text }}</span></span>
+          <!-- P1-3: 置顶徽标用 Lucide Pin，不再用 emoji 📌（菜单里本来
+               就是 Pin，同一功能两种画风，且 emoji 在深色/不同系统字体
+               下大小颜色都不可控）。 -->
+          <Pin v-if="doc.isPinned" size="11" stroke-width="2" class="pin-badge" title="已置顶" />
+        </div>
 
-      <input
-        v-else
-        v-model="renameValue"
-        class="rename-input"
-        ref="renameInputRef"
-        @blur="confirmRename"
-        @keyup.enter="confirmRename"
-        @keyup.escape="cancelRename"
-        @click.stop
-      />
+        <input
+          v-else
+          v-model="renameValue"
+          class="rename-input"
+          ref="renameInputRef"
+          @blur="confirmRename"
+          @keyup.enter="confirmRename"
+          @keyup.escape="cancelRename"
+          @click.stop
+        />
+
+        <!-- Meta Row (Time inline on the far right) -->
+        <div v-if="!isRenaming" class="meta">
+          {{ docTime }}
+        </div>
+      </div>
 
       <!-- Content Search Match Snippet -->
       <div v-if="searchSnippet && !isRenaming" class="doc-search-snippet">
         {{ searchSnippet }}
-      </div>
-
-      <!-- Meta Row (Time only — 字数/图数只在编辑区底部显示) -->
-      <div class="meta">
-        {{ docTime }}
       </div>
     </div>
 
@@ -477,9 +479,9 @@ onUnmounted(() => {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  min-height: 48px;
+  gap: 8px;
+  padding: 7px 10px;
+  min-height: 36px;
   margin: 2px 0;
   border-radius: 9px;
   border: 1px solid transparent;
@@ -596,8 +598,18 @@ html.dark .file-row.is-drop-after::after {
   flex: 1;
 }
 
+.file-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
 .file-name {
-  font-size: 13px;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12.5px;
   font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
@@ -652,14 +664,15 @@ html.dark .pin-badge {
 }
 
 .meta {
-  margin-top: 3px;
+  flex: 0 0 auto;
+  margin-left: auto;
   color: #94A3B8;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   line-height: 1.25;
+  text-align: right;
+  transition: opacity 0.15s ease;
 }
 
 .file-row.selected .meta {
@@ -675,15 +688,19 @@ html.dark .file-row.selected .meta {
 }
 
 .more {
-  /* 文档行“···”默认隐藏，仅在鼠标滑过文档行（或菜单打开/聚焦）时显示 */
+  /* 桌面端“···”绝对定位在最右侧，与时间同位置无缝交叉淡入淡出，避免挤压标题或留出右侧空白 */
+  position: absolute;
+  right: 7px;
+  top: 50%;
+  transform: translateY(-50%);
   opacity: 0;
   pointer-events: none;
   color: #475569;
   border: none;
   background: transparent;
   cursor: pointer;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   padding: 0;
   border-radius: var(--sidebar-radius-sm, 8px);
   display: flex;
@@ -691,6 +708,12 @@ html.dark .file-row.selected .meta {
   justify-content: center;
   transition: opacity 0.15s, background 0.15s, color 0.15s;
   flex-shrink: 0;
+}
+
+.file-row:hover .meta,
+.file-row:focus-within .meta,
+.file-row.is-menu-open .meta {
+  opacity: 0;
 }
 
 .file-row:hover .more,
@@ -705,13 +728,22 @@ html.dark .more {
   color: #94a3b8;
 }
 
-/* 触屏及手机窄屏无 hover：文档行“···”常显且热区扩到 36px */
+/* 触屏及手机窄屏无 hover：文档行“···”回到流式最右，时间紧贴其左侧并保持可见 */
 @media (hover: none), (max-width: 960px) {
   .more {
+    position: static;
+    transform: none;
     opacity: 1;
     pointer-events: auto;
-    width: 36px;
-    height: 36px;
+    width: 32px;
+    height: 32px;
+    margin-right: -4px;
+  }
+
+  .file-row:hover .meta,
+  .file-row:focus-within .meta,
+  .file-row.is-menu-open .meta {
+    opacity: 1;
   }
 }
 
@@ -742,7 +774,7 @@ html.dark .more {
   height: 22px;
   min-width: 0;
   font: inherit;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
   line-height: 20px;
   padding: 0 6px;
@@ -886,8 +918,8 @@ html.dark .menu-divider {
    stays CapCut cyan #00C8D7). Click/drag behavior untouched. */
 @media (max-width: 960px) {
   .file-row {
-    min-height: 48px;
-    padding: 11px 14px;
+    min-height: 44px;
+    padding: 9px 14px;
     margin: 2px 0;
     border-radius: 16px;
     border-bottom: none;
@@ -1033,7 +1065,7 @@ html.dark .menu-divider {
 
 @media (max-width: 768px) {
   .file-name {
-    font-size: 12.5px;
+    font-size: 12px;
   }
 
   .meta {

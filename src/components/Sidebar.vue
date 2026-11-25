@@ -969,14 +969,17 @@ function resetSidebarWidth() {
           type="text"
           placeholder="搜索文档..."
         />
-        <button 
-          v-if="searchQuery" 
-          class="search-clear-btn" 
-          @click="searchQuery = ''"
-          aria-label="清空搜索"
-        >
-          <X size="11.5" />
-        </button>
+        <Transition name="search-clear-pop">
+          <button
+            v-if="searchQuery"
+            type="button"
+            class="search-clear-btn"
+            @click="searchQuery = ''"
+            aria-label="清空搜索"
+          >
+            <X size="11.5" />
+          </button>
+        </Transition>
       </label>
       <button
         type="button"
@@ -2246,14 +2249,19 @@ html.dark .search-row {
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 0 10px;
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  border-radius: 9px;
-  background: #F1F5F9;
-  box-shadow: none;
+  padding: 0 11px;
+  border: 1px solid rgba(15, 23, 42, 0.085);
+  border-radius: 999px;
+  background: linear-gradient(160deg, rgba(248, 250, 252, 0.92) 0%, rgba(238, 243, 249, 0.84) 100%);
+  box-shadow:
+    inset 0 1.5px 3px rgba(15, 23, 42, 0.045),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.85);
   margin-bottom: 0;
   box-sizing: border-box;
-  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    background 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .sidebar-search-create-btn {
@@ -2262,42 +2270,71 @@ html.dark .search-row {
   width: 32px;
   height: 32px;
   flex: 0 0 32px;
-  border-radius: 9px;
+  border-radius: 999px;
   border: 1px solid rgba(15, 23, 42, 0.09);
   padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.92) 0%, rgba(242, 246, 252, 0.86) 100%);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.96) 0%, rgba(238, 246, 252, 0.88) 100%);
   backdrop-filter: blur(20px) saturate(160%);
   -webkit-backdrop-filter: blur(20px) saturate(160%);
   color: #334155;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.96),
-    inset 0 -1px 0 rgba(15, 23, 42, 0.04),
-    0 2px 8px -2px rgba(15, 23, 42, 0.08);
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.05),
+    0 2px 8px -2px rgba(15, 23, 42, 0.10);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: background 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.14s ease;
+  transition:
+    background 220ms ease,
+    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease,
+    color 200ms ease,
+    transform 280ms cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+.sidebar-search-create-btn::after {
+  content: '';
+  position: absolute;
+  inset: -20%;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.65) 50%, transparent 70%);
+  transform: translate3d(-120%, 0, 0) rotate(12deg);
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
 }
 
 .sidebar-search-create-icon {
   position: relative;
   z-index: 1;
+  transition: transform 320ms cubic-bezier(0.22, 1.38, 0.36, 1);
 }
 
 .sidebar-search-create-btn:hover {
-  border-color: rgba(15, 23, 42, 0.16);
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.98) 0%, rgba(246, 249, 254, 0.94) 100%);
-  color: #0F172A;
+  border-color: rgba(0, 184, 201, 0.42);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 1) 0%, rgba(232, 249, 252, 0.96) 100%);
+  color: #008B98;
+  transform: translateY(-1px) scale(1.06);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 1),
-    inset 0 -1px 0 rgba(15, 23, 42, 0.05),
-    0 4px 12px -3px rgba(15, 23, 42, 0.12);
+    inset 0 -1px 0 rgba(0, 184, 201, 0.10),
+    0 6px 14px -4px rgba(0, 184, 201, 0.28);
+}
+
+.sidebar-search-create-btn:hover::after {
+  transform: translate3d(120%, 0, 0) rotate(12deg);
+}
+
+.sidebar-search-create-btn:hover .sidebar-search-create-icon {
+  transform: rotate(90deg);
 }
 
 .sidebar-search-create-btn:active {
-  transform: scale(0.95);
+  transform: scale(0.90);
+}
+
+.sidebar-search-create-btn:active .sidebar-search-create-icon {
+  transform: rotate(180deg) scale(0.92);
 }
 
 .sidebar-search-create-btn:focus-visible {
@@ -2306,23 +2343,27 @@ html.dark .search-row {
 }
 
 html.dark .sidebar-search-create-btn {
-  border-color: rgba(255, 255, 255, 0.18);
-  background: linear-gradient(160deg, rgba(58, 67, 86, 0.92) 0%, rgba(45, 52, 67, 0.88) 100%);
+  border-color: rgba(255, 255, 255, 0.16);
+  background: linear-gradient(155deg, rgba(58, 67, 86, 0.92) 0%, rgba(42, 49, 64, 0.88) 100%);
   color: #E2E8F0;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.20),
     inset 0 -1px 0 rgba(0, 0, 0, 0.28),
-    0 3px 10px -2px rgba(0, 0, 0, 0.34);
+    0 3px 10px -2px rgba(0, 0, 0, 0.36);
+}
+
+html.dark .sidebar-search-create-btn::after {
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.22) 50%, transparent 70%);
 }
 
 html.dark .sidebar-search-create-btn:hover {
-  border-color: rgba(255, 255, 255, 0.28);
-  background: linear-gradient(160deg, rgba(70, 81, 104, 0.95) 0%, rgba(54, 62, 80, 0.92) 100%);
-  color: #FFFFFF;
+  border-color: rgba(34, 211, 238, 0.44);
+  background: linear-gradient(155deg, rgba(44, 72, 86, 0.96) 0%, rgba(37, 56, 69, 0.94) 100%);
+  color: #67E8F9;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.30),
-    0 5px 14px -2px rgba(0, 0, 0, 0.42);
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.28),
+    0 6px 16px -4px rgba(34, 211, 238, 0.26);
 }
 
 @media (max-width: 960px) {
@@ -2332,41 +2373,50 @@ html.dark .sidebar-search-create-btn:hover {
 }
 
 .search:hover {
-  background: #EBF0F6;
-  border-color: rgba(15, 23, 42, 0.12);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.96) 0%, rgba(241, 246, 252, 0.9) 100%);
+  border-color: rgba(15, 23, 42, 0.13);
 }
 
 .search:focus-within {
   background: #FFFFFF;
-  border-color: rgba(0, 200, 215, 0.55);
-  box-shadow: 0 0 0 3px rgba(0, 200, 215, 0.14);
+  border-color: rgba(0, 184, 201, 0.56);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 0 0 3px rgba(0, 184, 201, 0.14),
+    0 4px 12px -4px rgba(0, 184, 201, 0.16);
 }
 
 .search:focus-within .search-icon-inside {
   color: var(--brand-primary, #00B8C9);
+  transform: scale(1.1) rotate(-8deg);
 }
 
 html.dark .search {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: rgba(255, 255, 255, 0.08);
-  box-shadow: none;
+  background: linear-gradient(160deg, rgba(30, 36, 48, 0.78) 0%, rgba(24, 29, 40, 0.70) 100%);
+  border-color: rgba(255, 255, 255, 0.085);
+  box-shadow:
+    inset 0 1.5px 3px rgba(0, 0, 0, 0.28),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.04);
 }
 
 html.dark .search:hover {
-  background: rgba(255, 255, 255, 0.075);
-  border-color: rgba(255, 255, 255, 0.13);
+  background: linear-gradient(160deg, rgba(36, 43, 58, 0.86) 0%, rgba(29, 35, 48, 0.78) 100%);
+  border-color: rgba(255, 255, 255, 0.14);
 }
 
 html.dark .search:focus-within {
-  background: #1B202B;
-  border-color: rgba(31, 209, 224, 0.55);
-  box-shadow: 0 0 0 3px rgba(31, 209, 224, 0.16);
+  background: rgba(31, 38, 52, 0.96);
+  border-color: rgba(34, 211, 238, 0.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 0 0 3px rgba(34, 211, 238, 0.16),
+    0 4px 14px -4px rgba(0, 0, 0, 0.42);
 }
 
 .search-icon-inside {
   color: #94A3B8;
   flex: none;
-  transition: color 0.15s ease;
+  transition: color 200ms ease, transform 280ms cubic-bezier(0.22, 1.4, 0.36, 1);
 }
 
 .search input {
@@ -2383,6 +2433,11 @@ html.dark .search:focus-within {
 
 .search input::placeholder {
   color: #94A3B8;
+  transition: color 180ms ease;
+}
+
+.search:focus-within input::placeholder {
+  color: #B0BEC5;
 }
 
 html.dark .search input {
@@ -2393,10 +2448,14 @@ html.dark .search input::placeholder {
   color: #64748B;
 }
 
+html.dark .search:focus-within input::placeholder {
+  color: #475569;
+}
+
 .search-clear-btn {
-  background: transparent;
+  background: rgba(15, 23, 42, 0.06);
   border: none;
-  color: #94A3B8;
+  color: #64748B;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -2405,11 +2464,54 @@ html.dark .search input::placeholder {
   height: 18px;
   border-radius: 50%;
   flex-shrink: 0;
+  transition: background 160ms ease, color 160ms ease, transform 200ms cubic-bezier(0.22, 1.35, 0.36, 1);
 }
 
 .search-clear-btn:hover {
-  background: rgba(15, 23, 42, 0.07);
+  background: rgba(15, 23, 42, 0.12);
   color: #0F172A;
+  transform: scale(1.08);
+}
+
+.search-clear-btn:active {
+  transform: scale(0.9);
+}
+
+html.dark .search-clear-btn {
+  background: rgba(255, 255, 255, 0.1);
+  color: #94A3B8;
+}
+
+html.dark .search-clear-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+  color: #F1F5F9;
+}
+
+.search-clear-pop-enter-active,
+.search-clear-pop-leave-active {
+  transition: opacity 160ms ease, transform 220ms cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+.search-clear-pop-enter-from,
+.search-clear-pop-leave-to {
+  opacity: 0;
+  transform: scale(0.65);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search,
+  .search-icon-inside,
+  .sidebar-search-create-btn,
+  .sidebar-search-create-btn::after,
+  .sidebar-search-create-icon,
+  .search-clear-btn {
+    transition: none !important;
+  }
+  .sidebar-search-create-btn:hover,
+  .sidebar-search-create-btn:active,
+  .search:focus-within .search-icon-inside {
+    transform: none !important;
+  }
 }
 
 /* ── 4. Inline Create Group Row ── */
