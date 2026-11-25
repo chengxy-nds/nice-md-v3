@@ -2142,9 +2142,28 @@ function handleSaveTheme(styles) {
   triggerAppToast(`新主题「${name.trim()}」已保存`);
 }
 
-function handleSaveCustomTheme({ themeId, styles, css }) {
+function handleRenameCustomTheme({ themeId, name }) {
+  const theme = themePresets.find(t => t.id === themeId);
+  if (!theme || theme.builtIn) return;
+  const trimmed = typeof name === 'string' ? name.trim() : '';
+  if (!trimmed || trimmed === theme.name) return;
+  theme.name = trimmed;
+  theme.updatedAt = Date.now();
+  const customOnly = themePresets.filter(t => t.isCustom || !t.builtIn || t.id.startsWith('custom-'));
+  saveCustomThemes(customOnly);
+  themeCatalogVersion.value++;
+  realtimeSyncCustomTheme(theme);
+  soundEngine.playClick();
+  triggerAppToast(`主题已重命名为「${trimmed}」`);
+}
+
+function handleSaveCustomTheme({ themeId, name, styles, css }) {
   const theme = themePresets.find(t => t.id === themeId);
   if (!theme) return;
+  const trimmedName = typeof name === 'string' ? name.trim() : '';
+  if (trimmedName) {
+    theme.name = trimmedName;
+  }
   const cleanStyles = JSON.parse(JSON.stringify(styles || {}));
   cleanStyles.customCss = css;
   theme.customStyles = cleanStyles;
@@ -3837,6 +3856,7 @@ watch(customStyles, () => {
             @apply-theme="handleApplyTheme"
             @save-theme="handleSaveTheme"
             @save-custom-theme="handleSaveCustomTheme"
+            @rename-custom-theme="handleRenameCustomTheme"
             @back-to-editor="currentView = 'editor'"
           />
 
@@ -4580,6 +4600,7 @@ watch(customStyles, () => {
                 @update:customStyles="customStyles = $event"
                 @save-theme="handleSaveTheme"
                 @save-custom-theme="handleSaveCustomTheme"
+                @rename-custom-theme="handleRenameCustomTheme"
                 @update:themePanelVisible="showThemePanel = $event"
                 :codeThemeId="currentCodeTheme"
                 @update:codeThemeId="handleCodeThemeChangeFromPreview"

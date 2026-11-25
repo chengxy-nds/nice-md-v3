@@ -1,7 +1,7 @@
 <script setup>
 import { ref, watch, computed, onMounted, onBeforeUnmount, nextTick } from 'vue';
-import { Palette, FileText, X, Save, Sliders, Code2, RotateCcw, Check, Sparkles, Hash, FileType } from '@lucide/vue';
-import { getThemeDefaultStyles, getThemeSavedStyles, isBuiltInTheme } from '../utils/themePresets';
+import { Palette, FileText, X, Save, Sliders, Code2, RotateCcw, Check, Sparkles, Hash, FileType, Pencil } from '@lucide/vue';
+import { themes, getThemeDefaultStyles, getThemeSavedStyles, isBuiltInTheme } from '../utils/themePresets';
 import { allMaterialTemplatesMap, getMaterialTemplatesForKey, backgroundTemplates, underlineTemplates, normalizeBackgroundTemplateId } from '../utils/materialTemplates';
 import { hasThemeCustomizerUnsavedChanges } from '../utils/themeCustomizerState';
 import MaterialPopup from './MaterialPopup.vue';
@@ -18,9 +18,66 @@ const props = defineProps({
   open: { type: Boolean, default: false }
 });
 
-const emit = defineEmits(['update:modelValue', 'update:codeThemeId', 'update:open', 'save-custom-styles', 'save-theme', 'save-custom-theme', 'close']);
+const emit = defineEmits(['update:modelValue', 'update:codeThemeId', 'update:open', 'save-custom-styles', 'save-theme', 'save-custom-theme', 'rename-custom-theme', 'close']);
 
 const isCustomTheme = computed(() => !isBuiltInTheme(props.themeId));
+const savedCustomThemeName = ref('');
+const customThemeNameDraft = ref('');
+const themeNameInputRef = ref(null);
+const isThemeNameDirty = computed(() => {
+  if (!isCustomTheme.value) return false;
+  const trimmed = customThemeNameDraft.value.trim();
+  return trimmed.length > 0 && trimmed !== savedCustomThemeName.value.trim();
+});
+
+function syncCustomThemeName(themeId = props.themeId) {
+  if (!isBuiltInTheme(themeId)) {
+    const matched = themes.find(t => t.id === themeId);
+    const resolved = (matched?.name || '').trim();
+    savedCustomThemeName.value = resolved;
+    customThemeNameDraft.value = resolved;
+  } else {
+    savedCustomThemeName.value = '';
+    customThemeNameDraft.value = '';
+  }
+}
+
+function focusThemeNameInput() {
+  nextTick(() => {
+    const el = themeNameInputRef.value;
+    if (el) {
+      el.focus();
+      el.select();
+    }
+  });
+}
+
+function commitThemeNameRename(shouldBlur = false) {
+  if (!isCustomTheme.value) return;
+  const trimmed = customThemeNameDraft.value.trim();
+  if (!trimmed) {
+    customThemeNameDraft.value = savedCustomThemeName.value;
+    if (shouldBlur) themeNameInputRef.value?.blur();
+    return;
+  }
+  if (trimmed === savedCustomThemeName.value.trim()) {
+    customThemeNameDraft.value = trimmed;
+    if (shouldBlur) themeNameInputRef.value?.blur();
+    return;
+  }
+  savedCustomThemeName.value = trimmed;
+  customThemeNameDraft.value = trimmed;
+  emit('rename-custom-theme', {
+    themeId: props.themeId,
+    name: trimmed
+  });
+  if (shouldBlur) themeNameInputRef.value?.blur();
+}
+
+function cancelThemeNameRename() {
+  customThemeNameDraft.value = savedCustomThemeName.value;
+  themeNameInputRef.value?.blur();
+}
 
 // Tab Mode: 'form' (可视化配置) | 'code' (源码编辑)
 const activeTab = ref('form');
@@ -402,6 +459,7 @@ watch(
   ([themeId, isOpen]) => {
     if (!isOpen) return;
     savedStylesVersion.value += 1;
+    syncCustomThemeName(themeId);
     if (!isBuiltInTheme(themeId)) {
       const saved = getThemeSavedStyles(themeId) || {};
       initialCustomThemeBaselineCss.value = saved.customCss || rawCssText.value || '';
@@ -415,6 +473,7 @@ watch(
 const hasUnsavedChanges = computed(() => {
   void savedStylesVersion.value;
   if (!isCustomTheme.value) return false;
+  if (isThemeNameDirty.value) return true;
   const saved = getThemeSavedStyles(props.themeId) || {};
   return hasThemeCustomizerUnsavedChanges({
     isCustomTheme: true,
@@ -568,6 +627,7 @@ function handleResetToThemeDefault() {
       });
     }
     savedStylesVersion.value += 1;
+    syncCustomThemeName(props.themeId);
     emitUpdate();
     resetToastMsg.value = '已恢复至保存状态';
     resetToastVisible.value = true;
@@ -612,8 +672,14 @@ function handleSaveCustomTheme() {
   if (local.globalWidgets) {
     merged.globalWidgets = local.globalWidgets;
   }
+  const nextName = customThemeNameDraft.value.trim() || savedCustomThemeName.value;
+  if (nextName) {
+    savedCustomThemeName.value = nextName;
+    customThemeNameDraft.value = nextName;
+  }
   emit('save-custom-theme', {
     themeId: props.themeId,
+    name: nextName,
     styles: merged,
     css: rawCssText.value
   });
@@ -1415,6 +1481,46 @@ const cssLineCount = computed(() => {
       <div class="customizer-header-right">
         <button class="close-btn" @click="close" aria-label="关闭主题编辑">
           <X size="15" />
+        </button>
+      </div>
+    </div>
+
+    <!-- Custom Theme Name Inline Editor (only for user custom themes) -->
+    <div v-if="isCustomTheme" class="custom-theme-name-bar">
+      <label class="custom-theme-name-label" for="custom-theme-name-input">主题名称</label>
+      <div class="custom-theme-name-field" :class="{ 'is-dirty': isThemeNameDirty }">
+        <input
+          id="custom-theme-name-input"
+          ref="themeNameInputRef"
+          v-model="customThemeNameDraft"
+          type="text"
+          class="custom-theme-name-input"
+          maxlength="40"
+          placeholder="输入主题名称"
+          aria-label="自定义主题名称"
+          @keydown.enter.prevent="commitThemeNameRename(true)"
+          @keydown.esc.prevent="cancelThemeNameRename"
+          @blur="commitThemeNameRename(false)"
+        />
+        <button
+          v-if="isThemeNameDirty"
+          type="button"
+          class="custom-theme-name-action is-confirm"
+          aria-label="保存主题名称"
+          title="回车或点击保存名称"
+          @mousedown.prevent="commitThemeNameRename(true)"
+        >
+          <Check size="13" />
+        </button>
+        <button
+          v-else
+          type="button"
+          class="custom-theme-name-action"
+          aria-label="重命名主题"
+          title="修改主题名称"
+          @click="focusThemeNameInput"
+        >
+          <Pencil size="12" />
         </button>
       </div>
     </div>

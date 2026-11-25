@@ -554,6 +554,7 @@ onUnmounted(() => {
           @save-custom-styles="handleSaveCustomStyles"
           @save-theme="v => emit('save-theme', v)"
           @save-custom-theme="v => emit('save-custom-theme', v)"
+          @rename-custom-theme="v => emit('rename-custom-theme', v)"
           @close="$emit('update:themePanelVisible', false)"
         />
       </div>

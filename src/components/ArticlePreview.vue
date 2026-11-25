@@ -40,6 +40,14 @@ import {
   renderMermaidNodeList
 } from '../utils/mathAndMermaid';
 import { createLightboxTouchController } from '../utils/lightboxPinchZoom';
+import { APPEARANCE_MODE_UPDATED_EVENT } from '../utils/appearanceMode';
+import {
+  adaptTextColorForDarkPreview,
+  adaptSurfaceBgForDarkPreview,
+  adaptBorderColorForDarkPreview,
+  adaptCssForDarkPreview,
+  adaptInlineHtmlStylesForDarkPreview,
+} from '../utils/darkPreviewContrast';
 
 const props = defineProps({
   docId: {
@@ -89,6 +97,22 @@ const emit = defineEmits(['element-click', 'scroll', 'focusActive', 'update:cust
 const wrapperRef = ref(null);
 const previewContainerRef = ref(null);
 const wechatFrameRef = ref(null);
+
+function detectDarkColorMode() {
+  if (typeof document === 'undefined' || !document.documentElement) return false;
+  return (
+    document.documentElement.classList.contains('dark') ||
+    document.documentElement.getAttribute('data-color-mode') === 'dark'
+  );
+}
+
+const isDarkMode = ref(detectDarkColorMode());
+const shouldAdaptDarkPreview = computed(() => isDarkMode.value && !props.isWeChatMode);
+let darkModeObserver = null;
+
+function syncDarkModeState() {
+  isDarkMode.value = detectDarkColorMode();
+}
 
 // ── Preview-Only Reading Width State & Persistence ──
 const PREVIEW_ONLY_WIDTH_KEY = 'nicemd_preview_only_width_v1';
@@ -584,6 +608,37 @@ const customStyleVars = computed(() => {
   if (s.strong?.fontWeight) vars['--ct-strong-weight'] = s.strong.fontWeight;
 
   if (s.img?.borderRadius) vars['--ct-img-radius'] = s.img.borderRadius;
+
+  if (shouldAdaptDarkPreview.value) {
+    const textVarKeys = [
+      '--ct-body-color',
+      '--ct-p-color',
+      '--ct-li-color',
+      '--ct-h1-color',
+      '--ct-h2-color',
+      '--ct-h3-color',
+      '--ct-h4-color',
+      '--ct-h5-color',
+      '--ct-h6-color',
+      '--ct-bq-text',
+      '--ct-code-color',
+      '--ct-strong-color',
+    ];
+    for (const k of textVarKeys) {
+      if (vars[k]) vars[k] = adaptTextColorForDarkPreview(vars[k]);
+    }
+    if (vars['--ct-bq-border']) {
+      vars['--ct-bq-border'] = adaptBorderColorForDarkPreview(vars['--ct-bq-border'], true);
+    }
+    if (vars['--ct-bq-bg']) {
+      vars['--ct-bq-bg'] = adaptSurfaceBgForDarkPreview(vars['--ct-bq-bg'], false);
+    }
+    if (vars['--ct-code-bg']) {
+      vars['--ct-code-bg'] = adaptSurfaceBgForDarkPreview(vars['--ct-code-bg'], false);
+    }
+    delete vars['--ct-body-bg'];
+  }
+
   return vars;
 });
 
@@ -656,6 +711,12 @@ const injectedCustomCss = computed(() => {
 
     return `${mapped.join(', ')} {\n${importantBody}\n}`;
   });
+});
+
+const effectiveInjectedCustomCss = computed(() => {
+  const css = injectedCustomCss.value;
+  if (!css) return '';
+  return shouldAdaptDarkPreview.value ? adaptCssForDarkPreview(css) : css;
 });
 
 const activeThemeStyles = computed(() => {
@@ -754,6 +815,12 @@ const wechatStyledHtml = computed(() => {
     codeThemeId: effectiveCodeThemeId.value,
     customStyles: activeCustomStyles.value
   });
+});
+
+const renderedPreviewHtml = computed(() => {
+  const html = wechatStyledHtml.value;
+  if (!html) return '';
+  return shouldAdaptDarkPreview.value ? adaptInlineHtmlStylesForDarkPreview(html) : html;
 });
 
 watch(() => props.isWeChatMode, () => {
@@ -865,7 +932,7 @@ const renderMathAndCharts = async () => {
   }
 };
 
-watch([wechatStyledHtml, () => props.themeId], () => {
+watch([renderedPreviewHtml, () => props.themeId], () => {
   renderMathAndCharts();
 }, { immediate: true });
 
@@ -1001,11 +1068,25 @@ watch(materialPopupVisible, (val) => {
 });
 
 onMounted(() => {
+  syncDarkModeState();
+  window.addEventListener(APPEARANCE_MODE_UPDATED_EVENT, syncDarkModeState);
+  if (typeof MutationObserver !== 'undefined' && document.documentElement) {
+    darkModeObserver = new MutationObserver(syncDarkModeState);
+    darkModeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class', 'data-color-mode']
+    });
+  }
   window.addEventListener('keydown', handleGlobalKeydown);
   document.addEventListener('click', handleGlobalClick);
 });
 
 onBeforeUnmount(() => {
+  window.removeEventListener(APPEARANCE_MODE_UPDATED_EVENT, syncDarkModeState);
+  if (darkModeObserver) {
+    darkModeObserver.disconnect();
+    darkModeObserver = null;
+  }
   cleanupMermaidPanListeners();
   window.removeEventListener('keydown', handleGlobalKeydown);
   document.removeEventListener('click', handleGlobalClick);
@@ -1236,7 +1317,7 @@ function handlePopupClose() {
     @mouseleave="handlePreviewMouseLeave"
     @click="handlePreviewElementClick"
   >
-    <component is="style" v-if="injectedCustomCss">{{ injectedCustomCss }}</component>
+    <component is="style" v-if="effectiveInjectedCustomCss">{{ effectiveInjectedCustomCss }}</component>
 
     <!-- Hover Floating Action Pill for Mermaid Diagrams (outside v-html so WeChat copy stays pure) -->
     <div
@@ -1319,10 +1400,10 @@ function handlePopupClose() {
 
           <!-- Single persistent content element for v-html to prevent Vue VNode unmount errors -->
           <div
-            v-if="wechatStyledHtml"
+            v-if="renderedPreviewHtml"
             class="markdown-body wechat-body"
             :style="markdownBodyStyles"
-            v-html="wechatStyledHtml"
+            v-html="renderedPreviewHtml"
           ></div>
           <div
             v-else-if="props.isWeChatMode"

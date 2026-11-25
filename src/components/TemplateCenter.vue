@@ -21,7 +21,7 @@ const props = defineProps({
   }
 });
 
-const emit = defineEmits(['apply-theme', 'back-to-editor', 'save-theme', 'save-custom-theme']);
+const emit = defineEmits(['apply-theme', 'back-to-editor', 'save-theme', 'save-custom-theme', 'rename-custom-theme']);
 
 const searchQuery = ref('');
 const selectedTheme = ref(null);
@@ -319,6 +319,7 @@ async function handleElementClick(sectionName) {
               @save-custom-styles="handleSaveCustomStyles"
               @save-theme="v => emit('save-theme', v)"
               @save-custom-theme="v => emit('save-custom-theme', v)"
+              @rename-custom-theme="v => emit('rename-custom-theme', v)"
               @close="showThemePanel = false"
             />
           </div>
