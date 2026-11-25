@@ -54,7 +54,6 @@ const props = defineProps({
   groups: { type: Array, required: true },
   activeDocId: { type: String, default: null },
   currentView: { type: String, default: 'editor' },
-  isCloudSyncing: { type: Boolean, default: false },
   isBootSyncing: { type: Boolean, default: false }
 });
 
@@ -1022,17 +1021,6 @@ function resetSidebarWidth() {
         </div>
       </div>
 
-      <!-- Subtle Syncing Strip (when local cache is already shown and cloud sync is refreshing) -->
-      <div
-        v-if="isCloudSyncing && !isBootSyncing"
-        class="sidebar-sync-strip"
-        role="status"
-        aria-live="polite"
-      >
-        <RefreshCw size="12" stroke-width="2" class="sidebar-sync-spin" />
-        <span>正在同步云端文档…</span>
-      </div>
-
       <!-- Boot Cloud Hydration Skeleton (when local cache is empty and cloud sync is enabled) -->
       <div
         v-if="isBootSyncing && documents.length === 0"
@@ -1703,25 +1691,7 @@ html.dark .sidebar-fab-create {
   color: var(--text-main);
 }
 
-/* ── Cloud Sync Refresh Strip & Boot Hydration Skeleton ── */
-.sidebar-sync-strip {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 2px 6px;
-  padding: 5px 9px;
-  border-radius: 7px;
-  font-size: 11.5px;
-  color: var(--text-muted, #64748B);
-  background: rgba(15, 23, 42, 0.035);
-  user-select: none;
-}
-
-html.dark .sidebar-sync-strip {
-  color: #94A3B8;
-  background: rgba(255, 255, 255, 0.05);
-}
-
+/* ── Boot Hydration Skeleton ── */
 .sidebar-sync-spin {
   flex-shrink: 0;
   color: var(--brand-primary, #00B8C9);

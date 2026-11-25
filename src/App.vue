@@ -3857,7 +3857,6 @@ watch(customStyles, () => {
                 :groups="groups"
                 :activeDocId="activeDocId"
                 :currentView="currentView"
-                :isCloudSyncing="isSidebarSyncing"
                 :isBootSyncing="isBootCloudHydrating"
                 @width-change="(w) => { customSidebarSlotWidth = w; }"
                 @resize-state="(val) => { isSidebarResizing = val; }"
