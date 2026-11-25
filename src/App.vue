@@ -37,6 +37,7 @@ import SyntaxPreviewDrawer from './components/SyntaxPreviewDrawer.vue';
 import HomeLandingView from './components/HomeLandingView.vue';
 import BrandLogo from './components/BrandLogo.vue';
 import EmptyWorkspaceIllustration from './components/EmptyWorkspaceIllustration.vue';
+import WorkspaceBootLoader from './components/WorkspaceBootLoader.vue';
 import { createSnapshot, getAllDocSnapshots, saveAllDocSnapshots, hydrateDocHistories } from './utils/docHistory';
 import { loadCustomThemes, saveCustomThemes, mergeCustomThemes } from './utils/themePresets';
 import { loadCustomPlatforms, mergeCustomPlatforms } from './utils/customPlatforms';
@@ -63,6 +64,10 @@ import {
   shouldDeferDefaultSeed,
   shouldTriggerVisibilitySync
 } from './utils/workspaceSyncState';
+import {
+  resolveBootLoadingState,
+  computeBootRevealDelayMs
+} from './utils/bootHydrationState';
 import {
   triggerAutoSyncDebounced,
   triggerAutoSyncImmediate,
@@ -3242,7 +3247,23 @@ const handleEditorClick = () => {
   sidebarRef.value?.expandActiveGroup();
 };
 
+const isBootInitialHydrating = ref(true);
 const isBootCloudHydrating = ref(false);
+const isBootMinHoldActive = ref(true);
+const bootCloudEnabledState = ref(false);
+const bootStartedAt = Date.now();
+let bootMinHoldTimer = 0;
+
+const bootLoadingState = computed(() =>
+  resolveBootLoadingState({
+    isInitialHydrating: isBootInitialHydrating.value,
+    isBootCloudHydrating: isBootCloudHydrating.value,
+    isMinHoldActive: isBootMinHoldActive.value,
+    docCount: documents.value.length,
+    cloudSyncEnabled: bootCloudEnabledState.value
+  })
+);
+
 let lastForegroundCloudSyncAt = 0;
 
 function seedDefaultWelcomeDocument() {
@@ -3366,82 +3387,96 @@ function handlePageShowResume(event) {
 }
 
 onMounted(async () => {
-  // Item 4: decrypt stored credential envelopes into the session cache
-  // BEFORE any cloud-sync init reads the configs (step 5 below). Legacy
-  // plaintext configs are unaffected if unlock finds nothing to decrypt.
-  try { await unlockSecureCredentials(); } catch { /* legacy path still works */ }
-
-  // 0. Load custom themes from localStorage BEFORE restoring active document
   try {
-    const saved = JSON.parse(localStorage.getItem('nicemd_custom_themes'));
-    if (saved && Array.isArray(saved)) {
-      const knownIds = new Set(themePresets.map(t => t.id));
-      saved.forEach(t => {
-        if (t && t.id && !knownIds.has(t.id)) {
-          themePresets.push(t);
-          knownIds.add(t.id);
-        }
-      });
-      themeCatalogVersion.value++;
-    }
-  } catch {}
+    // Item 4: decrypt stored credential envelopes into the session cache
+    // BEFORE any cloud-sync init reads the configs (step 5 below). Legacy
+    // plaintext configs are unaffected if unlock finds nothing to decrypt.
+    try { await unlockSecureCredentials(); } catch { /* legacy path still works */ }
 
-  // 1. Hydrate persisted state from IndexedDB + localStorage (preferring the fresher snapshot)
-  const [hydratedWorkspace] = await Promise.all([
-    hydrateWorkspaceDocumentsAndGroups(),
-    hydrateDocHistories()
-  ]);
-  documents.value = hydratedWorkspace.documents;
-  groups.value = hydratedWorkspace.groups;
-  sidebarVisible.value = loadSidebarVisible();
+    // 0. Load custom themes from localStorage BEFORE restoring active document
+    try {
+      const saved = JSON.parse(localStorage.getItem('nicemd_custom_themes'));
+      if (saved && Array.isArray(saved)) {
+        const knownIds = new Set(themePresets.map(t => t.id));
+        saved.forEach(t => {
+          if (t && t.id && !knownIds.has(t.id)) {
+            themePresets.push(t);
+            knownIds.add(t.id);
+          }
+        });
+        themeCatalogVersion.value++;
+      }
+    } catch {}
 
-  // 1.5 Sanitize legacy auto-generated h1 background from document customStyles
-  let docModified = false;
-  documents.value.forEach(doc => {
-    if (doc.customStyles?.h1) {
-      if (doc.customStyles.h1.display === 'block' || doc.customStyles.h1.padding === '10px 24px' || (doc.customStyles.h1.backgroundColor && doc.customStyles.h1.color === '#ffffff')) {
-        delete doc.customStyles.h1.backgroundColor;
-        delete doc.customStyles.h1.display;
-        delete doc.customStyles.h1.padding;
-        delete doc.customStyles.h1.borderRadius;
-        delete doc.customStyles.h1.textAlign;
-        if (doc.customStyles.h1.color === '#ffffff') {
-          doc.customStyles.h1.color = '#2775b6';
+    // 1. Hydrate persisted state from IndexedDB + localStorage (preferring the fresher snapshot)
+    const [hydratedWorkspace] = await Promise.all([
+      hydrateWorkspaceDocumentsAndGroups(),
+      hydrateDocHistories()
+    ]);
+    documents.value = hydratedWorkspace.documents;
+    groups.value = hydratedWorkspace.groups;
+    sidebarVisible.value = loadSidebarVisible();
+
+    // 1.5 Sanitize legacy auto-generated h1 background from document customStyles
+    let docModified = false;
+    documents.value.forEach(doc => {
+      if (doc.customStyles?.h1) {
+        if (doc.customStyles.h1.display === 'block' || doc.customStyles.h1.padding === '10px 24px' || (doc.customStyles.h1.backgroundColor && doc.customStyles.h1.color === '#ffffff')) {
+          delete doc.customStyles.h1.backgroundColor;
+          delete doc.customStyles.h1.display;
+          delete doc.customStyles.h1.padding;
+          delete doc.customStyles.h1.borderRadius;
+          delete doc.customStyles.h1.textAlign;
+          if (doc.customStyles.h1.color === '#ffffff') {
+            doc.customStyles.h1.color = '#2775b6';
+          }
+          docModified = true;
         }
+      }
+      if (doc.customStyles?.customCss && /#nice h1[^{]*\{[^}]*background-color:[^}]*\}/i.test(doc.customStyles.customCss)) {
+        doc.customStyles.customCss = doc.customStyles.customCss.replace(/#nice h1[^{]*\{[^}]*background-color:[^}]*\}/gi, '');
         docModified = true;
       }
+    });
+    if (docModified) {
+      saveDocuments(documents.value);
     }
-    if (doc.customStyles?.customCss && /#nice h1[^{]*\{[^}]*background-color:[^}]*\}/i.test(doc.customStyles.customCss)) {
-      doc.customStyles.customCss = doc.customStyles.customCss.replace(/#nice h1[^{]*\{[^}]*background-color:[^}]*\}/gi, '');
-      docModified = true;
+
+    // 2. First-time migration: defer seeding default document if cloud sync is active and local cache is empty
+    const cloudBootEnabled = isCloudSyncEnabled();
+    bootCloudEnabledState.value = cloudBootEnabled;
+    const deferDefaultSeed = shouldDeferDefaultSeed({
+      localDocCount: documents.value.length,
+      cloudSyncEnabled: cloudBootEnabled
+    });
+    if (deferDefaultSeed) {
+      isBootCloudHydrating.value = true;
+    } else {
+      if (documents.value.length === 0) {
+        seedDefaultWelcomeDocument();
+      }
+      // 3. Restore open tabs & active document
+      restoreInitialTabsAndActiveDoc();
     }
-  });
-  if (docModified) {
-    saveDocuments(documents.value);
+
+    // 4. Apply theme
+    applyTheme(currentTheme.value);
+    try { localStorage.removeItem('nicemd_color_mode'); } catch (e) {}
+
+    // Probe server default OSS image storage if available
+    initStorageDefaultIfAvailable().then(() => refreshImageStorageSummary()).catch(() => {});
+  } finally {
+    isBootInitialHydrating.value = false;
+    const revealDelay = computeBootRevealDelayMs(Date.now() - bootStartedAt);
+    clearTimeout(bootMinHoldTimer);
+    if (revealDelay <= 0) {
+      isBootMinHoldActive.value = false;
+    } else {
+      bootMinHoldTimer = setTimeout(() => {
+        isBootMinHoldActive.value = false;
+      }, revealDelay);
+    }
   }
-
-  // 2. First-time migration: defer seeding default document if cloud sync is active and local cache is empty
-  const cloudBootEnabled = isCloudSyncEnabled();
-  const deferDefaultSeed = shouldDeferDefaultSeed({
-    localDocCount: documents.value.length,
-    cloudSyncEnabled: cloudBootEnabled
-  });
-  if (deferDefaultSeed) {
-    isBootCloudHydrating.value = true;
-  } else {
-    if (documents.value.length === 0) {
-      seedDefaultWelcomeDocument();
-    }
-    // 3. Restore open tabs & active document
-    restoreInitialTabsAndActiveDoc();
-  }
-
-  // 4. Apply theme
-  applyTheme(currentTheme.value);
-  try { localStorage.removeItem('nicemd_color_mode'); } catch (e) {}
-
-  // Probe server default OSS image storage if available
-  initStorageDefaultIfAvailable().then(() => refreshImageStorageSummary()).catch(() => {});
 
   document.addEventListener('mousedown', handleImageMenuPointerDown);
   document.addEventListener('mousedown', handleMoreMenuPointerDown);
@@ -3470,7 +3505,7 @@ onMounted(async () => {
 
   // 5. Immediate Cloud Sync on boot if enabled (refresh NavSidebar after credential unlock)
   window.dispatchEvent(new CustomEvent('nicemd-cloud-sync-completed'));
-  if (cloudBootEnabled) {
+  if (bootCloudEnabledState.value) {
     runImmediateCloudSync({ isBoot: true });
   }
 
@@ -3541,6 +3576,7 @@ onUnmounted(() => {
   clearTimeout(suppressClickTimer);
   clearTimeout(toolbarCopyTimer);
   clearTimeout(docSwapEnterTimer);
+  clearTimeout(bootMinHoldTimer);
   cancelDeferredSnapshot();
   cancelIdlePrewarm();
   document.removeEventListener('mousedown', handleImageMenuPointerDown);
@@ -3664,6 +3700,11 @@ watch(customStyles, () => {
 
 <template>
   <div class="app-container" :class="{ 'is-standalone-home': currentView === 'home', 'is-focus': focusMode }">
+    <WorkspaceBootLoader
+      :visible="bootLoadingState.visible"
+      :phase="bootLoadingState.phase"
+      :statusText="bootLoadingState.statusText"
+    />
     <!-- 0. 官方独立全屏首页 (Wandor Liquid Glass Full Viewport Landing Page) -->
     <HomeLandingView
       v-if="currentView === 'home'"
@@ -4623,7 +4664,7 @@ watch(customStyles, () => {
             @open-publish="openLaunchpad"
           />
           </template>
-          <div v-else class="workspace-empty-tabs-state">
+          <div v-else-if="!bootLoadingState.visible" class="workspace-empty-tabs-state">
             <div class="empty-tabs-card">
               <EmptyWorkspaceIllustration />
               <div class="empty-tabs-title">暂无打开的文档标签</div>
