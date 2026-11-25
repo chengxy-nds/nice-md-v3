@@ -433,35 +433,56 @@ onUnmounted(() => {
   min-width: 54px;
   height: 100%;
   padding: 2px 0 14px;
-  background: var(--bg-rail, #FFFFFF);
-  border-right: 1px solid transparent;
-  box-shadow: none;
+  background: transparent;
+  border-right: 1px solid var(--border-subtle, rgba(15, 23, 42, 0.06));
   flex-shrink: 0;
   z-index: 70;
-  transition: background-color 260ms var(--ease-out), box-shadow 260ms var(--ease-out), border-color 260ms var(--ease-out);
+  transition: border-color 260ms var(--ease-out);
+}
+.nav-sidebar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--glass-chrome-bg);
+  backdrop-filter: var(--glass-chrome-blur);
+  -webkit-backdrop-filter: var(--glass-chrome-blur);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.82);
+  pointer-events: none;
+  z-index: -1;
+  transition: background 260ms var(--ease-out), box-shadow 260ms var(--ease-out);
 }
 .nav-sidebar.has-right-shadow {
   border-right-color: var(--border-color);
-  box-shadow: none;
+}
+.nav-sidebar.has-right-shadow::before {
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.84), 2px 0 12px -6px rgba(15, 23, 42, 0.08);
 }
 .nav-sidebar.is-unified-with-docs {
-  background: var(--bg-sidebar, #F8FAFC);
   border-right-color: transparent;
-  box-shadow: none;
+}
+.nav-sidebar.is-unified-with-docs::before {
+  background: linear-gradient(175deg, rgba(255, 255, 255, 0.74) 0%, rgba(242, 247, 253, 0.64) 100%);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.56);
 }
 html.dark .nav-sidebar {
-  background: var(--bg-rail, #12151C);
-  border-right-color: transparent;
-  box-shadow: none;
+  border-right-color: rgba(255, 255, 255, 0.07);
+}
+html.dark .nav-sidebar::before {
+  background: var(--glass-chrome-bg);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.07);
 }
 html.dark .nav-sidebar.has-right-shadow {
-  border-right-color: rgba(255, 255, 255, 0.075);
-  box-shadow: none;
+  border-right-color: rgba(255, 255, 255, 0.09);
+}
+html.dark .nav-sidebar.has-right-shadow::before {
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.08), 2px 0 14px -4px rgba(0, 0, 0, 0.34);
 }
 html.dark .nav-sidebar.is-unified-with-docs {
-  background: var(--bg-sidebar, #14171F);
   border-right-color: transparent;
-  box-shadow: none;
+}
+html.dark .nav-sidebar.is-unified-with-docs::before {
+  background: linear-gradient(175deg, rgba(22, 27, 38, 0.78) 0%, rgba(16, 20, 29, 0.70) 100%);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.045);
 }
 .nav-rail {
   display: flex;
@@ -493,7 +514,7 @@ html.dark .nav-sidebar.is-unified-with-docs .nav-rail-bottom {
   border-top-color: transparent;
 }
 
-/* ★ 左侧栏液体滑块 (与右侧栏 .right-glider 完全一致的实色圆片 + 弹性过渡) ★ */
+/* ★ 左侧栏液态玻璃水滴滑块 (Luminous Liquid Glass Bead) ★ */
 .nav-glider {
   position: absolute;
   top: 0;
@@ -501,11 +522,16 @@ html.dark .nav-sidebar.is-unified-with-docs .nav-rail-bottom {
   width: 38px;
   height: 38px;
   border-radius: 999px;
-  background: #ECEFF2;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.90) 0%, rgba(238, 245, 252, 0.72) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.045),
+    0 3px 10px -2px rgba(15, 23, 42, 0.10),
+    0 0 0 1px rgba(15, 23, 42, 0.055);
   opacity: 0;
   pointer-events: none;
   z-index: 1;
-  transition: transform 380ms var(--ease-glide),
+  transition: transform 380ms cubic-bezier(0.22, 1.24, 0.34, 1),
               width 300ms var(--ease-glide),
               height 300ms var(--ease-glide),
               border-radius 300ms var(--ease-glide),
@@ -516,7 +542,11 @@ html.dark .nav-sidebar.is-unified-with-docs .nav-rail-bottom {
   opacity: 1;
 }
 html.dark .nav-glider {
-  background: rgba(255, 255, 255, 0.1);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.08) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.38),
+    0 4px 12px rgba(0, 0, 0, 0.36);
 }
 
 /* ── Logo：32px，滑过有果冻弹动 ── */
@@ -590,17 +620,23 @@ html.dark .nav-glider {
 html.dark .nav-rail-btn:hover {
   color: #FFFFFF;
 }
-/* 按下回弹（和右侧栏一样） */
+/* 水滴按压微形变回弹 */
 .nav-rail-btn:active {
-  transform: scale(0.93);
+  transform: scale(0.91, 0.96);
 }
 .nav-rail-btn.is-active {
   color: var(--brand-primary, #00B8C9);
-  background: var(--brand-primary-subtle, rgba(0, 184, 201, 0.10));
+  background: linear-gradient(155deg, rgba(0, 184, 201, 0.14) 0%, rgba(0, 184, 201, 0.08) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    0 0 0 1px rgba(0, 184, 201, 0.18);
 }
 html.dark .nav-rail-btn.is-active {
   color: var(--brand-primary, #1FD1E0);
-  background: rgba(31, 209, 224, 0.14);
+  background: linear-gradient(155deg, rgba(31, 209, 224, 0.20) 0%, rgba(31, 209, 224, 0.11) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 0 0 1px rgba(31, 209, 224, 0.26);
 }
 
 /* ── 云同步按钮：上下结构（上方同步图标变色表征状态 + 下方精简时间） ── */
@@ -862,18 +898,41 @@ html.dark .nav-sync-btn.is-syncing .nav-sync-caption-text {
   background: var(--border-color, rgba(0, 0, 0, 0.06));
   margin: 3px 4px;
 }
+.nav-sync-channel,
+.nav-sync-item {
+  position: relative;
+}
 .nav-sync-pop-enter-active {
-  transition: opacity var(--motion-base) var(--ease-enter), transform var(--motion-base) var(--ease-enter);
   transform-origin: bottom left;
+  animation: nav-sync-droplet-in 360ms cubic-bezier(0.20, 1.24, 0.32, 1) both;
 }
 .nav-sync-pop-leave-active {
-  transition: opacity 150ms var(--ease-exit), transform 150ms var(--ease-exit);
   transform-origin: bottom left;
+  animation: nav-sync-droplet-out 160ms cubic-bezier(0.4, 0, 0.2, 1) both;
 }
-.nav-sync-pop-enter-from,
-.nav-sync-pop-leave-to {
-  opacity: 0;
-  transform: translateX(-6px) scale(0.95);
+@keyframes nav-sync-droplet-in {
+  0% {
+    opacity: 0;
+    transform: translate(-10px, 6px) scale(0.78, 0.72);
+  }
+  58% {
+    opacity: 1;
+    transform: translate(1.5px, -1px) scale(1.025, 1.016);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1, 1);
+  }
+}
+@keyframes nav-sync-droplet-out {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-8px, 4px) scale(0.88, 0.85);
+  }
 }
 html.dark .nav-sync-dropdown,
 html[data-color-mode="dark"] .nav-sync-dropdown {

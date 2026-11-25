@@ -2568,33 +2568,36 @@ defineExpose({ handleUndo, handleRedo, openFindReplace, closeFindReplace, handle
       </div>
 
       <!-- URL Import Popover -->
-      <div v-if="isUrlImportOpen" class="url-import-popover">
-        <div class="popover-header">
-          <h4>从 URL 提取文章</h4>
-          <button @click="isUrlImportOpen = false" class="btn-close-popover">
-            <X size="14" />
-          </button>
+      <Transition name="liquid-pop-right">
+        <div v-if="isUrlImportOpen" class="url-import-popover">
+          <div class="popover-header">
+            <h4>从 URL 提取文章</h4>
+            <button @click="isUrlImportOpen = false" class="btn-close-popover">
+              <X size="14" />
+            </button>
+          </div>
+          <div class="popover-body">
+            <input 
+              v-model="importUrl" 
+              type="text" 
+              placeholder="粘贴微信、掘金、CSDN、知乎等文章链接..."
+              @keyup.enter="startUrlExtraction"
+              :disabled="isExtracting"
+            />
+            <button 
+              @click="startUrlExtraction" 
+              class="btn-submit-url"
+              :disabled="isExtracting || !importUrl.trim()"
+            >
+              <span v-if="isExtracting">正在提取...</span>
+              <span v-else>立即提取</span>
+            </button>
+          </div>
         </div>
-        <div class="popover-body">
-          <input 
-            v-model="importUrl" 
-            type="text" 
-            placeholder="粘贴微信、掘金、CSDN、知乎等文章链接..."
-            @keyup.enter="startUrlExtraction"
-            :disabled="isExtracting"
-          />
-          <button 
-            @click="startUrlExtraction" 
-            class="btn-submit-url"
-            :disabled="isExtracting || !importUrl.trim()"
-          >
-            <span v-if="isExtracting">正在提取...</span>
-            <span v-else>立即提取</span>
-          </button>
-        </div>
-      </div>
+      </Transition>
       <!-- Inline Find Bar -->
-      <div v-if="showFindReplace" class="find-bar">
+      <Transition name="liquid-pop-right">
+        <div v-if="showFindReplace" class="find-bar">
         <div class="find-bar-row">
           <div class="find-input-wrap">
             <Search size="13" class="find-input-icon" />
@@ -2642,6 +2645,7 @@ defineExpose({ handleUndo, handleRedo, openFindReplace, closeFindReplace, handle
           <button @click="doReplaceAll" class="find-action-btn">全部</button>
         </div>
       </div>
+      </Transition>
     </div>
 
         <div class="editor-footer">
@@ -2711,13 +2715,16 @@ defineExpose({ handleUndo, handleRedo, openFindReplace, closeFindReplace, handle
 
 .editor-body {
   display: flex;
-  flex: 1;
+  flex: 1 1 0%;
+  min-height: 0;
   position: relative;
   overflow: hidden;
 }
 
 .editor-input-area {
-  flex: 1;
+  flex: 1 1 0%;
+  min-height: 0;
+  min-width: 0;
   position: relative;
   overflow: hidden;
 }
@@ -2760,6 +2767,8 @@ textarea {
   line-height: inherit; font-feature-settings: inherit; white-space: pre-wrap; overflow-wrap: break-word; word-break: break-word;
   tab-size: 2; -moz-tab-size: 2;
   border: none; outline: none; overflow-y: scroll;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   background: var(--bg-editor);
   color: var(--text-main);
   caret-color: var(--accent-color);
@@ -2783,10 +2792,13 @@ textarea::placeholder {
 
 .codemirror-markdown-editor :deep(.cm-editor) {
   height: 100%;
+  max-height: 100%;
 }
 
 .codemirror-markdown-editor :deep(.cm-scroller) {
   overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 .codemirror-markdown-editor :deep(.cm-line) {
@@ -2933,8 +2945,11 @@ html[data-color-mode="dark"] .codemirror-markdown-editor {
      env() 在桌面端是 0，桌面端高度不变。 */
   height: calc(28px + env(safe-area-inset-bottom));
   padding: 0 20px env(safe-area-inset-bottom);
-  border-top: 1px solid #F2F4F7;
-  background: transparent;
+  border-top: 1px solid rgba(15, 23, 42, 0.06);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(244, 248, 252, 0.66) 100%);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88);
   font-size: 11.5px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
@@ -2958,6 +2973,10 @@ html[data-color-mode="dark"] .codemirror-markdown-editor {
 
 @media (max-width: 960px) {
   .editor-footer {
+    position: relative;
+    z-index: 25;
+    flex-shrink: 0;
+    touch-action: none;
     justify-content: space-between;
     height: calc(38px + env(safe-area-inset-bottom));
     padding: 0 14px env(safe-area-inset-bottom);
@@ -2968,6 +2987,11 @@ html[data-color-mode="dark"] .codemirror-markdown-editor {
     border-top: 0.5px solid var(--ios-separator);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92);
     color: #71717a;
+  }
+
+  html[data-mobile-keyboard-open="true"] .editor-footer {
+    height: 38px;
+    padding-bottom: 0;
   }
 
   html.dark .editor-footer,
@@ -3020,7 +3044,9 @@ html[data-color-mode="dark"] .codemirror-markdown-editor {
 
 html.dark .editor-footer,
 html[data-color-mode="dark"] .editor-footer {
+  background: linear-gradient(180deg, rgba(24, 29, 40, 0.72) 0%, rgba(18, 21, 30, 0.66) 100%);
   border-top-color: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
   color: var(--text-muted, #a1a1aa);
 }
 
@@ -3046,21 +3072,23 @@ html[data-color-mode="dark"] .editor-footer {
   transform: scale(0.95);
 }
 
-/* ── Inline Find Bar (Responsive & Compact rem sizing) ── */
+/* ── Inline Find Bar (Liquid Glass Floating Capsule) ── */
 .find-bar {
   position: absolute;
-  top: 0.25rem;
-  right: 0.5rem;
+  top: 0.45rem;
+  right: 0.65rem;
   z-index: 50;
-  background: var(--bg-editor);
-  border: 1px solid var(--border-color);
-  border-radius: 0.375rem;
-  box-shadow: 0 0.1875rem 0.75rem rgba(0, 0, 0, 0.08);
-  padding: 0.25rem 0.375rem;
+  background: var(--glass-popover-bg);
+  backdrop-filter: var(--glass-popover-blur);
+  -webkit-backdrop-filter: var(--glass-popover-blur);
+  border: 1px solid var(--glass-popover-border);
+  border-radius: 12px;
+  box-shadow: var(--glass-popover-shadow);
+  padding: 0.35rem 0.45rem;
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
-  min-width: min(18.5rem, calc(100vw - 2.5rem));
+  gap: 0.3rem;
+  min-width: min(19rem, calc(100vw - 2.5rem));
 }
 
 .find-bar-row {
@@ -3087,18 +3115,29 @@ html[data-color-mode="dark"] .editor-footer {
   width: 100%;
   padding: 0.125rem 3rem 0.125rem 1.625rem;
   border: 1px solid var(--border-color);
-  border-radius: 0.25rem;
+  border-radius: 7px;
   font-size: 0.75rem;
   font-family: inherit;
-  background: var(--bg-app);
+  background: rgba(255, 255, 255, 0.62);
   color: var(--text-main);
   outline: none;
-  height: 1.625rem;
+  height: 1.7rem;
   box-sizing: border-box;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+html.dark .find-input {
+  background: rgba(255, 255, 255, 0.06);
 }
 
 .find-input:focus {
   border-color: var(--accent-color);
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 0 0 2px var(--brand-primary-subtle);
+}
+
+html.dark .find-input:focus {
+  background: rgba(255, 255, 255, 0.10);
 }
 
 .find-count {

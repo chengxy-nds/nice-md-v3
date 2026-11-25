@@ -27,24 +27,30 @@
    blur 固定 8px（各弹窗遮罩自己的样式），只让 opacity 淡入。
    各弹窗把 Transition name 改成这里的名字，并在卡片根节点加 .nx-modal-card。 */
 @keyframes nx-modal-spring-in {
-  0% { opacity: 0; transform: translateY(12px) scale(.96); }
-  60% { opacity: 1; transform: translateY(-1px) scale(1.015); }
-  100% { opacity: 1; transform: translateY(0) scale(1); }
+  0% { opacity: 0; transform: translateY(16px) scale(0.90, 0.95); }
+  54% { opacity: 1; transform: translateY(-2px) scale(1.018, 0.992); }
+  78% { opacity: 1; transform: translateY(0.5px) scale(0.996, 1.004); }
+  100% { opacity: 1; transform: translateY(0) scale(1, 1); }
 }
 @keyframes nx-modal-lg-spring-in {
-  0% { opacity: 0; transform: translateY(16px) scale(.98); }
-  60% { opacity: 1; transform: translateY(-1px) scale(1.008); }
-  100% { opacity: 1; transform: translateY(0) scale(1); }
+  0% { opacity: 0; transform: translateY(18px) scale(0.94, 0.97); }
+  56% { opacity: 1; transform: translateY(-1.5px) scale(1.01, 0.995); }
+  80% { opacity: 1; transform: translateY(0.5px) scale(0.998, 1.002); }
+  100% { opacity: 1; transform: translateY(0) scale(1, 1); }
+}
+@keyframes nx-modal-droplet-out {
+  0% { opacity: 1; transform: translateY(0) scale(1, 1); }
+  100% { opacity: 0; transform: translateY(10px) scale(0.94, 0.97); }
 }
 .nx-modal-enter-active,
 .nx-modal-sm-enter-active,
 .nx-modal-lg-enter-active {
-  transition: opacity var(--motion-base) var(--ease-out);
+  transition: opacity 240ms var(--ease-out);
 }
 .nx-modal-leave-active,
 .nx-modal-sm-leave-active,
 .nx-modal-lg-leave-active {
-  transition: opacity 150ms var(--ease-exit);
+  transition: opacity 160ms var(--ease-exit);
 }
 .nx-modal-enter-from,
 .nx-modal-sm-enter-from,
@@ -55,20 +61,18 @@
   opacity: 0;
 }
 .nx-modal-enter-active .nx-modal-card {
-  animation: nx-modal-spring-in var(--motion-slow) var(--ease-enter) both;
+  animation: nx-modal-spring-in 420ms cubic-bezier(0.20, 1.18, 0.30, 1) both;
 }
 .nx-modal-sm-enter-active .nx-modal-card {
-  animation: nx-modal-spring-in var(--motion-base) var(--ease-enter) both;
+  animation: nx-modal-spring-in 340ms cubic-bezier(0.20, 1.22, 0.30, 1) both;
 }
 .nx-modal-lg-enter-active .nx-modal-card {
-  animation: nx-modal-lg-spring-in var(--motion-slow) var(--ease-enter) both;
+  animation: nx-modal-lg-spring-in 420ms cubic-bezier(0.20, 1.14, 0.32, 1) both;
 }
 .nx-modal-leave-active .nx-modal-card,
 .nx-modal-sm-leave-active .nx-modal-card,
 .nx-modal-lg-leave-active .nx-modal-card {
-  transition: transform 150ms var(--ease-exit), opacity 150ms var(--ease-exit);
-  transform: translateY(8px) scale(.98);
-  opacity: 0;
+  animation: nx-modal-droplet-out 160ms var(--ease-exit) both;
 }
 .nx-modal-enter-active .nx-modal-card,
 .nx-modal-sm-enter-active .nx-modal-card,
@@ -76,23 +80,31 @@
   will-change: transform, opacity;
 }
 
-/* ── B. 右侧抽屉（Launchpad）── 遮罩淡入，面板用 glide 滑入，出场 200ms 快收 */
+/* ── B. 右侧抽屉（Launchpad）── 水滴张力弹性滑入 + 柔收 */
 .nx-drawer-enter-active {
-  transition: opacity var(--motion-base) var(--ease-out);
+  transition: opacity 260ms var(--ease-out);
 }
 .nx-drawer-leave-active {
-  transition: opacity 200ms var(--ease-exit);
+  transition: opacity 190ms var(--ease-exit);
 }
 .nx-drawer-enter-from,
 .nx-drawer-leave-to { opacity: 0; }
 .nx-drawer-enter-active .right-drawer-panel {
-  transition: transform var(--motion-slow) var(--ease-glide);
+  transform-origin: right center;
+  transition: transform 420ms cubic-bezier(0.20, 1.14, 0.30, 1), opacity 220ms var(--ease-out);
 }
 .nx-drawer-leave-active .right-drawer-panel {
-  transition: transform 200ms var(--ease-exit);
+  transform-origin: right center;
+  transition: transform 200ms var(--ease-exit), opacity 180ms var(--ease-exit);
 }
-.nx-drawer-enter-from .right-drawer-panel,
-.nx-drawer-leave-to .right-drawer-panel { transform: translateX(100%); }
+.nx-drawer-enter-from .right-drawer-panel {
+  transform: translate3d(100%, 0, 0) scaleX(0.95);
+  opacity: 0.72;
+}
+.nx-drawer-leave-to .right-drawer-panel {
+  transform: translate3d(100%, 0, 0) scaleX(0.98);
+  opacity: 0.6;
+}
 /* 抽屉内编排：头部先到，内容随后（只做透明度+位移，不改布局） */
 .nx-drawer-enter-active .drawer-top-bar {
   animation: nx-fade-slide-in var(--motion-base) var(--ease-out) 60ms both;
@@ -103,6 +115,180 @@
 @keyframes nx-fade-slide-in {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+/* ── B2. 全局水滴凝聚弹出动效（所有桌面端 & 移动端菜单/气泡统一物理曲线）── */
+@keyframes lg-droplet-pop-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-9px) scale(0.80, 0.72);
+  }
+  56% {
+    opacity: 1;
+    transform: translateY(1.5px) scale(1.024, 1.016);
+  }
+  80% {
+    opacity: 1;
+    transform: translateY(-0.5px) scale(0.996, 1.003);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1, 1);
+  }
+}
+@keyframes lg-droplet-pop-out {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.88, 0.84);
+  }
+}
+@keyframes lg-droplet-pop-up-in {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, calc(-100% + 7px)) scale(0.84, 0.78);
+  }
+  60% {
+    opacity: 1;
+    transform: translate(-50%, calc(-100% - 1px)) scale(1.03, 1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -100%) scale(1, 1);
+  }
+}
+@keyframes lg-droplet-pop-up-out {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -100%) scale(1, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, calc(-100% + 5px)) scale(0.9, 0.86);
+  }
+}
+
+.liquid-pop-left-enter-active,
+.liquid-pop-left-leave-active {
+  transform-origin: top left;
+}
+.liquid-pop-right-enter-active,
+.liquid-pop-right-leave-active {
+  transform-origin: top right;
+}
+.liquid-pop-left-enter-active,
+.liquid-pop-right-enter-active {
+  animation: lg-droplet-pop-in 360ms cubic-bezier(0.20, 1.24, 0.32, 1) both;
+}
+.liquid-pop-left-leave-active,
+.liquid-pop-right-leave-active {
+  animation: lg-droplet-pop-out 165ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+.liquid-pop-up-enter-active {
+  transform-origin: bottom center;
+  animation: lg-droplet-pop-up-in 260ms cubic-bezier(0.20, 1.26, 0.32, 1) both;
+}
+.liquid-pop-up-leave-active {
+  transform-origin: bottom center;
+  animation: lg-droplet-pop-up-out 130ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+/* ── B3. 液态玻璃触控水滴折射涟漪 & 跟随光标高光折射 ── */
+.lg-ripple-layer {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.lg-droplet-ripple {
+  position: absolute;
+  border-radius: 9999px;
+  transform: translate(-50%, -50%) scale(0);
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(0, 184, 201, 0.16) 44%,
+    rgba(0, 184, 201, 0.04) 68%,
+    transparent 76%
+  );
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: lg-droplet-wave 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+html.dark .lg-droplet-ripple,
+html[data-color-mode="dark"] .lg-droplet-ripple {
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(31, 209, 224, 0.22) 44%,
+    rgba(31, 209, 224, 0.06) 68%,
+    transparent 76%
+  );
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24);
+}
+
+@keyframes lg-droplet-wave {
+  0% {
+    opacity: 0.92;
+    transform: translate(-50%, -50%) scale(0.08);
+  }
+  45% {
+    opacity: 0.58;
+    transform: translate(-50%, -50%) scale(0.76);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.08);
+  }
+}
+
+/* 光标滑过液态玻璃浮层时的微妙光学高光折射（纯合成背景层，不干扰伪元素与文本） */
+.header-popout-panel.is-lg-lit,
+.doc-menu-dropdown.is-lg-lit,
+.tab-context-menu.is-lg-lit,
+.copy-popout-panel.is-lg-lit,
+.nav-sync-dropdown.is-lg-lit,
+.url-import-popover.is-lg-lit,
+.find-bar.is-lg-lit {
+  background:
+    radial-gradient(220px circle at var(--lg-x, 50%) var(--lg-y, 50%), rgba(255, 255, 255, 0.42), transparent 68%),
+    var(--glass-popover-bg);
+}
+
+.nx-modal-card.is-lg-lit,
+.syntax-drawer-panel.is-lg-lit,
+.material-right-drawer.is-lg-lit {
+  background:
+    radial-gradient(380px circle at var(--lg-x, 50%) var(--lg-y, 50%), rgba(255, 255, 255, 0.30), transparent 66%),
+    var(--glass-modal-bg);
+}
+
+html.dark .header-popout-panel.is-lg-lit,
+html.dark .doc-menu-dropdown.is-lg-lit,
+html.dark .tab-context-menu.is-lg-lit,
+html.dark .copy-popout-panel.is-lg-lit,
+html.dark .nav-sync-dropdown.is-lg-lit,
+html.dark .url-import-popover.is-lg-lit,
+html.dark .find-bar.is-lg-lit {
+  background:
+    radial-gradient(220px circle at var(--lg-x, 50%) var(--lg-y, 50%), rgba(255, 255, 255, 0.085), transparent 68%),
+    var(--glass-popover-bg);
+}
+
+html.dark .nx-modal-card.is-lg-lit,
+html.dark .syntax-drawer-panel.is-lg-lit,
+html.dark .material-right-drawer.is-lg-lit {
+  background:
+    radial-gradient(380px circle at var(--lg-x, 50%) var(--lg-y, 50%), rgba(255, 255, 255, 0.065), transparent 66%),
+    var(--glass-modal-bg);
 }
 /* C. 首页挂载入场（App.vue 里首页是 v-if，与 <template v-else> 成链，
    不能包 Transition，否则会隔断 v-else 链导致编译失败；改用挂载动画） */
@@ -223,31 +409,34 @@ html[data-color-mode="light"] {
   --brand-primary-ring: rgba(0, 200, 215, 0.28);
   --brand-primary-glow: 0 4px 14px rgba(0, 200, 215, 0.32);
 
-  /* ── 分层磨砂玻璃与浮层令牌 ── */
-  --glass-chrome-bg: rgba(255, 255, 255, 0.88);
-  --glass-chrome-blur: blur(18px) saturate(140%);
-  --glass-chrome-border: rgba(15, 23, 42, 0.08);
+  /* ── 分层液态磨砂玻璃与浮层令牌（Web 端与移动端统一折射质感）── */
+  --glass-chrome-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.74) 0%, rgba(242, 247, 253, 0.62) 52%, rgba(255, 255, 255, 0.72) 100%);
+  --glass-chrome-blur: blur(24px) saturate(185%);
+  --glass-chrome-border: rgba(15, 23, 42, 0.075);
   --glass-chrome-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 1px 3px rgba(15, 23, 42, 0.04);
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.03),
+    0 4px 18px -6px rgba(15, 23, 42, 0.065);
 
-  --glass-modal-bg: rgba(255, 255, 255, 0.96);
-  --glass-modal-blur: blur(24px) saturate(150%);
-  --glass-modal-border: rgba(15, 23, 42, 0.09);
+  --glass-modal-bg: linear-gradient(158deg, rgba(255, 255, 255, 0.91) 0%, rgba(246, 250, 254, 0.87) 54%, rgba(255, 255, 255, 0.90) 100%);
+  --glass-modal-blur: blur(32px) saturate(190%);
+  --glass-modal-border: rgba(255, 255, 255, 0.92);
   --glass-modal-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 24px 60px -16px rgba(15, 23, 42, 0.18),
-    0 4px 14px -2px rgba(15, 23, 42, 0.06),
-    0 0 0 1px rgba(15, 23, 42, 0.05);
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.045),
+    0 28px 68px -16px rgba(15, 23, 42, 0.22),
+    0 4px 18px -2px rgba(15, 23, 42, 0.08),
+    0 0 0 1px rgba(15, 23, 42, 0.065);
 
-  --glass-popover-bg: rgba(255, 255, 255, 0.98);
-  --glass-popover-blur: blur(22px) saturate(150%);
-  --glass-popover-border: rgba(15, 23, 42, 0.09);
+  --glass-popover-bg: linear-gradient(160deg, rgba(255, 255, 255, 0.91) 0%, rgba(245, 249, 254, 0.86) 100%);
+  --glass-popover-blur: blur(32px) saturate(195%);
+  --glass-popover-border: rgba(255, 255, 255, 0.94);
   --glass-popover-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 14px 34px -8px rgba(15, 23, 42, 0.14),
-    0 3px 10px rgba(15, 23, 42, 0.05),
-    0 0 0 1px rgba(15, 23, 42, 0.05);
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.05),
+    0 20px 46px -10px rgba(15, 23, 42, 0.17),
+    0 4px 14px rgba(15, 23, 42, 0.065),
+    0 0 0 1px rgba(15, 23, 42, 0.065);
 
   /* ── 移动端与悬浮件质感令牌 ── */
   --ios-glass-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.92) 0%, rgba(241, 245, 249, 0.78) 52%, rgba(255, 255, 255, 0.88) 100%);
@@ -442,29 +631,32 @@ body.dark {
   --brand-primary-ring: rgba(31, 209, 224, 0.32);
   --brand-primary-glow: 0 6px 20px -4px rgba(31, 209, 224, 0.35);
 
-  /* ── 暗色分层磨砂与浮层令牌 ── */
-  --glass-chrome-bg: rgba(20, 23, 31, 0.90);
-  --glass-chrome-blur: blur(20px) saturate(140%);
-  --glass-chrome-border: rgba(255, 255, 255, 0.08);
+  /* ── 暗色分层液态磨砂与浮层令牌 ── */
+  --glass-chrome-bg: linear-gradient(155deg, rgba(28, 34, 48, 0.76) 0%, rgba(18, 22, 32, 0.68) 54%, rgba(24, 29, 41, 0.74) 100%);
+  --glass-chrome-blur: blur(26px) saturate(175%);
+  --glass-chrome-border: rgba(255, 255, 255, 0.095);
   --glass-chrome-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 1px 4px rgba(0, 0, 0, 0.28);
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.34),
+    0 4px 18px rgba(0, 0, 0, 0.26);
 
-  --glass-modal-bg: rgba(24, 28, 38, 0.96);
-  --glass-modal-blur: blur(24px) saturate(145%);
-  --glass-modal-border: rgba(255, 255, 255, 0.10);
+  --glass-modal-bg: linear-gradient(158deg, rgba(30, 36, 50, 0.89) 0%, rgba(19, 23, 34, 0.85) 56%, rgba(25, 30, 43, 0.88) 100%);
+  --glass-modal-blur: blur(32px) saturate(185%);
+  --glass-modal-border: rgba(255, 255, 255, 0.15);
   --glass-modal-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.10),
-    0 28px 68px -12px rgba(0, 0, 0, 0.65),
-    0 0 0 1px rgba(255, 255, 255, 0.05);
+    inset 0 1.25px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.48),
+    0 30px 72px -12px rgba(0, 0, 0, 0.70),
+    0 0 0 1px rgba(255, 255, 255, 0.065);
 
-  --glass-popover-bg: rgba(27, 32, 43, 0.98);
-  --glass-popover-blur: blur(24px) saturate(150%);
-  --glass-popover-border: rgba(255, 255, 255, 0.11);
+  --glass-popover-bg: linear-gradient(160deg, rgba(32, 39, 54, 0.89) 0%, rgba(20, 25, 36, 0.85) 100%);
+  --glass-popover-blur: blur(32px) saturate(185%);
+  --glass-popover-border: rgba(255, 255, 255, 0.16);
   --glass-popover-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.10),
-    0 20px 48px -8px rgba(0, 0, 0, 0.62),
-    0 0 0 1px rgba(255, 255, 255, 0.05);
+    inset 0 1.25px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.48),
+    0 22px 52px -8px rgba(0, 0, 0, 0.66),
+    0 0 0 1px rgba(255, 255, 255, 0.065);
 
   /* Dark Mode Studio Tokens */
   --wandor-dark: #F1F5F9;
@@ -650,10 +842,34 @@ textarea {
   flex-direction: column;
 }
 
+@media (max-width: 960px) {
+  html.is-mobile-viewport-locked,
+  html.is-mobile-viewport-locked body {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  html.is-mobile-viewport-locked #app {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+}
+
 @media print {
   html,
   body,
-  #app {
+  #app,
+  html.is-mobile-viewport-locked,
+  html.is-mobile-viewport-locked body,
+  html.is-mobile-viewport-locked #app {
+    position: static !important;
+    inset: auto !important;
     height: auto !important;
     overflow: visible !important;
   }

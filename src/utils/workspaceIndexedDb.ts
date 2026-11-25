@@ -121,3 +121,74 @@ export function idbWriteRecord<T>(key: string, items: T[], savedAt = Date.now())
   writeQueueByKey.set(key, next);
   return next;
 }
+
+export async function idbReadValue<T>(key: string): Promise<T | null> {
+  const db = await openWorkspaceDb();
+  if (!db) return null;
+
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const store = tx.objectStore(STORE_NAME);
+      const req = store.get(key);
+      req.onsuccess = () => {
+        resolve(req.result === undefined ? null : (req.result as T));
+      };
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+export function idbWriteValue<T>(key: string, value: T): Promise<void> {
+  const payload = clonePlain(value);
+  const prev = writeQueueByKey.get(key) || Promise.resolve();
+  const next = prev
+    .catch(() => {})
+    .then(async () => {
+      const db = await openWorkspaceDb();
+      if (!db) return;
+      await new Promise<void>((resolve) => {
+        try {
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          const store = tx.objectStore(STORE_NAME);
+          store.put(payload, key);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+          tx.onabort = () => resolve();
+        } catch {
+          resolve();
+        }
+      });
+    });
+
+  writeQueueByKey.set(key, next);
+  return next;
+}
+
+export function idbDeleteValue(key: string): Promise<void> {
+  const prev = writeQueueByKey.get(key) || Promise.resolve();
+  const next = prev
+    .catch(() => {})
+    .then(async () => {
+      const db = await openWorkspaceDb();
+      if (!db) return;
+      await new Promise<void>((resolve) => {
+        try {
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          const store = tx.objectStore(STORE_NAME);
+          store.delete(key);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+          tx.onabort = () => resolve();
+        } catch {
+          resolve();
+        }
+      });
+    });
+
+  writeQueueByKey.set(key, next);
+  return next;
+}
+

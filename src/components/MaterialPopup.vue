@@ -183,12 +183,13 @@ function hasPrefixOption(id) {
 
 <template>
   <Teleport to="body">
-    <div v-if="visible" class="material-popup-wrapper">
-      <!-- Translucent Backdrop (click to close) -->
-      <div class="material-popup-backdrop" @click="emit('close')"></div>
+    <Transition name="material-drawer">
+      <div v-if="visible" class="material-popup-wrapper">
+        <!-- Translucent Backdrop (click to close) -->
+        <div class="material-popup-backdrop" @click="emit('close')"></div>
 
-      <!-- Right Drawer Popup Panel -->
-      <aside class="material-right-drawer" @click.stop>
+        <!-- Right Drawer Popup Panel -->
+        <aside class="material-right-drawer" @click.stop>
         <!-- 1. Header with Focused Title & Close -->
         <div class="drawer-header">
           <div class="drawer-title-group">
@@ -227,7 +228,8 @@ function hasPrefixOption(id) {
             </button>
 
             <!-- Dropdown Menu -->
-            <div v-if="showColorFilterMenu" class="color-filter-dropdown" @click.stop>
+            <Transition name="liquid-pop-right">
+              <div v-if="showColorFilterMenu" class="color-filter-dropdown" @click.stop>
               <button
                 class="color-filter-opt"
                 :class="{ 'is-selected': activeStyleFilter === 'all' }"
@@ -250,6 +252,7 @@ function hasPrefixOption(id) {
                 <span>{{ st.name }}</span>
               </button>
             </div>
+            </Transition>
           </div>
         </div>
 
@@ -304,7 +307,8 @@ function hasPrefixOption(id) {
           </div>
         </div>
       </aside>
-    </div>
+      </div>
+    </Transition>
   </Teleport>
 </template>
 
@@ -322,18 +326,12 @@ function hasPrefixOption(id) {
 .material-popup-backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.22);
-  backdrop-filter: blur(2px);
-  -webkit-backdrop-filter: blur(2px);
-  animation: fadeIn 0.18s ease-out;
+  background: rgba(15, 23, 42, 0.24);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
 }
 
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-/* ── Right Drawer Popup Panel (Liquid Glass Frosted Aesthetic) ── */
+/* ── Right Drawer Popup Panel (Liquid Glass Droplet Elasticity) ── */
 .material-right-drawer {
   position: absolute;
   top: 0;
@@ -352,13 +350,33 @@ function hasPrefixOption(id) {
   flex-direction: column;
   z-index: 999999;
   font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif);
-  animation: slideInRight 0.22s cubic-bezier(0.16, 1, 0.3, 1);
   user-select: none;
+  transform-origin: right center;
 }
 
-@keyframes slideInRight {
-  from { transform: translateX(100%); }
-  to { transform: translateX(0); }
+.material-drawer-enter-active {
+  transition: opacity 260ms var(--ease-out);
+}
+.material-drawer-leave-active {
+  transition: opacity 190ms var(--ease-exit);
+}
+.material-drawer-enter-from,
+.material-drawer-leave-to {
+  opacity: 0;
+}
+.material-drawer-enter-active .material-right-drawer {
+  transition: transform 420ms cubic-bezier(0.20, 1.15, 0.30, 1), opacity 220ms var(--ease-out);
+}
+.material-drawer-leave-active .material-right-drawer {
+  transition: transform 200ms var(--ease-exit), opacity 180ms var(--ease-exit);
+}
+.material-drawer-enter-from .material-right-drawer {
+  transform: translate3d(100%, 0, 0) scaleX(0.95);
+  opacity: 0.72;
+}
+.material-drawer-leave-to .material-right-drawer {
+  transform: translate3d(100%, 0, 0) scaleX(0.98);
+  opacity: 0.6;
 }
 
 /* 1. Drawer Header */

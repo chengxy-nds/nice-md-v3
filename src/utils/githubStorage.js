@@ -21,21 +21,193 @@ import {
   ensureNestedGroupsForPath,
   needsHierarchyOrPathMigration,
 } from './githubHierarchy';
+import {
+  normalizeGithubDebounceMs,
+  pruneBlobCacheEntries,
+  canReuseCachedSnapshot,
+  planSquashCommit,
+} from './githubSyncOptimization';
+import { idbReadValue, idbWriteValue, idbDeleteValue } from './workspaceIndexedDb';
 
 export { recordGithubTombstone };
 
 const GITHUB_CONFIG_KEY = 'nicemd_github_sync_config_v1';
 const GITHUB_LAST_SYNC_KEY = 'nicemd_github_last_sync_timestamp';
+const GITHUB_BLOB_CACHE_IDB_KEY = 'github_blob_cache_v1';
+const GITHUB_SNAPSHOT_IDB_PREFIX = 'github_repo_snapshot_v1:';
+const GITHUB_SNAPSHOT_KEYS_IDB_KEY = 'github_repo_snapshot_keys_v1';
 
 const GITHUB_API_BASE = 'https://api.github.com';
 const GITHUB_API_VERSION = '2022-11-28';
 const META_DIR = '.nicemd';
 const INLINE_TREE_CHAR_LIMIT = 1.5 * 1024 * 1024;
 
-// In-memory blob content cache keyed by Git blob SHA to avoid redundant fetches across syncs.
+// Persistent + in-memory blob content cache keyed by Git blob SHA to avoid redundant fetches across reloads/syncs.
 const blobTextCache = new Map();
-// Cached last known remote manifest snapshot per repository key so unmodified histories/themes skip re-uploads.
+const blobTouchTimes = new Map();
+let blobCacheHydratePromise = null;
+let blobCachePersistTimer = null;
+
+// Cached last known remote snapshot per repository key for 1-request HEAD SHA fast path.
 const repoSyncCache = new Map();
+
+function markBlobCached(sha, text) {
+  if (!sha || typeof text !== 'string') return;
+  if (blobTextCache.size > 1000) {
+    const pruned = pruneBlobCacheEntries(
+      Array.from(blobTextCache.entries()).map(([k, v]) => ({
+        sha: k,
+        text: v,
+        ts: blobTouchTimes.get(k) || 0,
+      })),
+      600
+    );
+    blobTextCache.clear();
+    blobTouchTimes.clear();
+    for (const entry of pruned) {
+      blobTextCache.set(entry.sha, entry.text);
+      blobTouchTimes.set(entry.sha, entry.ts);
+    }
+  }
+  blobTextCache.set(sha, text);
+  blobTouchTimes.set(sha, Date.now());
+  schedulePersistBlobCache();
+}
+
+function schedulePersistBlobCache() {
+  if (blobCachePersistTimer) return;
+  blobCachePersistTimer = setTimeout(() => {
+    blobCachePersistTimer = null;
+    const entries = pruneBlobCacheEntries(
+      Array.from(blobTextCache.entries()).map(([sha, text]) => ({
+        sha,
+        text,
+        ts: blobTouchTimes.get(sha) || 0,
+      })),
+      600,
+      6 * 1024 * 1024
+    );
+    void idbWriteValue(GITHUB_BLOB_CACHE_IDB_KEY, entries);
+  }, 400);
+}
+
+async function ensureBlobCacheHydrated() {
+  if (!blobCacheHydratePromise) {
+    blobCacheHydratePromise = idbReadValue(GITHUB_BLOB_CACHE_IDB_KEY)
+      .then((entries) => {
+        if (!Array.isArray(entries)) return;
+        for (const item of entries) {
+          if (item && typeof item.sha === 'string' && typeof item.text === 'string' && !blobTextCache.has(item.sha)) {
+            blobTextCache.set(item.sha, item.text);
+            blobTouchTimes.set(item.sha, Number(item.ts) || 0);
+          }
+        }
+      })
+      .catch(() => {});
+  }
+  await blobCacheHydratePromise;
+}
+
+function snapshotStorageKey(repoKey) {
+  return `${GITHUB_SNAPSHOT_IDB_PREFIX}${repoKey}`;
+}
+
+function serializeRemoteStateForCache(repoKey, state) {
+  if (!state || state.isEmpty || !state.commitSha || !state.treeSha) return null;
+  const rawRepo = state.repoInfo || {};
+  return {
+    repoKey,
+    branch: state.branch,
+    isEmpty: false,
+    commitSha: state.commitSha,
+    treeSha: state.treeSha,
+    committedAt: Number(state.committedAt) || Date.now(),
+    repoInfo: {
+      full_name: rawRepo.full_name || '',
+      private: Boolean(rawRepo.private),
+      default_branch: rawRepo.default_branch || state.branch,
+      size: Number(rawRepo.size) || 0,
+      permissions: rawRepo.permissions ? { push: rawRepo.permissions.push !== false } : { push: true },
+    },
+    treeEntries: Array.from((state.treeMap || new Map()).entries()),
+    manifest: state.manifest || null,
+    docs: Array.isArray(state.docs) ? state.docs : [],
+    groups: Array.isArray(state.groups) ? state.groups : [],
+    histories: Array.isArray(state.histories) ? state.histories : [],
+    customThemes: Array.isArray(state.customThemes) ? state.customThemes : [],
+    customPlatforms: Array.isArray(state.customPlatforms) ? state.customPlatforms : [],
+    tombstones: state.tombstones || { docs: {}, groups: {}, histories: {}, clearedHistoryDocs: {}, themes: {}, platforms: {} },
+  };
+}
+
+function hydrateRemoteStateFromCache(cached) {
+  return {
+    repoInfo: cached.repoInfo || { full_name: '', private: false, default_branch: cached.branch, permissions: { push: true } },
+    branch: cached.branch,
+    isEmpty: false,
+    commitSha: cached.commitSha,
+    treeSha: cached.treeSha,
+    committedAt: Number(cached.committedAt) || Date.now(),
+    treeMap: new Map(Array.isArray(cached.treeEntries) ? cached.treeEntries : []),
+    manifest: cached.manifest || null,
+    docs: Array.isArray(cached.docs) ? cached.docs : [],
+    groups: Array.isArray(cached.groups) ? cached.groups : [],
+    histories: Array.isArray(cached.histories) ? cached.histories : [],
+    customThemes: Array.isArray(cached.customThemes) ? cached.customThemes : [],
+    customPlatforms: Array.isArray(cached.customPlatforms) ? cached.customPlatforms : [],
+    tombstones: pruneTombstones(cached.tombstones || {}),
+    hasExternalChanges: false,
+  };
+}
+
+async function loadCachedRepoSnapshot(repoKey) {
+  if (repoSyncCache.has(repoKey)) {
+    return repoSyncCache.get(repoKey);
+  }
+  const persisted = await idbReadValue(snapshotStorageKey(repoKey)).catch(() => null);
+  if (persisted && typeof persisted === 'object') {
+    repoSyncCache.set(repoKey, persisted);
+    return persisted;
+  }
+  return null;
+}
+
+async function saveCachedRepoSnapshot(repoKey, state) {
+  const serialized = serializeRemoteStateForCache(repoKey, state);
+  if (!serialized) return;
+  repoSyncCache.set(repoKey, serialized);
+  void idbWriteValue(snapshotStorageKey(repoKey), serialized);
+  try {
+    const existingKeys = await idbReadValue(GITHUB_SNAPSHOT_KEYS_IDB_KEY);
+    const keyList = Array.isArray(existingKeys) ? existingKeys : [];
+    if (!keyList.includes(repoKey)) {
+      keyList.push(repoKey);
+      void idbWriteValue(GITHUB_SNAPSHOT_KEYS_IDB_KEY, keyList.slice(-12));
+    }
+  } catch {}
+}
+
+export async function clearGithubSyncCache(config = null) {
+  if (config) {
+    try {
+      const ctx = buildRepoContext(config);
+      repoSyncCache.delete(ctx.repoKey);
+      await idbDeleteValue(snapshotStorageKey(ctx.repoKey));
+      return;
+    } catch {}
+  }
+  repoSyncCache.clear();
+  blobTextCache.clear();
+  blobTouchTimes.clear();
+  try {
+    const existingKeys = await idbReadValue(GITHUB_SNAPSHOT_KEYS_IDB_KEY);
+    if (Array.isArray(existingKeys)) {
+      await Promise.all(existingKeys.map((k) => idbDeleteValue(snapshotStorageKey(k))));
+    }
+    await idbDeleteValue(GITHUB_SNAPSHOT_KEYS_IDB_KEY);
+    await idbDeleteValue(GITHUB_BLOB_CACHE_IDB_KEY);
+  } catch {}
+}
 
 // Serialized write mutex queue so concurrent edits/deletes never cause Git 422 ref conflicts.
 let syncTaskChain = Promise.resolve();
@@ -106,6 +278,7 @@ export function getGithubConfig() {
         branch: String(parsed.branch || ''),
         basePath: String(parsed.basePath || ''),
         autoSync: parsed.autoSync !== false,
+        autoSyncDebounceMs: normalizeGithubDebounceMs(parsed.autoSyncDebounceMs),
         lastSyncTime: Number(parsed.lastSyncTime) || 0,
       };
     }
@@ -120,6 +293,7 @@ export function getGithubConfig() {
     branch: '',
     basePath: '',
     autoSync: true,
+    autoSyncDebounceMs: normalizeGithubDebounceMs(),
     lastSyncTime: 0,
   };
 }
@@ -141,6 +315,7 @@ export function saveGithubConfig(config) {
       branch: String(config.branch || '').trim(),
       basePath: sanitizeBasePath(config.basePath || ''),
       autoSync: config.autoSync !== false,
+      autoSyncDebounceMs: normalizeGithubDebounceMs(config.autoSyncDebounceMs),
       lastSyncTime: Number(config.lastSyncTime) || getGithubLastSyncTime(),
       __secured: Boolean(config.__secured),
     };
@@ -319,6 +494,22 @@ async function getRepoMetadata(ctx) {
   }
 }
 
+async function getBranchRefShaOnly(ctx, branch) {
+  try {
+    const refData = await githubRequest(
+      ctx,
+      `/repos/${encodeURIComponent(ctx.owner)}/${encodeURIComponent(ctx.repo)}/git/ref/heads/${branch.split('/').map(encodeURIComponent).join('/')}`
+    );
+    const commitSha = refData?.object?.sha || null;
+    return { isEmpty: !commitSha, commitSha };
+  } catch (err) {
+    if (err.status === 409 || err.status === 404) {
+      return { isEmpty: true, commitSha: null, missingBranch: err.status === 404 };
+    }
+    throw err;
+  }
+}
+
 async function getBranchHeadState(ctx, branch) {
   try {
     const refData = await githubRequest(
@@ -326,23 +517,25 @@ async function getBranchHeadState(ctx, branch) {
       `/repos/${encodeURIComponent(ctx.owner)}/${encodeURIComponent(ctx.repo)}/git/ref/heads/${branch.split('/').map(encodeURIComponent).join('/')}`
     );
     const commitSha = refData?.object?.sha;
-    if (!commitSha) return { isEmpty: true, commitSha: null, treeSha: null, committedAt: 0 };
+    if (!commitSha) return { isEmpty: true, commitSha: null, treeSha: null, committedAt: 0, parentCount: 0 };
 
     const commitData = await githubRequest(
       ctx,
       `/repos/${encodeURIComponent(ctx.owner)}/${encodeURIComponent(ctx.repo)}/git/commits/${commitSha}`
     );
     const committedAt = commitData?.committer?.date ? Date.parse(commitData.committer.date) : Date.now();
+    const parentCount = Array.isArray(commitData?.parents) ? commitData.parents.length : 0;
     return {
       isEmpty: false,
       commitSha,
       treeSha: commitData?.tree?.sha,
       committedAt: Number.isFinite(committedAt) ? committedAt : Date.now(),
+      parentCount,
     };
   } catch (err) {
     // 409 Git Repository is empty OR 404 branch not created yet
     if (err.status === 409 || err.status === 404) {
-      return { isEmpty: true, commitSha: null, treeSha: null, committedAt: 0, missingBranch: err.status === 404 };
+      return { isEmpty: true, commitSha: null, treeSha: null, committedAt: 0, parentCount: 0, missingBranch: err.status === 404 };
     }
     throw err;
   }
@@ -359,7 +552,9 @@ async function getTreeEntries(ctx, treeSha) {
 
 async function fetchBlobText(ctx, blobSha) {
   if (!blobSha) return '';
+  await ensureBlobCacheHydrated();
   if (blobTextCache.has(blobSha)) {
+    blobTouchTimes.set(blobSha, Date.now());
     return blobTextCache.get(blobSha);
   }
   const data = await githubRequest(
@@ -367,9 +562,7 @@ async function fetchBlobText(ctx, blobSha) {
     `/repos/${encodeURIComponent(ctx.owner)}/${encodeURIComponent(ctx.repo)}/git/blobs/${blobSha}`
   );
   const text = data?.encoding === 'base64' ? base64ToUtf8(data.content || '') : String(data?.content || '');
-  // Cap in-memory cache size to keep RAM tidy.
-  if (blobTextCache.size > 1000) blobTextCache.clear();
-  blobTextCache.set(blobSha, text);
+  markBlobCached(blobSha, text);
   return text;
 }
 
@@ -398,7 +591,20 @@ function deterministicExternalDocId(relativePath) {
 
 // ── Snapshot Reader (Pull from GitHub) ──
 
-async function readRemoteState(ctx) {
+async function readRemoteState(ctx, options = {}) {
+  const { forceRefresh = false } = options;
+  await ensureBlobCacheHydrated();
+
+  if (!forceRefresh) {
+    const cachedSnapshot = await loadCachedRepoSnapshot(ctx.repoKey);
+    if (cachedSnapshot && cachedSnapshot.branch && cachedSnapshot.commitSha) {
+      const refState = await getBranchRefShaOnly(ctx, cachedSnapshot.branch);
+      if (canReuseCachedSnapshot(cachedSnapshot, ctx.repoKey, refState.commitSha)) {
+        return hydrateRemoteStateFromCache(cachedSnapshot);
+      }
+    }
+  }
+
   const repoInfo = await getRepoMetadata(ctx);
   if (repoInfo.permissions && repoInfo.permissions.push === false) {
     // Allow read operations, record permission flag for testConnection and write errors.
@@ -619,7 +825,7 @@ async function readRemoteState(ctx) {
     });
   }
 
-  return {
+  const resultState = {
     repoInfo,
     branch: targetBranch,
     isEmpty: false,
@@ -636,6 +842,8 @@ async function readRemoteState(ctx) {
     tombstones: pruneTombstones(manifest?.tombstones || {}),
     hasExternalChanges,
   };
+  void saveCachedRepoSnapshot(ctx.repoKey, resultState);
+  return resultState;
 }
 
 // ── Snapshot Writer (Atomic Commit via Git Trees API) ──
@@ -776,7 +984,7 @@ async function buildDesiredRepoFiles(ctx, docs = [], groups = [], histories = []
     pathsToDelete.add(trashPath);
   }
 
-  return { desiredFiles, pathsToDelete };
+  return { desiredFiles, pathsToDelete, manifestObj };
 }
 
 async function createBlobOnGithub(ctx, textContent) {
@@ -793,7 +1001,7 @@ async function createBlobOnGithub(ctx, textContent) {
       }),
     }
   );
-  blobTextCache.set(res.sha, textContent);
+  markBlobCached(res.sha, textContent);
   return res.sha;
 }
 
@@ -846,7 +1054,7 @@ async function commitDesiredFiles(ctx, remoteState, desiredFiles, pathsToDelete,
     const existingEntry = existingTreeMap.get(filePath);
     if (existingEntry && existingEntry.sha === localBlobSha) {
       // Cache text under its exact blob SHA for instant reads later.
-      blobTextCache.set(localBlobSha, content);
+      markBlobCached(localBlobSha, content);
       continue;
     }
     estimatedInlineChars += content.length + filePath.length;
@@ -856,7 +1064,12 @@ async function commitDesiredFiles(ctx, remoteState, desiredFiles, pathsToDelete,
   const deletions = Array.from(pathsToDelete).filter(p => existingTreeMap.has(p));
 
   if (filesToWrite.length === 0 && deletions.length === 0) {
-    return { committed: false, commitSha: currentCommitSha };
+    return {
+      committed: false,
+      commitSha: currentCommitSha,
+      treeSha: currentTreeSha,
+      treeMap: existingTreeMap,
+    };
   }
 
   // Use inline content for normal payloads; switch to explicit blob creation for very large batches.
@@ -925,11 +1138,22 @@ async function commitDesiredFiles(ctx, remoteState, desiredFiles, pathsToDelete,
     }
   );
 
+  const updatedTreeMap = new Map(existingTreeMap);
+  for (const delPath of deletions) {
+    updatedTreeMap.delete(delPath);
+  }
   for (const f of filesToWrite) {
-    blobTextCache.set(f.localBlobSha, f.content);
+    markBlobCached(f.localBlobSha, f.content);
+    updatedTreeMap.set(f.filePath, { path: f.filePath, mode: '100644', type: 'blob', sha: f.localBlobSha });
   }
 
-  return { committed: true, commitSha: newCommit.sha, filesChanged: filesToWrite.length + deletions.length };
+  return {
+    committed: true,
+    commitSha: newCommit.sha,
+    treeSha: newTree.sha,
+    treeMap: updatedTreeMap,
+    filesChanged: filesToWrite.length + deletions.length,
+  };
 }
 
 // ── Public Sync API (Aligned with TiDB / Neon Storage Modules) ──
@@ -939,7 +1163,7 @@ async function commitDesiredFiles(ctx, remoteState, desiredFiles, pathsToDelete,
  */
 export async function testGithubConnection(config) {
   const ctx = buildRepoContext(config);
-  const state = await readRemoteState(ctx);
+  const state = await readRemoteState(ctx, { forceRefresh: true });
   const activeDocs = state.docs.filter(d => !d.isDeleted);
 
   return {
@@ -963,7 +1187,6 @@ export async function testGithubConnection(config) {
 export async function pullFromGithub(config) {
   const ctx = buildRepoContext(config || getGithubConfig());
   const state = await readRemoteState(ctx);
-  repoSyncCache.set(ctx.repoKey, state.commitSha);
   recordKnownTimestamps(state.docs, state.groups, state.histories, state.customThemes, state.customPlatforms);
   setGithubLastSyncTime();
   return {
@@ -1000,14 +1223,15 @@ export function pushAllToGithub(
       .map((p) => normalizeCustomPlatform(p))
       .filter(Boolean);
 
-    const { desiredFiles, pathsToDelete } = await buildDesiredRepoFiles(
+    let activeRemote = remoteState;
+    let built = await buildDesiredRepoFiles(
       ctx,
       localDocs,
       localGroups,
       localHistories,
       validThemes,
       tombstones,
-      remoteState,
+      activeRemote,
       validPlatforms
     );
 
@@ -1016,27 +1240,44 @@ export function pushAllToGithub(
 
     let commitRes;
     try {
-      commitRes = await commitDesiredFiles(ctx, remoteState, desiredFiles, pathsToDelete, commitMsg);
+      commitRes = await commitDesiredFiles(ctx, activeRemote, built.desiredFiles, built.pathsToDelete, commitMsg);
     } catch (err) {
       if (err.status === 409 || err.status === 422) {
-        const refreshed = await readRemoteState(ctx);
-        const retryBuilt = await buildDesiredRepoFiles(
+        activeRemote = await readRemoteState(ctx, { forceRefresh: true });
+        built = await buildDesiredRepoFiles(
           ctx,
           localDocs,
           localGroups,
           localHistories,
           validThemes,
-          mergeAllTombstones(loadLocalTombstones(), refreshed.tombstones),
-          refreshed,
+          mergeAllTombstones(loadLocalTombstones(), activeRemote.tombstones),
+          activeRemote,
           validPlatforms
         );
-        commitRes = await commitDesiredFiles(ctx, refreshed, retryBuilt.desiredFiles, retryBuilt.pathsToDelete, commitMsg);
+        commitRes = await commitDesiredFiles(ctx, activeRemote, built.desiredFiles, built.pathsToDelete, commitMsg);
       } else {
         throw err;
       }
     }
 
-    if (commitRes.commitSha) repoSyncCache.set(ctx.repoKey, commitRes.commitSha);
+    if (commitRes.commitSha && commitRes.treeSha) {
+      void saveCachedRepoSnapshot(ctx.repoKey, {
+        repoInfo: activeRemote.repoInfo,
+        branch: activeRemote.branch,
+        isEmpty: false,
+        commitSha: commitRes.commitSha,
+        treeSha: commitRes.treeSha,
+        committedAt: Date.now(),
+        treeMap: commitRes.treeMap || activeRemote.treeMap,
+        manifest: built.manifestObj,
+        docs: localDocs,
+        groups: localGroups,
+        histories: localHistories,
+        customThemes: validThemes,
+        customPlatforms: validPlatforms,
+        tombstones,
+      });
+    }
     recordKnownTimestamps(localDocs, localGroups, localHistories, validThemes, validPlatforms);
     saveLocalTombstones(tombstones);
     setGithubLastSyncTime();
@@ -1116,8 +1357,8 @@ export function syncGithubBidirectional(
 ) {
   return enqueueGithubTask(async () => {
     const ctx = buildRepoContext(config || getGithubConfig());
-    const executeSyncAttempt = async () => {
-      const remoteState = await readRemoteState(ctx);
+    const executeSyncAttempt = async (forceRefresh = false) => {
+      const remoteState = await readRemoteState(ctx, { forceRefresh });
       const localTombstones = loadLocalTombstones();
       const mergedTombstones = mergeAllTombstones(localTombstones, remoteState.tombstones);
 
@@ -1187,7 +1428,7 @@ export function syncGithubBidirectional(
         needsLayoutMigration;
 
       if (needsCommit) {
-        const { desiredFiles, pathsToDelete } = await buildDesiredRepoFiles(
+        const { desiredFiles, pathsToDelete, manifestObj } = await buildDesiredRepoFiles(
           ctx,
           mergedDocs,
           mergedGroups,
@@ -1201,9 +1442,24 @@ export function syncGithubBidirectional(
         const activeCount = mergedDocs.filter(d => !d.isDeleted && !d.is_deleted).length;
         const commitMsg = `sync: 双向同步 ${activeCount} 篇文档与 ${mergedGroups.length} 个分组`;
         const commitRes = await commitDesiredFiles(ctx, remoteState, desiredFiles, pathsToDelete, commitMsg);
-        if (commitRes.commitSha) repoSyncCache.set(ctx.repoKey, commitRes.commitSha);
-      } else if (remoteState.commitSha) {
-        repoSyncCache.set(ctx.repoKey, remoteState.commitSha);
+        if (commitRes.commitSha && commitRes.treeSha) {
+          void saveCachedRepoSnapshot(ctx.repoKey, {
+            repoInfo: remoteState.repoInfo,
+            branch: remoteState.branch,
+            isEmpty: false,
+            commitSha: commitRes.commitSha,
+            treeSha: commitRes.treeSha,
+            committedAt: Date.now(),
+            treeMap: commitRes.treeMap || remoteState.treeMap,
+            manifest: manifestObj,
+            docs: mergedDocs,
+            groups: mergedGroups,
+            histories: mergedHistories,
+            customThemes: mergedThemes,
+            customPlatforms: mergedPlatforms,
+            tombstones: mergedTombstones,
+          });
+        }
       }
 
       saveLocalTombstones(mergedTombstones);
@@ -1227,13 +1483,87 @@ export function syncGithubBidirectional(
     };
 
     try {
-      return await executeSyncAttempt();
+      return await executeSyncAttempt(false);
     } catch (err) {
       if (err.status === 409 || err.status === 422) {
-        return await executeSyncAttempt();
+        return await executeSyncAttempt(true);
       }
       throw err;
     }
+  });
+}
+
+/**
+ * Squash branch history into a single root snapshot commit without re-uploading any files.
+ * Keeps 100% of current files/trees intact by pointing an orphan commit directly at HEAD's treeSha.
+ */
+export function squashGithubHistory(config) {
+  return enqueueGithubTask(async () => {
+    const ctx = buildRepoContext(config || getGithubConfig());
+    const repoInfo = await getRepoMetadata(ctx);
+    if (repoInfo.permissions && repoInfo.permissions.push === false) {
+      throw new Error(`Token 对仓库 ${ctx.owner}/${ctx.repo} 仅有只读权限，请在 GitHub 赋予 Contents: Read and write 写入权限`);
+    }
+
+    const branch = ctx.branch || repoInfo.default_branch || 'main';
+    const headState = await getBranchHeadState(ctx, branch);
+    const plan = planSquashCommit(headState);
+
+    if (plan.action === 'empty') {
+      return { squashed: false, reason: 'empty', branch };
+    }
+    if (plan.action === 'already-single') {
+      return { squashed: false, alreadySingleCommit: true, commitSha: plan.commitSha, branch };
+    }
+
+    const orphanCommit = await githubRequest(
+      ctx,
+      `/repos/${encodeURIComponent(ctx.owner)}/${encodeURIComponent(ctx.repo)}/git/commits`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: 'chore: 压缩提交历史为最新快照 (EasyMD)',
+          tree: plan.treeSha,
+          parents: [],
+        }),
+      }
+    );
+
+    await githubRequest(
+      ctx,
+      `/repos/${encodeURIComponent(ctx.owner)}/${encodeURIComponent(ctx.repo)}/git/refs/heads/${branch.split('/').map(encodeURIComponent).join('/')}`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sha: orphanCommit.sha,
+          force: true,
+        }),
+      }
+    );
+
+    const cached = await loadCachedRepoSnapshot(ctx.repoKey);
+    if (cached && cached.treeSha === plan.treeSha) {
+      const updated = {
+        ...cached,
+        commitSha: orphanCommit.sha,
+        committedAt: Date.now(),
+      };
+      repoSyncCache.set(ctx.repoKey, updated);
+      void idbWriteValue(snapshotStorageKey(ctx.repoKey), updated);
+    } else {
+      repoSyncCache.delete(ctx.repoKey);
+      void idbDeleteValue(snapshotStorageKey(ctx.repoKey));
+    }
+
+    setGithubLastSyncTime();
+    return {
+      squashed: true,
+      previousCommitSha: plan.commitSha,
+      commitSha: orphanCommit.sha,
+      branch,
+    };
   });
 }
 

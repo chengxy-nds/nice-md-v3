@@ -224,8 +224,9 @@ async function copyHistoricalContent() {
 
 <template>
   <Teleport to="body">
-    <div v-if="visible" class="history-modal-mask" @click.self="emit('close')">
-      <div class="history-modal-container">
+    <Transition name="nx-modal-lg">
+      <div v-if="visible" class="history-modal-mask" @click.self="emit('close')">
+        <div class="history-modal-container nx-modal-card">
         <!-- 1. Header Toolbar -->
         <header class="history-header">
           <div class="header-left">
@@ -555,6 +556,7 @@ async function copyHistoricalContent() {
         </div>
       </div>
     </div>
+    </Transition>
   </Teleport>
 </template>
 
@@ -574,12 +576,6 @@ async function copyHistoricalContent() {
   align-items: center;
   justify-content: center;
   padding: 1.5rem;
-  animation: modalFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-@keyframes modalFadeIn {
-  from { opacity: 0; transform: scale(0.98); }
-  to { opacity: 1; transform: scale(1); }
 }
 
 .history-modal-container {
@@ -697,36 +693,45 @@ html.dark .doc-badge {
   text-overflow: ellipsis;
 }
 
-/* View mode switcher tabs */
+/* View mode switcher tabs (Liquid Glass Capsule) */
 .view-mode-tabs {
   display: flex;
   align-items: center;
   gap: 2px;
   padding: 3px;
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
-  border-radius: 7px;
+  background: rgba(15, 23, 42, 0.045);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
+  border-radius: 10px;
   flex: 0 0 auto;
 }
 
 html.dark .view-mode-tabs {
-  background: #27272a;
-  border-color: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.10);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.32);
 }
 
 .mode-tab-btn {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 5px;
-  padding: 6px 9px;
-  border-radius: 5px;
+  padding: 6px 10px;
+  border-radius: 7px;
   border: none;
   background: transparent;
   color: var(--text-muted, #64748b);
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, transform 0.14s var(--ease-spring);
+}
+
+.mode-tab-btn:active {
+  transform: scale(0.95, 0.97);
 }
 
 .mode-tab-btn:hover {
@@ -734,18 +739,20 @@ html.dark .view-mode-tabs {
 }
 
 .mode-tab-btn.active {
-  background: var(--bg-editor, #ffffff);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.94) 0%, rgba(244, 249, 254, 0.84) 100%);
   color: var(--brand-primary-hover, #00A9B8);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 2px 6px rgba(15, 23, 42, 0.08);
 }
 
 html.dark .mode-tab-btn.active,
 html[data-color-mode="dark"] .mode-tab-btn.active {
-  background: rgba(255, 255, 255, 0.11);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.09) 100%);
   color: var(--brand-primary, #1FD1E0);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 2px 6px rgba(0, 0, 0, 0.32);
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 2px 8px rgba(0, 0, 0, 0.32);
 }
 
 .header-right {

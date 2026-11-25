@@ -8,11 +8,24 @@
   height: 100dvh;
   width: 100vw;
   background-color: var(--bg-app);
+  background-image:
+    radial-gradient(ellipse 68% 36% at 14% -6%, rgba(255, 255, 255, 0.96), transparent 60%),
+    radial-gradient(ellipse 56% 34% at 86% 2%, rgba(0, 184, 201, 0.07), transparent 62%),
+    radial-gradient(ellipse 48% 36% at 52% 102%, rgba(56, 189, 248, 0.05), transparent 62%),
+    linear-gradient(180deg, #edf2f6 0%, #f4f7fa 28%, #eff4f8 100%);
   color: var(--text-main);
   /* P1-6: transition: all 会把任何属性变化都拉进过渡，改为只过渡主题切换
      实际改的背景色/文字色。 */
   transition: background-color 0.2s var(--ease-glide), color 0.2s var(--ease-glide);
   overflow: hidden;
+}
+
+html.dark .app-container:not(.is-standalone-home),
+html[data-color-mode="dark"] .app-container:not(.is-standalone-home) {
+  background-image:
+    radial-gradient(ellipse 74% 38% at 16% -6%, rgba(31, 209, 224, 0.065), transparent 58%),
+    radial-gradient(ellipse 62% 34% at 86% 2%, rgba(148, 163, 184, 0.06), transparent 58%),
+    linear-gradient(180deg, #0d0f14 0%, #11151d 32%, #0f1117 100%);
 }
 
 .app-container.is-standalone-home {
@@ -655,52 +668,100 @@ html[data-color-mode="dark"] .toast-hud-text {
   }
 
   .sidebar-slot.is-motion-opening:not(.is-motion-active) {
-    transform: translate3d(-100%, 0, 0);
+    transform: translate3d(-100%, 0, 0) scale(0.94, 0.985);
+    opacity: 0.55;
   }
 
   .sidebar-slot.is-motion-opening.is-motion-active {
-    transform: translate3d(0, 0, 0);
-    transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    transform: translate3d(0, 0, 0) scale(1, 1);
+    opacity: 1;
+    transition:
+      transform 380ms cubic-bezier(0.20, 1.18, 0.30, 1),
+      opacity 220ms var(--ease-out);
   }
 
-  /* 有趣的微错峰落位：展开时工具栏 -> 搜索行 -> 文档区 -> 回收站依次滑入 */
+  /* 打开左侧文档弹窗时的水滴折射光学扫光（一次性划过磨砂面板） */
+  .sidebar-slot.is-motion-opening.is-motion-active .sidebar-container::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 30;
+    background: linear-gradient(
+      115deg,
+      transparent 18%,
+      rgba(255, 255, 255, 0.42) 48%,
+      rgba(0, 184, 201, 0.08) 56%,
+      transparent 78%
+    );
+    transform: translateX(-115%);
+    animation: sidebar-glass-sheen 520ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both;
+  }
+
+  html.dark .sidebar-slot.is-motion-opening.is-motion-active .sidebar-container::after {
+    background: linear-gradient(
+      115deg,
+      transparent 18%,
+      rgba(255, 255, 255, 0.12) 48%,
+      rgba(31, 209, 224, 0.10) 56%,
+      transparent 78%
+    );
+  }
+
+  @keyframes sidebar-glass-sheen {
+    0% {
+      opacity: 0;
+      transform: translateX(-115%);
+    }
+    30% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translateX(115%);
+    }
+  }
+
+  /* 液态水滴错峰落位：展开时工具栏 -> 搜索行 -> 文档区 -> 回收站弹性浮现 */
   .sidebar-slot.is-motion-opening:not(.is-motion-active) .sidebar-container > .toolbar,
   .sidebar-slot.is-motion-opening:not(.is-motion-active) .sidebar-container > .search-row,
   .sidebar-slot.is-motion-opening:not(.is-motion-active) .sidebar-container > .sidebar-body-wrap,
   .sidebar-slot.is-motion-opening:not(.is-motion-active) .sidebar-container > .bottom {
     opacity: 0;
-    transform: translate3d(-14px, 0, 0);
+    transform: translate3d(-18px, 0, 0) scale(0.97, 0.99);
   }
 
   .sidebar-slot.is-motion-opening.is-motion-active .sidebar-container > .toolbar {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
-    transition: opacity 200ms var(--ease-out) 25ms, transform 260ms cubic-bezier(0.22, 1.12, 0.36, 1) 25ms;
+    transform: translate3d(0, 0, 0) scale(1, 1);
+    transition: opacity 210ms var(--ease-out) 25ms, transform 320ms cubic-bezier(0.20, 1.22, 0.34, 1) 25ms;
   }
   .sidebar-slot.is-motion-opening.is-motion-active .sidebar-container > .search-row {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
-    transition: opacity 200ms var(--ease-out) 50ms, transform 260ms cubic-bezier(0.22, 1.1, 0.36, 1) 50ms;
+    transform: translate3d(0, 0, 0) scale(1, 1);
+    transition: opacity 210ms var(--ease-out) 55ms, transform 330ms cubic-bezier(0.20, 1.20, 0.34, 1) 55ms;
   }
   .sidebar-slot.is-motion-opening.is-motion-active .sidebar-container > .sidebar-body-wrap {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
-    transition: opacity 210ms var(--ease-out) 75ms, transform 270ms cubic-bezier(0.22, 1.08, 0.36, 1) 75ms;
+    transform: translate3d(0, 0, 0) scale(1, 1);
+    transition: opacity 230ms var(--ease-out) 85ms, transform 340ms cubic-bezier(0.20, 1.16, 0.34, 1) 85ms;
   }
   .sidebar-slot.is-motion-opening.is-motion-active .sidebar-container > .bottom {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
-    transition: opacity 210ms var(--ease-out) 90ms, transform 270ms cubic-bezier(0.22, 1.08, 0.36, 1) 90ms;
+    transform: translate3d(0, 0, 0) scale(1, 1);
+    transition: opacity 230ms var(--ease-out) 105ms, transform 340ms cubic-bezier(0.20, 1.14, 0.34, 1) 105ms;
   }
 
   .sidebar-slot.is-motion-closing:not(.is-motion-active) {
-    transform: translate3d(0, 0, 0);
+    transform: translate3d(0, 0, 0) scale(1, 1);
+    opacity: 1;
   }
 
   .sidebar-slot.is-motion-closing.is-motion-active {
-    transform: translate3d(-100%, 0, 0);
+    transform: translate3d(-100%, 0, 0) scale(0.96, 0.99);
+    opacity: 0.4;
     pointer-events: none;
-    transition: transform 210ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 220ms cubic-bezier(0.32, 0, 0.24, 1), opacity 180ms ease;
   }
 
   .workspace-grid.is-sidebar-opening,
@@ -714,7 +775,7 @@ html[data-color-mode="dark"] .toast-hud-text {
 
   .workspace-grid.is-sidebar-opening.is-sidebar-motion-active {
     transform: translate3d(var(--sidebar-anim-w, 0px), 0, 0);
-    transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 340ms cubic-bezier(0.20, 1.12, 0.32, 1);
   }
 
   .workspace-grid.is-sidebar-closing:not(.is-sidebar-motion-active) {
@@ -723,7 +784,7 @@ html[data-color-mode="dark"] .toast-hud-text {
 
   .workspace-grid.is-sidebar-closing.is-sidebar-motion-active {
     transform: translate3d(0, 0, 0);
-    transition: transform 210ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 220ms cubic-bezier(0.32, 0, 0.24, 1);
   }
 }
 
@@ -777,8 +838,11 @@ html[data-color-mode="dark"] .toast-hud-text {
   align-items: flex-end;
   gap: 0;
   padding: 6px 10px 0 6px;
-  background: #EEF2F6;
+  background: linear-gradient(180deg, rgba(235, 241, 247, 0.72) 0%, rgba(238, 243, 248, 0.62) 100%);
+  backdrop-filter: var(--glass-chrome-blur);
+  -webkit-backdrop-filter: var(--glass-chrome-blur);
   border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.82);
   flex-shrink: 0;
   width: 100%;
   box-sizing: border-box;
@@ -787,8 +851,9 @@ html[data-color-mode="dark"] .toast-hud-text {
 }
 
 html.dark .workspace-tabs {
-  background: var(--bg-rail, #12151C);
-  border-bottom-color: rgba(255, 255, 255, 0.06);
+  background: linear-gradient(180deg, rgba(16, 20, 28, 0.78) 0%, rgba(18, 22, 31, 0.70) 100%);
+  border-bottom-color: rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .workspace-tabs-scroll {
@@ -1188,10 +1253,12 @@ html.dark .workspace-tab-add:hover {
   z-index: 9999;
   min-width: 136px;
   padding: 5px;
-  border-radius: 12px;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.05);
+  border-radius: 14px;
+  background: var(--glass-popover-bg);
+  backdrop-filter: var(--glass-popover-blur);
+  -webkit-backdrop-filter: var(--glass-popover-blur);
+  border: 1px solid var(--glass-popover-border);
+  box-shadow: var(--glass-popover-shadow);
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -1210,12 +1277,13 @@ html.dark .workspace-tab-add:hover {
 }
 
 html.dark .tab-context-menu {
-  background: #1e2028;
-  border-color: rgba(255, 255, 255, 0.1);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  background: var(--glass-popover-bg);
+  border-color: var(--glass-popover-border);
+  box-shadow: var(--glass-popover-shadow);
 }
 
 .tab-menu-item {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1230,7 +1298,11 @@ html.dark .tab-context-menu {
   font-family: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background 0.14s ease, color 0.14s ease;
+  transition: background 0.14s ease, color 0.14s ease, transform 0.12s var(--ease-spring);
+}
+
+.tab-menu-item:active:not(:disabled) {
+  transform: scale(0.97, 0.98);
 }
 
 .tab-menu-item:hover:not(:disabled) {
@@ -1368,20 +1440,32 @@ html.dark .empty-tabs-desc {
 }
 
 .workspace-toolbar {
+  position: relative;
   height: 46px;
   display: flex;
   align-items: center;
   padding: 0 20px;
   border-bottom: 1px solid var(--glass-chrome-border);
-  background: var(--glass-chrome-bg);
-  backdrop-filter: var(--glass-chrome-blur);
-  -webkit-backdrop-filter: var(--glass-chrome-blur);
-  box-shadow: var(--glass-chrome-shadow);
+  background: transparent;
   flex-shrink: 0;
   width: 100%;
   z-index: 10;
   box-sizing: border-box;
-  transition: background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+  transition: border-color 0.3s ease;
+}
+
+/* 将毛玻璃层放到伪元素，避免给子级下拉菜单（示例/导入/导出/主题）建立 Chromium Backdrop Root 导致菜单本身失去背景模糊 */
+.workspace-toolbar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--glass-chrome-bg);
+  backdrop-filter: var(--glass-chrome-blur);
+  -webkit-backdrop-filter: var(--glass-chrome-blur);
+  box-shadow: var(--glass-chrome-shadow);
+  pointer-events: none;
+  z-index: -1;
+  transition: background 0.3s ease, box-shadow 0.3s ease;
 }
 
 html.dark .workspace-toolbar {
@@ -1419,34 +1503,45 @@ html.dark .workspace-toolbar {
 }
 
 .workspace-toolbar .btn-icon {
+  position: relative;
   background: transparent;
   border: 1px solid transparent;
   color: var(--text-muted, #64748B);
-  border-radius: 7px;
+  border-radius: 8px;
   width: 30px;
   height: 30px;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.14s var(--ease-spring);
+}
+
+.workspace-toolbar .btn-icon:active {
+  transform: scale(0.91, 0.95);
 }
 
 .workspace-toolbar .btn-icon:hover {
   color: var(--text-main, #0F172A);
-  background: #F1F5F9;
-  border-color: transparent;
-  box-shadow: none;
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(255, 255, 255, 0.90);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    0 3px 8px -2px rgba(15, 23, 42, 0.08),
+    0 0 0 0.5px rgba(15, 23, 42, 0.055);
 }
 
 html.dark .workspace-toolbar .btn-icon:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.105);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15);
 }
 
 .workspace-toolbar .btn-icon.is-active {
   color: var(--brand-primary);
-  background: var(--brand-primary-subtle);
+  background: linear-gradient(155deg, rgba(0, 184, 201, 0.15) 0%, rgba(0, 184, 201, 0.08) 100%);
   border-color: var(--brand-primary-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
 }
 
 /* 窄屏“···”更多工具按钮：桌面端不展示，只在 ≤640px 出现（见下）。 */
@@ -1484,12 +1579,12 @@ html.dark .workspace-toolbar .btn-icon:hover {
   position: absolute;
   top: 100%;
   right: 0;
-  margin-top: 6px;
+  margin-top: 7px;
   background: var(--glass-popover-bg);
   backdrop-filter: var(--glass-popover-blur);
   -webkit-backdrop-filter: var(--glass-popover-blur);
   border: 1px solid var(--glass-popover-border);
-  border-radius: 14px;
+  border-radius: 15px;
   box-shadow: var(--glass-popover-shadow);
   padding: 6px;
   display: flex;
@@ -1498,7 +1593,11 @@ html.dark .workspace-toolbar .btn-icon:hover {
   z-index: 200;
   min-width: 164px;
   font-family: var(--font-sans);
-  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: box-shadow 0.2s var(--ease-out), border-color 0.2s var(--ease-out);
+}
+
+.header-popout-panel .popout-item {
+  position: relative;
 }
 
 .header-popout-panel.align-left {
@@ -1938,24 +2037,46 @@ html.dark .popout-item.is-active {
   align-items: center;
   gap: 6px;
   height: 30px;
-  background: #FFFFFF;
-  border: 1px solid rgba(15, 23, 42, 0.1);
+  background: var(--ios-glass-bg);
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.84);
   color: var(--text-main, #0F172A);
   padding: 0 9px 0 6px;
-  border-radius: 8px;
+  border-radius: 9px;
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 2px 8px -2px rgba(15, 23, 42, 0.07),
+    0 0 0 1px rgba(15, 23, 42, 0.06);
   transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, color 0.16s ease;
   white-space: nowrap;
   font-family: var(--font-sans);
 }
 
+.btn-toolbar-dropdown:hover {
+  border-color: rgba(255, 255, 255, 0.98);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 4px 12px -3px rgba(15, 23, 42, 0.11),
+    0 0 0 1px rgba(15, 23, 42, 0.08);
+}
+
 html.dark .btn-toolbar-dropdown {
-  background: rgba(255, 255, 255, 0.045);
-  border-color: rgba(255, 255, 255, 0.11);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  background: var(--ios-glass-bg-dark);
+  border-color: rgba(255, 255, 255, 0.13);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 3px 10px rgba(0, 0, 0, 0.32);
+}
+
+html.dark .btn-toolbar-dropdown:hover {
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.20),
+    0 5px 14px rgba(0, 0, 0, 0.42);
 }
 
 .toolbar-doc-theme-container {
@@ -2092,14 +2213,25 @@ html.dark .dropdown-label-val {
   color: #0F172A;
 }
 
+.btn-toolbar-dropdown {
+  position: relative;
+  transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.18s ease, transform 0.14s var(--ease-spring);
+}
+
+.btn-toolbar-dropdown:active {
+  transform: scale(0.95, 0.97);
+}
+
 .btn-toolbar-dropdown.is-active {
-  background: #FFFFFF;
+  background: rgba(255, 255, 255, 0.92);
   border-color: rgba(0, 200, 215, 0.5);
-  box-shadow: 0 0 0 2.5px rgba(0, 200, 215, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 0 0 2.5px rgba(0, 200, 215, 0.14);
 }
 
 html.dark .btn-toolbar-dropdown:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.09);
   border-color: rgba(255, 255, 255, 0.2);
 }
 
@@ -2108,9 +2240,11 @@ html.dark .btn-toolbar-dropdown:hover .dropdown-label-val {
 }
 
 html.dark .btn-toolbar-dropdown.is-active {
-  background: rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.11);
   border-color: rgba(31, 209, 224, 0.52);
-  box-shadow: 0 0 0 2.5px rgba(31, 209, 224, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 0 0 2.5px rgba(31, 209, 224, 0.16);
 }
 
 .code-theme-popout,
@@ -2218,14 +2352,15 @@ html.dark .code-theme-check {
 
 .code-popout-enter-active,
 .code-popout-leave-active {
-  transition: opacity 0.14s cubic-bezier(0.16, 1, 0.3, 1), transform 0.14s cubic-bezier(0.16, 1, 0.3, 1);
   transform-origin: top right;
 }
 
-.code-popout-enter-from,
-.code-popout-leave-to {
-  opacity: 0;
-  transform: translateY(-4px) scale(0.98);
+.code-popout-enter-active {
+  animation: lg-droplet-pop-in 360ms cubic-bezier(0.20, 1.24, 0.32, 1) both;
+}
+
+.code-popout-leave-active {
+  animation: lg-droplet-pop-out 165ms cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 
 .workspace-columns {
@@ -2585,6 +2720,24 @@ html.dark .btn-header-settings:hover {
       linear-gradient(180deg, #edf2f6 0%, #f4f7fa 20%, #f1f5f8 100%);
   }
 
+  .app-container:not(.is-standalone-home) {
+    position: fixed;
+    top: var(--mobile-vv-top, 0px);
+    left: 0;
+    right: 0;
+    width: 100%;
+    height: var(--mobile-vv-height, 100dvh);
+    max-height: var(--mobile-vv-height, 100dvh);
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  .app-body,
+  .app-main {
+    min-height: 0;
+    overflow: hidden;
+  }
+
   html.dark .app-container,
   html[data-color-mode="dark"] .app-container {
     --bg-app: #101216;
@@ -2602,6 +2755,10 @@ html.dark .btn-header-settings:hover {
   /* ── 悬浮无界顶栏：三枚液态玻璃控件轻盈浮空 ── */
   .app-header {
     display: flex;
+    position: relative;
+    z-index: 30;
+    flex-shrink: 0;
+    touch-action: none;
     padding: env(safe-area-inset-top) 12px 0;
     height: calc(50px + env(safe-area-inset-top));
     background: transparent !important;
@@ -2810,7 +2967,13 @@ html.dark .btn-header-settings:hover {
   }
 
   /* ── 一体化画廊纸页顶栏：工具条与下方编辑/预览纸页无界融合，消除双层胶囊堆叠感 ── */
+  .workspace-toolbar::before {
+    display: none;
+  }
+
   .workspace-toolbar {
+    position: relative;
+    z-index: 25;
     width: 100%;
     box-sizing: border-box;
     margin: 4px 0 0;
@@ -2826,6 +2989,7 @@ html.dark .btn-header-settings:hover {
       0 -1px 0 rgba(255, 255, 255, 0.98),
       0 -10px 26px -14px rgba(15, 23, 42, 0.085);
     flex-shrink: 0;
+    touch-action: pan-x;
   }
 
   html.dark .workspace-toolbar,
@@ -2919,6 +3083,8 @@ html.dark .btn-header-settings:hover {
   /* 移动端画廊书纸承接体：与上方 .workspace-toolbar 无缝合为整张纸页，GPU 合成切换零卡顿 */
   .workspace-columns {
     position: relative;
+    flex: 1 1 0%;
+    min-height: 0;
     display: block !important;
     border-radius: 0;
     overflow: hidden;
@@ -3027,10 +3193,14 @@ html.dark .btn-header-settings:hover {
   
   .workspace-grid {
     height: 100% !important;
+    min-height: 0;
+    overflow: hidden;
   }
 
   .workspace-column {
     height: 100% !important;
+    min-height: 0;
+    overflow: hidden;
   }
 
   /* ── 单列布局：.workspace-columns 也必须收成 1fr ──
@@ -3194,6 +3364,7 @@ html.dark .btn-header-settings:hover {
 @media (max-width: 640px) {
   .workspace-toolbar {
     overflow-x: visible;
+    touch-action: none;
     /* 两侧 padding 从 16px 收到 8px：8 个 36px 按钮在 320px 宽的旧小屏上
        也能放下（可用宽 304px，按钮共 288px，剩 16px 作间隙），不至于把
        最右的“···”顶出屏幕；375px 上只是间隙更匀。 */

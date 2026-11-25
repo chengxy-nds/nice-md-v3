@@ -1,4 +1,5 @@
 import { logger } from './logger.js';
+import { resolveAutoSyncDebounceMs } from './githubSyncOptimization';
 import {
   getTidbConfig,
   saveTidbConfig,
@@ -802,6 +803,7 @@ export const realtimeDeleteCustomPlatform = (platformId) => {
 
 // Background auto sync debounce & Auth error guard
 let cloudAutoSyncTimer = null;
+let pendingAutoSyncJob = null;
 const cloudAuthErrorProviders = new Set();
 
 window.addEventListener('nicemd-tidb-config-updated', () => {
@@ -829,6 +831,14 @@ export function cancelPendingAutoSync() {
     clearTimeout(cloudAutoSyncTimer);
     cloudAutoSyncTimer = null;
   }
+  pendingAutoSyncJob = null;
+}
+
+export function flushPendingAutoSync() {
+  if (!pendingAutoSyncJob) return Promise.resolve();
+  const job = pendingAutoSyncJob;
+  cancelPendingAutoSync();
+  return job.execute();
 }
 
 function isAuthError(errMsg = '') {
@@ -853,8 +863,10 @@ export function triggerAutoSyncDebounced(docs, groups, histories = [], customThe
 
   cancelPendingAutoSync();
 
-  cloudAutoSyncTimer = setTimeout(async () => {
+  const debounceMs = resolveAutoSyncDebounceMs(provider, config);
+  const execute = async () => {
     cloudAutoSyncTimer = null;
+    pendingAutoSyncJob = null;
     await waitForPendingMutations();
     const myGen = syncGeneration;
     try {
@@ -879,7 +891,12 @@ export function triggerAutoSyncDebounced(docs, groups, histories = [], customThe
       }
       if (typeof onSyncEnd === 'function') onSyncEnd(err);
     }
-  }, 2000);
+  };
+
+  pendingAutoSyncJob = { provider, execute };
+  cloudAutoSyncTimer = setTimeout(() => {
+    void execute();
+  }, debounceMs);
 }
 
 /**

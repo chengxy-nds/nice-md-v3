@@ -708,42 +708,44 @@ onUnmounted(() => {
     </aside>
 
     <Teleport to="body">
-      <div
-        v-if="showCopyMenu"
-        ref="copyPopoutRef"
-        class="copy-popout-panel"
-        :style="copyPopoutStyle"
-        role="menu"
-        @mouseenter="clearCopyHoverTimer"
-        @mouseleave="scheduleCloseCopyMenu"
-      >
-        <div class="popout-header">
-          <span class="popout-title">一键复制排版</span>
-        </div>
-        <div class="popout-items">
-          <button
-            v-for="item in copyPlatformItems"
-            :key="item.key"
-            class="popout-item"
-            role="menuitem"
-            @click="handleSelectCopyAction(item.action)"
-          >
-            <div class="popout-icon-box" :class="item.boxClass">
-              <img :src="item.icon" class="popout-brand-icon" :alt="item.label" />
-            </div>
-            <span class="popout-item-name">{{ item.label }}</span>
-          </button>
+      <Transition name="liquid-pop-right">
+        <div
+          v-if="showCopyMenu"
+          ref="copyPopoutRef"
+          class="copy-popout-panel"
+          :style="copyPopoutStyle"
+          role="menu"
+          @mouseenter="clearCopyHoverTimer"
+          @mouseleave="scheduleCloseCopyMenu"
+        >
+          <div class="popout-header">
+            <span class="popout-title">一键复制排版</span>
+          </div>
+          <div class="popout-items">
+            <button
+              v-for="item in copyPlatformItems"
+              :key="item.key"
+              class="popout-item"
+              role="menuitem"
+              @click="handleSelectCopyAction(item.action)"
+            >
+              <div class="popout-icon-box" :class="item.boxClass">
+                <img :src="item.icon" class="popout-brand-icon" :alt="item.label" />
+              </div>
+              <span class="popout-item-name">{{ item.label }}</span>
+            </button>
 
-          <div class="popout-divider"></div>
+            <div class="popout-divider"></div>
 
-          <button class="popout-item" role="menuitem" @click="handleSelectCopyAction(handleCopyMarkdownText)">
-            <div class="popout-icon-box md-bg">
-              <img src="/svg/md.svg" class="popout-brand-icon" alt="Markdown" />
-            </div>
-            <span class="popout-item-name">Markdown 源码</span>
-          </button>
+            <button class="popout-item" role="menuitem" @click="handleSelectCopyAction(handleCopyMarkdownText)">
+              <div class="popout-icon-box md-bg">
+                <img src="/svg/md.svg" class="popout-brand-icon" alt="Markdown" />
+              </div>
+              <span class="popout-item-name">Markdown 源码</span>
+            </button>
+          </div>
         </div>
-      </div>
+      </Transition>
 
       <div class="toast-deck-container">
         <TransitionGroup name="toast-deck">
@@ -811,29 +813,33 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--bg-sidebar);
+  background: var(--glass-chrome-bg);
+  backdrop-filter: var(--glass-chrome-blur);
+  -webkit-backdrop-filter: var(--glass-chrome-blur);
   border-left: 1px solid var(--border-color);
-  box-shadow: var(--shadow-sidebar-right);
+  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.78), var(--shadow-sidebar-right);
   box-sizing: border-box;
   z-index: 6;
   transition: background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
 }
 
-/* 抽屉平滑滑入动效 (Muse Ease Glide Drawer) */
-.theme-slide-enter-active {
-  transition: transform 0.42s var(--ease-glide), opacity 0.3s ease;
+html.dark .theme-sidebar-wrapper {
+  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.08), var(--shadow-sidebar-right);
 }
 
-/* 收起时面板宽度也收到 0，预览区跟着平滑变宽：以前只滑出（transform 不占
-   布局），面板 0.42s 里还占着位置，预览要等它消失后才突然弹宽，再加
-   文章重排，看起来就像卡了约 1 秒。现在宽度同步收，预览一边变宽，
-   整个过程就只有 0.42s，没有停顿。 */
+/* 抽屉液态弹性滑入动效 */
+.theme-slide-enter-active {
+  transform-origin: right center;
+  transition: transform 0.42s cubic-bezier(0.20, 1.14, 0.30, 1), opacity 0.28s ease;
+}
+
+/* 收起时面板宽度也收到 0，预览区跟着平滑变宽 */
 .theme-slide-leave-active {
-  transition: width 0.42s var(--ease-glide), opacity 0.3s ease;
+  transition: width 0.36s var(--ease-glide), opacity 0.24s ease;
 }
 
 .theme-slide-enter-from {
-  transform: translateX(100%);
+  transform: translate3d(100%, 0, 0) scaleX(0.95);
   opacity: 0;
 }
 
@@ -871,7 +877,7 @@ onUnmounted(() => {
 .preview-right-bar {
   width: 52px;
   flex-shrink: 0;
-  background: #FFFFFF;
+  background: transparent;
   border-left: 1px solid var(--border-subtle, #EDEDF0);
   display: flex;
   flex-direction: column;
@@ -881,12 +887,30 @@ onUnmounted(() => {
   box-sizing: border-box;
   z-index: 70;
   position: relative;
-  transition: background 0.25s ease, border-color 0.25s ease;
+  transition: border-color 0.25s ease;
+}
+
+.preview-right-bar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--glass-chrome-bg);
+  backdrop-filter: var(--glass-chrome-blur);
+  -webkit-backdrop-filter: var(--glass-chrome-blur);
+  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.86);
+  pointer-events: none;
+  z-index: -1;
+  transition: background 0.25s ease, box-shadow 0.25s ease;
 }
 
 html.dark .preview-right-bar {
-  background: var(--bg-sidebar, #14171F);
   border-left-color: var(--border-color, rgba(255, 255, 255, 0.08));
+}
+
+html.dark .preview-right-bar::before {
+  background: var(--glass-chrome-bg);
+  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.07);
 }
 
 .bar-top,
@@ -1020,7 +1044,7 @@ html.dark .preview-right-bar {
   }
 }
 
-/* ★ 右侧栏液体滑块 (Right Liquid Glider) ★ */
+/* ★ 右侧栏液态玻璃水滴滑块 (Right Liquid Glider) ★ */
 .right-glider {
   position: absolute;
   top: 0;
@@ -1028,11 +1052,16 @@ html.dark .preview-right-bar {
   width: 36px;
   height: 36px;
   border-radius: 999px;
-  background: #ECEFF2;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.90) 0%, rgba(238, 245, 252, 0.74) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.045),
+    0 3px 10px -2px rgba(15, 23, 42, 0.10),
+    0 0 0 1px rgba(15, 23, 42, 0.055);
   opacity: 0;
   pointer-events: none;
   z-index: 1;
-  transition: transform 380ms var(--ease-glide),
+  transition: transform 380ms cubic-bezier(0.22, 1.24, 0.34, 1),
               width 300ms var(--ease-glide),
               height 300ms var(--ease-glide),
               border-radius 300ms var(--ease-glide),
@@ -1045,7 +1074,11 @@ html.dark .preview-right-bar {
 }
 
 html.dark .right-glider {
-  background: rgba(255, 255, 255, 0.1);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.08) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.38),
+    0 4px 12px rgba(0, 0, 0, 0.36);
 }
 
 .mode-icon-swap-enter-active,
@@ -1118,10 +1151,10 @@ html.dark .bar-action-btn:hover {
   color: #FFFFFF;
 }
 
-/* 按下回弹 (Press Bounce) */
+/* 水滴按压微形变回弹 */
 .bar-publish-btn:active,
 .bar-action-btn:active {
-  transform: scale(0.93);
+  transform: scale(0.91, 0.96);
 }
 
 .bar-action-btn.is-active {
@@ -1289,12 +1322,12 @@ html.dark .right-tooltip-shortcut {
 
 .copy-popout-panel {
   position: fixed;
-  background: var(--bg-card, #ffffff);
-  border: 1px solid var(--border-color, rgba(0, 0, 0, 0.08));
-  border-radius: 10px;
-  box-shadow: 
-    0 10px 28px rgba(0, 0, 0, 0.12),
-    0 2px 6px rgba(0, 0, 0, 0.04);
+  background: var(--glass-popover-bg);
+  backdrop-filter: var(--glass-popover-blur);
+  -webkit-backdrop-filter: var(--glass-popover-blur);
+  border: 1px solid var(--glass-popover-border);
+  border-radius: 14px;
+  box-shadow: var(--glass-popover-shadow);
   padding: 5px;
   display: flex;
   flex-direction: column;
@@ -1412,13 +1445,13 @@ html.dark .popout-item:hover {
   position: absolute;
   right: 0;
   bottom: 0;
-  background: var(--bg-card, #ffffff);
+  background: var(--glass-popover-bg);
+  backdrop-filter: var(--glass-popover-blur);
+  -webkit-backdrop-filter: var(--glass-popover-blur);
   color: var(--text-main, #18181b);
-  border: 1px solid var(--border-color, rgba(0, 0, 0, 0.08));
-  border-radius: 8px;
-  box-shadow: 
-    0 8px 24px -2px rgba(0, 0, 0, 0.1),
-    0 2px 6px rgba(0, 0, 0, 0.04);
+  border: 1px solid var(--glass-popover-border);
+  border-radius: 12px;
+  box-shadow: var(--glass-popover-shadow);
   padding: 9px 16px;
   display: flex;
   align-items: center;
@@ -1433,10 +1466,10 @@ html.dark .popout-item:hover {
 }
 
 html.dark .toast-deck-card {
-  background: #22252a;
-  border-color: rgba(255, 255, 255, 0.12);
+  background: var(--glass-popover-bg);
+  border-color: var(--glass-popover-border);
   color: #f3f4f6;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--glass-popover-shadow);
 }
 
 .toast-check-icon {
@@ -1470,7 +1503,10 @@ html.dark .toast-deck-card {
 }
 .preview-body {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
   padding: 0;
   background-color: var(--bg-editor);

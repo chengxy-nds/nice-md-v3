@@ -1618,6 +1618,8 @@ function handlePopupClose() {
   min-height: 0;
   max-height: 100%;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
   padding: 0;
   background-color: var(--bg-preview);

@@ -777,6 +777,7 @@ html.dark .syntax-drawer-footer {
 
 .syntax-btn-secondary,
 .syntax-btn-primary {
+  position: relative;
   flex: 1;
   height: 36px;
   border-radius: 8px;
@@ -787,7 +788,12 @@ html.dark .syntax-drawer-footer {
   justify-content: center;
   gap: 6px;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease, transform 0.14s var(--ease-spring);
+}
+
+.syntax-btn-secondary:active,
+.syntax-btn-primary:active {
+  transform: scale(0.95, 0.97);
 }
 
 .syntax-btn-secondary {
@@ -820,15 +826,23 @@ html.dark .syntax-btn-secondary:hover {
   opacity: 0.92;
 }
 
-/* Drawer Transition */
-.syntax-drawer-enter-active,
-.syntax-drawer-leave-active {
-  transition: opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+/* Drawer Transition (Liquid Droplet Elastic Glide) */
+.syntax-drawer-enter-active {
+  transition: opacity 260ms var(--ease-out);
 }
 
-.syntax-drawer-enter-active .syntax-drawer-panel,
+.syntax-drawer-leave-active {
+  transition: opacity 190ms var(--ease-exit);
+}
+
+.syntax-drawer-enter-active .syntax-drawer-panel {
+  transform-origin: right center;
+  transition: transform 420ms cubic-bezier(0.20, 1.16, 0.30, 1), opacity 220ms var(--ease-out);
+}
+
 .syntax-drawer-leave-active .syntax-drawer-panel {
-  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  transform-origin: right center;
+  transition: transform 200ms var(--ease-exit), opacity 180ms var(--ease-exit);
 }
 
 .syntax-drawer-enter-from,
@@ -836,9 +850,14 @@ html.dark .syntax-btn-secondary:hover {
   opacity: 0;
 }
 
-.syntax-drawer-enter-from .syntax-drawer-panel,
+.syntax-drawer-enter-from .syntax-drawer-panel {
+  transform: translate3d(100%, 0, 0) scaleX(0.95);
+  opacity: 0.72;
+}
+
 .syntax-drawer-leave-to .syntax-drawer-panel {
-  transform: translateX(28px);
+  transform: translate3d(100%, 0, 0) scaleX(0.98);
+  opacity: 0.6;
 }
 
 @media (max-width: 640px) {

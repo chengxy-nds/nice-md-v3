@@ -31,11 +31,13 @@ function onLeave() {
     <slot />
   </span>
   <Teleport to="body">
-    <span
-      v-if="show"
-      class="tooltip-text"
-      :style="{ top: pos.top + 'px', left: pos.left + 'px' }"
-    >{{ text }}</span>
+    <Transition name="liquid-pop-up">
+      <span
+        v-if="show"
+        class="tooltip-text"
+        :style="{ top: pos.top + 'px', left: pos.left + 'px' }"
+      >{{ text }}</span>
+    </Transition>
   </Teleport>
 </template>
 
@@ -47,27 +49,26 @@ function onLeave() {
 .tooltip-text {
   position: fixed;
   transform: translate(-50%, -100%);
-  background: #1a1a1a;
-  color: #ffffff;
+  background: var(--glass-popover-bg);
+  backdrop-filter: var(--glass-popover-blur);
+  -webkit-backdrop-filter: var(--glass-popover-blur);
+  border: 1px solid var(--glass-popover-border);
+  box-shadow: var(--glass-popover-shadow);
+  color: var(--text-main, #0F172A);
   font-family: var(--font-sans);
-  font-size: 11px;
-  font-weight: 600;
-  padding: 4px 10px;
-  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 5px 10px;
+  border-radius: 9px;
   white-space: nowrap;
   pointer-events: none;
   z-index: 9999;
-  line-height: 1.4;
+  line-height: 1.35;
 }
 
-.tooltip-text::after {
-  content: '';
-  position: absolute;
-  top: 100%;
-  left: 50%;
-  transform: translateX(-50%);
-  border: 4px solid transparent;
-  border-top-color: #1a1a1a;
+html.dark .tooltip-text,
+html[data-color-mode="dark"] .tooltip-text {
+  color: #F1F5F9;
 }
 
 @media (hover: none), (pointer: coarse), (max-width: 960px) {

@@ -107,8 +107,15 @@ import {
   testGithubConnection,
   pushAllToGithub,
   pullFromGithub,
-  syncGithubBidirectional
+  syncGithubBidirectional,
+  squashGithubHistory,
+  clearGithubSyncCache
 } from '../utils/githubStorage';
+import {
+  GITHUB_AUTO_SYNC_INTERVAL_OPTIONS,
+  DEFAULT_GITHUB_AUTO_SYNC_DEBOUNCE_MS,
+  normalizeGithubDebounceMs
+} from '../utils/githubSyncOptimization';
 import {
   getOssSyncConfig,
   saveOssSyncConfig,
@@ -709,7 +716,10 @@ const currentCloudPanel = computed(() => {
     hasCred,
     config: cloudConfigs[id],
     ui: cloudUiState[id],
-    autoDesc: meta.autoDesc,
+    autoDesc:
+      id === 'github'
+        ? `停止编辑约 ${Math.round(normalizeGithubDebounceMs(cloudConfigs.github?.autoSyncDebounceMs) / 1000)} 秒后合并提交到仓库。`
+        : meta.autoDesc,
     statusDesc: active
       ? meta.activeDesc
       : hasCred
@@ -1017,6 +1027,10 @@ function handleClearCloudProvider(p) {
     }
     cloudConfigs[p].enabled = false;
     cloudConfigs[p].__secured = false;
+    if (p === 'github') {
+      cloudConfigs[p].autoSyncDebounceMs = DEFAULT_GITHUB_AUTO_SYNC_DEBOUNCE_MS;
+      void clearGithubSyncCache();
+    }
     clearSecureSecret(meta.secureId);
     ops.saveConfig({ ...cloudConfigs[p] });
   } finally {
@@ -1191,6 +1205,51 @@ async function handleTwoWaySyncProvider(p) {
     ui.syncResult = 'error';
     ui.syncMsg = '同步失败：' + (err.message || '网络错误');
     notifyToast(`${meta.name} 同步失败`, 'error');
+  }
+}
+
+async function handleSquashGithubHistory() {
+  const ui = cloudUiState.github;
+  const ops = CLOUD_PROVIDER_OPS.github;
+  if (!ui || !ops) return;
+
+  const check = validateCloudForm('github', { focus: true });
+  if (!check.valid) return;
+
+  const ok = await showConfirm({
+    title: '压缩 GitHub 提交历史',
+    message: '保留当前分支全部文档与配置，将历史提交合并为 1 条最新快照以加快后续同步。此操作会强制覆盖远程分支历史记录且不可撤销，确定继续吗？',
+    confirmText: '确认压缩',
+    danger: true,
+  });
+  if (!ok) return;
+
+  ui.syncResult = 'syncing';
+  ui.syncMsg = '正在压缩分支提交历史为单条快照...';
+  try {
+    const res = await squashGithubHistory(ops.getCredentialArg(cloudConfigs.github));
+    if (res?.reason === 'empty') {
+      ui.syncResult = 'success';
+      ui.syncMsg = `分支 ${res.branch} 当前为空仓库，无需压缩历史。`;
+      notifyToast('当前仓库为空，无需压缩', 'warning');
+      return;
+    }
+    if (res?.alreadySingleCommit) {
+      ui.syncResult = 'success';
+      ui.syncMsg = `分支 ${res.branch} 当前已精简为单条快照提交，无需重复压缩。`;
+      notifyToast('提交历史已是单条快照', 'sync');
+      return;
+    }
+    ui.syncResult = 'success';
+    ui.syncMsg = `压缩完成：分支 ${res.branch} 已合并为 1 条最新快照（${String(res.commitSha || '').slice(0, 7)}），文档内容完整保留。`;
+    recordCloudConnectionVerified('github', cloudConfigs.github);
+    window.dispatchEvent(new CustomEvent('nicemd-cloud-sync-config-updated', { detail: { provider: 'github' } }));
+    soundEngine.playChime();
+    notifyToast('已压缩 GitHub 提交历史', 'sync');
+  } catch (err) {
+    ui.syncResult = 'error';
+    ui.syncMsg = '压缩历史失败：' + (err.message || '网络或权限错误');
+    notifyToast('压缩 GitHub 提交历史失败', 'error');
   }
 }
 
@@ -2158,6 +2217,30 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || Bo
                     <span class="slider"></span>
                   </label>
                 </div>
+                <template v-if="cloudProvider === 'github'">
+                  <div class="sync-settings-divider"></div>
+                  <div class="cloud-sync-interval-row">
+                    <div class="switch-card-info">
+                      <label class="switch-title" for="github-auto-sync-interval">自动同步间隔</label>
+                      <div class="switch-desc">合并多次编辑为单次提交，切出或关闭页面时自动补发。</div>
+                    </div>
+                    <select
+                      id="github-auto-sync-interval"
+                      v-model.number="cloudConfigs.github.autoSyncDebounceMs"
+                      class="sync-interval-select"
+                      :disabled="!currentCloudPanel.active || !currentCloudConfig.autoSync"
+                      aria-label="GitHub 自动同步间隔"
+                    >
+                      <option
+                        v-for="opt in GITHUB_AUTO_SYNC_INTERVAL_OPTIONS"
+                        :key="opt.value"
+                        :value="opt.value"
+                      >
+                        {{ opt.label }}
+                      </option>
+                    </select>
+                  </div>
+                </template>
               </div>
 
               <!-- 2. Schema-Driven Connection Form with Required & Format Validation -->
@@ -2362,6 +2445,22 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || Bo
                       <span>{{ cloudProvider === 'github' ? '拉取还原' : '恢复数据' }}</span>
                     </button>
                   </div>
+                </div>
+
+                <div v-if="cloudProvider === 'github'" class="github-maintenance-bar">
+                  <div class="github-maintenance-info">
+                    <div class="github-maintenance-title">压缩提交历史</div>
+                    <div class="github-maintenance-desc">保留当前全部文档，将分支历史合并为 1 条最新快照。</div>
+                  </div>
+                  <button
+                    type="button"
+                    class="github-squash-btn"
+                    @click="handleSquashGithubHistory"
+                    :disabled="currentCloudUi.syncResult === 'syncing'"
+                  >
+                    <RotateCcw size="13" :class="{ 'animate-spin': currentCloudUi.syncResult === 'syncing' }" />
+                    <span>压缩历史</span>
+                  </button>
                 </div>
 
                 <div v-if="currentCloudUi.syncMsg" class="cloud-result-banner mt-3" :class="currentCloudUi.syncResult">

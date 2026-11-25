@@ -41,7 +41,7 @@ function fnv1aHex(input: string): string {
   return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
-const IGNORED_CONFIG_KEYS = new Set(['enabled', 'autoSync', '__secured']);
+const IGNORED_CONFIG_KEYS = new Set(['enabled', 'autoSync', 'autoSyncDebounceMs', '__secured']);
 
 /**
  * Compute a one-way FNV-1a fingerprint of a provider's connection/credential fields

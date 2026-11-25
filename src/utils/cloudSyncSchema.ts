@@ -133,7 +133,7 @@ export const CLOUD_SYNC_PROVIDERS: Record<CloudProviderId, CloudProviderMeta> = 
     imageHostId: 'github',
     defaultBasePath: 'notes',
     helperText: '文档按分组目录以可读 .md 文件提交到仓库；Token 需具备 Contents 读写权限。',
-    autoDesc: '停止编辑约 2 秒后提交到仓库。',
+    autoDesc: '停止编辑约 20 秒后合并提交到仓库。',
     activeDesc: '文档与分组会同步到 GitHub 仓库。',
     pushDesc: '本地文档与分组全量推送到仓库。',
     pullDesc: '从 GitHub 仓库拉取并还原。',

@@ -85,13 +85,14 @@ const status = computed(() => resolveDocSaveStatus({
 }
 
 .doc-save-status-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 5px;
   height: 28px;
   padding: 0 7px;
-  border: none;
-  border-radius: 7px;
+  border: 1px solid transparent;
+  border-radius: 8px;
   background: transparent;
   color: #64748b;
   font-size: 12px;
@@ -100,16 +101,18 @@ const status = computed(() => resolveDocSaveStatus({
   white-space: nowrap;
   cursor: pointer;
   outline: none;
-  transition: background 0.14s ease, color 0.14s ease, transform 0.12s ease;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.14s var(--ease-spring);
 }
 
 .doc-save-status-btn:hover:not(:disabled) {
-  background: #F3F5F8;
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(255, 255, 255, 0.90);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.98), 0 2px 6px rgba(15, 23, 42, 0.06);
   color: #0F172A;
 }
 
 .doc-save-status-btn:active:not(:disabled) {
-  transform: scale(0.96);
+  transform: scale(0.94, 0.97);
 }
 
 .doc-save-status-btn:disabled {
@@ -162,14 +165,16 @@ const status = computed(() => resolveDocSaveStatus({
 
 .doc-save-popover {
   position: absolute;
-  top: calc(100% + 7px);
+  top: calc(100% + 8px);
   left: 0;
-  min-width: 196px;
-  padding: 9px 11px 8px;
-  border-radius: 10px;
-  background: var(--bg-popover, #ffffff);
-  border: 1px solid var(--border-color, #e5e7eb);
-  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.1), 0 2px 6px rgba(15, 23, 42, 0.04);
+  min-width: 204px;
+  padding: 10px 12px 9px;
+  border-radius: 13px;
+  background: var(--glass-popover-bg);
+  backdrop-filter: var(--glass-popover-blur);
+  -webkit-backdrop-filter: var(--glass-popover-blur);
+  border: 1px solid var(--glass-popover-border);
+  box-shadow: var(--glass-popover-shadow);
   z-index: 120;
   display: flex;
   flex-direction: column;
@@ -177,16 +182,19 @@ const status = computed(() => resolveDocSaveStatus({
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transform: translateY(-4px) scale(0.97);
+  transform: translateY(-7px) scale(0.84, 0.78);
   transform-origin: top left;
-  transition: opacity 0.14s ease, transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.14s ease;
+  transition:
+    opacity 0.18s ease,
+    transform 0.34s cubic-bezier(0.20, 1.24, 0.32, 1),
+    visibility 0.18s ease;
 }
 
 .doc-save-status-wrap:hover .doc-save-popover,
 .doc-save-status-wrap:focus-within .doc-save-popover {
   opacity: 1;
   visibility: visible;
-  transform: translateY(0) scale(1);
+  transform: translateY(0) scale(1, 1);
 }
 
 .doc-save-row {
@@ -252,9 +260,9 @@ html.dark .doc-save-status-btn.is-error {
 }
 
 html.dark .doc-save-popover {
-  background: #242429;
-  border-color: rgba(255, 255, 255, 0.12);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.48);
+  background: var(--glass-popover-bg);
+  border-color: var(--glass-popover-border);
+  box-shadow: var(--glass-popover-shadow);
 }
 
 html.dark .doc-save-row-val {

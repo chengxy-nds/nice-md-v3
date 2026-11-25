@@ -501,25 +501,29 @@ html.dark .file-row:hover {
 }
 
 .file-row.selected {
-  background: var(--sidebar-selected, #E6F4F7);
-  border-color: rgba(0, 184, 201, 0.22);
-  box-shadow: none;
+  background: linear-gradient(155deg, rgba(230, 246, 250, 0.86) 0%, rgba(217, 242, 248, 0.68) 100%);
+  border-color: rgba(0, 184, 201, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.86),
+    0 2px 8px -3px rgba(0, 184, 201, 0.14);
 }
 
 .file-row.selected:hover {
-  background: #DCF1F6;
-  border-color: rgba(0, 184, 201, 0.28);
+  background: linear-gradient(155deg, rgba(224, 244, 249, 0.92) 0%, rgba(210, 239, 246, 0.76) 100%);
+  border-color: rgba(0, 184, 201, 0.32);
 }
 
 html.dark .file-row.selected {
-  background: rgba(31, 209, 224, 0.14);
-  border-color: rgba(31, 209, 224, 0.28);
-  box-shadow: none;
+  background: linear-gradient(155deg, rgba(31, 209, 224, 0.18) 0%, rgba(31, 209, 224, 0.10) 100%);
+  border-color: rgba(31, 209, 224, 0.30);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 3px 10px -3px rgba(0, 0, 0, 0.32);
 }
 
 html.dark .file-row.selected:hover {
-  background: rgba(31, 209, 224, 0.18);
-  border-color: rgba(31, 209, 224, 0.34);
+  background: linear-gradient(155deg, rgba(31, 209, 224, 0.22) 0%, rgba(31, 209, 224, 0.14) 100%);
+  border-color: rgba(31, 209, 224, 0.38);
 }
 
 .file-row.is-drag-source {
@@ -769,7 +773,7 @@ html.dark .rename-input:focus {
   box-shadow: 0 0 0 2px var(--brand-primary-subtle);
 }
 
-/* Floating Dropdown Context Menu (Liquid Glass) */
+/* Floating Dropdown Context Menu (Liquid Glass Droplet) */
 .doc-menu-dropdown {
   position: fixed;
   z-index: 1500;
@@ -778,11 +782,11 @@ html.dark .rename-input:focus {
   backdrop-filter: var(--glass-popover-blur);
   -webkit-backdrop-filter: var(--glass-popover-blur);
   border: 1px solid var(--glass-popover-border);
-  border-radius: 12px;
+  border-radius: 14px;
   padding: 5px;
   box-shadow: var(--glass-popover-shadow);
   transform-origin: top right;
-  animation: menuFadeIn var(--motion-base) var(--ease-enter);
+  animation: menuFadeIn 340ms cubic-bezier(0.20, 1.24, 0.32, 1) both;
   will-change: transform, opacity;
   user-select: none;
   box-sizing: border-box;
@@ -794,16 +798,19 @@ html.dark .rename-input:focus {
 }
 
 @keyframes menuFadeIn {
-  from { opacity: 0; transform: translateY(-4px) scale(.96); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  0% { opacity: 0; transform: translateY(-8px) scale(0.82, 0.74); }
+  58% { opacity: 1; transform: translateY(1.5px) scale(1.022, 1.014); }
+  100% { opacity: 1; transform: translateY(0) scale(1, 1); }
 }
 
 @keyframes menuFadeInUp {
-  from { opacity: 0; transform: translateY(4px) scale(.96); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  0% { opacity: 0; transform: translateY(8px) scale(0.82, 0.74); }
+  58% { opacity: 1; transform: translateY(-1.5px) scale(1.022, 1.014); }
+  100% { opacity: 1; transform: translateY(0) scale(1, 1); }
 }
 
 .menu-item {
+  position: relative;
   width: 100%;
   display: flex;
   align-items: center;
@@ -817,8 +824,12 @@ html.dark .rename-input:focus {
   border-radius: var(--sidebar-radius-sm, 8px);
   cursor: pointer;
   text-align: left;
-  transition: background 0.12s var(--ease-glide), color 0.12s var(--ease-glide);
+  transition: background 0.14s var(--ease-glide), color 0.14s var(--ease-glide), transform 0.12s var(--ease-spring);
   box-sizing: border-box;
+}
+
+.menu-item:active {
+  transform: scale(0.96, 0.98);
 }
 
 .menu-item:hover {

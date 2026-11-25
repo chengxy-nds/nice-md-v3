@@ -40,6 +40,8 @@ import { createSnapshot, getAllDocSnapshots, saveAllDocSnapshots, hydrateDocHist
 import { loadCustomThemes, saveCustomThemes, mergeCustomThemes } from './utils/themePresets';
 import { loadCustomPlatforms, mergeCustomPlatforms } from './utils/customPlatforms';
 import { attachMobileLiquidRipples, getDropletGlideDirection } from './utils/liquidDroplet';
+import { installLiquidGlassInteractions } from './utils/liquidGlassMotion';
+import { attachMobileViewportLock } from './utils/mobileViewportLock';
 import {
   saveDocuments, normalizeDoc,
   saveGroups,
@@ -68,6 +70,7 @@ import {
   realtimeSyncDoc,
   realtimeSyncGroup,
   flushPendingRealtimeSync,
+  flushPendingAutoSync,
   realtimeDeleteDoc,
   realtimePermanentDeleteDoc,
   realtimePermanentDeleteDocsBatch,
@@ -258,6 +261,9 @@ function fixTabLeaveSize(el) {
   el.style.height = `${el.offsetHeight}px`;
 }
 
+let mobileViewportLock = null;
+let detachDesktopLiquidGlass = null;
+
 onMounted(() => {
   nextTick(() => moveTabGlider({ instant: true }));
   if (typeof ResizeObserver !== 'undefined' && tabsScrollRef.value) {
@@ -266,6 +272,10 @@ onMounted(() => {
   }
   window.addEventListener('resize', repositionTabGlider);
   detachLiquidRipples = attachMobileLiquidRipples(document);
+  detachDesktopLiquidGlass = installLiquidGlassInteractions();
+  mobileViewportLock = attachMobileViewportLock({
+    isEnabled: () => currentView.value !== 'home',
+  });
 
   // 预加载素材中心 / 模版中心的分包：等主线程空闲时在后台下载，
   // 第一次点进来不用等下载。Vite 会对同一个模块去重，不会重复加载。
@@ -280,6 +290,10 @@ onMounted(() => {
   }
 });
 
+watch(currentView, () => {
+  mobileViewportLock?.sync();
+});
+
 onUnmounted(() => {
   cancelAnimationFrame(tabGliderRaf);
   clearTimeout(tabGliderSettleTimer);
@@ -288,6 +302,10 @@ onUnmounted(() => {
   clearTimeout(mobileGliderTimer);
   detachLiquidRipples?.();
   detachLiquidRipples = null;
+  detachDesktopLiquidGlass?.();
+  detachDesktopLiquidGlass = null;
+  mobileViewportLock?.destroy();
+  mobileViewportLock = null;
   tabGliderObserver?.disconnect();
   tabGliderObserver = null;
   window.removeEventListener('resize', repositionTabGlider);
@@ -3033,7 +3051,7 @@ function setSidebarVisibleWithMotion(nextVisible) {
     sidebarMotionRaf = requestAnimationFrame(() => {
       sidebarMotionActive.value = true;
     });
-    const durationMs = nextVisible ? 300 : 225;
+    const durationMs = nextVisible ? 520 : 240;
     sidebarMotionTimer = setTimeout(() => {
       sidebarMotion.value = 'idle';
       sidebarMotionActive.value = false;
@@ -3200,6 +3218,18 @@ function runImmediateCloudSync({ isBoot = false } = {}) {
 }
 
 function maybeSyncOnForegroundReturn() {
+  if (document.visibilityState === 'hidden') {
+    if (docSaveTimer) {
+      clearTimeout(docSaveTimer);
+      docSaveTimer = null;
+      saveDocuments(documents.value);
+      docLocalSaveState.value = 'saved';
+      docLocalSavedAt.value = Date.now();
+    }
+    void flushPendingRealtimeSync();
+    void flushPendingAutoSync();
+    return;
+  }
   if (!shouldTriggerVisibilitySync({
     hidden: document.visibilityState !== 'visible',
     cloudSyncEnabled: isCloudSyncEnabled(),
@@ -3497,6 +3527,7 @@ window.addEventListener('beforeunload', () => {
   clearTimeout(docSaveTimer);
   saveDocuments(documents.value);
   void flushPendingRealtimeSync();
+  void flushPendingAutoSync();
 });
 
 watch(sidebarVisible, (val) => {
@@ -3850,85 +3881,91 @@ watch(customStyles, () => {
                   >
                     <BookOpen size="14.5" />
                   </button>
-                  <div
-                    class="header-popout-panel align-left syntax-sample-popout"
-                    v-if="showSampleMenu"
-                    role="menu"
-                    aria-label="支持的 Markdown 语法"
-                    :class="{ 'is-floating': isNarrowToolbar }"
-                    :style="isNarrowToolbar ? toolbarPopoutStyle : null"
-                  >
-                    <div class="syntax-popout-search">
-                      <Search size="13" class="syntax-search-icon" />
-                      <input
-                        v-model="syntaxFilterQuery"
-                        type="text"
-                        class="syntax-search-input"
-                        placeholder="搜索语法或关键词…"
-                        aria-label="搜索 Markdown 语法"
-                        @keydown.stop
-                      />
+                  <Transition name="liquid-pop-left">
+                    <div
+                      class="header-popout-panel align-left syntax-sample-popout"
+                      v-if="showSampleMenu"
+                      role="menu"
+                      aria-label="支持的 Markdown 语法"
+                      :class="{ 'is-floating': isNarrowToolbar }"
+                      :style="isNarrowToolbar ? toolbarPopoutStyle : null"
+                    >
+                      <div class="syntax-popout-search">
+                        <Search size="13" class="syntax-search-icon" />
+                        <input
+                          v-model="syntaxFilterQuery"
+                          type="text"
+                          class="syntax-search-input"
+                          placeholder="搜索语法或关键词…"
+                          aria-label="搜索 Markdown 语法"
+                          @keydown.stop
+                        />
+                        <button
+                          v-if="syntaxFilterQuery"
+                          type="button"
+                          class="syntax-search-clear"
+                          @click="syntaxFilterQuery = ''"
+                          aria-label="清空搜索"
+                        >
+                          <X size="12" />
+                        </button>
+                      </div>
+                      <div class="syntax-popout-list">
+                        <template v-for="(group, gIdx) in filteredSyntaxGroups" :key="group.id">
+                          <div v-if="gIdx > 0" class="popout-divider"></div>
+                          <div class="popout-section-label">{{ group.label }}</div>
+                          <button
+                            v-for="item in group.items"
+                            :key="item.id"
+                            type="button"
+                            role="menuitem"
+                            class="popout-item syntax-popout-item"
+                            :class="{ 'is-active': syntaxPreviewOpen && activeSyntaxId === item.id }"
+                            @click="openSyntaxPreview(item.id)"
+                          >
+                            <span class="syntax-item-title">{{ item.title }}</span>
+                            <code class="syntax-item-hint">{{ item.syntaxHint }}</code>
+                          </button>
+                        </template>
+                        <div v-if="filteredSyntaxGroups.length === 0" class="syntax-popout-empty">
+                          没有匹配的 Markdown 语法
+                        </div>
+                      </div>
+                      <div class="popout-divider"></div>
                       <button
-                        v-if="syntaxFilterQuery"
                         type="button"
-                        class="syntax-search-clear"
-                        @click="syntaxFilterQuery = ''"
-                        aria-label="清空搜索"
+                        class="popout-item syntax-fill-full-btn"
+                        @click="showSampleMenu = false; handleFillSample()"
                       >
-                        <X size="12" />
+                        <BookOpen size="13.5" />
+                        <span>填充完整示例文档</span>
                       </button>
                     </div>
-                    <div class="syntax-popout-list">
-                      <template v-for="(group, gIdx) in filteredSyntaxGroups" :key="group.id">
-                        <div v-if="gIdx > 0" class="popout-divider"></div>
-                        <div class="popout-section-label">{{ group.label }}</div>
-                        <button
-                          v-for="item in group.items"
-                          :key="item.id"
-                          type="button"
-                          role="menuitem"
-                          class="popout-item syntax-popout-item"
-                          :class="{ 'is-active': syntaxPreviewOpen && activeSyntaxId === item.id }"
-                          @click="openSyntaxPreview(item.id)"
-                        >
-                          <span class="syntax-item-title">{{ item.title }}</span>
-                          <code class="syntax-item-hint">{{ item.syntaxHint }}</code>
-                        </button>
-                      </template>
-                      <div v-if="filteredSyntaxGroups.length === 0" class="syntax-popout-empty">
-                        没有匹配的 Markdown 语法
-                      </div>
-                    </div>
-                    <div class="popout-divider"></div>
-                    <button
-                      type="button"
-                      class="popout-item syntax-fill-full-btn"
-                      @click="showSampleMenu = false; handleFillSample()"
-                    >
-                      <BookOpen size="13.5" />
-                      <span>填充完整示例文档</span>
-                    </button>
-                  </div>
+                  </Transition>
                 </div>
                 <div class="export-trigger-container hide-on-narrow" ref="importMenuRef">
                   <button @click="toggleImportMenu" class="btn-icon" :class="{ 'is-active': showImportMenu }" title="导入"><Upload size="14.5" /></button>
-                  <div class="header-popout-panel align-left" v-if="showImportMenu" @mouseleave="showImportMenu = false" :class="{ 'is-floating': isNarrowToolbar }" :style="isNarrowToolbar ? toolbarPopoutStyle : null">
-                    <button class="popout-item" @click="editorPanelRef?.triggerFileInput('.md,.markdown'); showImportMenu = false"><FileCode size="14" /><span>Markdown (.md)</span></button>
-                    <button class="popout-item" @click="editorPanelRef?.triggerFileInput('.docx,.doc'); showImportMenu = false"><FileText size="14" /><span>Word (.docx)</span></button>
-                    <button class="popout-item" @click="editorPanelRef?.triggerFileInput('.html,.htm'); showImportMenu = false"><Globe size="14" /><span>HTML (.html)</span></button>
-                    <button class="popout-item" @click="editorPanelRef?.triggerFileInput('.txt'); showImportMenu = false"><FileCode size="14" /><span>纯文本 (.txt)</span></button>
-                  </div>
+                  <Transition name="liquid-pop-left">
+                    <div class="header-popout-panel align-left" v-if="showImportMenu" @mouseleave="showImportMenu = false" :class="{ 'is-floating': isNarrowToolbar }" :style="isNarrowToolbar ? toolbarPopoutStyle : null">
+                      <button class="popout-item" @click="editorPanelRef?.triggerFileInput('.md,.markdown'); showImportMenu = false"><FileCode size="14" /><span>Markdown (.md)</span></button>
+                      <button class="popout-item" @click="editorPanelRef?.triggerFileInput('.docx,.doc'); showImportMenu = false"><FileText size="14" /><span>Word (.docx)</span></button>
+                      <button class="popout-item" @click="editorPanelRef?.triggerFileInput('.html,.htm'); showImportMenu = false"><Globe size="14" /><span>HTML (.html)</span></button>
+                      <button class="popout-item" @click="editorPanelRef?.triggerFileInput('.txt'); showImportMenu = false"><FileCode size="14" /><span>纯文本 (.txt)</span></button>
+                    </div>
+                  </Transition>
                 </div>
                 <div class="export-trigger-container hide-on-narrow" ref="exportMenuRef">
                   <button class="btn-icon" @click="toggleExportMenu" :class="{ 'is-active': showExportMenu }" title="导出"><Download size="14.5" /></button>
-                  <div class="header-popout-panel align-left" v-if="showExportMenu" @mouseleave="showExportMenu = false" :class="{ 'is-floating': isNarrowToolbar }" :style="isNarrowToolbar ? toolbarPopoutStyle : null">
-                    <button class="popout-item" @click="exportMD(); showExportMenu = false"><FileCode size="14" /><span>Markdown</span></button>
-                    <button class="popout-item" @click="exportHTML(); showExportMenu = false"><Globe size="14" /><span>HTML</span></button>
-                    <button class="popout-item" @click="exportWord(); showExportMenu = false"><FileText size="14" /><span>Word (.docx)</span></button>
-                    <button class="popout-item" @click="exportPDF(); showExportMenu = false"><Download size="14" /><span>PDF</span></button>
-                    <button class="popout-item" @click="exportPDF({ raw: true }); showExportMenu = false"><Download size="14" /><span>PDF (无主题)</span></button>
-                    <button class="popout-item" @click="exportPNG(); showExportMenu = false"><Image size="14" /><span>PNG 长图</span></button>
-                  </div>
+                  <Transition name="liquid-pop-left">
+                    <div class="header-popout-panel align-left" v-if="showExportMenu" @mouseleave="showExportMenu = false" :class="{ 'is-floating': isNarrowToolbar }" :style="isNarrowToolbar ? toolbarPopoutStyle : null">
+                      <button class="popout-item" @click="exportMD(); showExportMenu = false"><FileCode size="14" /><span>Markdown</span></button>
+                      <button class="popout-item" @click="exportHTML(); showExportMenu = false"><Globe size="14" /><span>HTML</span></button>
+                      <button class="popout-item" @click="exportWord(); showExportMenu = false"><FileText size="14" /><span>Word (.docx)</span></button>
+                      <button class="popout-item" @click="exportPDF(); showExportMenu = false"><Download size="14" /><span>PDF</span></button>
+                      <button class="popout-item" @click="exportPDF({ raw: true }); showExportMenu = false"><Download size="14" /><span>PDF (无主题)</span></button>
+                      <button class="popout-item" @click="exportPNG(); showExportMenu = false"><Image size="14" /><span>PNG 长图</span></button>
+                    </div>
+                  </Transition>
                 </div>
               </div>
 
@@ -3947,7 +3984,7 @@ watch(customStyles, () => {
                     <ImagePlus size="14.5" />
                   </button>
                   <Teleport to="body" :disabled="!isNarrowToolbar">
-                    <Transition :name="isNarrowToolbar ? 'liquid-pop-left' : ''">
+                    <Transition name="liquid-pop-left">
                       <div ref="imageMenuPanelRef" class="header-popout-panel align-left image-popout-panel" v-if="showImageMenu" :class="{ 'is-floating': isNarrowToolbar }" :style="isNarrowToolbar ? toolbarPopoutStyle : null">
                         <div class="popout-status">
                           <span class="popout-status-dot" :class="{ 'is-enabled': imageStorageSummary.enabled }"></span>
@@ -4024,7 +4061,7 @@ watch(customStyles, () => {
                 </button>
                 <!-- 窄屏“···”菜单：Teleport 到 body，避免被工具栏 backdrop-filter 形成 fixed 包含块导致错位 -->
                 <Teleport to="body" :disabled="!isNarrowToolbar">
-                  <Transition :name="isNarrowToolbar ? 'liquid-pop-right' : ''">
+                  <Transition name="liquid-pop-right">
                     <div ref="moreMenuPanelRef" class="header-popout-panel more-menu-panel" v-if="showMoreMenu" :class="{ 'is-floating': isNarrowToolbar }" :style="isNarrowToolbar ? toolbarPopoutStyle : null">
                       <div class="popout-menu-header" aria-hidden="true">更多工具</div>
                       <button class="popout-item" @click="openPickerSheet('import')"><Upload size="14" /><span>导入</span><ChevronRight size="14" class="popout-item-chevron" /></button>
@@ -4522,30 +4559,32 @@ watch(customStyles, () => {
 
     <!-- Tab Close Context / Hover Menu -->
     <Teleport to="body">
-      <div
-        v-if="tabMenuVisible"
-        ref="tabMenuRef"
-        class="tab-context-menu"
-        :style="tabMenuStyle"
-        role="menu"
-        @mouseenter="clearTabMenuTimers"
-        @mouseleave="scheduleTabMenuClose"
-      >
-        <template v-for="item in tabMenuItems" :key="item.key">
-          <div v-if="item.dividerBefore" class="tab-menu-divider"></div>
-          <button
-            type="button"
-            class="tab-menu-item"
-            :class="{ 'is-disabled': item.disabled, 'is-danger': item.danger }"
-            :disabled="item.disabled"
-            role="menuitem"
-            @click="handleSelectTabMenuItem(item)"
-          >
-            <component :is="item.icon" size="13.5" class="tab-menu-icon" />
-            <span>{{ item.label }}</span>
-          </button>
-        </template>
-      </div>
+      <Transition name="liquid-pop-left">
+        <div
+          v-if="tabMenuVisible"
+          ref="tabMenuRef"
+          class="tab-context-menu"
+          :style="tabMenuStyle"
+          role="menu"
+          @mouseenter="clearTabMenuTimers"
+          @mouseleave="scheduleTabMenuClose"
+        >
+          <template v-for="item in tabMenuItems" :key="item.key">
+            <div v-if="item.dividerBefore" class="tab-menu-divider"></div>
+            <button
+              type="button"
+              class="tab-menu-item"
+              :class="{ 'is-disabled': item.disabled, 'is-danger': item.danger }"
+              :disabled="item.disabled"
+              role="menuitem"
+              @click="handleSelectTabMenuItem(item)"
+            >
+              <component :is="item.icon" size="13.5" class="tab-menu-icon" />
+              <span>{{ item.label }}</span>
+            </button>
+          </template>
+        </div>
+      </Transition>
     </Teleport>
 
     <!-- Global Confirm Dialog -->
