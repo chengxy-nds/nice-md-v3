@@ -111,6 +111,23 @@ const status = computed(() => resolveDocSaveStatus({
   color: #0F172A;
 }
 
+@media (hover: hover) and (min-width: 961px) {
+  .doc-save-status-btn:hover:not(:disabled),
+  html.dark .doc-save-status-btn:hover:not(:disabled) {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+
+  .doc-save-status-btn:hover:not(:disabled) .doc-save-icon:not(.is-spinning) {
+    transform: scale(1.12);
+  }
+}
+
+.doc-save-icon {
+  transition: transform 0.22s var(--ease-spring, cubic-bezier(0.22, 1.24, 0.34, 1));
+}
+
 .doc-save-status-btn:active:not(:disabled) {
   transform: scale(0.94, 0.97);
 }

@@ -41,6 +41,11 @@ import { loadCustomThemes, saveCustomThemes, mergeCustomThemes } from './utils/t
 import { loadCustomPlatforms, mergeCustomPlatforms } from './utils/customPlatforms';
 import { attachMobileLiquidRipples, getDropletGlideDirection } from './utils/liquidDroplet';
 import { installLiquidGlassInteractions } from './utils/liquidGlassMotion';
+import {
+  computeHorizontalGliderMotion,
+  resolveToolbarGliderTarget,
+  getToolbarGliderTone,
+} from './utils/toolbarHoverGlider';
 import { attachMobileViewportLock } from './utils/mobileViewportLock';
 import {
   saveDocuments, normalizeDoc,
@@ -294,12 +299,87 @@ watch(currentView, () => {
   mobileViewportLock?.sync();
 });
 
+const workspaceToolbarRef = ref(null);
+const toolbarGliderRef = ref(null);
+let toolbarGliderStretchTimer = null;
+let toolbarGliderLastTarget = null;
+
+function moveToolbarGliderToEl(target) {
+  const bar = workspaceToolbarRef.value;
+  const glider = toolbarGliderRef.value;
+  if (!bar || !glider || !target) return;
+  const barRect = bar.getBoundingClientRect();
+  const targetRect = target.getBoundingClientRect();
+  if (targetRect.width <= 0 || targetRect.height <= 0) return;
+
+  const wasVisible = glider.classList.contains('is-visible');
+  const prevX = glider.dataset.x ? parseFloat(glider.dataset.x) : null;
+  const reducedMotion = typeof window !== 'undefined'
+    && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+
+  const motion = computeHorizontalGliderMotion({
+    barRect,
+    targetRect,
+    prevX,
+    wasVisible,
+    stretch: !reducedMotion,
+    borderRadius: '9px',
+    tone: getToolbarGliderTone(target),
+  });
+
+  glider.dataset.x = String(motion.left);
+  glider.style.width = `${motion.width}px`;
+  glider.style.height = `${motion.height}px`;
+  glider.style.borderRadius = motion.borderRadius;
+  glider.style.transform = `translate3d(${motion.left}px, ${motion.top}px, 0) scale(${motion.stretchX}, ${motion.stretchY})`;
+  glider.classList.toggle('is-danger', motion.tone === 'danger');
+  glider.classList.toggle('is-active-tone', motion.tone === 'active');
+  glider.classList.add('is-visible');
+
+  clearTimeout(toolbarGliderStretchTimer);
+  if (motion.shouldSnapBack) {
+    toolbarGliderStretchTimer = setTimeout(() => {
+      if (toolbarGliderRef.value) {
+        toolbarGliderRef.value.style.transform = `translate3d(${motion.left}px, ${motion.top}px, 0) scale(1, 1)`;
+      }
+    }, 195);
+  }
+}
+
+function hideToolbarGlider() {
+  clearTimeout(toolbarGliderStretchTimer);
+  toolbarGliderLastTarget = null;
+  if (toolbarGliderRef.value) {
+    toolbarGliderRef.value.classList.remove('is-visible', 'is-danger', 'is-active-tone');
+  }
+}
+
+function handleWorkspaceToolbarHover(e) {
+  if (e.target instanceof Element && e.target.closest('.header-popout-panel, .doc-save-popover')) {
+    hideToolbarGlider();
+    return;
+  }
+  const target = resolveToolbarGliderTarget(e.target);
+  if (!target) {
+    if (e.target instanceof Element && e.target.closest('.btn-toolbar-dropdown')) {
+      hideToolbarGlider();
+    }
+    return;
+  }
+  if (target === toolbarGliderLastTarget && toolbarGliderRef.value?.classList.contains('is-visible')) {
+    return;
+  }
+  toolbarGliderLastTarget = target;
+  moveToolbarGliderToEl(target);
+}
+
 onUnmounted(() => {
   cancelAnimationFrame(tabGliderRaf);
   clearTimeout(tabGliderSettleTimer);
   cancelAnimationFrame(sidebarMotionRaf);
   clearTimeout(sidebarMotionTimer);
   clearTimeout(mobileGliderTimer);
+  clearTimeout(toolbarGliderStretchTimer);
   detachLiquidRipples?.();
   detachLiquidRipples = null;
   detachDesktopLiquidGlass?.();
@@ -3848,7 +3928,14 @@ watch(customStyles, () => {
 
           <template v-if="openTabs.length > 0">
           <!-- Top Toolbar: editor-header spanning 100% width across the top of both columns -->
-          <div class="editor-header workspace-toolbar">
+          <div
+            class="editor-header workspace-toolbar"
+            ref="workspaceToolbarRef"
+            @mouseover="handleWorkspaceToolbarHover"
+            @focusin="handleWorkspaceToolbarHover"
+            @mouseleave="hideToolbarGlider"
+          >
+            <span class="toolbar-glider" ref="toolbarGliderRef" aria-hidden="true"></span>
             <div class="header-actions">
               <!-- Document Save & Cloud Backup Status -->
               <DocSaveStatus
@@ -3872,7 +3959,7 @@ watch(customStyles, () => {
                   <button
                     type="button"
                     @click="toggleSampleMenu"
-                    class="btn-icon"
+                    class="btn-icon tb-ic-book"
                     :class="{ 'is-active': showSampleMenu || syntaxPreviewOpen }"
                     aria-label="Markdown 语法示例"
                     title="示例"
@@ -3944,7 +4031,7 @@ watch(customStyles, () => {
                   </Transition>
                 </div>
                 <div class="export-trigger-container hide-on-narrow" ref="importMenuRef">
-                  <button @click="toggleImportMenu" class="btn-icon" :class="{ 'is-active': showImportMenu }" title="导入"><Upload size="14.5" /></button>
+                  <button @click="toggleImportMenu" class="btn-icon tb-ic-upload" :class="{ 'is-active': showImportMenu }" title="导入"><Upload size="14.5" /></button>
                   <Transition name="liquid-pop-left">
                     <div class="header-popout-panel align-left" v-if="showImportMenu" @mouseleave="showImportMenu = false" :class="{ 'is-floating': isNarrowToolbar }" :style="isNarrowToolbar ? toolbarPopoutStyle : null">
                       <button class="popout-item" @click="editorPanelRef?.triggerFileInput('.md,.markdown'); showImportMenu = false"><FileCode size="14" /><span>Markdown (.md)</span></button>
@@ -3955,7 +4042,7 @@ watch(customStyles, () => {
                   </Transition>
                 </div>
                 <div class="export-trigger-container hide-on-narrow" ref="exportMenuRef">
-                  <button class="btn-icon" @click="toggleExportMenu" :class="{ 'is-active': showExportMenu }" title="导出"><Download size="14.5" /></button>
+                  <button class="btn-icon tb-ic-download" @click="toggleExportMenu" :class="{ 'is-active': showExportMenu }" title="导出"><Download size="14.5" /></button>
                   <Transition name="liquid-pop-left">
                     <div class="header-popout-panel align-left" v-if="showExportMenu" @mouseleave="showExportMenu = false" :class="{ 'is-floating': isNarrowToolbar }" :style="isNarrowToolbar ? toolbarPopoutStyle : null">
                       <button class="popout-item" @click="exportMD(); showExportMenu = false"><FileCode size="14" /><span>Markdown</span></button>
@@ -3973,11 +4060,11 @@ watch(customStyles, () => {
 
               <!-- Content & Media Insertion Group -->
               <div class="toolbar-btn-group">
-                <button @click="editorPanelRef?.toggleUrlImport()" class="btn-icon hide-on-narrow" title="链接导入"><Link size="14.5" /></button>
+                <button @click="editorPanelRef?.toggleUrlImport()" class="btn-icon tb-ic-link hide-on-narrow" title="链接导入"><Link size="14.5" /></button>
                 <div class="export-trigger-container" ref="imageMenuRef">
                   <button
                     @click="toggleImageMenu"
-                    class="btn-icon"
+                    class="btn-icon tb-ic-image"
                     :class="{ 'is-active': showImageMenu }"
                     title="图片与图床"
                   >
@@ -4007,7 +4094,7 @@ watch(customStyles, () => {
                 </div>
                 <button
                   @click="openCollageModal"
-                  class="btn-icon hide-on-narrow show-on-mobile"
+                  class="btn-icon tb-ic-grid hide-on-narrow show-on-mobile"
                   title="封面拼图"
                   aria-label="封面拼图制作"
                 >
@@ -4019,9 +4106,9 @@ watch(customStyles, () => {
 
               <!-- History & Undo/Redo Group -->
               <div class="toolbar-btn-group">
-                <button @click="editorPanelRef?.handleUndo()" class="btn-icon" title="撤销"><Undo2 size="14.5" /></button>
-                <button @click="editorPanelRef?.handleRedo()" class="btn-icon" title="重做"><Redo2 size="14.5" /></button>
-                <button @click="openDocHistory(activeDocument)" class="btn-icon hide-on-narrow" title="历史版本"><History size="14.5" /></button>
+                <button @click="editorPanelRef?.handleUndo()" class="btn-icon tb-ic-undo" title="撤销"><Undo2 size="14.5" /></button>
+                <button @click="editorPanelRef?.handleRedo()" class="btn-icon tb-ic-redo" title="重做"><Redo2 size="14.5" /></button>
+                <button @click="openDocHistory(activeDocument)" class="btn-icon tb-ic-history hide-on-narrow" title="历史版本"><History size="14.5" /></button>
               </div>
 
               <span class="toolbar-sep hide-on-narrow"></span>
@@ -4030,15 +4117,15 @@ watch(customStyles, () => {
               <div class="toolbar-btn-group">
                 <button
                   @click="handleCopyDocContent()"
-                  class="btn-icon"
+                  class="btn-icon tb-ic-copy"
                   :class="{ 'is-copied': toolbarDocCopied }"
                   title="复制全文"
                 >
                   <Check v-if="toolbarDocCopied" size="14.5" />
                   <Copy v-else size="14.5" />
                 </button>
-                <button @click="editorPanelRef?.clearContent()" class="btn-icon btn-danger toolbar-clear-btn" title="清空"><Trash2 size="14.5" /></button>
-                <button @click="editorPanelRef?.openFindReplace()" class="btn-icon hide-on-narrow" title="查找替换"><Search size="14.5" /></button>
+                <button @click="editorPanelRef?.clearContent()" class="btn-icon btn-danger tb-ic-trash toolbar-clear-btn" title="清空"><Trash2 size="14.5" /></button>
+                <button @click="editorPanelRef?.openFindReplace()" class="btn-icon tb-ic-search hide-on-narrow" title="查找替换"><Search size="14.5" /></button>
               </div>
 
               <!-- Spacer pushing Theme & Code style dropdowns to the far right -->

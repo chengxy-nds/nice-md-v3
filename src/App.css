@@ -1472,7 +1472,88 @@ html.dark .workspace-toolbar {
   border-bottom-color: var(--glass-chrome-border);
 }
 
+/* ★ 顶部工具条液态玻璃游标滑块 (Horizontal Liquid Glass Bead) ★ */
+.toolbar-glider {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.94) 0%, rgba(238, 245, 252, 0.78) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.045),
+    0 3px 10px -2px rgba(15, 23, 42, 0.11),
+    0 0 0 1px rgba(15, 23, 42, 0.06);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 1;
+  transform-origin: center center;
+  transition:
+    transform 360ms cubic-bezier(0.22, 1.24, 0.34, 1),
+    width 280ms var(--ease-glide),
+    height 280ms var(--ease-glide),
+    border-radius 280ms var(--ease-glide),
+    background 200ms ease,
+    box-shadow 200ms ease,
+    opacity 180ms ease;
+  will-change: transform, width;
+}
+
+.toolbar-glider.is-visible {
+  opacity: 1;
+}
+
+.toolbar-glider.is-danger {
+  background: linear-gradient(155deg, rgba(254, 242, 242, 0.96) 0%, rgba(254, 226, 226, 0.84) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 3px 10px -2px rgba(220, 38, 38, 0.14),
+    0 0 0 1px rgba(239, 68, 68, 0.22);
+}
+
+.toolbar-glider.is-active-tone {
+  background: linear-gradient(155deg, rgba(0, 184, 201, 0.18) 0%, rgba(0, 184, 201, 0.09) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 3px 10px -2px rgba(0, 184, 201, 0.14),
+    0 0 0 1px rgba(0, 184, 201, 0.24);
+}
+
+html.dark .toolbar-glider {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.075) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.20),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.36),
+    0 4px 12px rgba(0, 0, 0, 0.34),
+    0 0 0 1px rgba(255, 255, 255, 0.09);
+}
+
+html.dark .toolbar-glider.is-danger {
+  background: linear-gradient(155deg, rgba(239, 68, 68, 0.24) 0%, rgba(185, 28, 28, 0.14) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 4px 12px rgba(0, 0, 0, 0.34),
+    0 0 0 1px rgba(248, 113, 113, 0.28);
+}
+
+html.dark .toolbar-glider.is-active-tone {
+  background: linear-gradient(155deg, rgba(31, 209, 224, 0.22) 0%, rgba(31, 209, 224, 0.10) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 0 0 1px rgba(31, 209, 224, 0.28);
+}
+
+@media (hover: none), (max-width: 960px) {
+  .toolbar-glider {
+    display: none;
+  }
+}
+
 .header-actions {
+  position: relative;
+  z-index: 2;
   display: flex;
   gap: 4px;
   align-items: center;
@@ -1517,6 +1598,11 @@ html.dark .workspace-toolbar {
   transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.14s var(--ease-spring);
 }
 
+.workspace-toolbar .btn-icon svg {
+  transition: transform 0.22s var(--ease-spring);
+  will-change: transform;
+}
+
 .workspace-toolbar .btn-icon:active {
   transform: scale(0.91, 0.95);
 }
@@ -1532,9 +1618,117 @@ html.dark .workspace-toolbar {
 }
 
 html.dark .workspace-toolbar .btn-icon:hover {
+  color: #FFFFFF;
   background: rgba(255, 255, 255, 0.105);
   border-color: rgba(255, 255, 255, 0.14);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+
+/* 桌面端有 .toolbar-glider 供底时，按钮自身悬停底色透明，避免与液态玻璃游标叠出双边框 */
+@media (hover: hover) and (min-width: 961px) {
+  .workspace-toolbar .btn-icon:not(.is-active):not(.is-copied):hover,
+  html.dark .workspace-toolbar .btn-icon:not(.is-active):not(.is-copied):hover {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+
+  .workspace-toolbar .btn-icon.btn-danger:hover,
+  html.dark .workspace-toolbar .btn-icon.btn-danger:hover {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    color: #dc2626;
+  }
+
+  html.dark .workspace-toolbar .btn-icon.btn-danger:hover {
+    color: #f87171;
+  }
+
+  /* ── 工具条图标专属 Hover 微动效 (Bespoke Toolbar Icon Micro-motions) ── */
+  @keyframes tbBookUnfold {
+    0%, 100% { transform: scale(1) rotate(0deg); }
+    42% { transform: scale(1.13, 0.94) rotate(-5deg); }
+    72% { transform: scale(0.97, 1.05) rotate(2deg); }
+  }
+  @keyframes tbUploadLift {
+    0%, 100% { transform: translateY(0) scale(1); }
+    45% { transform: translateY(-2.5px) scale(1.06); }
+    75% { transform: translateY(0.5px) scale(0.98); }
+  }
+  @keyframes tbDownloadDrop {
+    0%, 100% { transform: translateY(0) scale(1); }
+    45% { transform: translateY(2.5px) scale(1.06); }
+    75% { transform: translateY(-0.5px) scale(0.98); }
+  }
+  @keyframes tbLinkSnap {
+    0%, 100% { transform: rotate(0deg) scale(1); }
+    42% { transform: rotate(-14deg) scale(1.1); }
+    74% { transform: rotate(5deg) scale(0.98); }
+  }
+  @keyframes tbImagePop {
+    0%, 100% { transform: scale(1, 1); }
+    38% { transform: scale(1.14, 0.92); }
+    68% { transform: scale(0.95, 1.08); }
+  }
+  @keyframes tbGridTwist {
+    0%, 100% { transform: rotate(0deg) scale(1); }
+    45% { transform: rotate(16deg) scale(1.09); }
+    78% { transform: rotate(-4deg) scale(0.99); }
+  }
+  @keyframes tbUndoKick {
+    0%, 100% { transform: translateX(0) rotate(0deg); }
+    42% { transform: translateX(-1.8px) rotate(-22deg); }
+    76% { transform: translateX(0.4px) rotate(4deg); }
+  }
+  @keyframes tbRedoKick {
+    0%, 100% { transform: translateX(0) rotate(0deg); }
+    42% { transform: translateX(1.8px) rotate(22deg); }
+    76% { transform: translateX(-0.4px) rotate(-4deg); }
+  }
+  @keyframes tbHistoryRewind {
+    0%, 100% { transform: rotate(0deg) scale(1); }
+    48% { transform: rotate(-38deg) scale(1.08); }
+    80% { transform: rotate(6deg) scale(0.99); }
+  }
+  @keyframes tbCopyNudge {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    44% { transform: translate(-1px, -1.5px) scale(1.09); }
+    76% { transform: translate(0.4px, 0.4px) scale(0.98); }
+  }
+  @keyframes tbTrashWobble {
+    0%, 100% { transform: rotate(0deg) scale(1); }
+    24% { transform: rotate(-12deg) scale(1.08); }
+    52% { transform: rotate(11deg) scale(1.06); }
+    76% { transform: rotate(-5deg) scale(1.02); }
+  }
+  @keyframes tbSearchInspect {
+    0%, 100% { transform: rotate(0deg) scale(1); }
+    44% { transform: rotate(-14deg) scale(1.12); }
+    76% { transform: rotate(5deg) scale(0.98); }
+  }
+
+  .workspace-toolbar .tb-ic-book:hover svg { animation: tbBookUnfold 440ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .workspace-toolbar .tb-ic-upload:hover svg { animation: tbUploadLift 420ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .workspace-toolbar .tb-ic-download:hover svg { animation: tbDownloadDrop 420ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .workspace-toolbar .tb-ic-link:hover svg { animation: tbLinkSnap 440ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .workspace-toolbar .tb-ic-image:hover svg { animation: tbImagePop 460ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .workspace-toolbar .tb-ic-grid:hover svg { animation: tbGridTwist 440ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .workspace-toolbar .tb-ic-undo:hover svg { animation: tbUndoKick 420ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .workspace-toolbar .tb-ic-redo:hover svg { animation: tbRedoKick 420ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .workspace-toolbar .tb-ic-history:hover svg { animation: tbHistoryRewind 480ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .workspace-toolbar .tb-ic-copy:hover svg { animation: tbCopyNudge 420ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .workspace-toolbar .tb-ic-trash:hover svg { animation: tbTrashWobble 460ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .workspace-toolbar .tb-ic-search:hover svg { animation: tbSearchInspect 440ms cubic-bezier(0.22, 1, 0.36, 1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toolbar-glider {
+    transition: opacity 140ms ease;
+  }
+  .workspace-toolbar .btn-icon:hover svg {
+    animation: none !important;
+  }
 }
 
 .workspace-toolbar .btn-icon.is-active {
@@ -2051,17 +2245,33 @@ html.dark .popout-item.is-active {
     inset 0 1px 0 rgba(255, 255, 255, 0.96),
     0 2px 8px -2px rgba(15, 23, 42, 0.07),
     0 0 0 1px rgba(15, 23, 42, 0.06);
-  transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, color 0.16s ease;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.2s var(--ease-out),
+    color 0.18s ease,
+    transform 0.22s var(--ease-spring);
   white-space: nowrap;
   font-family: var(--font-sans);
 }
 
 .btn-toolbar-dropdown:hover {
+  transform: translateY(-1px);
   border-color: rgba(255, 255, 255, 0.98);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 4px 12px -3px rgba(15, 23, 42, 0.11),
+    0 6px 16px -4px rgba(15, 23, 42, 0.13),
     0 0 0 1px rgba(15, 23, 42, 0.08);
+}
+
+.btn-toolbar-dropdown .dropdown-chevron,
+.btn-toolbar-dropdown svg:last-child {
+  transition: transform 0.24s var(--ease-spring);
+}
+
+.btn-toolbar-dropdown:hover .dropdown-chevron,
+.btn-toolbar-dropdown:hover svg:last-child {
+  transform: translateY(1.5px);
 }
 
 html.dark .btn-toolbar-dropdown {
