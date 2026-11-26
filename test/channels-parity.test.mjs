@@ -907,8 +907,9 @@ test('Sohu uses v4 draft API and addmoment fallback without deprecated /mpbp/bp/
   assert.ok(importHandlerMatch, 'App.vue must handle NICEMD_GET_PENDING_IMPORT_RESPONSE');
   assert.doesNotMatch(importHandlerMatch[0], /markdownContent\.value\s*=/);
 
-  // Sohu body verification & "上传图片" cover support
+  // Sohu body verification, compact addmoment paragraphs & "上传图片" cover support
   assert.match(automationSrc, /getSohuBodyText/);
+  assert.match(automationSrc, /compactSohuMomentText/);
   assert.match(automationSrc, /sohuBodyAttempts/);
   assert.match(automationSrc, /hasSohuCoverPreview/);
   assert.match(automationSrc, /上传图片/);

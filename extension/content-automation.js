@@ -1782,9 +1782,20 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
           const sohuFound = findSohuBodyTarget();
           if (sohuFound) {
             const isAddMoment = /addmoment/i.test(window.location.pathname || window.location.href || '');
-            const plainBody = (payload.markdown || '').trim() || (payload.html ? payload.html.replace(/<[^>]+>/g, '\n').replace(/\n{3,}/g, '\n\n').trim() : '');
+            const rawPlainBody = (payload.markdown || '').trim() || (payload.html ? payload.html.replace(/<[^>]+>/g, '\n').replace(/\n{3,}/g, '\n\n').trim() : '');
+            // 搜狐号「动态」(addmoment) 编辑区每条换行都会生成一个独立段落块，Markdown 的双换行 (\n\n) 会额外插入空段落导致段落间距过大
+            const compactSohuMomentText = (raw) => String(raw || '')
+              .replace(/\r\n?/g, '\n')
+              .split('\n')
+              .map(line => line.trim())
+              .filter(Boolean)
+              .join('\n');
+            const plainBody = isAddMoment ? compactSohuMomentText(rawPlainBody) : rawPlainBody;
             const lightHtml = plainBody
-              ? `<p>${escapeHtmlText(plainBody).replace(/\n\n+/g, '</p><p>').replace(/\n/g, '<br>')}</p>`
+              ? plainBody
+                  .split('\n')
+                  .map(line => `<p>${escapeHtmlText(line)}</p>`)
+                  .join('')
               : '';
             // On addmoment ("动态"), prefer lightweight <p> HTML over WeChat <section style="..."> wrappers that moment editors strip
             const targetHtml = isAddMoment ? lightHtml : (payload.html || lightHtml);
@@ -1852,7 +1863,7 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
                 const buildSohuDt = () => {
                   const dt = new DataTransfer();
                   dt.setData('text/plain', plainBody);
-                  if (targetHtml) dt.setData('text/html', targetHtml);
+                  if (!isAddMoment && targetHtml) dt.setData('text/html', targetHtml);
                   return dt;
                 };
 
