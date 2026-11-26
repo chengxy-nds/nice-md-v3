@@ -679,12 +679,12 @@ test('Douban adapter saves Draft.js draft via /j/note/autosave (with photo uploa
   const tinyPng = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
   try {
-    // 1. Authenticated flow: GET /note/create -> POST /j/note/add_photo -> POST /j/note/autosave
+    // 1. Authenticated flow: GET /note/create (unquoted JS siteCookie) -> POST /j/note/add_photo -> POST /j/note/autosave
     globalThis.fetch = async (url, opts = {}) => {
       const u = String(url);
       if (u === 'https://www.douban.com/note/create') {
         return new Response(
-          '<form id="note-editor-form"><input name="note_id" value="90123456"><input name="ck" value="Ab12"></form><script>var _POST_PARAMS={"siteCookie":{"value":"tok-xyz"}};</script>',
+          '<form id="note-editor-form"><input name="note_id" value="90123456"><input name="ck" value="Ab12"></form><script>var _POST_PARAMS={siteCookie:{value:"tok-xyz"}};</script>',
           { status: 200 }
         );
       }
@@ -695,7 +695,7 @@ test('Douban adapter saves Draft.js draft via /j/note/autosave (with photo uploa
         assert.ok(opts.body instanceof FormData);
         assert.equal(opts.body.get('note_id'), '90123456');
         assert.equal(opts.body.get('upload_auth_token'), 'tok-xyz');
-        return new Response(JSON.stringify({ photo: { id: 'p77', url: 'https://img9.doubanio.com/view/note/l/public/p77.jpg', width: 800, height: 600 } }), { status: 200 });
+        return new Response(JSON.stringify({ photo: { id: 'p77', url: 'https://img9.doubanio.com/view/note/l/public/p77.jpg', thumb: 'https://img9.doubanio.com/view/note/m/public/p77.jpg', width: 800, height: 600 } }), { status: 200 });
       }
       if (u === 'https://www.douban.com/j/note/autosave') {
         savedForm = new URLSearchParams(opts.body);
@@ -712,11 +712,16 @@ test('Douban adapter saves Draft.js draft via /j/note/autosave (with photo uploa
 
     assert.equal(res.requiresTabFill, false);
     assert.equal(res.postId, '90123456');
-    assert.equal(res.postUrl, 'https://www.douban.com/note/90123456/edit');
+    assert.equal(res.postUrl, 'https://www.douban.com/note/create');
     assert.ok(savedForm, 'Should POST form payload to /j/note/autosave');
     assert.equal(savedForm.get('note_id'), '90123456');
     assert.equal(savedForm.get('note_title'), '豆瓣日记同步测试');
     assert.equal(savedForm.get('ck'), 'Ab12');
+    assert.equal(savedForm.get('cannot_reply'), '');
+    assert.equal(savedForm.get('author_tags'), '');
+    assert.equal(savedForm.get('accept_donation'), '');
+    assert.equal(savedForm.get('donation_notice'), '');
+    assert.equal(savedForm.get('is_original'), '');
 
     const draftJson = JSON.parse(savedForm.get('note_text'));
     assert.ok(Array.isArray(draftJson.blocks) && draftJson.blocks.length >= 6);
@@ -728,9 +733,28 @@ test('Douban adapter saves Draft.js draft via /j/note/autosave (with photo uploa
     assert.ok(draftJson.blocks.some(b => b.type === 'atomic'));
     const entities = Object.values(draftJson.entityMap);
     assert.ok(entities.some(e => e.type === 'LINK' && e.data.url === 'https://easymd.xiaofucode.com/'));
-    assert.ok(entities.some(e => e.type === 'IMAGE' && e.data.id === 'p77'));
+    assert.ok(entities.some(e => e.type === 'IMAGE' && e.data.id === 'p77' && e.data.url === 'https://img9.doubanio.com/view/note/l/public/p77.jpg'));
 
-    // 2. Fallback flow when /note/create returns 403
+    // 2. Non-JSON HTML response from /j/note/autosave MUST fall back to requiresTabFill: true (never false-positive)
+    globalThis.fetch = async (url) => {
+      const u = String(url);
+      if (u === 'https://www.douban.com/note/create') {
+        return new Response('<input name="note_id" value="90123456"><input name="ck" value="Ab12">', { status: 200 });
+      }
+      if (u === 'https://www.douban.com/j/note/autosave') {
+        return new Response('<html><body>需要验证</body></html>', { status: 200 });
+      }
+      return new Response('{}', { status: 404 });
+    };
+    const htmlFbRes = await publishAdapters.douban.publish({
+      title: '非JSON回退测试',
+      markdown: '正文内容',
+      html: '<p>正文内容</p>'
+    });
+    assert.equal(htmlFbRes.requiresTabFill, true);
+    assert.equal(htmlFbRes.postUrl, 'https://www.douban.com/note/create');
+
+    // 3. Fallback flow when /note/create returns 403
     globalThis.fetch = async () => new Response('Forbidden', { status: 403 });
     const fbRes = await publishAdapters.douban.publish({
       title: '回退标题',
@@ -744,9 +768,11 @@ test('Douban adapter saves Draft.js draft via /j/note/autosave (with photo uploa
     globalThis.fetch = origFetch;
   }
 
-  // Content automation recognizes /note/<id>/edit as saved draft and uses Main World paste fallback on /note/create
-  assert.match(automationSrc, /\/\\\/note\\\/\\d\+\\\/edit\/i/);
-  assert.match(automationSrc, /platform === 'douban' && \/\\\/note\\\/create\/i/);
+  // Content automation allows Douban empty-editor checks on both /note/create and /note/<id>/edit and uses CSP-safe Draft.js fill
+  assert.match(automationSrc, /platform !== 'douban'/);
+  assert.match(automationSrc, /findDoubanTitleInput/);
+  assert.match(automationSrc, /doubanBodyAttempts/);
+  assert.match(backgroundSrc, /urlFilter:\s*'\|\|www\.douban\.com\/j\/note\/'/);
 });
 
 test('Extension icons, Eastmoney unconditional migration, EasyMD URL, and popup preview/utilities are configured', () => {
@@ -785,22 +811,53 @@ test('Extension icons, Eastmoney unconditional migration, EasyMD URL, and popup 
   assert.match(popupJs, /chrome\.runtime\.getManifest/);
 });
 
-test('Sohu uses v4 addmoment URL without deprecated /mpbp/bp/article/write and falls back cleanly', async () => {
+test('Sohu uses v4 draft API and addmoment fallback without deprecated /mpbp/bp/article/write, and InfoQ preserves title cleanly', async () => {
   const settingsSrc = fs.readFileSync(path.join(ROOT, 'src/components/SettingsModal.vue'), 'utf8');
   const manifestJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'extension/manifest.json'), 'utf8'));
 
   assert.doesNotMatch(launchpadSrc, /mp\.sohu\.com\/mpbp\/bp\/article\/write/);
   assert.doesNotMatch(settingsSrc, /mp\.sohu\.com\/mpbp\/bp\/article\/write/);
-  assert.doesNotMatch(backgroundSrc, /mp\.sohu\.com\/mpbp\/bp\/article\/write/);
+  assert.doesNotMatch(extAdaptersSrc, /mp\.sohu\.com\/mpbp\/bp\/article\/save/);
+  assert.doesNotMatch(extAdaptersSrc, /mp\.sohu\.com\/mpfe\/v3\/main\/news\/edit/);
   assert.match(launchpadSrc, /https:\/\/mp\.sohu\.com\/mpfe\/v4\/contentManagement\/news\/addmoment/);
   assert.match(settingsSrc, /https:\/\/mp\.sohu\.com\/mpfe\/v4\/contentManagement\/news\/addmoment/);
   assert.match(backgroundSrc, /https:\/\/mp\.sohu\.com\/mpfe\/v4\/contentManagement\/news\/addmoment/);
   assert.match(backgroundSrc, /if \(defaultPlat\.id === 'sohu'\)\s*\{\s*if \(match\.writeUrl !== defaultPlat\.writeUrl\)/);
+  assert.match(backgroundSrc, /function normalizePlatformsConfig\(/);
+  assert.match(backgroundSrc, /getNormalizedPlatformsConfig\(/);
   assert.ok(manifestJson.content_scripts[1].matches.includes('https://mp.sohu.com/*'));
 
   const { publishAdapters } = require(path.join(ROOT, 'electron/publish-adapters.cjs'));
   const origFetch = globalThis.fetch;
   try {
+    // 1. Sohu v4 API success path
+    let v4Headers = null;
+    let v4Body = null;
+    globalThis.fetch = async (url, opts = {}) => {
+      const u = String(url);
+      if (u.includes('/mpbp/bp/account/list')) {
+        return new Response(JSON.stringify({ code: 2000000, data: { data: [{ accounts: [{ id: '123456', nickName: '测试搜狐号' }] }] } }), { status: 200 });
+      }
+      if (u.includes('/mpbp/bp/news/v4/news/draft/v2?accountId=123456')) {
+        v4Headers = opts.headers;
+        v4Body = JSON.parse(opts.body);
+        return new Response(JSON.stringify({ success: true, data: 88990011 }), { status: 200 });
+      }
+      return new Response('{}', { status: 404 });
+    };
+    const v4Res = await publishAdapters.sohu.publish({
+      title: '搜狐号v4直存测试',
+      markdown: '正文',
+      html: '<p>正文</p>'
+    });
+    assert.equal(v4Res.requiresTabFill, false);
+    assert.equal(v4Res.postId, '88990011');
+    assert.equal(v4Res.postUrl, 'https://mp.sohu.com/mpfe/v4/contentManagement/news/addarticle?spm=smmp.articlelist.0.0&contentStatus=2&id=88990011');
+    assert.ok(v4Headers && v4Headers['dv-id'] && v4Headers['sp-cm']);
+    assert.equal(v4Body.title, '搜狐号v4直存测试');
+    assert.equal(v4Body.accountId, 123456);
+
+    // 2. Sohu fallback to v4 addmoment when API fails
     globalThis.fetch = async () => new Response('{}', { status: 404 });
     const res = await publishAdapters.sohu.publish({
       title: '搜狐号测试',
@@ -810,9 +867,35 @@ test('Sohu uses v4 addmoment URL without deprecated /mpbp/bp/article/write and f
     assert.equal(res.requiresTabFill, true);
     assert.equal(res.postUrl, 'https://mp.sohu.com/mpfe/v4/contentManagement/news/addmoment');
     assert.equal(res.title, '搜狐号测试');
+
+    // 3. InfoQ adapter returns title & automation uses dedicated title finder without bare input[type="text"]
+    globalThis.fetch = async (url) => {
+      if (String(url).includes('/api/v1/draft/create')) {
+        return new Response(JSON.stringify({ code: 0, data: { id: 'iq7788' } }), { status: 200 });
+      }
+      return new Response('{}', { status: 404 });
+    };
+    const iqRes = await publishAdapters.infoq.publish({
+      title: 'InfoQ 标题测试',
+      markdown: '# 正文',
+      html: '<h1>正文</h1>',
+      cover: 'https://example.com/c.png'
+    });
+    assert.equal(iqRes.postId, 'iq7788');
+    assert.equal(iqRes.postUrl, 'https://xie.infoq.cn/draft/iq7788');
+    assert.equal(iqRes.requiresTabFill, true);
+    assert.equal(iqRes.title, 'InfoQ 标题测试');
   } finally {
     globalThis.fetch = origFetch;
   }
+
+  const infoqSelectorMatch = automationSrc.match(/infoq:\s*\{[\s\S]*?format:\s*'text\/html'\s*\}/);
+  assert.ok(infoqSelectorMatch, 'SELECTORS.infoq must exist');
+  assert.doesNotMatch(infoqSelectorMatch[0], /input\[type="text"\]/, 'InfoQ title selector must not use bare input[type="text"]');
+  assert.match(infoqSelectorMatch[0], /textarea\[placeholder\*="请输入标题"\]/);
+  assert.match(infoqSelectorMatch[0], /data-placeholder\*="请输入标题"/);
+  assert.match(automationSrc, /findInfoqTitleInput/);
+  assert.match(automationSrc, /infoqTitleVerifiedTicks/);
 
   const appSrc = fs.readFileSync(path.join(ROOT, 'src/App.vue'), 'utf8');
   assert.match(appSrc, /prependImportedRootDocument/);
@@ -820,4 +903,5 @@ test('Sohu uses v4 addmoment URL without deprecated /mpbp/bp/article/write and f
   assert.ok(importHandlerMatch, 'App.vue must handle NICEMD_GET_PENDING_IMPORT_RESPONSE');
   assert.doesNotMatch(importHandlerMatch[0], /markdownContent\.value\s*=/);
 });
+
 

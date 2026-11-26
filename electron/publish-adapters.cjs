@@ -2695,11 +2695,14 @@ class DoubanAdapter extends CodeAdapter {
             mutability: 'IMMUTABLE',
             data: {
               src: uploaded.url,
-              thumb: uploaded.url,
+              url: uploaded.url,
+              thumb: uploaded.thumb || uploaded.url,
               rawsrc: uploaded.url,
               id: String(uploaded.id || ''),
               width: uploaded.width || 0,
               height: uploaded.height || 0,
+              file_name: uploaded.file_name || '',
+              file_size: uploaded.file_size || 0,
               caption: alt
             }
           };
@@ -2766,23 +2769,26 @@ class DoubanAdapter extends CodeAdapter {
     return { blocks, entityMap };
   }
 
-  static extractCreatePageTokens(pageHtml) {
+  static extractCreatePageTokens(pageHtml, pageUrl = '') {
     const html = String(pageHtml || '');
+    const urlStr = String(pageUrl || '');
     const noteIdMatch =
       html.match(/<input[^>]+name=["']note_id["'][^>]+value=["'](\d+)["']/i) ||
       html.match(/<input[^>]+value=["'](\d+)["'][^>]+name=["']note_id["']/i) ||
       html.match(/_NOTE_ID\s*=\s*['"]?(\d+)['"]?/i) ||
-      html.match(/["']note_id["']\s*:\s*['"]?(\d+)['"]?/i);
+      html.match(/["']?note_id["']?\s*:\s*['"]?(\d+)['"]?/i) ||
+      urlStr.match(/\/note\/(\d+)\/edit/i);
 
     const ckMatch =
       html.match(/<input[^>]+name=["']ck["'][^>]+value=["']([^"']+)["']/i) ||
       html.match(/<input[^>]+value=["']([^"']+)["'][^>]+name=["']ck["']/i) ||
-      html.match(/["']ck["']\s*:\s*["']([^"']+)["']/i) ||
+      html.match(/["']?ck["']?\s*:\s*["']([^"']+)["']/i) ||
       html.match(/\bck\s*=\s*["']([A-Za-z0-9_-]{3,32})["']/i);
 
     const authTokenMatch =
-      html.match(/["']siteCookie["']\s*:\s*\{[^}]*["']value["']\s*:\s*["']([^"']+)["']/i) ||
-      html.match(/["']upload_auth_token["']\s*:\s*["']([^"']+)["']/i) ||
+      html.match(/["']?siteCookie["']?\s*:\s*\{[^}]*["']?value["']?\s*:\s*["']([^"']+)["']/i) ||
+      html.match(/siteCookie[^}]*value\s*:\s*["']([^"']+)["']/i) ||
+      html.match(/["']?upload_auth_token["']?\s*:\s*["']([^"']+)["']/i) ||
       html.match(/upload_auth_token\s*[:=]\s*["']([^"']+)["']/i);
 
     return {
@@ -2827,8 +2833,11 @@ class DoubanAdapter extends CodeAdapter {
       return {
         id: String(photo.id || ''),
         url: photo.url,
+        thumb: photo.thumb || photo.url,
         width: Number(photo.width || 0),
-        height: Number(photo.height || 0)
+        height: Number(photo.height || 0),
+        file_name: photo.file_name || '',
+        file_size: Number(photo.file_size || 0)
       };
     }
     throw new Error(json?.msg || json?.error || 'Douban photo upload returned no url');
@@ -2848,9 +2857,12 @@ class DoubanAdapter extends CodeAdapter {
         }
       });
 
-      if (createRes.ok) {
+      const finalCreateUrl = String(createRes?.url || '');
+      const isLoginRedirect = /accounts\.douban\.com|\/login/i.test(finalCreateUrl);
+
+      if (createRes.ok && !isLoginRedirect) {
         const createHtml = await createRes.text();
-        const tokens = DoubanAdapter.extractCreatePageTokens(createHtml);
+        const tokens = DoubanAdapter.extractCreatePageTokens(createHtml, finalCreateUrl);
         const noteId = tokens.noteId;
         const ck = tokens.ck || (await this.getDoubanCkFallback());
         const uploadAuthToken = tokens.uploadAuthToken;
@@ -2882,6 +2894,11 @@ class DoubanAdapter extends CodeAdapter {
           form.set('note_text', JSON.stringify(draftState));
           form.set('introduction', '');
           form.set('note_privacy', 'P');
+          form.set('cannot_reply', '');
+          form.set('author_tags', '');
+          form.set('accept_donation', '');
+          form.set('donation_notice', '');
+          form.set('is_original', '');
           form.set('ck', ck);
 
           const saveRes = await this.fetch('https://www.douban.com/j/note/autosave', {
@@ -2898,12 +2915,25 @@ class DoubanAdapter extends CodeAdapter {
             let saveJson = null;
             try { saveJson = JSON.parse(saveText); } catch (e) {}
             const isExplicitError = Boolean(
-              saveJson && (saveJson.r === 1 || saveJson.error || (typeof saveJson.msg === 'string' && /fail|error|登录|权限/i.test(saveJson.msg)))
+              !saveJson ||
+              typeof saveJson !== 'object' ||
+              (saveJson.r !== undefined && Number(saveJson.r) !== 0) ||
+              saveJson.error ||
+              (typeof saveJson.msg === 'string' && /fail|error|登录|权限|非法/i.test(saveJson.msg))
             );
-            if (!isExplicitError) {
+            const isConfirmedSuccess = Boolean(
+              !isExplicitError && (
+                saveJson.r === 0 ||
+                saveJson.r === '0' ||
+                Boolean(saveJson.url) ||
+                Boolean(saveJson.note_id)
+              )
+            );
+            if (isConfirmedSuccess) {
+              // 豆瓣自动保存草稿在 /note/create 页面加载（且 content-automation.js 会兜底检测空白编辑器）
               return this.createResult(true, {
                 postId: String(noteId),
-                postUrl: `https://www.douban.com/note/${noteId}/edit`,
+                postUrl: 'https://www.douban.com/note/create',
                 draftOnly: true,
                 requiresTabFill: false
               });
@@ -2935,6 +2965,47 @@ class SohuAdapter extends CodeAdapter {
     super('sohu');
   }
 
+  static generateDeviceId() {
+    const chars = '0123456789abcdef';
+    let out = '';
+    for (let i = 0; i < 32; i++) {
+      out += chars[Math.floor(Math.random() * chars.length)];
+    }
+    return out;
+  }
+
+  async getSohuSpCm(deviceId) {
+    try {
+      if (typeof chrome !== 'undefined' && chrome.cookies && chrome.cookies.get) {
+        const cookie = await chrome.cookies.get({ url: 'https://mp.sohu.com', name: 'mp-cv' });
+        if (cookie && cookie.value) {
+          return String(cookie.value).replace(/^"|"$/g, '');
+        }
+      }
+    } catch (e) {}
+    return `100-${Date.now()}-${deviceId}`;
+  }
+
+  async uploadSohuImage(src, accountId) {
+    const blob = await this.downloadImage(src);
+    const mime = (blob && blob.type) || 'image/jpeg';
+    const ext = mime.includes('png') ? 'png' : (mime.includes('gif') ? 'gif' : (mime.includes('webp') ? 'webp' : 'jpg'));
+    const formData = new FormData();
+    formData.append('file', blob, `easymd_${Date.now()}.${ext}`);
+    formData.append('accountId', String(accountId));
+
+    const res = await this.fetch(`https://mp.sohu.com/commons/front/outerUpload/image/file?accountId=${encodeURIComponent(String(accountId))}`, {
+      method: 'POST',
+      body: formData
+    });
+    if (!res.ok) throw new Error(`Sohu image upload HTTP ${res.status}`);
+    const json = await res.json();
+    if (json && json.url) {
+      return String(json.url);
+    }
+    throw new Error(json?.msg || 'Sohu image upload returned no url');
+  }
+
   async publish(article) {
     const title = String(article?.title || '').trim();
     const markdown = String(article?.markdown || '');
@@ -2942,38 +3013,105 @@ class SohuAdapter extends CodeAdapter {
     const cover = String(article?.cover || '');
 
     try {
-      const listRes = await this.fetch(`https://mp.sohu.com/mpbp/bp/account/list?_=${Date.now()}`);
-      if (listRes.ok) {
-        const listJson = await listRes.json();
-        const account = listJson?.data?.data?.[0]?.accounts?.[0];
-        if (account && account.id) {
-          const res = await this.fetch('https://mp.sohu.com/mpbp/bp/article/save', {
-            method: 'POST',
-            headers: {
-              'content-type': 'application/json'
-            },
-            body: JSON.stringify({
-              accountId: account.id,
-              title,
-              content: html || markdown,
-              originFlag: 0
-            })
-          });
-
-          if (res.ok) {
-            const json = await res.json();
-            if (json.code === 2000000 && json.data && json.data.id) {
-              return this.createResult(true, {
-                postId: String(json.data.id),
-                postUrl: `https://mp.sohu.com/mpfe/v3/main/news/edit/${json.data.id}`,
-                draftOnly: true
-              });
+      let account = null;
+      const accountUrls = [
+        `https://mp.sohu.com/mpbp/bp/account/list?_=${Date.now()}`,
+        `https://mp.sohu.com/mpbp/bp/account/listV2?_=${Date.now()}`
+      ];
+      for (const accUrl of accountUrls) {
+        try {
+          const listRes = await this.fetch(accUrl);
+          if (!listRes.ok) continue;
+          const listJson = await listRes.json().catch(() => null);
+          const groups = listJson?.data?.data || (Array.isArray(listJson?.data) ? listJson.data : []);
+          if (Array.isArray(groups)) {
+            for (const g of groups) {
+              const firstAcc = g?.accounts?.[0] || (g && g.id ? g : null);
+              if (firstAcc && firstAcc.id) {
+                account = firstAcc;
+                break;
+              }
             }
+          }
+          if (account) break;
+        } catch (e) {}
+      }
+
+      if (account && account.id) {
+        let contentHtml = html || (markdown ? `<p>${markdown.replace(/\n\n+/g, '</p><p>').replace(/\n/g, '<br>')}</p>` : '');
+        // Upload external images to Sohu CDN (skip already-hosted Sohu images)
+        const imgUrls = Array.from(new Set(
+          (contentHtml.match(/<img[^>]+src=["'](https?:\/\/[^"']+)["']/gi) || [])
+            .map((tag) => {
+              const m = tag.match(/src=["'](https?:\/\/[^"']+)["']/i);
+              return m ? m[1] : '';
+            })
+            .filter((u) => u && !/(?:sohu\.com|itc\.cn)/i.test(u))
+        ));
+        for (const src of imgUrls) {
+          try {
+            const uploadedUrl = await this.uploadSohuImage(src, account.id);
+            if (uploadedUrl) {
+              contentHtml = contentHtml.split(src).join(uploadedUrl);
+            }
+          } catch (imgErr) {
+            console.warn('[NiceMD sohu] Image upload skipped:', src.slice(0, 80), imgErr?.message);
+          }
+        }
+
+        const deviceId = SohuAdapter.generateDeviceId();
+        const spCm = await this.getSohuSpCm(deviceId);
+        const postData = {
+          title,
+          brief: '',
+          content: contentHtml,
+          channelId: 24,
+          categoryId: -1,
+          id: 0,
+          userColumnId: 0,
+          columnNewsIds: [],
+          businessCode: 0,
+          declareOriginal: false,
+          cover: '',
+          topicIds: [],
+          isAd: 0,
+          userLabels: '[]',
+          reprint: false,
+          customTags: '',
+          infoResource: 0,
+          sourceUrl: '',
+          visibleToLoginedUsers: 0,
+          attrIds: [],
+          auto: true,
+          accountId: Number(account.id)
+        };
+
+        const res = await this.fetch(`https://mp.sohu.com/mpbp/bp/news/v4/news/draft/v2?accountId=${encodeURIComponent(String(account.id))}`, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-requested-with': 'XMLHttpRequest',
+            'dv-id': deviceId,
+            'sp-cm': spCm
+          },
+          body: JSON.stringify(postData)
+        });
+
+        if (res.ok) {
+          const json = await res.json().catch(() => null);
+          if (json && json.success && json.data) {
+            const postId = String(json.data);
+            return this.createResult(true, {
+              postId,
+              postUrl: `https://mp.sohu.com/mpfe/v4/contentManagement/news/addarticle?spm=smmp.articlelist.0.0&contentStatus=2&id=${encodeURIComponent(postId)}`,
+              draftOnly: true,
+              requiresTabFill: false
+            });
           }
         }
       }
     } catch (err) {
-      console.warn('[NiceMD sohu] Direct API save failed, falling back to v4 addmoment editor:', err?.message || err);
+      console.warn('[NiceMD sohu] Direct v4 API save failed, falling back to v4 addmoment editor:', err?.message || err);
     }
 
     return this.createResult(true, {
@@ -3342,6 +3480,7 @@ class InfoqAdapter extends CodeAdapter {
       postUrl: draftId ? `https://xie.infoq.cn/draft/${draftId}` : 'https://xie.infoq.cn/draft',
       draftOnly: true,
       requiresTabFill: true,
+      title: String(article?.title || '').trim(),
       html: article?.html,
       markdown: article?.markdown,
       cover: article?.cover

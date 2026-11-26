@@ -147,8 +147,8 @@ const DEFAULT_PLATFORMS_CONFIG = [
     matchHosts: ['mp.sohu.com'],
     silentEnabled: true,
     selectors: {
-      title: 'textarea[placeholder*="标题"], input[placeholder*="标题"], .title-input input, .title-input textarea, .title-input, [placeholder*="请输入标题"], [data-placeholder*="标题"]',
-      editor: '.ProseMirror[contenteditable="true"], .ql-editor[contenteditable="true"], .w-e-text-container [contenteditable="true"], .public-DraftEditor-content[contenteditable="true"], [contenteditable="true"], .editor',
+      title: 'textarea[placeholder*="请输入标题"], input[placeholder*="请输入标题"], textarea[placeholder*="标题"], input[placeholder*="标题"], .title-input textarea, .title-input input, .publish-title textarea, .publish-title input, [contenteditable="true"][placeholder*="标题"], [contenteditable="true"][data-placeholder*="标题"]',
+      editor: '.ql-editor[contenteditable="true"], .ProseMirror[contenteditable="true"], .edui-body-container[contenteditable="true"], .w-e-text-container [contenteditable="true"], .public-DraftEditor-content[contenteditable="true"], [data-slate-editor="true"], [contenteditable="true"][role="textbox"], [contenteditable="true"]',
       format: 'text/html'
     }
   },
@@ -291,7 +291,7 @@ const DEFAULT_PLATFORMS_CONFIG = [
     matchHosts: ['infoq.cn', 'xie.infoq.cn'],
     silentEnabled: true,
     selectors: {
-      title: 'input.draft-title, .draft-title-wrap input, [placeholder="请输入标题"], input.title-input, [placeholder*="标题"], .title-editor input, input[type="text"]',
+      title: 'textarea[placeholder*="请输入标题"], input[placeholder*="请输入标题"], [contenteditable="true"][data-placeholder*="请输入标题"], [contenteditable="true"][placeholder*="请输入标题"], [contenteditable="plaintext-only"][data-placeholder*="请输入标题"], .draft-title textarea, .draft-title input, .draft-title [contenteditable="true"], .draft-title-wrap textarea, .draft-title-wrap input, .draft-title-wrap [contenteditable="true"], input.draft-title, textarea.draft-title, textarea[placeholder*="标题"], input[placeholder*="标题"], [data-placeholder*="标题"]',
       editor: '.gk-editor .ProseMirror[contenteditable="true"], .ProseMirror[contenteditable="true"], [contenteditable="true"], textarea',
       cover: '.draft-cover input[type="file"]',
       format: 'text/html'
@@ -510,143 +510,168 @@ const DEFAULT_PLATFORMS_CONFIG = [
   }
 ];
 
-// Initialize configurations and declarativeNetRequest rules
-chrome.runtime.onInstalled.addListener(() => {
-  registerNetRequestRules();
-  chrome.storage.local.get(['platforms_config'], (res) => {
-    if (!res.platforms_config) {
-      chrome.storage.local.set({ platforms_config: DEFAULT_PLATFORMS_CONFIG }, () => {
-        console.log('[NiceMD Background] Initialized default platforms configuration.');
-      });
+function normalizePlatformsConfig(rawList) {
+  if (!Array.isArray(rawList) || rawList.length === 0) {
+    return {
+      list: DEFAULT_PLATFORMS_CONFIG.map(p => ({ ...p, selectors: p.selectors ? { ...p.selectors } : undefined })),
+      modified: true
+    };
+  }
+
+  // Merge missing default platforms and remove retired channels
+  const removedChannelIds = new Set(['kuaishou', 'learnku']);
+  const existing = rawList
+    .filter(p => p && !removedChannelIds.has(p.id))
+    .map(p => ({ ...p, selectors: p.selectors ? { ...p.selectors } : p.selectors }));
+  let modified = existing.length !== rawList.length;
+
+  DEFAULT_PLATFORMS_CONFIG.forEach(defaultPlat => {
+    const match = existing.find(p => p.id === defaultPlat.id);
+    if (!match) {
+      existing.push({ ...defaultPlat, selectors: defaultPlat.selectors ? { ...defaultPlat.selectors } : undefined });
+      modified = true;
     } else {
-      // Merge missing default platforms and remove retired channels
-      const removedChannelIds = new Set(['kuaishou', 'learnku']);
-      const existing = res.platforms_config.filter(p => p && !removedChannelIds.has(p.id));
-      let modified = existing.length !== res.platforms_config.length;
-      DEFAULT_PLATFORMS_CONFIG.forEach(defaultPlat => {
-        const match = existing.find(p => p.id === defaultPlat.id);
-        if (!match) {
-          existing.push(defaultPlat);
+      // Merge missing properties (like silentEnabled: true)
+      for (const key in defaultPlat) {
+        if (match[key] === undefined) {
+          match[key] = defaultPlat[key];
           modified = true;
-        } else {
-          // Merge missing properties (like silentEnabled: true)
-          for (const key in defaultPlat) {
-            if (match[key] === undefined) {
-              match[key] = defaultPlat[key];
-              modified = true;
-            }
-          }
-          // Migrate stale LeetCode post URL & generic textarea editor selector on upgrade
-          if (defaultPlat.id === 'leetcode') {
-            if ((match.writeUrl || '').includes('circle/discuss/create')) {
-              match.writeUrl = defaultPlat.writeUrl;
-              modified = true;
-            }
-            if (!match.selectors || !String(match.selectors.editor || '').includes('data-slate-editor')) {
-              match.selectors = { ...defaultPlat.selectors };
-              modified = true;
-            }
-          }
-          // Migrate stale InfoQ 404 /article/draft/new URL & ProseMirror selectors on upgrade
-          if (defaultPlat.id === 'infoq') {
-            if ((match.writeUrl || '').includes('/article/draft/new')) {
-              match.writeUrl = defaultPlat.writeUrl;
-              modified = true;
-            }
-            if (!match.selectors || !String(match.selectors.title || '').includes('draft-title') || match.selectors.format !== 'text/html') {
-              match.selectors = { ...defaultPlat.selectors };
-              modified = true;
-            }
-          }
-          // Migrate stale Nowcoder 404 /creation/editor URL on upgrade
-          if (defaultPlat.id === 'nowcoder') {
-            if ((match.writeUrl || '').includes('/creation/editor')) {
-              match.writeUrl = defaultPlat.writeUrl;
-              modified = true;
-            }
-          }
-          // Migrate stale Aliyun selectors (remove bare `, input` that matched navbar search)
-          if (defaultPlat.id === 'aliyun') {
-            if (!match.selectors || /(?:^|,)\s*input\s*$/.test(String(match.selectors.title || '')) || !String(match.selectors.editor || '').includes('CodeMirror')) {
-              match.selectors = { ...defaultPlat.selectors };
-              modified = true;
-            }
-          }
-          // Migrate Baijiahao writeUrl & UEditor/title selectors
-          if (defaultPlat.id === 'baijiahao') {
-            if ((match.writeUrl || '').includes('/builder/rc/write/article')) {
-              match.writeUrl = defaultPlat.writeUrl;
-              modified = true;
-            }
-            if (!match.selectors || !String(match.selectors.editor || '').includes('ueditor_0')) {
-              match.selectors = { ...defaultPlat.selectors };
-              modified = true;
-            }
-          }
-          // Migrate stale Weibo, SSPAI, Douban, and Netease selectors on upgrade
-          if (defaultPlat.id === 'weibo') {
-            if (!match.selectors || /(?:^|,)\s*(?:input|\.title-input)\s*(?:,|$)/.test(String(match.selectors.title || '')) || !match.selectors.cover) {
-              match.selectors = { ...defaultPlat.selectors };
-              modified = true;
-            }
-          }
-          if (defaultPlat.id === 'sspai') {
-            if (!match.selectors || !String(match.selectors.editor || '').includes('#xeditor') || match.selectors.format !== 'text/html') {
-              match.selectors = { ...defaultPlat.selectors };
-              modified = true;
-            }
-          }
-          if (defaultPlat.id === 'douban') {
-            if (!match.selectors || !String(match.selectors.editor || '').includes('DraftEditor') || match.selectors.format !== 'text/html') {
-              match.selectors = { ...defaultPlat.selectors };
-              modified = true;
-            }
-          }
-          if (defaultPlat.id === 'netease') {
-            if (!match.selectors || !String(match.selectors.title || '').includes('textarea') || !match.selectors.cover) {
-              match.selectors = { ...defaultPlat.selectors };
-              modified = true;
-            }
-          }
-          if (defaultPlat.id === 'eastmoney') {
-            if (match.writeUrl !== defaultPlat.writeUrl) {
-              match.writeUrl = defaultPlat.writeUrl;
-              modified = true;
-            }
-            if (!match.selectors || !String(match.selectors.editor || '').includes('#editorAreaID')) {
-              match.selectors = { ...defaultPlat.selectors };
-              modified = true;
-            }
-          }
-          if (defaultPlat.id === 'smzdm') {
-            if (!match.selectors || !String(match.selectors.title || '').includes('textarea') || !match.selectors.cover) {
-              match.selectors = { ...defaultPlat.selectors };
-              modified = true;
-            }
-          }
-          if (defaultPlat.id === 'sohu') {
-            if (match.writeUrl !== defaultPlat.writeUrl) {
-              match.writeUrl = defaultPlat.writeUrl;
-              modified = true;
-            }
-            if (!match.selectors || /(?:^|,)\s*input\s*$/.test(String(match.selectors.title || ''))) {
-              match.selectors = { ...defaultPlat.selectors };
-              modified = true;
-            }
-          }
         }
-      });
-      if (modified) {
-        chrome.storage.local.set({ platforms_config: existing }, () => {
-          console.log('[NiceMD Background] Merged new default platforms and properties.');
-        });
+      }
+      // Migrate stale LeetCode post URL & generic textarea editor selector on upgrade
+      if (defaultPlat.id === 'leetcode') {
+        if ((match.writeUrl || '').includes('circle/discuss/create')) {
+          match.writeUrl = defaultPlat.writeUrl;
+          modified = true;
+        }
+        if (!match.selectors || !String(match.selectors.editor || '').includes('data-slate-editor')) {
+          match.selectors = { ...defaultPlat.selectors };
+          modified = true;
+        }
+      }
+      // Migrate stale InfoQ 404 /article/draft/new URL & title/ProseMirror selectors on upgrade
+      if (defaultPlat.id === 'infoq') {
+        if ((match.writeUrl || '').includes('/article/draft/new')) {
+          match.writeUrl = defaultPlat.writeUrl;
+          modified = true;
+        }
+        if (
+          !match.selectors ||
+          !String(match.selectors.title || '').includes('draft-title') ||
+          !String(match.selectors.title || '').includes('textarea[placeholder*="请输入标题"]') ||
+          /input\[type="text"\]/.test(String(match.selectors.title || '')) ||
+          match.selectors.format !== 'text/html'
+        ) {
+          match.selectors = { ...defaultPlat.selectors };
+          modified = true;
+        }
+      }
+      // Migrate stale Nowcoder 404 /creation/editor URL on upgrade
+      if (defaultPlat.id === 'nowcoder') {
+        if ((match.writeUrl || '').includes('/creation/editor')) {
+          match.writeUrl = defaultPlat.writeUrl;
+          modified = true;
+        }
+      }
+      // Migrate stale Aliyun selectors (remove bare `, input` that matched navbar search)
+      if (defaultPlat.id === 'aliyun') {
+        if (!match.selectors || /(?:^|,)\s*input\s*$/.test(String(match.selectors.title || '')) || !String(match.selectors.editor || '').includes('CodeMirror')) {
+          match.selectors = { ...defaultPlat.selectors };
+          modified = true;
+        }
+      }
+      // Migrate Baijiahao writeUrl & UEditor/title selectors
+      if (defaultPlat.id === 'baijiahao') {
+        if ((match.writeUrl || '').includes('/builder/rc/write/article')) {
+          match.writeUrl = defaultPlat.writeUrl;
+          modified = true;
+        }
+        if (!match.selectors || !String(match.selectors.editor || '').includes('ueditor_0')) {
+          match.selectors = { ...defaultPlat.selectors };
+          modified = true;
+        }
+      }
+      // Migrate stale Weibo, SSPAI, Douban, and Netease selectors on upgrade
+      if (defaultPlat.id === 'weibo') {
+        if (!match.selectors || /(?:^|,)\s*(?:input|\.title-input)\s*(?:,|$)/.test(String(match.selectors.title || '')) || !match.selectors.cover) {
+          match.selectors = { ...defaultPlat.selectors };
+          modified = true;
+        }
+      }
+      if (defaultPlat.id === 'sspai') {
+        if (!match.selectors || !String(match.selectors.editor || '').includes('#xeditor') || match.selectors.format !== 'text/html') {
+          match.selectors = { ...defaultPlat.selectors };
+          modified = true;
+        }
+      }
+      if (defaultPlat.id === 'douban') {
+        if (!match.selectors || !String(match.selectors.editor || '').includes('DraftEditor') || match.selectors.format !== 'text/html') {
+          match.selectors = { ...defaultPlat.selectors };
+          modified = true;
+        }
+      }
+      if (defaultPlat.id === 'netease') {
+        if (!match.selectors || !String(match.selectors.title || '').includes('textarea') || !match.selectors.cover) {
+          match.selectors = { ...defaultPlat.selectors };
+          modified = true;
+        }
+      }
+      if (defaultPlat.id === 'eastmoney') {
+        if (match.writeUrl !== defaultPlat.writeUrl) {
+          match.writeUrl = defaultPlat.writeUrl;
+          modified = true;
+        }
+        if (!match.selectors || !String(match.selectors.editor || '').includes('#editorAreaID')) {
+          match.selectors = { ...defaultPlat.selectors };
+          modified = true;
+        }
+      }
+      if (defaultPlat.id === 'smzdm') {
+        if (!match.selectors || !String(match.selectors.title || '').includes('textarea') || !match.selectors.cover) {
+          match.selectors = { ...defaultPlat.selectors };
+          modified = true;
+        }
+      }
+      if (defaultPlat.id === 'sohu') {
+        if (match.writeUrl !== defaultPlat.writeUrl) {
+          match.writeUrl = defaultPlat.writeUrl;
+          modified = true;
+        }
+        if (!match.selectors || /(?:^|,)\s*input\s*$/.test(String(match.selectors.title || '')) || !String(match.selectors.title || '').includes('textarea[placeholder*="请输入标题"]')) {
+          match.selectors = { ...defaultPlat.selectors };
+          modified = true;
+        }
       }
     }
   });
+
+  return { list: existing, modified };
+}
+
+function getNormalizedPlatformsConfig(callback) {
+  chrome.storage.local.get(['platforms_config'], (res) => {
+    const { list, modified } = normalizePlatformsConfig(res.platforms_config);
+    if (modified) {
+      chrome.storage.local.set({ platforms_config: list }, () => {
+        callback(list);
+      });
+    } else {
+      callback(list);
+    }
+  });
+}
+
+// Initialize configurations and declarativeNetRequest rules
+chrome.runtime.onInstalled.addListener(() => {
+  registerNetRequestRules();
+  getNormalizedPlatformsConfig(() => {
+    console.log('[NiceMD Background] Verified and normalized platforms configuration.');
+  });
 });
 
-// Always register rules on service worker startup
+// Always register rules and sanitize stored platforms config on service worker startup
 registerNetRequestRules();
+getNormalizedPlatformsConfig(() => {});
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   // Save editor URL if sender is EasyMD
@@ -665,18 +690,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return;
   }
 
-  // 1. Get current active config
+  // 1. Get current active config (auto-migrating stale built-in URLs/selectors)
   if (message.type === 'GET_CONFIG') {
-    chrome.storage.local.get(['platforms_config'], (res) => {
-      const config = res.platforms_config || DEFAULT_PLATFORMS_CONFIG;
+    getNormalizedPlatformsConfig((config) => {
       sendResponse({ config });
     });
     return true; // async response
   }
 
-  // 2. Save modified config
+  // 2. Save modified config (sanitizing retired/stale built-in writeUrls)
   if (message.type === 'SAVE_CONFIG') {
-    chrome.storage.local.set({ platforms_config: message.config }, () => {
+    const { list } = normalizePlatformsConfig(message.config);
+    chrome.storage.local.set({ platforms_config: list }, () => {
       sendResponse({ success: true });
     });
     return true; // async response
@@ -740,8 +765,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === 'LAUNCH_PUBLISH') {
     const { platform, title, markdown, html, cover, isScheduled, scheduledTime, isOriginal } = message.payload;
     
-    chrome.storage.local.get(['platforms_config'], (res) => {
-      const configList = res.platforms_config || DEFAULT_PLATFORMS_CONFIG;
+    getNormalizedPlatformsConfig((configList) => {
       const targetPlatform = configList.find(p => p.id === platform);
       const adapter = self.publishAdapters ? self.publishAdapters[platform] : null;
       const isWechat = platform === 'wechat' || platform === 'weixin';
@@ -1752,6 +1776,21 @@ async function registerNetRequestRules() {
       },
       condition: {
         urlFilter: '||gbapi.eastmoney.com/',
+        resourceTypes: ['xmlhttprequest', 'other']
+      }
+    },
+    {
+      id: 52,
+      priority: 2,
+      action: {
+        type: 'modifyHeaders',
+        requestHeaders: [
+          { header: 'Origin', operation: 'set', value: 'https://www.douban.com' },
+          { header: 'Referer', operation: 'set', value: 'https://www.douban.com/note/create' }
+        ]
+      },
+      condition: {
+        urlFilter: '||www.douban.com/j/note/',
         resourceTypes: ['xmlhttprequest', 'other']
       }
     }
@@ -4628,15 +4667,21 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
 
 // Fallback method to open tab and let content-automation.js execute DOM injection
 function fallbackToTabPublish(platform, title, markdown, html, cover, sendResponse) {
-  chrome.storage.local.get(['platforms_config'], (res) => {
-    const configList = res.platforms_config || DEFAULT_PLATFORMS_CONFIG;
+  getNormalizedPlatformsConfig((configList) => {
     const targetPlatform = configList.find(p => p.id === platform);
-    const url = targetPlatform ? targetPlatform.writeUrl : null;
+    const defaultPlatform = DEFAULT_PLATFORMS_CONFIG.find(p => p.id === platform);
+    let url = targetPlatform ? targetPlatform.writeUrl : (defaultPlatform ? defaultPlatform.writeUrl : null);
+    if (platform === 'sohu' && (!url || /\/mpbp\/bp\/article\/write/i.test(url))) {
+      url = 'https://mp.sohu.com/mpfe/v4/contentManagement/news/addmoment';
+    }
     fallbackToTabPublishWithUrl(url, platform, title, markdown, html, cover, sendResponse);
   });
 }
 
 function fallbackToTabPublishWithUrl(url, platform, title, markdown, html, cover, sendResponse) {
+  if (platform === 'sohu' && url && /\/mpbp\/bp\/article\/write/i.test(url)) {
+    url = 'https://mp.sohu.com/mpfe/v4/contentManagement/news/addmoment';
+  }
   if (!url) {
     sendResponse({ success: true, localOnly: true });
     return;

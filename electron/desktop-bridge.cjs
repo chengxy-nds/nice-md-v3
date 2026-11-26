@@ -49,12 +49,16 @@ function setupWebRequestRules() {
       } else if (host.includes('51cto.com')) {
         requestHeaders['Referer'] = 'https://blog.51cto.com/';
       } else if (host.includes('douban.com')) {
-        requestHeaders['Referer'] = 'https://www.douban.com/';
+        requestHeaders['Origin'] = 'https://www.douban.com';
+        requestHeaders['Referer'] = details.url && details.url.includes('/j/note/')
+          ? 'https://www.douban.com/note/create'
+          : 'https://www.douban.com/';
       } else if (host.includes('xueqiu.com')) {
         requestHeaders['Referer'] = 'https://mp.xueqiu.com/';
       } else if (host.includes('eastmoney.com')) {
         requestHeaders['Referer'] = 'https://mp.eastmoney.com/';
       } else if (host.includes('sohu.com')) {
+        requestHeaders['Origin'] = 'https://mp.sohu.com';
         requestHeaders['Referer'] = 'https://mp.sohu.com/';
       } else if (host.includes('oschina.net')) {
         requestHeaders['Referer'] = 'https://my.oschina.net/';

@@ -52,8 +52,8 @@ const SELECTORS = {
     format: 'text/plain'
   },
   sohu: {
-    title: 'textarea[placeholder*="标题"], input[placeholder*="标题"], .title-input input, .title-input textarea, .title-input, [placeholder*="请输入标题"], [data-placeholder*="标题"]',
-    editor: '.ProseMirror[contenteditable="true"], .ql-editor[contenteditable="true"], .w-e-text-container [contenteditable="true"], .public-DraftEditor-content[contenteditable="true"], [contenteditable="true"], .editor',
+    title: 'textarea[placeholder*="请输入标题"], input[placeholder*="请输入标题"], textarea[placeholder*="标题"], input[placeholder*="标题"], .title-input textarea, .title-input input, .publish-title textarea, .publish-title input, [contenteditable="true"][placeholder*="标题"], [contenteditable="true"][data-placeholder*="标题"]',
+    editor: '.ql-editor[contenteditable="true"], .ProseMirror[contenteditable="true"], .edui-body-container[contenteditable="true"], .w-e-text-container [contenteditable="true"], .public-DraftEditor-content[contenteditable="true"], [data-slate-editor="true"], [contenteditable="true"][role="textbox"], [contenteditable="true"]',
     format: 'text/html'
   },
   yuque: {
@@ -98,7 +98,7 @@ const SELECTORS = {
     format: 'text/html'
   },
   infoq: {
-    title: 'input.draft-title, .draft-title-wrap input, [placeholder="请输入标题"], input.title-input, [placeholder*="标题"], .title-editor input, input[type="text"]',
+    title: 'textarea[placeholder*="请输入标题"], input[placeholder*="请输入标题"], [contenteditable="true"][data-placeholder*="请输入标题"], [contenteditable="true"][placeholder*="请输入标题"], [contenteditable="plaintext-only"][data-placeholder*="请输入标题"], .draft-title textarea, .draft-title input, .draft-title [contenteditable="true"], .draft-title-wrap textarea, .draft-title-wrap input, .draft-title-wrap [contenteditable="true"], input.draft-title, textarea.draft-title, textarea[placeholder*="标题"], input[placeholder*="标题"], [data-placeholder*="标题"]',
     editor: '.gk-editor .ProseMirror[contenteditable="true"], .ProseMirror[contenteditable="true"], .bytemd-editor textarea, [contenteditable="true"], textarea',
     cover: '.draft-cover input[type="file"]',
     format: 'text/html'
@@ -606,6 +606,10 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
     let coverDone = false;
     let coverStarted = false;
     let weiboTitleVerifiedTicks = 0;
+    let infoqTitleVerifiedTicks = 0;
+    let doubanTitleVerifiedTicks = 0;
+    let doubanBodyAttempts = 0;
+    let doubanLastBodyTryAt = 0;
     let weiboCoverRevealClicked = false;
     let eastmoneyCoverRevealClicked = false;
     let resolvedTitleEl = null;
@@ -616,7 +620,7 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
       payload.markdown = `${payload.title}\n\n${payload.markdown}`;
     }
 
-    const fillTitleElement = (el, nextTitle) => {
+    const fillTitleElement = (el, nextTitle, options = {}) => {
       const ceAttr = (el.getAttribute('contenteditable') || '').toLowerCase();
       const isContentEditable = ceAttr === 'true' || ceAttr === 'plaintext-only' || (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA' && el.isContentEditable);
       if (isContentEditable) {
@@ -644,6 +648,7 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
         el.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }));
       } else {
         el.focus();
+        const prevVal = String(el.value || '');
         const proto = el.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
         const nativeSetter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
         if (nativeSetter) {
@@ -651,6 +656,13 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
         } else {
           el.value = nextTitle;
         }
+        // Reset React's internal value tracker so controlled inputs always fire onChange
+        try {
+          const tracker = el._valueTracker;
+          if (tracker && typeof tracker.setValue === 'function') {
+            tracker.setValue(prevVal === nextTitle ? '' : prevVal);
+          }
+        } catch (e) {}
         // Also update mirror text if present (e.g. .autofit-textarea-content for Toutiao, .article-title-text for Tencent Cloud)
         const mirrorText = el.parentElement?.querySelector('.autofit-textarea-content, .article-title-text, pre');
         if (mirrorText) mirrorText.textContent = nextTitle;
@@ -660,9 +672,12 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
         } catch (e) {
           el.dispatchEvent(new Event('input', { bubbles: true }));
         }
+        el.dispatchEvent(new Event('compositionend', { bubbles: true }));
         el.dispatchEvent(new Event('change', { bubbles: true }));
         el.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }));
-        el.dispatchEvent(new Event('blur', { bubbles: true }));
+        if (!options.skipBlur) {
+          el.dispatchEvent(new Event('blur', { bubbles: true }));
+        }
       }
     };
 
@@ -728,6 +743,107 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
       return null;
     };
 
+    const isInfoqPlaceholderText = (raw) => {
+      const s = (raw || '').replace(/[\u200B\uFEFF\s]+/g, '').trim();
+      return !s || /^(?:请输入标题|无标题|未命名)$/i.test(s);
+    };
+
+    const isInfoqBodyOrChrome = (el) => {
+      if (!el) return true;
+      if (el.classList.contains('ProseMirror') || el.closest('.ProseMirror, .gk-editor-toolbar, [class*="toolbar"], header, nav, aside, [class*="catalog"], [class*="outline"], [class*="sidebar"]')) {
+        return true;
+      }
+      const ph = (el.getAttribute('placeholder') || el.getAttribute('data-placeholder') || el.getAttribute('aria-label') || '').trim();
+      if (/搜索|search|目录|摘要|正文|标签/i.test(ph)) return true;
+      return false;
+    };
+
+    const findInfoqTitleInput = () => {
+      // 1. Direct selector candidates (strictly editable & excluding body ProseMirror / toolbar)
+      const directList = Array.from(document.querySelectorAll(config.title)).filter((el) => {
+        if (!isActualTitleEditable(el)) return false;
+        if (el.offsetWidth === 0 && el.offsetHeight === 0) return false;
+        if (isInfoqBodyOrChrome(el)) return false;
+        const rect = el.getBoundingClientRect();
+        return rect.width >= 120 && rect.height >= 20 && rect.height <= 220;
+      });
+      if (directList.length > 0) return directList[0];
+
+      // 2. Structural placeholder lookup: locate "请输入标题" node (text or data-placeholder)
+      const marker = Array.from(document.querySelectorAll('div, span, p, h1, h2, label, textarea, input')).find((el) => {
+        if (el.offsetWidth === 0 && el.offsetHeight === 0) return false;
+        if (isInfoqBodyOrChrome(el)) return false;
+        const dp = (el.getAttribute('data-placeholder') || el.getAttribute('placeholder') || '').trim();
+        if (dp.includes('请输入标题')) return true;
+        if (el.children.length <= 2) {
+          const t = (el.textContent || '').replace(/\s+/g, '').trim();
+          if (t === '请输入标题') return true;
+        }
+        return false;
+      });
+      if (marker) {
+        if (isActualTitleEditable(marker) && !isInfoqBodyOrChrome(marker)) return marker;
+        let cur = marker;
+        for (let depth = 0; depth < 4 && cur && cur !== document.body; depth++) {
+          if (cur.querySelector('.ProseMirror')) break;
+          const editable = Array.from(cur.querySelectorAll('textarea, input, [contenteditable="true"], [contenteditable="plaintext-only"]')).find((el) => {
+            if (!isActualTitleEditable(el)) return false;
+            if (el.offsetWidth === 0 && el.offsetHeight === 0) return false;
+            return !isInfoqBodyOrChrome(el);
+          });
+          if (editable) return editable;
+          cur = cur.parentElement;
+        }
+      }
+
+      // 3. Geometry fallback: editable box directly above .gk-editor .ProseMirror
+      const bodyEl = document.querySelector('.gk-editor .ProseMirror[contenteditable="true"], .ProseMirror[contenteditable="true"]');
+      const bodyRect = bodyEl ? bodyEl.getBoundingClientRect() : null;
+      const bodyTop = bodyRect && bodyRect.height > 0 ? bodyRect.top : Infinity;
+      const geoCandidates = Array.from(document.querySelectorAll('textarea, input[type="text"], input:not([type]), [contenteditable="true"], [contenteditable="plaintext-only"]')).filter((el) => {
+        if (!isActualTitleEditable(el)) return false;
+        if (isInfoqBodyOrChrome(el)) return false;
+        const rect = el.getBoundingClientRect();
+        if (rect.width < 180 || rect.height < 24 || rect.height > 180) return false;
+        if (bodyTop !== Infinity && rect.bottom > bodyTop + 30) return false;
+        return true;
+      });
+      if (geoCandidates.length > 0) {
+        geoCandidates.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
+        return geoCandidates[0];
+      }
+      return null;
+    };
+
+    const isDoubanPlaceholderText = (raw) => {
+      const s = (raw || '').replace(/[\u200B\uFEFF\s]+/g, '').trim();
+      return !s || /^(?:请输入标题|添加标题)$/i.test(s);
+    };
+
+    const findDoubanTitleInput = () => {
+      const directList = Array.from(document.querySelectorAll(config.title)).filter((el) => {
+        if (!isActualTitleEditable(el)) return false;
+        if (el.offsetWidth === 0 && el.offsetHeight === 0) return false;
+        if (el.closest('.DraftEditor-root, header, nav, [class*="global-nav"]')) return false;
+        const ph = (el.getAttribute('placeholder') || el.getAttribute('data-placeholder') || '').trim();
+        if (/搜索|search|简介|摘要/i.test(ph)) return false;
+        return true;
+      });
+      if (directList.length > 0) return directList[0];
+
+      const draftRoot = document.querySelector('.public-DraftEditor-content, .DraftEditor-root');
+      const draftTop = draftRoot ? draftRoot.getBoundingClientRect().top : Infinity;
+      const fallbackCand = Array.from(document.querySelectorAll('textarea, input[type="text"], input:not([type]), [contenteditable="true"], [contenteditable="plaintext-only"]')).find((el) => {
+        if (!isActualTitleEditable(el)) return false;
+        if (el.closest('.DraftEditor-root, header, nav, [class*="global-nav"]')) return false;
+        const ph = (el.getAttribute('placeholder') || el.getAttribute('data-placeholder') || '').trim();
+        if (/搜索|search/i.test(ph)) return false;
+        const rect = el.getBoundingClientRect();
+        return rect.width >= 150 && rect.height >= 20 && rect.height <= 160 && rect.bottom <= draftTop + 30;
+      });
+      return fallbackCand || null;
+    };
+
     const interval = setInterval(async () => {
       attempts++;
 
@@ -751,6 +867,49 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
                 fillTitleElement(wbTitleEl, nextTitle);
                 weiboTitleVerifiedTicks = 1;
                 console.log('[NiceMD Automation] Weibo title filled:', nextTitle, wbTitleEl.tagName);
+              }
+            }
+          } else if (platform === 'infoq') {
+            const iqTitleEl = findInfoqTitleInput();
+            if (iqTitleEl) {
+              const maxLen = (iqTitleEl.maxLength && iqTitleEl.maxLength > 0) ? iqTitleEl.maxLength : 0;
+              const nextTitle = (maxLen > 0 && payload.title.length > maxLen)
+                ? payload.title.slice(0, maxLen).trim()
+                : payload.title.trim();
+              const existingVal = (iqTitleEl.value !== undefined ? iqTitleEl.value : iqTitleEl.textContent || '').trim();
+              if (!isInfoqPlaceholderText(existingVal) && existingVal === nextTitle) {
+                infoqTitleVerifiedTicks++;
+                resolvedTitleEl = iqTitleEl;
+                if (infoqTitleVerifiedTicks >= 3 && (bodyDone || attempts >= 10)) {
+                  titleDone = true;
+                }
+              } else {
+                fillTitleElement(iqTitleEl, nextTitle, { skipBlur: true });
+                resolvedTitleEl = iqTitleEl;
+                infoqTitleVerifiedTicks = 1;
+                console.log('[NiceMD Automation] InfoQ title filled:', nextTitle, iqTitleEl.tagName);
+              }
+            }
+          } else if (platform === 'douban') {
+            const dbTitleEl = findDoubanTitleInput();
+            if (dbTitleEl) {
+              const nextTitle = payload.title.trim();
+              const existingVal = (dbTitleEl.value !== undefined ? dbTitleEl.value : dbTitleEl.textContent || '').trim();
+              if (!isDoubanPlaceholderText(existingVal) && existingVal === nextTitle) {
+                doubanTitleVerifiedTicks++;
+                resolvedTitleEl = dbTitleEl;
+                if (doubanTitleVerifiedTicks >= 2) {
+                  titleDone = true;
+                }
+              } else if (!isDoubanPlaceholderText(existingVal) && existingVal.length > 0 && attempts === 1) {
+                // Server autosave already loaded a real title
+                resolvedTitleEl = dbTitleEl;
+                titleDone = true;
+              } else {
+                fillTitleElement(dbTitleEl, nextTitle, { skipBlur: true });
+                resolvedTitleEl = dbTitleEl;
+                doubanTitleVerifiedTicks = 1;
+                console.log('[NiceMD Automation] Douban title filled:', nextTitle, dbTitleEl.tagName);
               }
             }
           } else {
@@ -1254,46 +1413,30 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
             '.public-DraftEditor-content[contenteditable="true"], .DraftEditor-editorContainer [contenteditable="true"], .DraftEditor-root [contenteditable="true"], [contenteditable="true"][role="textbox"], #note_text'
           );
           if (dbEditor) {
-            bodyDone = true;
-            const currentText = (dbEditor.value || dbEditor.textContent || '').replace(/此刻你想要分享\.\.\./g, '').trim();
-            const mdPrefix = (payload.markdown || '').trim().slice(0, 30);
-            if (currentText.length > 20 && ((payload.title && currentText.includes(payload.title)) || (mdPrefix && currentText.includes(mdPrefix)))) {
-              console.log('[NiceMD Automation] Douban editor already contains content, skipping duplicate paste.');
-            } else {
-              const htmlBody = payload.html || (payload.markdown
-                ? `<p>${payload.markdown.replace(/\n\n+/g, '</p><p>').replace(/\n/g, '<br>')}</p>`
-                : '');
-              const plainBody = payload.markdown || '';
+            const getDoubanEditorText = (el) =>
+              String(el.value !== undefined ? el.value : (el.textContent || ''))
+                .replace(/此刻你想要分享\.{0,3}/g, '')
+                .replace(/[\u200B\uFEFF\r\n]+/g, '')
+                .trim();
 
-              // 1. Primary fallback: execute paste inside page Main World so Draft.js reads a real ClipboardEvent DataTransfer
-              injectIntoPageContext((plainText, richHtml) => {
-                try {
-                  const ed = document.querySelector(
-                    '.public-DraftEditor-content[contenteditable="true"], .DraftEditor-editorContainer [contenteditable="true"], .DraftEditor-root [contenteditable="true"], [contenteditable="true"][role="textbox"]'
-                  );
-                  if (!ed) return;
-                  ed.focus();
-                  const leaf = ed.querySelector('[data-offset-key] span[data-text="true"], [data-offset-key], .public-DraftStyleDefault-block') || ed;
-                  const sel = window.getSelection();
-                  if (sel) {
-                    const range = document.createRange();
-                    range.selectNodeContents(leaf);
-                    range.collapse(true);
-                    sel.removeAllRanges();
-                    sel.addRange(range);
-                  }
-                  const dt = new DataTransfer();
-                  if (plainText) dt.setData('text/plain', plainText);
-                  if (richHtml) dt.setData('text/html', richHtml);
-                  ed.dispatchEvent(new ClipboardEvent('paste', {
-                    bubbles: true,
-                    cancelable: true,
-                    clipboardData: dt
-                  }));
-                } catch (e) {}
-              }, plainBody, htmlBody);
+            const plainBody = payload.markdown || '';
+            const htmlBody = payload.html || (plainBody
+              ? `<p>${plainBody.replace(/\n\n+/g, '</p><p>').replace(/\n/g, '<br>')}</p>`
+              : '');
+            const minExpected = Math.min(5, Math.max(1, plainBody.replace(/\s+/g, '').length));
+            const currentText = getDoubanEditorText(dbEditor);
+            const mdPrefix = plainBody.trim().slice(0, 30);
 
-              // 2. Secondary fallback: Isolated World beforeinput + execCommand('insertText') if Main World paste didn't populate
+            if (
+              currentText.length >= minExpected &&
+              (currentText.length > 15 || (payload.title && currentText.includes(payload.title)) || (mdPrefix && currentText.includes(mdPrefix)) || doubanBodyAttempts > 0)
+            ) {
+              bodyDone = true;
+              console.log('[NiceMD Automation] Douban editor confirmed populated, skipping duplicate paste.');
+            } else if (doubanBodyAttempts < 6 && (Date.now() - doubanLastBodyTryAt) >= 700) {
+              doubanBodyAttempts++;
+              doubanLastBodyTryAt = Date.now();
+
               const placeDraftSelection = () => {
                 try {
                   dbEditor.focus();
@@ -1317,43 +1460,151 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
                 if (htmlBody) dt.setData('text/html', htmlBody);
                 return dt;
               };
+
+              // 1. Direct ClipboardEvent('paste') in Isolated World (works even under strict CSP)
+              placeDraftSelection();
+              try {
+                dbEditor.dispatchEvent(new ClipboardEvent('paste', {
+                  bubbles: true,
+                  cancelable: true,
+                  clipboardData: buildDt()
+                }));
+              } catch (e) {}
+
+              // 2. Fallback chain (only runs each step if editor is still empty, preventing double paste)
               setTimeout(() => {
-                const afterMainWorld = (dbEditor.value || dbEditor.textContent || '').replace(/此刻你想要分享\.\.\./g, '').trim();
-                if (afterMainWorld.length >= 5) return;
+                if (getDoubanEditorText(dbEditor).length >= minExpected) {
+                  bodyDone = true;
+                  return;
+                }
                 placeDraftSelection();
                 try {
-                  dbEditor.dispatchEvent(new ClipboardEvent('paste', {
+                  dbEditor.dispatchEvent(new InputEvent('beforeinput', {
+                    inputType: 'insertFromPaste',
+                    dataTransfer: buildDt(),
                     bubbles: true,
-                    cancelable: true,
-                    clipboardData: buildDt()
+                    cancelable: true
                   }));
                 } catch (e) {}
+
                 setTimeout(() => {
-                  const afterText = (dbEditor.value || dbEditor.textContent || '').replace(/此刻你想要分享\.\.\./g, '').trim();
-                  if (afterText.length < 5) {
+                  if (getDoubanEditorText(dbEditor).length >= minExpected) {
+                    bodyDone = true;
+                    return;
+                  }
+                  placeDraftSelection();
+                  try {
+                    if (htmlBody) {
+                      document.execCommand('insertHTML', false, htmlBody);
+                    }
+                  } catch (e) {}
+
+                  setTimeout(() => {
+                    if (getDoubanEditorText(dbEditor).length >= minExpected) {
+                      bodyDone = true;
+                      return;
+                    }
                     placeDraftSelection();
                     try {
-                      dbEditor.dispatchEvent(new InputEvent('beforeinput', {
-                        inputType: 'insertFromPaste',
-                        dataTransfer: buildDt(),
-                        bubbles: true,
-                        cancelable: true
-                      }));
+                      document.execCommand('insertText', false, plainBody);
                     } catch (e) {}
+
                     setTimeout(() => {
-                      const finalText = (dbEditor.value || dbEditor.textContent || '').replace(/此刻你想要分享\.\.\./g, '').trim();
-                      if (finalText.length < 5) {
-                        placeDraftSelection();
-                        try {
-                          document.execCommand('insertText', false, plainBody);
-                        } catch (e) {}
+                      if (getDoubanEditorText(dbEditor).length >= minExpected) {
+                        bodyDone = true;
+                        return;
                       }
-                    }, 150);
-                  }
-                }, 180);
-              }, 220);
-              console.log(`[NiceMD Automation] Douban Draft.js editor injected once on attempt ${attempts}.`);
+                      // Best-effort Main World paste for environments without inline-script CSP
+                      injectIntoPageContext((plainText, richHtml) => {
+                        try {
+                          const ed = document.querySelector(
+                            '.public-DraftEditor-content[contenteditable="true"], .DraftEditor-editorContainer [contenteditable="true"], .DraftEditor-root [contenteditable="true"], [contenteditable="true"][role="textbox"]'
+                          );
+                          if (!ed) return;
+                          ed.focus();
+                          const leaf = ed.querySelector('[data-offset-key] span[data-text="true"], [data-offset-key], .public-DraftStyleDefault-block') || ed;
+                          const sel = window.getSelection();
+                          if (sel) {
+                            const range = document.createRange();
+                            range.selectNodeContents(leaf);
+                            range.collapse(true);
+                            sel.removeAllRanges();
+                            sel.addRange(range);
+                          }
+                          const dt = new DataTransfer();
+                          if (plainText) dt.setData('text/plain', plainText);
+                          if (richHtml) dt.setData('text/html', richHtml);
+                          ed.dispatchEvent(new ClipboardEvent('paste', {
+                            bubbles: true,
+                            cancelable: true,
+                            clipboardData: dt
+                          }));
+                        } catch (e) {}
+                      }, plainBody, htmlBody);
+                    }, 140);
+                  }, 140);
+                }, 150);
+              }, 160);
+              console.log(`[NiceMD Automation] Douban Draft.js injection try #${doubanBodyAttempts} on attempt ${attempts}.`);
+            } else if (doubanBodyAttempts >= 6) {
+              bodyDone = true;
             }
+          }
+        } else if (platform === 'sohu') {
+          const isValidSohuBody = (el) => {
+            if (!el) return false;
+            if (resolvedTitleEl && (el === resolvedTitleEl || resolvedTitleEl.contains(el) || el.contains(resolvedTitleEl))) return false;
+            const ph = (el.getAttribute('placeholder') || el.getAttribute('data-placeholder') || '').trim();
+            if (/标题|摘要|简介|标签|话题/.test(ph)) return false;
+            const rect = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+            if (!rect || rect.width < 120 || rect.height < 40) return false;
+            return true;
+          };
+          const sohuRichEl = Array.from(document.querySelectorAll(
+            '.ql-editor[contenteditable="true"], .ProseMirror[contenteditable="true"], .edui-body-container[contenteditable="true"], .w-e-text-container [contenteditable="true"], .public-DraftEditor-content[contenteditable="true"], [data-slate-editor="true"], [contenteditable="true"][role="textbox"], [contenteditable="true"]'
+          )).find(isValidSohuBody) || null;
+          const sohuIframe = !sohuRichEl
+            ? Array.from(document.querySelectorAll('iframe#ueditor_0, .edui-editor-iframeholder iframe, iframe.tox-edit-area__iframe, iframe')).find(f => {
+                try {
+                  const r = f.getBoundingClientRect();
+                  const doc = f.contentDocument || f.contentWindow?.document;
+                  return r.width > 120 && r.height > 80 && doc && doc.body && (doc.body.isContentEditable || doc.designMode === 'on' || doc.body.classList?.contains('view'));
+                } catch (e) { return false; }
+              })
+            : null;
+          const sohuTarget = sohuRichEl || sohuIframe;
+          if (sohuTarget) {
+            bodyDone = true;
+            const htmlBody = payload.html || (payload.markdown
+              ? `<p>${payload.markdown.replace(/\n\n+/g, '</p><p>').replace(/\n/g, '<br>')}</p>`
+              : '');
+            if (sohuIframe) {
+              try {
+                const iBody = (sohuIframe.contentDocument || sohuIframe.contentWindow?.document)?.body;
+                if (iBody && (iBody.textContent || '').trim().length < 20) {
+                  iBody.focus();
+                  iBody.innerHTML = htmlBody;
+                  iBody.dispatchEvent(new Event('input', { bubbles: true }));
+                  iBody.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+              } catch (e) {}
+            } else {
+              const currentText = (sohuRichEl.textContent || '').trim();
+              const mdPrefix = (payload.markdown || '').trim().slice(0, 30);
+              if (!(currentText.length > 20 && ((payload.title && currentText.includes(payload.title)) || (mdPrefix && currentText.includes(mdPrefix))))) {
+                simulatePaste(sohuRichEl, payload.markdown || '', htmlBody, 'text/html');
+                setTimeout(() => {
+                  try {
+                    if ((sohuRichEl.textContent || '').trim().length < 5 && htmlBody) {
+                      sohuRichEl.focus();
+                      document.execCommand('insertHTML', false, htmlBody);
+                      sohuRichEl.dispatchEvent(new Event('input', { bubbles: true }));
+                    }
+                  } catch (e) {}
+                }, 180);
+              }
+            }
+            console.log(`[NiceMD Automation] Sohu v4 editor injected once on attempt ${attempts}.`);
           }
         } else if (platform === 'smzdm') {
           const isValidSmzdmBody = (el) => {
@@ -1889,7 +2140,7 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
       const isTitleFinished = titleDone || !payload.title;
       const isBodyFinished = bodyDone || (!payload.markdown && !payload.html);
       const isCoverFinished = coverDone || !payload.cover;
-      const maxAttempts = (platform === 'sspai' || platform === 'weibo' || platform === 'douban' || platform === 'eastmoney' || platform === 'aliyun' || platform === 'baijiahao' || platform === 'smzdm') ? 30 : 20;
+      const maxAttempts = (platform === 'sspai' || platform === 'weibo' || platform === 'douban' || platform === 'eastmoney' || platform === 'aliyun' || platform === 'baijiahao' || platform === 'smzdm' || platform === 'infoq' || platform === 'sohu') ? 30 : 20;
 
       if ((isTitleFinished && isBodyFinished && isCoverFinished) || attempts > maxAttempts) {
         clearInterval(interval);
@@ -1978,7 +2229,7 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
 
     const isExistingDraftUrl = hasDraftParam || hasDraftPath;
 
-    if (isExistingDraftUrl && platform !== 'weibo' && platform !== 'aliyun' && platform !== 'smzdm' && !(platform === 'douban' && /\/note\/create/i.test(pathStr))) {
+    if (isExistingDraftUrl && platform !== 'weibo' && platform !== 'aliyun' && platform !== 'smzdm' && platform !== 'douban') {
       if (platform === '51cto') {
         chrome.storage.local.get([storageKey, 'platforms_config'], (res) => {
           const payload = res[storageKey];
@@ -2019,13 +2270,13 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
           const mergedConfig = {
             title: builtIn.singleBoxSocial
               ? ''
-              : ((platform === 'aliyun' || platform === 'baijiahao' || platform === 'weibo' || platform === 'sspai' || platform === 'douban' || platform === 'netease' || platform === 'eastmoney' || platform === 'smzdm')
+              : ((platform === 'aliyun' || platform === 'baijiahao' || platform === 'weibo' || platform === 'sspai' || platform === 'douban' || platform === 'netease' || platform === 'eastmoney' || platform === 'smzdm' || platform === 'infoq' || platform === 'sohu')
                 ? (builtIn.title || '')
                 : [builtIn.title, custom.title].filter(Boolean).join(', ')),
-            editor: (platform === 'leetcode' || platform === 'aliyun' || platform === 'baijiahao' || platform === 'weibo' || platform === 'sspai' || platform === 'douban' || platform === 'eastmoney' || platform === 'smzdm')
+            editor: (platform === 'leetcode' || platform === 'aliyun' || platform === 'baijiahao' || platform === 'weibo' || platform === 'sspai' || platform === 'douban' || platform === 'eastmoney' || platform === 'smzdm' || platform === 'infoq' || platform === 'sohu')
               ? builtIn.editor
               : [builtIn.editor, custom.editor].filter(Boolean).join(', '),
-            format: (platform === 'leetcode' || platform === 'infoq' || platform === 'sspai' || platform === 'douban' || platform === 'eastmoney' || platform === 'smzdm')
+            format: (platform === 'leetcode' || platform === 'infoq' || platform === 'sspai' || platform === 'douban' || platform === 'eastmoney' || platform === 'smzdm' || platform === 'sohu')
               ? (builtIn.format || 'text/plain')
               : (custom.format || builtIn.format || 'text/plain'),
             cover: builtIn.cover || custom.cover,
