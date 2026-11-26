@@ -53,7 +53,8 @@ const SELECTORS = {
   },
   sohu: {
     title: 'textarea[placeholder*="请输入标题"], input[placeholder*="请输入标题"], textarea[placeholder*="标题"], input[placeholder*="标题"], .title-input textarea, .title-input input, .publish-title textarea, .publish-title input, [contenteditable="true"][placeholder*="标题"], [contenteditable="true"][data-placeholder*="标题"]',
-    editor: '.ql-editor[contenteditable="true"], .ProseMirror[contenteditable="true"], .edui-body-container[contenteditable="true"], .w-e-text-container [contenteditable="true"], .public-DraftEditor-content[contenteditable="true"], [data-slate-editor="true"], [contenteditable="true"][role="textbox"], [contenteditable="true"]',
+    editor: '.ql-editor[contenteditable="true"], .ProseMirror[contenteditable="true"], .edui-body-container[contenteditable="true"], .w-e-text-container [contenteditable="true"], .public-DraftEditor-content[contenteditable="true"], [data-slate-editor="true"], [contenteditable="true"][role="textbox"], [contenteditable="true"], textarea[placeholder*="请输入正文"], textarea[placeholder*="正文"]',
+    cover: '.cover-upload input[type="file"], .upload-box input[type="file"], [class*="upload"] input[type="file"][accept*="image"], [class*="cover"] input[type="file"], input[type="file"][accept*="image"]',
     format: 'text/html'
   },
   yuque: {
@@ -68,7 +69,7 @@ const SELECTORS = {
   },
   douban: {
     title: 'textarea[placeholder*="请输入标题"], input[placeholder*="请输入标题"], .note-editor-input, .note-editor-title textarea, .note-editor-title input, .note-editor-title [contenteditable="true"], [data-placeholder*="请输入标题"], textarea[placeholder*="标题"], input[placeholder*="标题"], #note_title, [placeholder*="题目"]',
-    editor: '.public-DraftEditor-content[contenteditable="true"], .DraftEditor-editorContainer [contenteditable="true"], .DraftEditor-root [contenteditable="true"], [contenteditable="true"][role="textbox"], #note_text',
+    editor: '.public-DraftEditor-content[contenteditable="true"], .DraftEditor-editorContainer [contenteditable="true"], .DraftEditor-root [contenteditable="true"], .ProseMirror[contenteditable="true"], .ql-editor[contenteditable="true"], [data-slate-editor="true"], [contenteditable="true"][role="textbox"], [contenteditable="true"], textarea[placeholder*="此刻你想要分享"], #note_text',
     format: 'text/html'
   },
   segmentfault: {
@@ -610,6 +611,8 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
     let doubanTitleVerifiedTicks = 0;
     let doubanBodyAttempts = 0;
     let doubanLastBodyTryAt = 0;
+    let sohuBodyAttempts = 0;
+    let sohuLastBodyTryAt = 0;
     let weiboCoverRevealClicked = false;
     let eastmoneyCoverRevealClicked = false;
     let resolvedTitleEl = null;
@@ -820,28 +823,157 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
       return !s || /^(?:请输入标题|添加标题)$/i.test(s);
     };
 
-    const findDoubanTitleInput = () => {
-      const directList = Array.from(document.querySelectorAll(config.title)).filter((el) => {
-        if (!isActualTitleEditable(el)) return false;
-        if (el.offsetWidth === 0 && el.offsetHeight === 0) return false;
-        if (el.closest('.DraftEditor-root, header, nav, [class*="global-nav"]')) return false;
-        const ph = (el.getAttribute('placeholder') || el.getAttribute('data-placeholder') || '').trim();
-        if (/搜索|search|简介|摘要/i.test(ph)) return false;
-        return true;
-      });
-      if (directList.length > 0) return directList[0];
+    const getAccessibleDocs = () => {
+      const docs = [document];
+      const frames = document.querySelectorAll('iframe');
+      for (const frame of frames) {
+        try {
+          const doc = frame.contentDocument || frame.contentWindow?.document;
+          if (doc && doc.body) docs.push(doc);
+        } catch (e) {}
+      }
+      return docs;
+    };
 
-      const draftRoot = document.querySelector('.public-DraftEditor-content, .DraftEditor-root');
-      const draftTop = draftRoot ? draftRoot.getBoundingClientRect().top : Infinity;
-      const fallbackCand = Array.from(document.querySelectorAll('textarea, input[type="text"], input:not([type]), [contenteditable="true"], [contenteditable="plaintext-only"]')).find((el) => {
-        if (!isActualTitleEditable(el)) return false;
-        if (el.closest('.DraftEditor-root, header, nav, [class*="global-nav"]')) return false;
+    const isDoubanChromeOrBody = (el) => {
+      if (!el) return true;
+      if (el.closest('#db-global-nav, .global-nav, [class*="global-nav"], nav')) return true;
+      if (el.classList?.contains('public-DraftEditor-content') || el.classList?.contains('ProseMirror') || el.classList?.contains('ql-editor')) return true;
+      if (el.id === 'note_text') return true;
+      const ph = (el.getAttribute('placeholder') || el.getAttribute('data-placeholder') || el.getAttribute('aria-label') || '').trim();
+      if (/搜索|search|简介|摘要|此刻你想要分享/i.test(ph)) return true;
+      return false;
+    };
+
+    const findDoubanTitleInput = () => {
+      const docs = getAccessibleDocs();
+
+      // 1. Direct selector candidates across document + same-origin iframes
+      for (const doc of docs) {
+        const directList = Array.from(doc.querySelectorAll(config.title)).filter((el) => {
+          if (!isActualTitleEditable(el)) return false;
+          if (el.offsetWidth === 0 && el.offsetHeight === 0) return false;
+          if (isDoubanChromeOrBody(el)) return false;
+          const rect = el.getBoundingClientRect();
+          return rect.width >= 100 && rect.height >= 18 && rect.height <= 180;
+        });
+        if (directList.length > 0) return directList[0];
+      }
+
+      // 2. Structural "请输入标题" lookup
+      for (const doc of docs) {
+        const marker = Array.from(doc.querySelectorAll('textarea, input, div, span, p, label, h1')).find((el) => {
+          if (el.offsetWidth === 0 && el.offsetHeight === 0) return false;
+          if (isDoubanChromeOrBody(el)) return false;
+          const dp = (el.getAttribute('placeholder') || el.getAttribute('data-placeholder') || '').trim();
+          if (dp.includes('请输入标题') || dp.includes('添加标题')) return true;
+          if (el.children.length <= 2) {
+            const t = (el.textContent || '').replace(/\s+/g, '').trim();
+            if (t === '请输入标题' || t === '添加标题') return true;
+          }
+          return false;
+        });
+        if (marker) {
+          if (isActualTitleEditable(marker) && !isDoubanChromeOrBody(marker)) return marker;
+          let cur = marker;
+          for (let depth = 0; depth < 4 && cur && cur !== doc.body; depth++) {
+            const editable = Array.from(cur.querySelectorAll('textarea, input, [contenteditable="true"], [contenteditable="plaintext-only"]')).find((el) => {
+              if (!isActualTitleEditable(el)) return false;
+              if (el.offsetWidth === 0 && el.offsetHeight === 0) return false;
+              return !isDoubanChromeOrBody(el);
+            });
+            if (editable) return editable;
+            cur = cur.parentElement;
+          }
+        }
+      }
+
+      // 3. Geometry fallback: top editable box above body editor
+      for (const doc of docs) {
+        const bodyEl = doc.querySelector('.public-DraftEditor-content, .DraftEditor-root, .ProseMirror, .ql-editor, [data-slate-editor="true"], textarea[placeholder*="此刻你想要分享"]');
+        const bodyRect = bodyEl ? bodyEl.getBoundingClientRect() : null;
+        const bodyTop = bodyRect && bodyRect.height > 0 ? bodyRect.top : Infinity;
+        const fallbackCands = Array.from(doc.querySelectorAll('textarea, input[type="text"], input:not([type]), [contenteditable="true"], [contenteditable="plaintext-only"]')).filter((el) => {
+          if (!isActualTitleEditable(el)) return false;
+          if (isDoubanChromeOrBody(el)) return false;
+          if (bodyEl && (el === bodyEl || bodyEl.contains(el))) return false;
+          const rect = el.getBoundingClientRect();
+          return rect.width >= 150 && rect.height >= 20 && rect.height <= 160 && rect.bottom <= bodyTop + 30;
+        });
+        if (fallbackCands.length > 0) {
+          fallbackCands.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
+          return fallbackCands[0];
+        }
+      }
+      return null;
+    };
+
+    const findDoubanBodyEditor = () => {
+      const docs = getAccessibleDocs();
+      const isValidDoubanBody = (el) => {
+        if (!el) return false;
+        if (resolvedTitleEl && (el === resolvedTitleEl || resolvedTitleEl.contains(el) || el.contains(resolvedTitleEl))) return false;
+        if (el.closest('#db-global-nav, .global-nav, [class*="global-nav"], nav')) return false;
         const ph = (el.getAttribute('placeholder') || el.getAttribute('data-placeholder') || '').trim();
-        if (/搜索|search/i.test(ph)) return false;
-        const rect = el.getBoundingClientRect();
-        return rect.width >= 150 && rect.height >= 20 && rect.height <= 160 && rect.bottom <= draftTop + 30;
-      });
-      return fallbackCand || null;
+        if (/请输入标题|添加标题|搜索|search/i.test(ph)) return false;
+        const rect = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+        if (!rect || rect.width < 120 || rect.height < 24) return false;
+        return true;
+      };
+
+      // 1. Priority rich editor / textarea selectors
+      const prioritySelectors = [
+        '.public-DraftEditor-content[contenteditable="true"]',
+        '.DraftEditor-editorContainer [contenteditable="true"]',
+        '.DraftEditor-root [contenteditable="true"]',
+        '.ProseMirror[contenteditable="true"]',
+        '.ql-editor[contenteditable="true"]',
+        '[data-slate-editor="true"]',
+        '[contenteditable="true"][role="textbox"]',
+        'textarea[placeholder*="此刻你想要分享"]',
+        '#note_text'
+      ];
+      for (const doc of docs) {
+        for (const sel of prioritySelectors) {
+          const hit = Array.from(doc.querySelectorAll(sel)).find(isValidDoubanBody);
+          if (hit) return hit;
+        }
+      }
+
+      // 2. Structural "此刻你想要分享" lookup
+      for (const doc of docs) {
+        const marker = Array.from(doc.querySelectorAll('div, span, p, textarea, label')).find((el) => {
+          if (el.offsetWidth === 0 && el.offsetHeight === 0) return false;
+          const ph = (el.getAttribute('placeholder') || el.getAttribute('data-placeholder') || '').trim();
+          if (ph.includes('此刻你想要分享')) return true;
+          if (el.children.length <= 2) {
+            const t = (el.textContent || '').replace(/\s+/g, '').trim();
+            if (t.includes('此刻你想要分享')) return true;
+          }
+          return false;
+        });
+        if (marker) {
+          if (isActualTitleEditable(marker) && isValidDoubanBody(marker)) return marker;
+          let cur = marker;
+          for (let depth = 0; depth < 5 && cur && cur !== doc.body; depth++) {
+            const cand = Array.from(cur.querySelectorAll('[contenteditable="true"], textarea')).find(isValidDoubanBody);
+            if (cand) return cand;
+            cur = cur.parentElement;
+          }
+        }
+      }
+
+      // 3. Fallback: visible contenteditable or textarea below title
+      const titleBottom = resolvedTitleEl ? resolvedTitleEl.getBoundingClientRect().bottom : 0;
+      for (const doc of docs) {
+        const cands = Array.from(doc.querySelectorAll('[contenteditable="true"], textarea')).filter((el) => {
+          if (!isValidDoubanBody(el)) return false;
+          const rect = el.getBoundingClientRect();
+          return titleBottom === 0 || rect.top >= titleBottom - 10;
+        });
+        if (cands.length > 0) return cands[0];
+      }
+      return null;
     };
 
     const interval = setInterval(async () => {
@@ -971,19 +1103,6 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
                   cur = cur.parentElement;
                 }
               }
-            }
-
-            // Structural fallback for Douban ("请输入标题" above Draft.js body editor)
-            if (matchedTitles.length === 0 && platform === 'douban') {
-              const draftRoot = document.querySelector('.public-DraftEditor-content, .DraftEditor-root');
-              const draftTop = draftRoot ? draftRoot.getBoundingClientRect().top : Infinity;
-              const dbTitleCand = Array.from(document.querySelectorAll('textarea, input[type="text"], input:not([type]), [contenteditable="true"]')).find((el) => {
-                if (!isActualTitleEditable(el)) return false;
-                if (el.closest('.DraftEditor-root, header, nav')) return false;
-                const rect = el.getBoundingClientRect();
-                return rect.width >= 150 && rect.height >= 20 && rect.height <= 140 && rect.bottom <= draftTop + 20;
-              });
-              if (dbTitleCand) matchedTitles.push(dbTitleCand);
             }
 
             matchedTitles.forEach((el) => {
@@ -1409,9 +1528,7 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
             }
           }
         } else if (platform === 'douban') {
-          const dbEditor = findElement(
-            '.public-DraftEditor-content[contenteditable="true"], .DraftEditor-editorContainer [contenteditable="true"], .DraftEditor-root [contenteditable="true"], [contenteditable="true"][role="textbox"], #note_text'
-          );
+          const dbEditor = findDoubanBodyEditor();
           if (dbEditor) {
             const getDoubanEditorText = (el) =>
               String(el.value !== undefined ? el.value : (el.textContent || ''))
@@ -1421,7 +1538,7 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
 
             const plainBody = payload.markdown || '';
             const htmlBody = payload.html || (plainBody
-              ? `<p>${plainBody.replace(/\n\n+/g, '</p><p>').replace(/\n/g, '<br>')}</p>`
+              ? `<p>${escapeHtmlText(plainBody).replace(/\n\n+/g, '</p><p>').replace(/\n/g, '<br>')}</p>`
               : '');
             const minExpected = Math.min(5, Math.max(1, plainBody.replace(/\s+/g, '').length));
             const currentText = getDoubanEditorText(dbEditor);
@@ -1433,20 +1550,31 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
             ) {
               bodyDone = true;
               console.log('[NiceMD Automation] Douban editor confirmed populated, skipping duplicate paste.');
-            } else if (doubanBodyAttempts < 6 && (Date.now() - doubanLastBodyTryAt) >= 700) {
+            } else if (dbEditor.tagName === 'TEXTAREA' || dbEditor.tagName === 'INPUT') {
               doubanBodyAttempts++;
               doubanLastBodyTryAt = Date.now();
+              fillTitleElement(dbEditor, plainBody, { skipBlur: true });
+              if (getDoubanEditorText(dbEditor).length >= minExpected) {
+                bodyDone = true;
+              }
+              console.log(`[NiceMD Automation] Douban textarea filled on attempt ${attempts}.`);
+            } else if (doubanBodyAttempts < 6 && (Date.now() - doubanLastBodyTryAt) >= 650) {
+              doubanBodyAttempts++;
+              doubanLastBodyTryAt = Date.now();
+              const dbDoc = dbEditor.ownerDocument || document;
+              const dbWin = dbDoc.defaultView || window;
+              const tryNum = doubanBodyAttempts;
 
               const placeDraftSelection = () => {
                 try {
                   dbEditor.focus();
-                  const leaf = dbEditor.querySelector('[data-offset-key] span[data-text="true"], [data-offset-key], .public-DraftStyleDefault-block') || dbEditor;
+                  const leaf = dbEditor.querySelector('[data-offset-key] span[data-text="true"], [data-offset-key], .public-DraftStyleDefault-block, p') || dbEditor;
                   leaf.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
                   leaf.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true }));
                   leaf.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
-                  const sel = window.getSelection();
+                  const sel = dbWin.getSelection();
                   if (sel) {
-                    const range = document.createRange();
+                    const range = dbDoc.createRange();
                     range.selectNodeContents(leaf);
                     range.collapse(true);
                     sel.removeAllRanges();
@@ -1461,7 +1589,7 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
                 return dt;
               };
 
-              // 1. Direct ClipboardEvent('paste') in Isolated World (works even under strict CSP)
+              // 1. Direct ClipboardEvent('paste') in Isolated World (works under strict CSP)
               placeDraftSelection();
               try {
                 dbEditor.dispatchEvent(new ClipboardEvent('paste', {
@@ -1471,7 +1599,7 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
                 }));
               } catch (e) {}
 
-              // 2. Fallback chain (only runs each step if editor is still empty, preventing double paste)
+              // 2. Verified fallback chain (every step checks getDoubanEditorText first to prevent double paste)
               setTimeout(() => {
                 if (getDoubanEditorText(dbEditor).length >= minExpected) {
                   bodyDone = true;
@@ -1495,7 +1623,7 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
                   placeDraftSelection();
                   try {
                     if (htmlBody) {
-                      document.execCommand('insertHTML', false, htmlBody);
+                      dbDoc.execCommand('insertHTML', false, htmlBody);
                     }
                   } catch (e) {}
 
@@ -1506,7 +1634,7 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
                     }
                     placeDraftSelection();
                     try {
-                      document.execCommand('insertText', false, plainBody);
+                      dbDoc.execCommand('insertText', false, plainBody);
                     } catch (e) {}
 
                     setTimeout(() => {
@@ -1514,97 +1642,316 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
                         bodyDone = true;
                         return;
                       }
-                      // Best-effort Main World paste for environments without inline-script CSP
-                      injectIntoPageContext((plainText, richHtml) => {
-                        try {
-                          const ed = document.querySelector(
-                            '.public-DraftEditor-content[contenteditable="true"], .DraftEditor-editorContainer [contenteditable="true"], .DraftEditor-root [contenteditable="true"], [contenteditable="true"][role="textbox"]'
-                          );
-                          if (!ed) return;
-                          ed.focus();
-                          const leaf = ed.querySelector('[data-offset-key] span[data-text="true"], [data-offset-key], .public-DraftStyleDefault-block') || ed;
-                          const sel = window.getSelection();
-                          if (sel) {
-                            const range = document.createRange();
-                            range.selectNodeContents(leaf);
-                            range.collapse(true);
-                            sel.removeAllRanges();
-                            sel.addRange(range);
+                      placeDraftSelection();
+                      try {
+                        dbEditor.dispatchEvent(new InputEvent('beforeinput', {
+                          inputType: 'insertText',
+                          data: plainBody,
+                          bubbles: true,
+                          cancelable: true
+                        }));
+                      } catch (e) {}
+
+                      setTimeout(() => {
+                        if (getDoubanEditorText(dbEditor).length >= minExpected) {
+                          bodyDone = true;
+                          return;
+                        }
+                        if (tryNum >= 2) {
+                          try {
+                            dbEditor.focus();
+                            if (htmlBody) dbEditor.innerHTML = htmlBody;
+                            else dbEditor.textContent = plainBody;
+                            dbEditor.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste' }));
+                            dbEditor.dispatchEvent(new Event('change', { bubbles: true }));
+                          } catch (e) {}
+                          if (getDoubanEditorText(dbEditor).length >= minExpected) {
+                            bodyDone = true;
+                            return;
                           }
-                          const dt = new DataTransfer();
-                          if (plainText) dt.setData('text/plain', plainText);
-                          if (richHtml) dt.setData('text/html', richHtml);
-                          ed.dispatchEvent(new ClipboardEvent('paste', {
-                            bubbles: true,
-                            cancelable: true,
-                            clipboardData: dt
-                          }));
-                        } catch (e) {}
-                      }, plainBody, htmlBody);
-                    }, 140);
-                  }, 140);
-                }, 150);
-              }, 160);
-              console.log(`[NiceMD Automation] Douban Draft.js injection try #${doubanBodyAttempts} on attempt ${attempts}.`);
+                        }
+                        // Best-effort Main World paste for environments without inline-script CSP
+                        injectIntoPageContext((plainText, richHtml) => {
+                          try {
+                            const ed = document.querySelector(
+                              '.public-DraftEditor-content[contenteditable="true"], .DraftEditor-editorContainer [contenteditable="true"], .DraftEditor-root [contenteditable="true"], .ProseMirror[contenteditable="true"], .ql-editor[contenteditable="true"], [data-slate-editor="true"], [contenteditable="true"][role="textbox"]'
+                            );
+                            if (!ed) return;
+                            ed.focus();
+                            const leaf = ed.querySelector('[data-offset-key] span[data-text="true"], [data-offset-key], .public-DraftStyleDefault-block, p') || ed;
+                            const sel = window.getSelection();
+                            if (sel) {
+                              const range = document.createRange();
+                              range.selectNodeContents(leaf);
+                              range.collapse(true);
+                              sel.removeAllRanges();
+                              sel.addRange(range);
+                            }
+                            const dt = new DataTransfer();
+                            if (plainText) dt.setData('text/plain', plainText);
+                            if (richHtml) dt.setData('text/html', richHtml);
+                            ed.dispatchEvent(new ClipboardEvent('paste', {
+                              bubbles: true,
+                              cancelable: true,
+                              clipboardData: dt
+                            }));
+                          } catch (e) {}
+                        }, plainBody, htmlBody);
+                      }, 120);
+                    }, 120);
+                  }, 120);
+                }, 130);
+              }, 140);
+              console.log(`[NiceMD Automation] Douban editor injection try #${doubanBodyAttempts} on attempt ${attempts}.`);
             } else if (doubanBodyAttempts >= 6) {
               bodyDone = true;
             }
           }
         } else if (platform === 'sohu') {
+          const getSohuBodyText = (el) => {
+            if (!el) return '';
+            const raw = el.value !== undefined ? String(el.value) : String(el.textContent || '');
+            return raw
+              .replace(/请输入正文|请输入内容/g, '')
+              .replace(/[\u200B\uFEFF\r\n]+/g, '')
+              .trim();
+          };
           const isValidSohuBody = (el) => {
             if (!el) return false;
             if (resolvedTitleEl && (el === resolvedTitleEl || resolvedTitleEl.contains(el) || el.contains(resolvedTitleEl))) return false;
             const ph = (el.getAttribute('placeholder') || el.getAttribute('data-placeholder') || '').trim();
-            if (/标题|摘要|简介|标签|话题/.test(ph)) return false;
+            if (/标题|摘要|简介|标签|话题|搜索|search/i.test(ph)) return false;
             const rect = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
-            if (!rect || rect.width < 120 || rect.height < 40) return false;
+            if (!rect || rect.width < 120 || rect.height < 36) return false;
             return true;
           };
-          const sohuRichEl = Array.from(document.querySelectorAll(
-            '.ql-editor[contenteditable="true"], .ProseMirror[contenteditable="true"], .edui-body-container[contenteditable="true"], .w-e-text-container [contenteditable="true"], .public-DraftEditor-content[contenteditable="true"], [data-slate-editor="true"], [contenteditable="true"][role="textbox"], [contenteditable="true"]'
-          )).find(isValidSohuBody) || null;
-          const sohuIframe = !sohuRichEl
-            ? Array.from(document.querySelectorAll('iframe#ueditor_0, .edui-editor-iframeholder iframe, iframe.tox-edit-area__iframe, iframe')).find(f => {
-                try {
-                  const r = f.getBoundingClientRect();
-                  const doc = f.contentDocument || f.contentWindow?.document;
-                  return r.width > 120 && r.height > 80 && doc && doc.body && (doc.body.isContentEditable || doc.designMode === 'on' || doc.body.classList?.contains('view'));
-                } catch (e) { return false; }
-              })
-            : null;
-          const sohuTarget = sohuRichEl || sohuIframe;
-          if (sohuTarget) {
-            bodyDone = true;
-            const htmlBody = payload.html || (payload.markdown
-              ? `<p>${payload.markdown.replace(/\n\n+/g, '</p><p>').replace(/\n/g, '<br>')}</p>`
-              : '');
-            if (sohuIframe) {
-              try {
-                const iBody = (sohuIframe.contentDocument || sohuIframe.contentWindow?.document)?.body;
-                if (iBody && (iBody.textContent || '').trim().length < 20) {
-                  iBody.focus();
-                  iBody.innerHTML = htmlBody;
-                  iBody.dispatchEvent(new Event('input', { bubbles: true }));
-                  iBody.dispatchEvent(new Event('change', { bubbles: true }));
-                }
-              } catch (e) {}
-            } else {
-              const currentText = (sohuRichEl.textContent || '').trim();
-              const mdPrefix = (payload.markdown || '').trim().slice(0, 30);
-              if (!(currentText.length > 20 && ((payload.title && currentText.includes(payload.title)) || (mdPrefix && currentText.includes(mdPrefix))))) {
-                simulatePaste(sohuRichEl, payload.markdown || '', htmlBody, 'text/html');
-                setTimeout(() => {
-                  try {
-                    if ((sohuRichEl.textContent || '').trim().length < 5 && htmlBody) {
-                      sohuRichEl.focus();
-                      document.execCommand('insertHTML', false, htmlBody);
-                      sohuRichEl.dispatchEvent(new Event('input', { bubbles: true }));
-                    }
-                  } catch (e) {}
-                }, 180);
+          const findSohuBodyTarget = () => {
+            // 1. Direct contenteditable editors
+            const richEl = Array.from(document.querySelectorAll(
+              '.ql-editor[contenteditable="true"], .ProseMirror[contenteditable="true"], .edui-body-container[contenteditable="true"], .w-e-text-container [contenteditable="true"], .public-DraftEditor-content[contenteditable="true"], [data-slate-editor="true"], [contenteditable="true"][role="textbox"], [contenteditable="true"]'
+            )).find(isValidSohuBody) || null;
+            if (richEl) return { kind: 'rich', el: richEl };
+
+            // 2. Textarea body (e.g. Sohu addmoment / short-post composer)
+            const titleBottom = resolvedTitleEl ? resolvedTitleEl.getBoundingClientRect().bottom : 0;
+            const taEl = Array.from(document.querySelectorAll('textarea[placeholder*="请输入正文"], textarea[placeholder*="正文"], textarea')).find((el) => {
+              if (!isValidSohuBody(el) || el.disabled || el.readOnly) return false;
+              const ph = (el.getAttribute('placeholder') || '').trim();
+              if (/正文|内容/.test(ph)) return true;
+              const rect = el.getBoundingClientRect();
+              return titleBottom === 0 || rect.top >= titleBottom - 10;
+            }) || null;
+            if (taEl) return { kind: 'textarea', el: taEl };
+
+            // 3. Structural lookup around "请输入正文" placeholder node
+            const marker = Array.from(document.querySelectorAll('div, span, p, textarea, label')).find((el) => {
+              if (el.offsetWidth === 0 && el.offsetHeight === 0) return false;
+              const ph = (el.getAttribute('placeholder') || el.getAttribute('data-placeholder') || '').trim();
+              if (ph.includes('请输入正文')) return true;
+              if (el.children.length <= 2) {
+                const t = (el.textContent || '').replace(/\s+/g, '').trim();
+                if (t === '请输入正文') return true;
+              }
+              return false;
+            });
+            if (marker) {
+              if (marker.tagName === 'TEXTAREA' && isValidSohuBody(marker)) return { kind: 'textarea', el: marker };
+              if (marker.isContentEditable && isValidSohuBody(marker)) return { kind: 'rich', el: marker };
+              let cur = marker;
+              for (let depth = 0; depth < 5 && cur && cur !== document.body; depth++) {
+                const ce = Array.from(cur.querySelectorAll('[contenteditable="true"]')).find(isValidSohuBody);
+                if (ce) return { kind: 'rich', el: ce };
+                const ta = Array.from(cur.querySelectorAll('textarea')).find(isValidSohuBody);
+                if (ta) return { kind: 'textarea', el: ta };
+                cur = cur.parentElement;
               }
             }
-            console.log(`[NiceMD Automation] Sohu v4 editor injected once on attempt ${attempts}.`);
+
+            // 4. Accessible same-origin rich-text iframe (e.g. UEditor / TinyMCE)
+            const iframe = Array.from(document.querySelectorAll('iframe#ueditor_0, .edui-editor-iframeholder iframe, iframe.tox-edit-area__iframe, iframe')).find(f => {
+              try {
+                const r = f.getBoundingClientRect();
+                const doc = f.contentDocument || f.contentWindow?.document;
+                return r.width > 120 && r.height > 80 && doc && doc.body && (doc.body.isContentEditable || doc.designMode === 'on' || doc.body.classList?.contains('view'));
+              } catch (e) { return false; }
+            }) || null;
+            if (iframe) return { kind: 'iframe', el: iframe };
+            return null;
+          };
+
+          const sohuFound = findSohuBodyTarget();
+          if (sohuFound) {
+            const isAddMoment = /addmoment/i.test(window.location.pathname || window.location.href || '');
+            const plainBody = (payload.markdown || '').trim() || (payload.html ? payload.html.replace(/<[^>]+>/g, '\n').replace(/\n{3,}/g, '\n\n').trim() : '');
+            const lightHtml = plainBody
+              ? `<p>${escapeHtmlText(plainBody).replace(/\n\n+/g, '</p><p>').replace(/\n/g, '<br>')}</p>`
+              : '';
+            // On addmoment ("动态"), prefer lightweight <p> HTML over WeChat <section style="..."> wrappers that moment editors strip
+            const targetHtml = isAddMoment ? lightHtml : (payload.html || lightHtml);
+            const minExpected = Math.min(5, Math.max(1, plainBody.replace(/\s+/g, '').length));
+
+            if (sohuFound.kind === 'iframe') {
+              try {
+                const iBody = (sohuFound.el.contentDocument || sohuFound.el.contentWindow?.document)?.body;
+                if (iBody) {
+                  if (getSohuBodyText(iBody).length < minExpected) {
+                    iBody.focus();
+                    iBody.innerHTML = targetHtml;
+                    iBody.dispatchEvent(new Event('input', { bubbles: true }));
+                    iBody.dispatchEvent(new Event('change', { bubbles: true }));
+                  }
+                  if (getSohuBodyText(iBody).length >= minExpected) {
+                    bodyDone = true;
+                  }
+                }
+              } catch (e) {}
+            } else if (sohuFound.kind === 'textarea') {
+              const taEl = sohuFound.el;
+              if (getSohuBodyText(taEl).length >= minExpected) {
+                bodyDone = true;
+              } else if (sohuBodyAttempts < 6 && (Date.now() - sohuLastBodyTryAt) >= 600) {
+                sohuBodyAttempts++;
+                sohuLastBodyTryAt = Date.now();
+                fillTitleElement(taEl, plainBody, { skipBlur: true });
+                if (getSohuBodyText(taEl).length >= minExpected) {
+                  bodyDone = true;
+                }
+                console.log(`[NiceMD Automation] Sohu textarea filled try #${sohuBodyAttempts} on attempt ${attempts}.`);
+              } else if (sohuBodyAttempts >= 6) {
+                bodyDone = true;
+              }
+            } else {
+              const sohuRichEl = sohuFound.el;
+              const currentText = getSohuBodyText(sohuRichEl);
+              const mdPrefix = plainBody.slice(0, 30);
+              if (
+                currentText.length >= minExpected &&
+                (currentText.length > 15 || (payload.title && currentText.includes(payload.title)) || (mdPrefix && currentText.includes(mdPrefix)) || sohuBodyAttempts > 0)
+              ) {
+                bodyDone = true;
+                console.log('[NiceMD Automation] Sohu editor confirmed populated.');
+              } else if (sohuBodyAttempts < 6 && (Date.now() - sohuLastBodyTryAt) >= 650) {
+                sohuBodyAttempts++;
+                sohuLastBodyTryAt = Date.now();
+                const tryNum = sohuBodyAttempts;
+
+                const placeSohuCaret = () => {
+                  try {
+                    sohuRichEl.focus();
+                    const leaf = sohuRichEl.querySelector('p, div, span') || sohuRichEl;
+                    const sel = window.getSelection();
+                    if (sel) {
+                      const range = document.createRange();
+                      range.selectNodeContents(leaf);
+                      range.collapse(true);
+                      sel.removeAllRanges();
+                      sel.addRange(range);
+                    }
+                  } catch (e) {}
+                };
+                const buildSohuDt = () => {
+                  const dt = new DataTransfer();
+                  dt.setData('text/plain', plainBody);
+                  if (targetHtml) dt.setData('text/html', targetHtml);
+                  return dt;
+                };
+
+                // 1. ClipboardEvent('paste')
+                placeSohuCaret();
+                try {
+                  sohuRichEl.dispatchEvent(new ClipboardEvent('paste', {
+                    bubbles: true,
+                    cancelable: true,
+                    clipboardData: buildSohuDt()
+                  }));
+                } catch (e) {}
+
+                // 2. Verified fallback chain (every step checks getSohuBodyText first so placeholder "请输入正文" never fools it)
+                setTimeout(() => {
+                  if (getSohuBodyText(sohuRichEl).length >= minExpected) {
+                    bodyDone = true;
+                    return;
+                  }
+                  placeSohuCaret();
+                  try {
+                    sohuRichEl.dispatchEvent(new InputEvent('beforeinput', {
+                      inputType: 'insertFromPaste',
+                      dataTransfer: buildSohuDt(),
+                      bubbles: true,
+                      cancelable: true
+                    }));
+                  } catch (e) {}
+
+                  setTimeout(() => {
+                    if (getSohuBodyText(sohuRichEl).length >= minExpected) {
+                      bodyDone = true;
+                      return;
+                    }
+                    placeSohuCaret();
+                    try {
+                      if (isAddMoment) {
+                        document.execCommand('insertText', false, plainBody);
+                      } else if (targetHtml) {
+                        document.execCommand('insertHTML', false, targetHtml);
+                      }
+                    } catch (e) {}
+
+                    setTimeout(() => {
+                      if (getSohuBodyText(sohuRichEl).length >= minExpected) {
+                        bodyDone = true;
+                        return;
+                      }
+                      placeSohuCaret();
+                      try {
+                        if (isAddMoment && targetHtml) {
+                          document.execCommand('insertHTML', false, targetHtml);
+                        } else {
+                          document.execCommand('insertText', false, plainBody);
+                        }
+                      } catch (e) {}
+
+                      setTimeout(() => {
+                        if (getSohuBodyText(sohuRichEl).length >= minExpected) {
+                          bodyDone = true;
+                          return;
+                        }
+                        placeSohuCaret();
+                        try {
+                          sohuRichEl.dispatchEvent(new InputEvent('beforeinput', {
+                            inputType: 'insertText',
+                            data: plainBody,
+                            bubbles: true,
+                            cancelable: true
+                          }));
+                        } catch (e) {}
+
+                        if (tryNum >= 2 && getSohuBodyText(sohuRichEl).length < minExpected) {
+                          try {
+                            sohuRichEl.focus();
+                            if (targetHtml && !isAddMoment) sohuRichEl.innerHTML = targetHtml;
+                            else sohuRichEl.textContent = plainBody;
+                            try {
+                              sohuRichEl.dispatchEvent(new InputEvent('input', { bubbles: true, data: plainBody, inputType: 'insertText' }));
+                            } catch (e) {
+                              sohuRichEl.dispatchEvent(new Event('input', { bubbles: true }));
+                            }
+                            sohuRichEl.dispatchEvent(new Event('compositionend', { bubbles: true }));
+                            sohuRichEl.dispatchEvent(new Event('change', { bubbles: true }));
+                            sohuRichEl.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }));
+                          } catch (e) {}
+                        }
+                        if (getSohuBodyText(sohuRichEl).length >= minExpected) {
+                          bodyDone = true;
+                        }
+                      }, 130);
+                    }, 130);
+                  }, 130);
+                }, 140);
+                console.log(`[NiceMD Automation] Sohu v4 editor injection try #${sohuBodyAttempts} on attempt ${attempts}.`);
+              } else if (sohuBodyAttempts >= 6) {
+                bodyDone = true;
+              }
+            }
           }
         } else if (platform === 'smzdm') {
           const isValidSmzdmBody = (el) => {
@@ -1737,8 +2084,36 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
             }
           }
 
+          const hasSohuCoverPreview = () => {
+            if (platform !== 'sohu') return false;
+            const uploadContainers = Array.from(document.querySelectorAll('[class*="upload"], [class*="cover"], [class*="image-list"], [class*="img-list"], [class*="moment-img"], [class*="pic-list"]')).filter(c => {
+              if (c.closest('.ql-toolbar, .edui-editor, [class*="qrcode"], [class*="qr-"]')) return false;
+              const txt = (c.textContent || '').trim();
+              if (txt.includes('上传管理器')) return false;
+              return true;
+            });
+            for (const box of uploadContainers) {
+              const imgs = Array.from(box.querySelectorAll('img'));
+              for (const img of imgs) {
+                const src = img.getAttribute('src') || img.src || '';
+                if (!src || src.startsWith('data:image/svg') || /\b(icon|plus|add|avatar|qr|logo)\b/i.test(src)) continue;
+                if ((src.startsWith('http') || src.startsWith('blob:') || src.startsWith('data:image/')) && (img.offsetWidth >= 36 || img.naturalWidth >= 36)) {
+                  return true;
+                }
+              }
+              const bgNodes = Array.from(box.querySelectorAll('[style*="background-image"]'));
+              if (bgNodes.some(n => {
+                const bg = n.style.backgroundImage || '';
+                return bg.includes('url(') && !bg.includes('none') && !bg.includes('.svg') && n.offsetWidth >= 36;
+              })) {
+                return true;
+              }
+            }
+            return false;
+          };
+
           const existingCoverImg = document.querySelector('.next-upload-list img, .upload-item img, .next-upload-list-item img, img[alt="封面图"], .css-6e7dvl img, img.cover, .cover-img, .WriteCover-preview img');
-          const hasValidCover = has51CtoPreview(cto51Section) || (existingCoverImg && (
+          const hasValidCover = has51CtoPreview(cto51Section) || hasSohuCoverPreview() || (existingCoverImg && (
             (existingCoverImg.tagName === 'IMG' && existingCoverImg.src && existingCoverImg.src.startsWith('http') && !existingCoverImg.src.includes('data:image/svg')) ||
             (existingCoverImg.style && existingCoverImg.style.backgroundImage && existingCoverImg.style.backgroundImage.startsWith('url(') && !existingCoverImg.style.backgroundImage.includes('none'))
           ));
@@ -1748,6 +2123,42 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
           } else {
             // Helper to find cover file input specifically
             const findCoverFileInput = () => {
+              // Sohu dedicated cover / addmoment "上传图片" uploader lookup
+              if (platform === 'sohu') {
+                const isExcludedSohuFileInput = (inp) => {
+                  if (!inp) return true;
+                  if (inp.closest('.ql-toolbar, .edui-editor, .w-e-toolbar, [class*="editor-toolbar"]')) return true;
+                  const accept = (inp.getAttribute('accept') || '').toLowerCase();
+                  if (accept && accept.includes('video') && !accept.includes('image')) return true;
+                  const nearText = (inp.closest('div, section, label')?.textContent || '').trim();
+                  if (nearText.includes('上传管理器') && !nearText.includes('上传图片') && !nearText.includes('封面')) return true;
+                  return false;
+                };
+                // 1. Structural lookup from "上传图片" / "添加封面" / "上传封面" button/box
+                const uploadMarkers = Array.from(document.querySelectorAll('div, span, label, button, p')).filter(el => {
+                  if (el.children.length > 3 || el.offsetWidth === 0 || el.offsetHeight === 0) return false;
+                  const t = (el.textContent || '').replace(/\s+/g, '').trim();
+                  return /^(?:\+?上传图片|\+?添加封面|\+?上传封面|封面图)$/.test(t);
+                });
+                for (const marker of uploadMarkers) {
+                  let cur = marker;
+                  for (let depth = 0; depth < 5 && cur && cur !== document.body; depth++) {
+                    const inp = Array.from(cur.querySelectorAll('input[type="file"]')).find(i => !isExcludedSohuFileInput(i));
+                    if (inp) return inp;
+                    cur = cur.parentElement;
+                  }
+                }
+                // 2. Any image file input outside editor toolbar & upload manager (prefer top-most / cover-named)
+                const sohuInputs = Array.from(document.querySelectorAll('input[type="file"]')).filter(i => !isExcludedSohuFileInput(i));
+                const explicitSohu = sohuInputs.find(inp => {
+                  const box = inp.closest('div, section, label');
+                  const ctx = ((inp.className || '') + ' ' + (inp.id || '') + ' ' + (inp.name || '') + ' ' + (box?.className || '') + ' ' + (box?.textContent || '')).toLowerCase();
+                  return ctx.includes('上传图片') || ctx.includes('封面') || ctx.includes('cover') || ctx.includes('upload');
+                });
+                if (explicitSohu) return explicitSohu;
+                if (sohuInputs.length > 0) return sohuInputs[0];
+              }
+
               // 51CTO dedicated 封面设置 file input
               if (platform === '51cto') {
                 if (cto51Section) {
@@ -1845,11 +2256,11 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
               const nextUploadInput = document.querySelector('.next-upload input[type="file"], .next-upload-list input[type="file"], input.next-upload-file, [class*="next-upload"] input[type="file"], .modal-trigger input[type="file"], .upload-btn-content input[type="file"]');
               if (nextUploadInput) return nextUploadInput;
 
-              // B. Search by textual triggers: "添加文章封面", "添加封面", "上传封面", "添加题图"
+              // B. Search by textual triggers: "添加文章封面", "添加封面", "上传封面", "添加题图", "上传图片"
               const textCandidates = Array.from(document.querySelectorAll('button, label, div, span, p'));
               for (const el of textCandidates) {
                 const text = el.textContent?.trim() || '';
-                if (text === '+ 添加文章封面' || text === '添加文章封面' || text === '+添加文章封面' || text.includes('添加文章封面') || text === '添加封面' || text === '添加题图' || text === '上传封面') {
+                if (text === '+ 添加文章封面' || text === '添加文章封面' || text === '+添加文章封面' || text.includes('添加文章封面') || text === '添加封面' || text === '添加题图' || text === '上传封面' || text === '上传图片' || text === '+ 上传图片') {
                   const inInput = el.querySelector('input[type="file"]');
                   if (inInput) return inInput;
                   const parent = el.closest('div, label, section, fieldset');
@@ -1866,7 +2277,7 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
                 const parent = input.closest('div, label, section, form, .next-form-item-control');
                 const parentText = parent?.textContent || '';
                 const parentClass = ((parent?.className || '') + ' ' + (input.className || '') + ' ' + (input.id || '') + ' ' + (input.name || '')).toLowerCase();
-                if (parentClass.includes('uploadpicture') || parentClass.includes('cover') || parentClass.includes('publish') || parentClass.includes('next-upload') || /添加文章封面|添加封面|上传封面|封面|题图|图片建议尺寸/i.test(parentText)) {
+                if (parentClass.includes('uploadpicture') || parentClass.includes('cover') || parentClass.includes('publish') || parentClass.includes('next-upload') || /添加文章封面|添加封面|上传封面|上传图片|封面|题图|图片建议尺寸/i.test(parentText)) {
                   return input;
                 }
               }
@@ -1916,8 +2327,8 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
                 coverInput.files = dt.files;
 
                 // 1. Standard DOM Events
-                coverInput.dispatchEvent(new Event('change', { bubbles: true, cancelable: true }));
-                coverInput.dispatchEvent(new Event('input', { bubbles: true, cancelable: true }));
+                coverInput.dispatchEvent(new Event('change', { bubbles: true, cancelable: true, composed: true }));
+                coverInput.dispatchEvent(new Event('input', { bubbles: true, cancelable: true, composed: true }));
 
                 // 2. React Fiber Direct Props Trigger
                 const triggerProps = (targetEl) => {
@@ -1951,15 +2362,15 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
                 triggerProps(coverInput.closest('.next-upload'));
                 triggerProps(coverInput.closest('.next-upload-card'));
 
-                // 3. Trigger in Page Context for Alibaba Fusion & jQuery/Vue upload widgets (e.g. 51CTO)
+                // 3. Trigger in Page Context for Alibaba Fusion & jQuery/Vue upload widgets (e.g. 51CTO, Sohu)
                 injectIntoPageContext(() => {
                   const fileInputs = Array.from(document.querySelectorAll('input[type="file"]'));
                   for (const inp of fileInputs) {
-                    const box = inp.closest('.upload-btn-content, .next-form-item-control, .next-upload, [class*="cover"], [id*="cover"]');
+                    const box = inp.closest('.upload-btn-content, .next-form-item-control, .next-upload, [class*="cover"], [id*="cover"], [class*="upload"]');
                     const text = box ? (box.textContent || '') : '';
-                    if (box && (text.includes('图片建议尺寸') || text.includes('200*120') || text.includes('封面') || /cover/i.test(box.className || ''))) {
-                      inp.dispatchEvent(new Event('change', { bubbles: true }));
-                      inp.dispatchEvent(new Event('input', { bubbles: true }));
+                    if (box && (text.includes('图片建议尺寸') || text.includes('200*120') || text.includes('封面') || text.includes('上传图片') || /cover/i.test(box.className || ''))) {
+                      inp.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+                      inp.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
                       if (window.$ && typeof window.$(inp).trigger === 'function') {
                         window.$(inp).trigger('change');
                       }
@@ -2282,7 +2693,9 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
             cover: builtIn.cover || custom.cover,
             singleBoxSocial: !!builtIn.singleBoxSocial
           };
-          chrome.storage.local.remove(storageKey); // Consume payload immediately
+          if (platform !== 'douban') {
+            chrome.storage.local.remove(storageKey); // Consume payload immediately
+          }
           injectContent(platform, payload, mergedConfig);
         } else {
           console.log('[NiceMD Automation] Stale payload ignored.');

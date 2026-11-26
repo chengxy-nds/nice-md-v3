@@ -59,6 +59,8 @@
         "https://www.yuque.com/*/markdown*",
         "https://blog.51cto.com/blogger/publish*",
         "https://www.douban.com/note/*",
+        "https://*.douban.com/note/*",
+        "https://douban.com/note/*",
         "https://segmentfault.com/write*",
         "https://card.weibo.com/*",
         "https://mp.xueqiu.com/writeV2*",

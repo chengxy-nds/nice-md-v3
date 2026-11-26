@@ -148,7 +148,8 @@ const DEFAULT_PLATFORMS_CONFIG = [
     silentEnabled: true,
     selectors: {
       title: 'textarea[placeholder*="请输入标题"], input[placeholder*="请输入标题"], textarea[placeholder*="标题"], input[placeholder*="标题"], .title-input textarea, .title-input input, .publish-title textarea, .publish-title input, [contenteditable="true"][placeholder*="标题"], [contenteditable="true"][data-placeholder*="标题"]',
-      editor: '.ql-editor[contenteditable="true"], .ProseMirror[contenteditable="true"], .edui-body-container[contenteditable="true"], .w-e-text-container [contenteditable="true"], .public-DraftEditor-content[contenteditable="true"], [data-slate-editor="true"], [contenteditable="true"][role="textbox"], [contenteditable="true"]',
+      editor: '.ql-editor[contenteditable="true"], .ProseMirror[contenteditable="true"], .edui-body-container[contenteditable="true"], .w-e-text-container [contenteditable="true"], .public-DraftEditor-content[contenteditable="true"], [data-slate-editor="true"], [contenteditable="true"][role="textbox"], [contenteditable="true"], textarea[placeholder*="请输入正文"], textarea[placeholder*="正文"]',
+      cover: '.cover-upload input[type="file"], .upload-box input[type="file"], [class*="upload"] input[type="file"][accept*="image"], [class*="cover"] input[type="file"], input[type="file"][accept*="image"]',
       format: 'text/html'
     }
   },
@@ -637,7 +638,13 @@ function normalizePlatformsConfig(rawList) {
           match.writeUrl = defaultPlat.writeUrl;
           modified = true;
         }
-        if (!match.selectors || /(?:^|,)\s*input\s*$/.test(String(match.selectors.title || '')) || !String(match.selectors.title || '').includes('textarea[placeholder*="请输入标题"]')) {
+        if (
+          !match.selectors ||
+          /(?:^|,)\s*input\s*$/.test(String(match.selectors.title || '')) ||
+          !String(match.selectors.title || '').includes('textarea[placeholder*="请输入标题"]') ||
+          !String(match.selectors.editor || '').includes('textarea') ||
+          !match.selectors.cover
+        ) {
           match.selectors = { ...defaultPlat.selectors };
           modified = true;
         }
@@ -1780,7 +1787,7 @@ async function registerNetRequestRules() {
       }
     },
     {
-      id: 52,
+      id: 53,
       priority: 2,
       action: {
         type: 'modifyHeaders',
@@ -1796,16 +1803,31 @@ async function registerNetRequestRules() {
     }
   ];
 
-  try {
-    const oldRuleIds = rules.map(r => r.id);
-    await chrome.declarativeNetRequest.updateSessionRules({
-      removeRuleIds: oldRuleIds,
-      addRules: rules
-    });
-    console.log('[NiceMD Background] Registered declarativeNetRequest session rules.');
-  } catch (err) {
-    console.error('[NiceMD Background] Failed to register session rules:', err.message);
+  // Serialize concurrent startup + onInstalled calls so Chrome never sees overlapping rule updates
+  if (registerNetRequestRules._inFlight) {
+    return registerNetRequestRules._inFlight;
   }
+
+  registerNetRequestRules._inFlight = (async () => {
+    try {
+      const existingRules = await chrome.declarativeNetRequest.getSessionRules().catch(() => []);
+      const removeSet = new Set(rules.map(r => r.id));
+      for (const r of existingRules) {
+        if (r && typeof r.id === 'number') removeSet.add(r.id);
+      }
+      await chrome.declarativeNetRequest.updateSessionRules({
+        removeRuleIds: Array.from(removeSet),
+        addRules: rules
+      });
+      console.log('[NiceMD Background] Registered declarativeNetRequest session rules.');
+    } catch (err) {
+      console.error('[NiceMD Background] Failed to register session rules:', err.message);
+    } finally {
+      registerNetRequestRules._inFlight = null;
+    }
+  })();
+
+  return registerNetRequestRules._inFlight;
 }
 
 // Helper to generate HMAC-SHA256 Base64 signature in Service Worker context

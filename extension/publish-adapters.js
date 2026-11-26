@@ -2930,12 +2930,17 @@ class DoubanAdapter extends CodeAdapter {
               )
             );
             if (isConfirmedSuccess) {
-              // 豆瓣自动保存草稿在 /note/create 页面加载（且 content-automation.js 会兜底检测空白编辑器）
+              // 豆瓣 /j/note/autosave 会将草稿存入「草稿箱」，但直接打开 /note/create 仍会分配空白新草稿；
+              // 因此返回 requiresTabFill: true，由扩展直接打开 /note/create 并自动填充可视编辑区（若已回填则自动跳过不重复）
               return this.createResult(true, {
                 postId: String(noteId),
                 postUrl: 'https://www.douban.com/note/create',
                 draftOnly: true,
-                requiresTabFill: false
+                requiresTabFill: true,
+                title,
+                markdown,
+                html,
+                cover
               });
             }
             console.warn('[NiceMD douban] Autosave rejected response:', saveText.slice(0, 200));
@@ -2972,6 +2977,25 @@ class SohuAdapter extends CodeAdapter {
       out += chars[Math.floor(Math.random() * chars.length)];
     }
     return out;
+  }
+
+  async getSohuAuthHeaders() {
+    const headers = {};
+    try {
+      if (typeof chrome !== 'undefined' && chrome.cookies && chrome.cookies.get) {
+        const [tokenCookie, cvCookie] = await Promise.all([
+          chrome.cookies.get({ url: 'https://mp.sohu.com', name: 'mpToken' }).catch(() => null),
+          chrome.cookies.get({ url: 'https://mp.sohu.com', name: 'mp-cv' }).catch(() => null)
+        ]);
+        if (tokenCookie && tokenCookie.value) {
+          headers['mpToken'] = String(tokenCookie.value).replace(/^"|"$/g, '');
+        }
+        if (cvCookie && cvCookie.value) {
+          headers['mp-cv'] = String(cvCookie.value).replace(/^"|"$/g, '');
+        }
+      }
+    } catch (e) {}
+    return headers;
   }
 
   async getSohuSpCm(deviceId) {
@@ -3013,6 +3037,7 @@ class SohuAdapter extends CodeAdapter {
     const cover = String(article?.cover || '');
 
     try {
+      const authHeaders = await this.getSohuAuthHeaders();
       let account = null;
       const accountUrls = [
         `https://mp.sohu.com/mpbp/bp/account/list?_=${Date.now()}`,
@@ -3020,7 +3045,12 @@ class SohuAdapter extends CodeAdapter {
       ];
       for (const accUrl of accountUrls) {
         try {
-          const listRes = await this.fetch(accUrl);
+          const listRes = await this.fetch(accUrl, {
+            headers: {
+              'x-requested-with': 'XMLHttpRequest',
+              ...authHeaders
+            }
+          });
           if (!listRes.ok) continue;
           const listJson = await listRes.json().catch(() => null);
           const groups = listJson?.data?.data || (Array.isArray(listJson?.data) ? listJson.data : []);
@@ -3059,6 +3089,19 @@ class SohuAdapter extends CodeAdapter {
           }
         }
 
+        let uploadedCover = '';
+        if (cover) {
+          if (/(?:sohu\.com|itc\.cn)/i.test(cover)) {
+            uploadedCover = cover;
+          } else {
+            try {
+              uploadedCover = await this.uploadSohuImage(cover, account.id);
+            } catch (coverErr) {
+              console.warn('[NiceMD sohu] Cover upload skipped:', coverErr?.message);
+            }
+          }
+        }
+
         const deviceId = SohuAdapter.generateDeviceId();
         const spCm = await this.getSohuSpCm(deviceId);
         const postData = {
@@ -3072,7 +3115,7 @@ class SohuAdapter extends CodeAdapter {
           columnNewsIds: [],
           businessCode: 0,
           declareOriginal: false,
-          cover: '',
+          cover: uploadedCover,
           topicIds: [],
           isAd: 0,
           userLabels: '[]',
@@ -3092,7 +3135,8 @@ class SohuAdapter extends CodeAdapter {
             'content-type': 'application/json',
             'x-requested-with': 'XMLHttpRequest',
             'dv-id': deviceId,
-            'sp-cm': spCm
+            'sp-cm': spCm,
+            ...authHeaders
           },
           body: JSON.stringify(postData)
         });

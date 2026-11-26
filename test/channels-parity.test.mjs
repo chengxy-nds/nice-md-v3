@@ -710,9 +710,10 @@ test('Douban adapter saves Draft.js draft via /j/note/autosave (with photo uploa
       html: '<p>fallback</p>'
     });
 
-    assert.equal(res.requiresTabFill, false);
+    assert.equal(res.requiresTabFill, true);
     assert.equal(res.postId, '90123456');
     assert.equal(res.postUrl, 'https://www.douban.com/note/create');
+    assert.equal(res.title, '豆瓣日记同步测试');
     assert.ok(savedForm, 'Should POST form payload to /j/note/autosave');
     assert.equal(savedForm.get('note_id'), '90123456');
     assert.equal(savedForm.get('note_title'), '豆瓣日记同步测试');
@@ -768,10 +769,13 @@ test('Douban adapter saves Draft.js draft via /j/note/autosave (with photo uploa
     globalThis.fetch = origFetch;
   }
 
-  // Content automation allows Douban empty-editor checks on both /note/create and /note/<id>/edit and uses CSP-safe Draft.js fill
+  // Content automation allows Douban empty-editor checks, keeps payload across redirects, and finds title/body robustly
   assert.match(automationSrc, /platform !== 'douban'/);
   assert.match(automationSrc, /findDoubanTitleInput/);
+  assert.match(automationSrc, /findDoubanBodyEditor/);
   assert.match(automationSrc, /doubanBodyAttempts/);
+  assert.match(automationSrc, /if \(platform !== 'douban'\)\s*\{\s*chrome\.storage\.local\.remove\(storageKey\)/);
+  assert.ok(manifestJson.content_scripts[1].matches.includes('https://*.douban.com/note/*'));
   assert.match(backgroundSrc, /urlFilter:\s*'\|\|www\.douban\.com\/j\/note\/'/);
 });
 
@@ -902,6 +906,34 @@ test('Sohu uses v4 draft API and addmoment fallback without deprecated /mpbp/bp/
   const importHandlerMatch = appSrc.match(/NICEMD_GET_PENDING_IMPORT_RESPONSE[\s\S]{0,1500}soundEngine\.playChime/);
   assert.ok(importHandlerMatch, 'App.vue must handle NICEMD_GET_PENDING_IMPORT_RESPONSE');
   assert.doesNotMatch(importHandlerMatch[0], /markdownContent\.value\s*=/);
+
+  // Sohu body verification & "上传图片" cover support
+  assert.match(automationSrc, /getSohuBodyText/);
+  assert.match(automationSrc, /sohuBodyAttempts/);
+  assert.match(automationSrc, /hasSohuCoverPreview/);
+  assert.match(automationSrc, /上传图片/);
+  assert.match(extAdaptersSrc, /getSohuAuthHeaders/);
+  assert.match(extAdaptersSrc, /cover:\s*uploadedCover/);
 });
+
+test('background.js declarativeNetRequest session rules have strictly unique IDs and App.vue removes FloatingPetalDock', () => {
+  const dnrMatch = backgroundSrc.match(/async function registerNetRequestRules\(\) \{([\s\S]*?)\n\}/);
+  assert.ok(dnrMatch, 'Could not find registerNetRequestRules in extension/background.js');
+  const ids = [...dnrMatch[1].matchAll(/\bid:\s*(\d+)\s*,/g)].map(m => Number(m[1]));
+  assert.ok(ids.length >= 40, `Expected at least 40 DNR rules, found ${ids.length}`);
+  const seen = new Set();
+  const duplicates = [];
+  for (const id of ids) {
+    if (seen.has(id)) duplicates.push(id);
+    seen.add(id);
+  }
+  assert.deepEqual(duplicates, [], `Duplicate declarativeNetRequest rule IDs found: ${duplicates.join(', ')}`);
+  assert.match(dnrMatch[1], /registerNetRequestRules\._inFlight/);
+  assert.match(dnrMatch[1], /getSessionRules/);
+
+  const appSrc = fs.readFileSync(path.join(ROOT, 'src/App.vue'), 'utf8');
+  assert.doesNotMatch(appSrc, /FloatingPetalDock/);
+});
+
 
 
