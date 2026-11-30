@@ -115,3 +115,62 @@ test('q-135-big-quote uses balanced flex SVG quotes with symmetric padding inste
   }
 });
 
+test('all materialCatalog items and materialTemplates are free of WeChat-breaking CSS patterns', () => {
+  const forbiddenPatterns: Array<[string, RegExp]> = [
+    ['data:image/svg+xml', /data:image\/svg\+xml/i],
+    ['position: absolute|fixed|relative', /position\s*:\s*(?:absolute|fixed|relative)/i],
+    ['z-index', /\bz-index\s*:/i],
+    ['CSS transform', /(?:^|[;\s"])transform\s*:/i],
+    ['negative margin', /margin(?:-(?:top|bottom|left|right))?\s*:\s*[^;"]*-[0-9]/i],
+    ['flex gap', /(?:^|[;\s"])gap\s*:\s*[0-9]/i],
+    ['text-decoration wavy', /text-decoration[^;"]*wavy/i],
+    ['text-underline-offset', /text-underline-offset\s*:/i],
+    ['shorthand background gradient', /(?:^|[;\s"])background\s*:\s*[^;"]*gradient\(/i],
+  ];
+
+  const violations: string[] = [];
+
+  const checkHtml = (source: string, html: unknown) => {
+    if (typeof html !== 'string' || !html) return;
+    for (const [label, regex] of forbiddenPatterns) {
+      if (regex.test(html)) {
+        violations.push(`${source} -> ${label}`);
+      }
+    }
+  };
+
+  for (const item of materials) {
+    checkHtml(`catalog:${item.id}`, item.html);
+  }
+
+  const allTemplateGroups: Array<[string, Array<{ id: string; previewHtml?: string; render?: (...args: any[]) => any }>]> = [
+    ['heading', headingTemplates],
+    ['quote', quoteTemplates],
+    ['callout', calloutTemplates],
+    ['underline', underlineTemplates],
+    ['divider', dividerTemplates],
+    ['list', listTemplates],
+    ['table', tableTemplates],
+    ['header_widget', headerWidgetTemplates],
+    ['footer_widget', footerWidgetTemplates],
+    ['background', backgroundTemplates],
+  ];
+
+  for (const [groupName, templates] of allTemplateGroups) {
+    for (const tpl of templates) {
+      checkHtml(`template:${groupName}:${tpl.id}:previewHtml`, tpl.previewHtml);
+      if (typeof tpl.render === 'function') {
+        const rendered = tpl.render('测试示例标题内容', 1, {});
+        checkHtml(`template:${groupName}:${tpl.id}:render`, rendered);
+      }
+    }
+  }
+
+  assert.deepEqual(
+    violations,
+    [],
+    `Found WeChat-incompatible CSS in materials:\n${violations.join('\n')}`
+  );
+});
+
+

@@ -100,14 +100,26 @@ export const materials = [
     description: '青绿倾斜指路牌标牌 + TOP序号 + 极简黑字与星芒点缀',
     tags: ['路标', 'TOP', '箭头', '指路牌', '青绿', '爆款'],
     html: `<section style="margin: 28px 0 22px; clear: both; box-sizing: border-box; text-align: center;" data-material="true">
-  <section style="display: inline-flex; align-items: flex-start; position: relative; max-width: 100%; vertical-align: bottom; margin: 0 auto; text-align: left;">
-    <svg width="78" height="66" viewBox="0 0 78 66" fill="none" xmlns="http://www.w3.org/2000/svg" style="display: inline-block; vertical-align: top; flex-shrink: 0; margin-right: -35px; overflow: visible;">
-      <rect x="23" y="24" width="7" height="40" fill="#FFFFFF" stroke="#000000" stroke-width="2.2" rx="0.5"/>
-      <g transform="rotate(-6 27 15)">
-        <path d="M 2 2 H 58 L 72 15 L 58 28 H 2 Z" fill="#00FFA6" stroke="#000000" stroke-width="2.2" stroke-linejoin="round"/>
-        <text x="30" y="20.5" font-family="-apple-system, BlinkMacSystemFont, Arial, sans-serif" font-weight="900" font-size="14.5" fill="#000000" text-anchor="middle" letter-spacing="0.5">TOP 1</text>
-      </g>
-    </svg><section style="display: inline-block; padding-top: 34px; padding-left: 0px; min-width: 0; word-break: break-word; text-align: left; line-height: 1.38;"><span style="display: inline; font-size: 19px; font-weight: 900; color: #000000; letter-spacing: 0.5px; line-height: 1.38; font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;">以简为序享从容</span><svg viewBox="0 0 14 14" width="16" height="16" fill="#000000" style="margin-left: 4px; margin-bottom: 2px; vertical-align: baseline; display: inline-block;"><path d="M 6.5 0 Q 6.5 6.5 13 6.5 Q 6.5 6.5 6.5 13 Q 6.5 6.5 0 6.5 Q 6.5 6.5 6.5 0 Z"/></svg></section>
+  <section style="display: inline-block; max-width: 100%; margin: 0 auto; text-align: left; box-sizing: border-box;">
+    <section style="line-height: 0;">
+      <svg width="78" height="34" viewBox="0 0 78 34" fill="none" xmlns="http://www.w3.org/2000/svg" style="display: block; overflow: visible;">
+        <rect x="23" y="22" width="7" height="12" fill="#FFFFFF" stroke="#000000" stroke-width="2.2"/>
+        <g transform="rotate(-6 27 15)">
+          <path d="M 2 2 H 58 L 72 15 L 58 28 H 2 Z" fill="#00FFA6" stroke="#000000" stroke-width="2.2" stroke-linejoin="round"/>
+          <text x="30" y="20.5" font-family="-apple-system, BlinkMacSystemFont, Arial, sans-serif" font-weight="900" font-size="14.5" fill="#000000" text-anchor="middle" letter-spacing="0.5">TOP 1</text>
+        </g>
+      </svg>
+    </section>
+    <section style="display: inline-table; vertical-align: top; max-width: 100%; box-sizing: border-box;">
+      <section style="display: table-row;">
+        <section style="display: table-cell; vertical-align: top; width: 38px; line-height: 0;">
+          <svg width="38" height="32" viewBox="0 0 38 32" fill="none" xmlns="http://www.w3.org/2000/svg" style="display: block;">
+            <rect x="23" y="0" width="7" height="30" fill="#FFFFFF" stroke="#000000" stroke-width="2.2" rx="0.5"/>
+          </svg>
+        </section>
+        <section style="display: table-cell; vertical-align: middle; padding-left: 2px; min-width: 0; word-break: break-word; text-align: left; line-height: 1.38;"><span style="display: inline; font-size: 19px; font-weight: 900; color: #000000; letter-spacing: 0.5px; line-height: 1.38; font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;">以简为序享从容</span><svg viewBox="0 0 14 14" width="16" height="16" fill="#000000" style="margin-left: 4px; margin-bottom: 2px; vertical-align: baseline; display: inline-block;"><path d="M 6.5 0 Q 6.5 6.5 13 6.5 Q 6.5 6.5 6.5 13 Q 6.5 6.5 0 6.5 Q 6.5 6.5 6.5 0 Z"/></svg></section>
+      </section>
+    </section>
   </section>
 </section>`
   },
@@ -207,7 +219,7 @@ export const materials = [
     tags: ['简单通用', '渐变序号', '双斜线', '暖黄', '居中'],
     html: `<section style="margin: 24px 0 16px; text-align: center; clear: both; box-sizing: border-box;" data-material="true">
   <section style="display: inline-block; margin-bottom: 6px; line-height: 1;">
-    <section style="display: inline-block; width: 46px; height: 46px; border-radius: 50%; background: linear-gradient(45deg, #ffffff 0%, #fffde7 25%, #fef9c3 60%, #fde047 100%); line-height: 46px; text-align: center; margin: 0 auto; -webkit-box-shadow: 0 4px 12px rgba(253, 224, 71, 0.2); box-shadow: 0 4px 12px rgba(253, 224, 71, 0.2);"><span style="font-size: 28px; font-weight: 900; color: #18181b; font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Arial Black', sans-serif; letter-spacing: -0.5px; line-height: 46px; display: inline-block;">01</span></section>
+    <section style="display: inline-block; width: 46px; height: 46px; border-radius: 50%; background-color: #fef08a; background-image: linear-gradient(45deg, #ffffff 0%, #fffde7 25%, #fef9c3 60%, #fde047 100%); line-height: 46px; text-align: center; margin: 0 auto; -webkit-box-shadow: 0 4px 12px rgba(253, 224, 71, 0.2); box-shadow: 0 4px 12px rgba(253, 224, 71, 0.2);"><span style="font-size: 28px; font-weight: 900; color: #18181b; font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Arial Black', sans-serif; letter-spacing: -0.5px; line-height: 46px; display: inline-block;">01</span></section>
   </section>
   <section style="display: block; text-align: center;"><span style="font-size: 16px; font-weight: 700; color: #18181b; letter-spacing: 0.5px; line-height: 1.4; font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif; display: inline-block; word-break: break-word;">简单通用标题</span><svg width="96" height="12" viewBox="0 0 96 12" fill="none" style="display: block; margin: 1px auto 0; overflow: visible;"><path d="M 6 10 C 18 9, 30 5.5, 42 3" stroke="#facc15" stroke-width="3" stroke-linecap="round"/><path d="M 48 10 C 62 9, 76 5.5, 90 3" stroke="#facc15" stroke-width="3" stroke-linecap="round"/></svg></section>
 </section>`
@@ -221,7 +233,11 @@ export const materials = [
     description: '工科蓝图网格底板 + 对角裁切斜线 + 纯白加粗标题',
     tags: ['蓝图', '网格', '科技', '深蓝', '裁切线', '标牌'],
     html: `<section style="margin: 28px 0 20px; text-align: center; clear: both; box-sizing: border-box;" data-material="true">
-  <section style="display: inline-flex; align-items: flex-start; justify-content: center; max-width: 100%;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" style="display: inline-block; flex-shrink: 0; margin-right: -14px; margin-top: -10px; overflow: visible;"><line x1="2" y1="22" x2="22" y2="2" stroke="#004b97" stroke-width="2.5" stroke-linecap="round"/></svg><section style="background-color: #004b97; background-image: linear-gradient(rgba(255, 255, 255, 0.22) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.22) 1px, transparent 1px); background-size: 8px 8px; padding: 8px 26px; display: inline-block; box-sizing: border-box; box-shadow: 0 4px 14px rgba(0, 75, 151, 0.25);"><span style="color: #ffffff; font-size: 17px; font-weight: 800; letter-spacing: 1.5px; line-height: 1.4; font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif; display: inline-block; word-break: break-word;">简单通用标题</span></section><svg width="24" height="24" viewBox="0 0 24 24" fill="none" style="display: inline-block; flex-shrink: 0; align-self: flex-end; margin-left: -14px; margin-bottom: -10px; overflow: visible;"><line x1="2" y1="22" x2="22" y2="2" stroke="#004b97" stroke-width="2.5" stroke-linecap="round"/></svg></section>
+  <section style="display: inline-flex; align-items: stretch; max-width: 100%; box-sizing: border-box;">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" style="margin-right: 4px; align-self: flex-start; flex-shrink: 0; display: inline-block;"><line x1="2" y1="22" x2="22" y2="2" stroke="#004b97" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <section style="background-color: #004b97; background-image: linear-gradient(rgba(255, 255, 255, 0.22) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.22) 1px, transparent 1px); background-size: 8px 8px; padding: 8px 26px; display: inline-block; box-sizing: border-box; box-shadow: 0 4px 14px rgba(0, 75, 151, 0.25);"><span style="color: #ffffff; font-size: 17px; font-weight: 800; letter-spacing: 1.5px; line-height: 1.4; font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif; display: inline-block; word-break: break-word;">简单通用标题</span></section>
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" style="margin-left: 4px; align-self: flex-end; flex-shrink: 0; display: inline-block;"><line x1="2" y1="22" x2="22" y2="2" stroke="#004b97" stroke-width="2.5" stroke-linecap="round"/></svg>
+  </section>
 </section>`
   },
   {
@@ -399,15 +415,15 @@ export const materials = [
     title: '大刊社论·半透罗马序号大标题',
     description: '底置超大淡雅罗马序号 + 错落叠压加粗主标 + 极简纯黑下划线',
     tags: ['大刊', '社论', '罗马序号', '叠压', '极简'],
-    html: `<section style="margin: 36px 0 22px; clear: both; text-align: left;" data-material="true">
+    html: `<section style="margin: 34px 0 22px; clear: both; text-align: left;" data-material="true">
   <section style="display: inline-block; text-align: left; max-width: 100%; box-sizing: border-box;">
-    <section style="line-height: 1; margin-bottom: -17px; margin-left: -1px;">
-      <svg width="88" height="46" viewBox="0 0 88 46" style="display: block; overflow: visible;">
-        <text x="0" y="43" fill="#cbd5e1" font-family="Georgia, 'Times New Roman', 'Songti SC', serif" font-size="58" font-weight="900" letter-spacing="-1">01</text>
+    <section style="line-height: 1; margin-bottom: 2px;">
+      <svg width="78" height="38" viewBox="0 0 78 38" style="display: block; overflow: visible;">
+        <text x="0" y="34" fill="#cbd5e1" font-family="Georgia, 'Times New Roman', 'Songti SC', serif" font-size="44" font-weight="900" letter-spacing="-1">01</text>
       </svg>
     </section>
-    <section style="position: relative; z-index: 2; border-bottom: 2.5px solid #0f172a; padding: 0 2px 6px 6px; line-height: 1.35;">
-      <span style="font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 19.5px; font-weight: 900; color: #0f172a; letter-spacing: 0.5px; line-height: 1.35; display: inline-block; text-shadow: -1.5px -1.5px 0 #ffffff, 1.5px -1.5px 0 #ffffff, -1.5px 1.5px 0 #ffffff, 1.5px 1.5px 0 #ffffff, 0 -2px 5px rgba(255,255,255,0.95);">大刊社论·半透罗马序号大标题</span>
+    <section style="border-bottom: 2.5px solid #0f172a; padding: 0 2px 6px 2px; line-height: 1.35;">
+      <span style="font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 19.5px; font-weight: 900; color: #0f172a; letter-spacing: 0.5px; line-height: 1.35; display: inline-block;">大刊社论·半透罗马序号大标题</span>
     </section>
   </section>
 </section>`
@@ -422,9 +438,9 @@ export const materials = [
     tags: ['橙色', '大号数字', '序号', '醒目', '上下结构'],
     html: `<section style="margin: 30px 0 20px; clear: both; box-sizing: border-box;" data-material="true">
   <section style="display: block; box-sizing: border-box;">
-    <section style="display: flex; align-items: center; gap: 10px; margin: 0 0 8px; line-height: 1; box-sizing: border-box;">
-      <span style="display: inline-block; font-size: 38px; font-weight: 900; color: #FF5A1F; line-height: 0.95; font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Arial Black', Arial, sans-serif; letter-spacing: -2px; text-shadow: 2px 3px 0 rgba(255, 90, 31, 0.14);">01</span>
-      <span style="display: inline-block; flex: 1; max-width: 140px; height: 3px; border-radius: 999px; background: linear-gradient(90deg, #FF5A1F 0%, #FF9F43 52%, rgba(255, 159, 67, 0.05) 100%);"></span>
+    <section style="display: flex; align-items: center; margin: 0 0 8px; line-height: 1; box-sizing: border-box;">
+      <span style="display: inline-block; font-size: 38px; font-weight: 900; color: #FF5A1F; line-height: 0.95; font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Arial Black', Arial, sans-serif; letter-spacing: -2px; text-shadow: 2px 3px 0 rgba(255, 90, 31, 0.14); margin-right: 10px; flex-shrink: 0;">01</span>
+      <span style="display: inline-block; flex: 1; max-width: 140px; height: 3px; border-radius: 999px; background-color: #FF7A2F; background-image: linear-gradient(90deg, #FF5A1F 0%, #FF9F43 52%, rgba(255, 159, 67, 0.05) 100%);"></span>
     </section>
     <section style="display: block; box-sizing: border-box;">
       <span style="display: block; font-size: 20px; font-weight: 800; color: #111827; letter-spacing: 0.3px; line-height: 1.45; word-break: break-word; font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;">把 Switch 游戏移植到苹果设备上</span>
@@ -443,10 +459,10 @@ export const materials = [
     description: '对称双引号图标与柔和虚线卡片，单行多行皆工整',
     tags: ['经典金句', '双引号', '名言'],
     html: `<blockquote style="margin: 20px 0; padding: 16px 20px; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 12px; color: #334155; font-size: 15px; line-height: 1.75; word-break: break-word; box-sizing: border-box;" data-material="true">
-  <section style="display: flex; align-items: flex-start; gap: 10px; box-sizing: border-box;">
-    <span style="display: inline-block; flex-shrink: 0; margin-top: 5px; line-height: 0;"><svg width="18" height="14" viewBox="0 0 24 18" fill="none" style="display: block;"><path d="M9.5 1.5C5.2 2.4 2.5 5.6 2.5 10.2V16.5H9.5V9.8H6.1C6.2 7.2 7.6 5.3 10.2 4.3L9.5 1.5ZM20.5 1.5C16.2 2.4 13.5 5.6 13.5 10.2V16.5H20.5V9.8H17.1C17.2 7.2 18.6 5.3 21.2 4.3L20.5 1.5Z" fill="#2563eb"/></svg></span>
-    <section style="flex: 1; min-width: 0; color: #334155; font-size: 15px; line-height: 1.75; word-break: break-word;">能力增长并不是斜率不变的直线，而是呈现指数级上升的复利曲线。认准方向并持续做对的事，时间会给努力的人最好的答复。</span>
-    <span style="display: inline-block; flex-shrink: 0; align-self: flex-end; margin-bottom: 5px; line-height: 0;"><svg width="18" height="14" viewBox="0 0 24 18" fill="none" style="display: block;"><path d="M14.5 16.5C18.8 15.6 21.5 12.4 21.5 7.8V1.5H14.5V8.2H17.9C17.8 10.8 16.4 12.7 13.8 13.7L14.5 16.5ZM3.5 16.5C7.8 15.6 10.5 12.4 10.5 7.8V1.5H3.5V8.2H6.9C6.8 10.8 5.4 12.7 2.8 13.7L3.5 16.5Z" fill="#60a5fa"/></svg></span>
+  <section style="display: flex; align-items: flex-start; box-sizing: border-box;">
+    <span style="display: inline-block; flex-shrink: 0; margin-top: 5px; margin-right: 10px; line-height: 0;"><svg width="18" height="14" viewBox="0 0 24 18" fill="none" style="display: block;"><path d="M9.5 1.5C5.2 2.4 2.5 5.6 2.5 10.2V16.5H9.5V9.8H6.1C6.2 7.2 7.6 5.3 10.2 4.3L9.5 1.5ZM20.5 1.5C16.2 2.4 13.5 5.6 13.5 10.2V16.5H20.5V9.8H17.1C17.2 7.2 18.6 5.3 21.2 4.3L20.5 1.5Z" fill="#2563eb"/></svg></span>
+    <section style="flex: 1; min-width: 0; color: #334155; font-size: 15px; line-height: 1.75; word-break: break-word;">能力增长并不是斜率不变的直线，而是呈现指数级上升的复利曲线。认准方向并持续做对的事，时间会给努力的人最好的答复。</section>
+    <span style="display: inline-block; flex-shrink: 0; align-self: flex-end; margin-bottom: 5px; margin-left: 10px; line-height: 0;"><svg width="18" height="14" viewBox="0 0 24 18" fill="none" style="display: block;"><path d="M14.5 16.5C18.8 15.6 21.5 12.4 21.5 7.8V1.5H14.5V8.2H17.9C17.8 10.8 16.4 12.7 13.8 13.7L14.5 16.5ZM3.5 16.5C7.8 15.6 10.5 12.4 10.5 7.8V1.5H3.5V8.2H6.9C6.8 10.8 5.4 12.7 2.8 13.7L3.5 16.5Z" fill="#60a5fa"/></svg></span>
   </section>
 </blockquote>`
   },
@@ -459,7 +475,7 @@ export const materials = [
     description: '带底部对话小尖角与蓝色圆点修饰的气泡引用框',
     tags: ['对话气泡', '气泡框', '金句'],
     html: `<div style="margin: 22px 0;" data-material="true">
-  <section style="background: #eff6ff; border: 1.5px solid #bfdbfe; border-radius: 12px; padding: 16px 20px; color: #1e40af; font-size: 14.5px; line-height: 1.8; position: relative; word-break: break-word;">
+  <section style="background: #eff6ff; border: 1.5px solid #bfdbfe; border-radius: 12px; padding: 16px 20px; color: #1e40af; font-size: 14.5px; line-height: 1.8; word-break: break-word;">
     <strong style="display: block; margin-bottom: 6px; font-size: 15px; color: #1d4ed8;">💬 深度洞察：</strong>
     把时间浪费在值得的事情上，把精力投注给懂你的人。不慌不忙，静待花开。
   </section>
@@ -641,16 +657,20 @@ export const materials = [
     title: '纵向里程碑时间轴',
     description: '带有连接线与圆点标记的纵向流程卡片',
     tags: ['时间轴', '里程碑', '流程'],
-    html: `<section style="margin: 20px 0 20px 8px; border-left: 2px solid #3b82f6;" data-material="true">
-  <section style="display: flex; align-items: flex-start; margin-bottom: 16px;">
-    <svg width="14" height="14" viewBox="0 0 14 14" style="margin-left: -8px; margin-top: 3px; margin-right: 12px; flex-shrink: 0; display: block;"><circle cx="7" cy="7" r="5" fill="#3b82f6" stroke="#ffffff" stroke-width="2"/></svg>
-    <section style="flex: 1; min-width: 0;">
+    html: `<section style="margin: 20px 0;" data-material="true">
+  <section style="display: flex; align-items: stretch;">
+    <section style="width: 16px; flex-shrink: 0; margin-right: 12px; background-image: linear-gradient(90deg, transparent 7px, #3b82f6 7px, #3b82f6 9px, transparent 9px); display: flex; justify-content: center; align-items: flex-start;">
+      <svg width="14" height="14" viewBox="0 0 14 14" style="margin-top: 3px; flex-shrink: 0; display: block;"><circle cx="7" cy="7" r="5" fill="#3b82f6" stroke="#ffffff" stroke-width="2"/></svg>
+    </section>
+    <section style="flex: 1; min-width: 0; padding-bottom: 16px;">
       <section style="font-size: 14px; font-weight: 700; color: #1e293b; word-break: break-word;">阶段一：架构重构与模块解耦</section>
       <section style="font-size: 13px; color: #64748b; margin-top: 2px; word-break: break-word;">清理历史冗余代码，统一接口定义规范</section>
     </section>
   </section>
-  <section style="display: flex; align-items: flex-start;">
-    <svg width="14" height="14" viewBox="0 0 14 14" style="margin-left: -8px; margin-top: 3px; margin-right: 12px; flex-shrink: 0; display: block;"><circle cx="7" cy="7" r="5" fill="#10b981" stroke="#ffffff" stroke-width="2"/></svg>
+  <section style="display: flex; align-items: stretch;">
+    <section style="width: 16px; flex-shrink: 0; margin-right: 12px; display: flex; justify-content: center; align-items: flex-start;">
+      <svg width="14" height="14" viewBox="0 0 14 14" style="margin-top: 3px; flex-shrink: 0; display: block;"><circle cx="7" cy="7" r="5" fill="#10b981" stroke="#ffffff" stroke-width="2"/></svg>
+    </section>
     <section style="flex: 1; min-width: 0;">
       <section style="font-size: 14px; font-weight: 700; color: #1e293b; word-break: break-word;">阶段二：性能调优与容量提升</section>
       <section style="font-size: 13px; color: #64748b; margin-top: 2px; word-break: break-word;">引入二级缓存机制，QPS 提升 300%</section>
@@ -685,10 +705,10 @@ export const materials = [
     title: '爆款文章导读与作者头卡',
     description: '包含发刊词、阅读时长与关注按钮的精致头部挂件',
     tags: ['头部导读', '关注头卡', '精选爆款'],
-    html: `<section style="margin: 0 0 24px 0; padding: 18px 20px; background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); border: 1px solid #bbf7d0; border-radius: 12px; box-sizing: border-box;" data-material="true">
-  <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
-    <div style="display: flex; align-items: center; gap: 8px;">
-      <span style="background: #16a34a; color: #ffffff; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 4px; letter-spacing: 0.5px;">独家专栏</span>
+    html: `<section style="margin: 0 0 24px 0; padding: 18px 20px; background-color: #f0fdf4; background-image: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); border: 1px solid #bbf7d0; border-radius: 12px; box-sizing: border-box;" data-material="true">
+  <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; flex-wrap: wrap;">
+    <div style="display: flex; align-items: center; margin-right: 8px;">
+      <span style="background: #16a34a; color: #ffffff; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 4px; letter-spacing: 0.5px; margin-right: 8px; flex-shrink: 0;">独家专栏</span>
       <span style="font-size: 13px; font-weight: 700; color: #166534;">深度复盘 · 值得精读</span>
     </div>
     <span style="font-size: 12px; color: #15803d; background: #ffffff; padding: 2px 8px; border-radius: 12px; border: 1px solid #86efac;">⏱️ 预计精读 5 分钟</span>
@@ -707,8 +727,8 @@ export const materials = [
     description: '蓝调商务极简导读，带阅读建议与专题标识',
     tags: ['极简导读', '商务', '青黛'],
     html: `<section style="margin: 0 0 22px 0; padding: 14px 18px; background: #f8fafc; border-left: 4px solid #2563eb; border-radius: 0 8px 8px 0; box-sizing: border-box;" data-material="true">
-  <div style="font-size: 14px; font-weight: 700; color: #1e3a8a; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
-    <span>📌</span> <span>阅读指引 / Reading Guide</span>
+  <div style="font-size: 14px; font-weight: 700; color: #1e3a8a; margin-bottom: 4px; display: flex; align-items: center;">
+    <span style="margin-right: 6px; flex-shrink: 0;">📌</span> <span>阅读指引 / Reading Guide</span>
   </div>
   <div style="font-size: 13px; color: #475569; line-height: 1.6;">
     本文已同步收录至全网知识库合集，点击右上角关注公众号不错过每周硬核干货。
@@ -795,7 +815,7 @@ export const materials = [
     title: "现代双色·渐变胶囊药丸标题",
     description: "深蓝主序号胶囊 + 天蓝浅底扩展条 + 纯白反差对亮点",
     tags: ["双色", "胶囊", "药丸", "现代", "清爽"],
-    html: "<section style=\"margin: 28px 0 18px; clear: both;\" data-material=\"true\">\n  <section style=\"display: inline-flex; align-items: center; background: #eff6ff; border-radius: 9999px; padding: 3px 16px 3px 4px; border: 1px solid #bfdbfe;\">\n    <span style=\"background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #ffffff; font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 9999px; box-shadow: 0 2px 4px rgba(37, 99, 235, 0.25);\">STEP 01</span>\n    <span style=\"font-size: 15px; font-weight: 700; color: #1e3a8a; margin-left: 10px; letter-spacing: 0.2px;\">系统环境初始化与脚手架搭建</span>\n  </section>\n</section>"
+    html: "<section style=\"margin: 28px 0 18px; clear: both;\" data-material=\"true\">\n  <section style=\"display: inline-flex; align-items: center; background: #eff6ff; border-radius: 9999px; padding: 3px 16px 3px 4px; border: 1px solid #bfdbfe;\">\n    <span style=\"background-color: #2563eb; background-image: linear-gradient(135deg, #2563eb, #1d4ed8); color: #ffffff; font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 9999px; box-shadow: 0 2px 4px rgba(37, 99, 235, 0.25);\">STEP 01</span>\n    <span style=\"font-size: 15px; font-weight: 700; color: #1e3a8a; margin-left: 10px; letter-spacing: 0.2px;\">系统环境初始化与脚手架搭建</span>\n  </section>\n</section>"
   },
   {
     id: "q-terminal-log",
@@ -825,7 +845,7 @@ export const materials = [
     title: "大刊双引号·巨型流光大字符金句",
     description: "左上角 72px 浅蓝半透立体大双引号 + 斜体精致社论观点排版",
     tags: ["大刊", "双引号", "名言", "杂志", "高级"],
-    html: "<section style=\"margin: 28px 0; padding: 18px 28px 22px; background: #f8fafc; border-left: 4px solid #0f172a; border-radius: 0 12px 12px 0; box-sizing: border-box;\" data-material=\"true\">\n  <section style=\"line-height: 1; margin-bottom: -24px; margin-left: -4px;\">\n    <svg width=\"42\" height=\"34\" viewBox=\"0 0 42 34\" style=\"display: block; overflow: visible;\"><text x=\"0\" y=\"36\" fill=\"#cbd5e1\" fill-opacity=\"0.65\" font-family=\"Georgia, serif\" font-size=\"60\" font-weight=\"900\">“</text></svg>\n  </section>\n  <p style=\"position: relative; z-index: 2; margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', serif; font-size: 15.5px; font-weight: 600; line-height: 1.75; color: #1e293b; font-style: italic;\">\n    真正优秀的设计不是把所有东西堆砌完整，而是直到没有任何一件多余的东西可以再被拿走。\n  </p>\n  <div style=\"margin-top: 10px; text-align: right; font-size: 12.5px; color: #64748b; font-weight: 700;\">\n    — 安托万·德·圣-埃克苏佩里\n  </div>\n</section>"
+    html: "<section style=\"margin: 28px 0; padding: 18px 26px 22px; background: #f8fafc; border-left: 4px solid #0f172a; border-radius: 0 12px 12px 0; box-sizing: border-box;\" data-material=\"true\">\n  <section style=\"line-height: 1; margin-bottom: 6px;\">\n    <svg width=\"30\" height=\"22\" viewBox=\"0 0 24 18\" fill=\"none\" style=\"display: block;\"><path d=\"M9.5 1.5C5.2 2.4 2.5 5.6 2.5 10.2V16.5H9.5V9.8H6.1C6.2 7.2 7.6 5.3 10.2 4.3L9.5 1.5ZM20.5 1.5C16.2 2.4 13.5 5.6 13.5 10.2V16.5H20.5V9.8H17.1C17.2 7.2 18.6 5.3 21.2 4.3L20.5 1.5Z\" fill=\"#cbd5e1\"/></svg>\n  </section>\n  <p style=\"margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', serif; font-size: 15.5px; font-weight: 600; line-height: 1.75; color: #1e293b; font-style: italic;\">\n    真正优秀的设计不是把所有东西堆砌完整，而是直到没有任何一件多余的东西可以再被拿走。\n  </p>\n  <div style=\"margin-top: 10px; text-align: right; font-size: 12.5px; color: #64748b; font-weight: 700;\">\n    — 安托万·德·圣-埃克苏佩里\n  </div>\n</section>"
   },
   {
     id: "q-highlighter-marker",
@@ -835,7 +855,7 @@ export const materials = [
     title: "手绘荧光·胶带纸荧光笔涂抹金句",
     description: "荧光黄手绘高亮背景 + 倾斜半透胶带纸固定 + 亲和力手写便签感",
     tags: ["荧光笔", "胶带", "手绘", "便签", "金句"],
-    html: "<section style=\"margin: 26px 0; padding: 20px 22px; background: #fffdf5; border: 1px solid #fef08a; border-radius: 6px; box-shadow: 2px 4px 12px rgba(234, 179, 8, 0.08); box-sizing: border-box;\" data-material=\"true\">\n  <section style=\"text-align: center; line-height: 1; margin-top: -28px; margin-bottom: 10px;\">\n    <svg width=\"68\" height=\"20\" viewBox=\"0 0 68 20\" style=\"display: inline-block; vertical-align: top; overflow: visible;\"><g transform=\"rotate(-1.5 34 10)\"><rect x=\"2\" y=\"2\" width=\"64\" height=\"16\" rx=\"2\" fill=\"#fde047\" fill-opacity=\"0.65\"/></g></svg>\n  </section>\n  <p style=\"margin: 0; font-size: 15px; line-height: 1.8; color: #713f12; font-weight: 600;\">\n    <span style=\"background: linear-gradient(180deg, transparent 60%, #fef08a 60%); padding: 0 4px;\">\n      保持对未知的好奇，把每一次挑战当成认知的升级。做长期有价值的事，时间会成为最坚固的盟友。\n    </span>\n  </p>\n</section>"
+    html: "<section style=\"margin: 26px 0; box-sizing: border-box;\" data-material=\"true\">\n  <section style=\"text-align: center; line-height: 0; margin-bottom: 0;\">\n    <svg width=\"72\" height=\"14\" viewBox=\"0 0 72 14\" style=\"display: inline-block; vertical-align: bottom;\"><g transform=\"rotate(-1.5 36 7)\"><rect x=\"2\" y=\"1\" width=\"68\" height=\"12\" rx=\"2\" fill=\"#fde047\" fill-opacity=\"0.78\"/></g></svg>\n  </section>\n  <section style=\"padding: 18px 22px; background: #fffdf5; border: 1px solid #fef08a; border-radius: 6px; box-shadow: 2px 4px 12px rgba(234, 179, 8, 0.08); box-sizing: border-box;\">\n    <p style=\"margin: 0; font-size: 15px; line-height: 1.8; color: #713f12; font-weight: 600;\">\n      <span style=\"background-image: linear-gradient(180deg, transparent 60%, #fef08a 60%); padding: 0 4px;\">\n        保持对未知的好奇，把每一次挑战当成认知的升级。做长期有价值的事，时间会成为最坚固的盟友。\n      </span>\n    </p>\n  </section>\n</section>"
   },
   {
     id: "c-notion-info",
@@ -845,7 +865,7 @@ export const materials = [
     title: "极简彩卡·天蓝信息提示盒",
     description: "极简浅蓝底色 + 圆形信息图标 + 柔和灰蓝正文",
     tags: ["Notion", "Info", "信息", "提示", "蓝调"],
-    html: "<section style=\"margin: 20px 0; padding: 14px 18px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; display: flex; align-items: flex-start; gap: 12px;\" data-material=\"true\">\n  <span style=\"font-size: 18px; line-height: 1; flex-shrink: 0; margin-top: 2px;\">ℹ️</span>\n  <div style=\"flex: 1; min-width: 0;\">\n    <div style=\"font-size: 14px; font-weight: 700; color: #1e40af; margin-bottom: 2px;\">核心信息提示 (Note)</div>\n    <div style=\"font-size: 13.5px; color: #1e3a8a; line-height: 1.6;\">\n      系统默认在每周一凌晨 03:00 自动进行冷数据归档与索引重建，期间只读操作不受任何影响。\n    </div>\n  </div>\n</section>"
+    html: "<section style=\"margin: 20px 0; padding: 14px 18px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; display: flex; align-items: flex-start;\" data-material=\"true\">\n  <span style=\"font-size: 18px; line-height: 1; flex-shrink: 0; margin-top: 2px; margin-right: 12px;\">ℹ️</span>\n  <div style=\"flex: 1; min-width: 0;\">\n    <div style=\"font-size: 14px; font-weight: 700; color: #1e40af; margin-bottom: 2px;\">核心信息提示 (Note)</div>\n    <div style=\"font-size: 13.5px; color: #1e3a8a; line-height: 1.6;\">\n      系统默认在每周一凌晨 03:00 自动进行冷数据归档与索引重建，期间只读操作不受任何影响。\n    </div>\n  </div>\n</section>"
   },
   {
     id: "c-notion-tip",
@@ -855,7 +875,7 @@ export const materials = [
     title: "极简彩卡·薄荷绿技巧小贴士",
     description: "清爽薄荷绿底色 + 灯泡技巧图标 + 实操效率建议",
     tags: ["Notion", "Tip", "技巧", "小贴士", "绿色"],
-    html: "<section style=\"margin: 20px 0; padding: 14px 18px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; display: flex; align-items: flex-start; gap: 12px;\" data-material=\"true\">\n  <span style=\"font-size: 18px; line-height: 1; flex-shrink: 0; margin-top: 2px;\">💡</span>\n  <div style=\"flex: 1; min-width: 0;\">\n    <div style=\"font-size: 14px; font-weight: 700; color: #166534; margin-bottom: 2px;\">效率提升技巧 (Pro Tip)</div>\n    <div style=\"font-size: 13.5px; color: #14532d; line-height: 1.6;\">\n      使用快捷键 <code style=\"background:#dcfce7;color:#15803d;padding:2px 6px;border-radius:4px;font-family:monospace;font-size:12px;\">Cmd + K</code> 可以快速调出全局多渠道一键发布控制台。\n    </div>\n  </div>\n</section>"
+    html: "<section style=\"margin: 20px 0; padding: 14px 18px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; display: flex; align-items: flex-start;\" data-material=\"true\">\n  <span style=\"font-size: 18px; line-height: 1; flex-shrink: 0; margin-top: 2px; margin-right: 12px;\">💡</span>\n  <div style=\"flex: 1; min-width: 0;\">\n    <div style=\"font-size: 14px; font-weight: 700; color: #166534; margin-bottom: 2px;\">效率提升技巧 (Pro Tip)</div>\n    <div style=\"font-size: 13.5px; color: #14532d; line-height: 1.6;\">\n      使用快捷键 <code style=\"background:#dcfce7;color:#15803d;padding:2px 6px;border-radius:4px;font-family:monospace;font-size:12px;\">Cmd + K</code> 可以快速调出全局多渠道一键发布控制台。\n    </div>\n  </div>\n</section>"
   },
   {
     id: "c-notion-warning",
@@ -865,7 +885,7 @@ export const materials = [
     title: "极简彩卡·暖橙警示避坑指南",
     description: "暖橙警示底色 + 叹号三角图标 + 避坑注意要点",
     tags: ["Notion", "Warning", "警告", "避坑", "橙色"],
-    html: "<section style=\"margin: 20px 0; padding: 14px 18px; background: #fff7ed; border: 1px solid #fed7aa; border-radius: 10px; display: flex; align-items: flex-start; gap: 12px;\" data-material=\"true\">\n  <span style=\"font-size: 18px; line-height: 1; flex-shrink: 0; margin-top: 2px;\">⚠️</span>\n  <div style=\"flex: 1; min-width: 0;\">\n    <div style=\"font-size: 14px; font-weight: 700; color: #9a3412; margin-bottom: 2px;\">重点注意要点 (Warning)</div>\n    <div style=\"font-size: 13.5px; color: #7c2d12; line-height: 1.6;\">\n      在修改核心生产环境配置前，务必先在测试环境完整执行压力测试并备份全量数据库快照。\n    </div>\n  </div>\n</section>"
+    html: "<section style=\"margin: 20px 0; padding: 14px 18px; background: #fff7ed; border: 1px solid #fed7aa; border-radius: 10px; display: flex; align-items: flex-start;\" data-material=\"true\">\n  <span style=\"font-size: 18px; line-height: 1; flex-shrink: 0; margin-top: 2px; margin-right: 12px;\">⚠️</span>\n  <div style=\"flex: 1; min-width: 0;\">\n    <div style=\"font-size: 14px; font-weight: 700; color: #9a3412; margin-bottom: 2px;\">重点注意要点 (Warning)</div>\n    <div style=\"font-size: 13.5px; color: #7c2d12; line-height: 1.6;\">\n      在修改核心生产环境配置前，务必先在测试环境完整执行压力测试并备份全量数据库快照。\n    </div>\n  </div>\n</section>"
   },
   {
     id: "c-notion-danger",
@@ -875,7 +895,7 @@ export const materials = [
     title: "极简彩卡·绯红高危操作箱",
     description: "绯红警戒底色 + 禁止手势图标 + 高危红线警示",
     tags: ["Notion", "Danger", "危险", "红线", "禁止"],
-    html: "<section style=\"margin: 20px 0; padding: 14px 18px; background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; display: flex; align-items: flex-start; gap: 12px;\" data-material=\"true\">\n  <span style=\"font-size: 18px; line-height: 1; flex-shrink: 0; margin-top: 2px;\">🛑</span>\n  <div style=\"flex: 1; min-width: 0;\">\n    <div style=\"font-size: 14px; font-weight: 700; color: #991b1b; margin-bottom: 2px;\">高危红线警示 (Danger)</div>\n    <div style=\"font-size: 13.5px; color: #7f1d1d; line-height: 1.6;\">\n      严禁在未经脱敏的代码仓库中硬编码生产 API Key、密码与私钥，违者将触发安全审计封禁。\n    </div>\n  </div>\n</section>"
+    html: "<section style=\"margin: 20px 0; padding: 14px 18px; background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; display: flex; align-items: flex-start;\" data-material=\"true\">\n  <span style=\"font-size: 18px; line-height: 1; flex-shrink: 0; margin-top: 2px; margin-right: 12px;\">🛑</span>\n  <div style=\"flex: 1; min-width: 0;\">\n    <div style=\"font-size: 14px; font-weight: 700; color: #991b1b; margin-bottom: 2px;\">高危红线警示 (Danger)</div>\n    <div style=\"font-size: 13.5px; color: #7f1d1d; line-height: 1.6;\">\n      严禁在未经脱敏的代码仓库中硬编码生产 API Key、密码与私钥，违者将触发安全审计封禁。\n    </div>\n  </div>\n</section>"
   },
   {
     id: "c-folded-memo",
@@ -885,7 +905,7 @@ export const materials = [
     title: "立体·右上折角便签贴",
     description: "右上角立体折角阴影 + 浅鹅黄温馨底色 + 纸张微浮动质感",
     tags: ["便签", "折角", "3D", "手账", "卡片"],
-    html: "<section style=\"margin: 24px 0; padding: 18px 22px; background: #fef9c3; border-radius: 8px 0 8px 8px; border: 1px solid #fde047; box-shadow: 3px 5px 15px rgba(0,0,0,0.06); box-sizing: border-box;\" data-material=\"true\">\n  <section style=\"display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 4px;\">\n    <span style=\"font-size: 14px; font-weight: 700; color: #854d0e;\">📝 备忘速记 / Quick Memo</span>\n    <svg width=\"22\" height=\"22\" viewBox=\"0 0 22 22\" style=\"margin-top: -19px; margin-right: -23px; flex-shrink: 0; display: block;\"><polygon points=\"0,0 22,22 0,22\" fill=\"#facc15\"/><polygon points=\"0,0 22,0 22,22\" fill=\"#ffffff\"/></svg>\n  </section>\n  <div style=\"font-size: 13.5px; color: #713f12; line-height: 1.65;\">\n    记得在文章结尾附上互动问答与投票组件，可大幅提升粉丝在公众号底部的留言互动率与在看转化。\n  </div>\n</section>"
+    html: "<section style=\"margin: 24px 0; padding: 0; background: #fef9c3; border-radius: 8px 4px 8px 8px; border: 1px solid #fde047; box-shadow: 3px 5px 15px rgba(0,0,0,0.06); box-sizing: border-box; overflow: hidden;\" data-material=\"true\">\n  <section style=\"display: flex; justify-content: space-between; align-items: flex-start; padding-left: 22px;\">\n    <span style=\"font-size: 14px; font-weight: 700; color: #854d0e; padding-top: 16px; padding-right: 12px;\">📝 备忘速记 / Quick Memo</span>\n    <svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" style=\"flex-shrink: 0; display: block;\"><polygon points=\"0,0 24,24 0,24\" fill=\"#facc15\"/><polygon points=\"0,0 24,0 24,24\" fill=\"#fef08a\"/></svg>\n  </section>\n  <div style=\"padding: 6px 22px 18px 22px; font-size: 13.5px; color: #713f12; line-height: 1.65;\">\n    记得在文章结尾附上互动问答与投票组件，可大幅提升粉丝在公众号底部的留言互动率与在看转化。\n  </div>\n</section>"
   },
   {
     id: "c-metric-kpi-card",
@@ -895,7 +915,7 @@ export const materials = [
     title: "核心指标·大厂成果数据看板卡",
     description: "3 列核心业务指标大数字 + 增长百分比 + 结构化对比",
     tags: ["数据", "看板", "指标", "KPI", "增长"],
-    html: "<section style=\"margin: 24px 0; padding: 18px 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; display: flex; gap: 10px; text-align: center; box-sizing: border-box;\" data-material=\"true\">\n  <section style=\"flex: 1; min-width: 0; padding: 10px 6px; background: #ffffff; border-radius: 8px; border: 1px solid #f1f5f9; box-shadow: 0 1px 3px rgba(0,0,0,0.02);\">\n    <div style=\"font-size: 11px; color: #64748b; font-weight: 600;\">全网总阅读</div>\n    <div style=\"font-size: 19px; font-weight: 800; color: #2563eb; margin: 4px 0;\">120W+</div>\n    <div style=\"font-size: 10px; color: #16a34a; font-weight: 600;\">↑ 35% 同比增长</div>\n  </section>\n  <section style=\"flex: 1; min-width: 0; padding: 10px 6px; background: #ffffff; border-radius: 8px; border: 1px solid #f1f5f9; box-shadow: 0 1px 3px rgba(0,0,0,0.02);\">\n    <div style=\"font-size: 11px; color: #64748b; font-weight: 600;\">分发耗时</div>\n    <div style=\"font-size: 19px; font-weight: 800; color: #0f172a; margin: 4px 0;\">3.2s</div>\n    <div style=\"font-size: 10px; color: #16a34a; font-weight: 600;\">⚡ 效率提升 10x</div>\n  </section>\n  <section style=\"flex: 1; min-width: 0; padding: 10px 6px; background: #ffffff; border-radius: 8px; border: 1px solid #f1f5f9; box-shadow: 0 1px 3px rgba(0,0,0,0.02);\">\n    <div style=\"font-size: 11px; color: #64748b; font-weight: 600;\">粉丝留存率</div>\n    <div style=\"font-size: 19px; font-weight: 800; color: #7c3aed; margin: 4px 0;\">94.8%</div>\n    <div style=\"font-size: 10px; color: #16a34a; font-weight: 600;\">★ 行业顶尖</div>\n  </section>\n</section>"
+    html: "<section style=\"margin: 24px 0; padding: 18px 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; display: flex; text-align: center; box-sizing: border-box;\" data-material=\"true\">\n  <section style=\"flex: 1; min-width: 0; padding: 10px 6px; margin-right: 10px; background: #ffffff; border-radius: 8px; border: 1px solid #f1f5f9; box-shadow: 0 1px 3px rgba(0,0,0,0.02);\">\n    <div style=\"font-size: 11px; color: #64748b; font-weight: 600;\">全网总阅读</div>\n    <div style=\"font-size: 19px; font-weight: 800; color: #2563eb; margin: 4px 0;\">120W+</div>\n    <div style=\"font-size: 10px; color: #16a34a; font-weight: 600;\">↑ 35% 同比增长</div>\n  </section>\n  <section style=\"flex: 1; min-width: 0; padding: 10px 6px; margin-right: 10px; background: #ffffff; border-radius: 8px; border: 1px solid #f1f5f9; box-shadow: 0 1px 3px rgba(0,0,0,0.02);\">\n    <div style=\"font-size: 11px; color: #64748b; font-weight: 600;\">分发耗时</div>\n    <div style=\"font-size: 19px; font-weight: 800; color: #0f172a; margin: 4px 0;\">3.2s</div>\n    <div style=\"font-size: 10px; color: #16a34a; font-weight: 600;\">⚡ 效率提升 10x</div>\n  </section>\n  <section style=\"flex: 1; min-width: 0; padding: 10px 6px; background: #ffffff; border-radius: 8px; border: 1px solid #f1f5f9; box-shadow: 0 1px 3px rgba(0,0,0,0.02);\">\n    <div style=\"font-size: 11px; color: #64748b; font-weight: 600;\">粉丝留存率</div>\n    <div style=\"font-size: 19px; font-weight: 800; color: #7c3aed; margin: 4px 0;\">94.8%</div>\n    <div style=\"font-size: 10px; color: #16a34a; font-weight: 600;\">★ 行业顶尖</div>\n  </section>\n</section>"
   },
   {
     id: "l-timeline-milestone",
@@ -905,7 +925,7 @@ export const materials = [
     title: "彩色时间轴·大事记里程碑流程",
     description: "纵向连线时间轴 + 彩色阶梯节点 + 卡片式事件演进",
     tags: ["时间轴", "里程碑", "步骤", "发展历程", "节点"],
-    html: "<section style=\"margin: 26px 0; padding: 10px 4px 10px 10px;\" data-material=\"true\">\n  <section style=\"display: flex; align-items: flex-start; border-left: 2px dashed #93c5fd; padding-bottom: 20px;\">\n    <svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" style=\"margin-left: -9px; margin-top: 1px; margin-right: 14px; flex-shrink: 0; display: block;\"><circle cx=\"8\" cy=\"8\" r=\"6\" fill=\"#2563eb\" stroke=\"#ffffff\" stroke-width=\"2\"/></svg>\n    <section style=\"flex: 1; min-width: 0;\">\n      <div style=\"font-size: 12px; font-weight: 800; color: #2563eb; text-transform: uppercase;\">阶段一 · 需求洞察与立项</div>\n      <div style=\"font-size: 13.5px; color: #334155; line-height: 1.6; margin-top: 4px;\">完成行业竞品深度调研与用户痛点画像建模，确定核心功能矩阵。</div>\n    </section>\n  </section>\n  <section style=\"display: flex; align-items: flex-start; border-left: 2px dashed #93c5fd; padding-bottom: 20px;\">\n    <svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" style=\"margin-left: -9px; margin-top: 1px; margin-right: 14px; flex-shrink: 0; display: block;\"><circle cx=\"8\" cy=\"8\" r=\"6\" fill=\"#0284c7\" stroke=\"#ffffff\" stroke-width=\"2\"/></svg>\n    <section style=\"flex: 1; min-width: 0;\">\n      <div style=\"font-size: 12px; font-weight: 800; color: #0284c7; text-transform: uppercase;\">阶段二 · 核心引擎敏捷迭代</div>\n      <div style=\"font-size: 13.5px; color: #334155; line-height: 1.6; margin-top: 4px;\">搭建自研 AST 语法树解析器与微信专用富文本样式渲染引擎。</div>\n    </section>\n  </section>\n  <section style=\"display: flex; align-items: flex-start;\">\n    <svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" style=\"margin-left: -7px; margin-top: 1px; margin-right: 14px; flex-shrink: 0; display: block;\"><circle cx=\"8\" cy=\"8\" r=\"6\" fill=\"#16a34a\" stroke=\"#ffffff\" stroke-width=\"2\"/></svg>\n    <section style=\"flex: 1; min-width: 0;\">\n      <div style=\"font-size: 12px; font-weight: 800; color: #16a34a; text-transform: uppercase;\">阶段三 · 全网公测与商业化发布</div>\n      <div style=\"font-size: 13.5px; color: #334155; line-height: 1.6; margin-top: 4px;\">接入微信公众号、知乎、掘金一键多渠道分发网关，服务 10w+ 创作者。</div>\n    </section>\n  </section>\n</section>"
+    html: "<section style=\"margin: 26px 0; padding: 10px 4px;\" data-material=\"true\">\n  <section style=\"display: flex; align-items: stretch;\">\n    <section style=\"width: 16px; flex-shrink: 0; margin-right: 14px; background-image: linear-gradient(90deg, transparent 7px, #93c5fd 7px, #93c5fd 9px, transparent 9px); display: flex; justify-content: center; align-items: flex-start;\">\n      <svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" style=\"margin-top: 1px; flex-shrink: 0; display: block;\"><circle cx=\"8\" cy=\"8\" r=\"6\" fill=\"#2563eb\" stroke=\"#ffffff\" stroke-width=\"2\"/></svg>\n    </section>\n    <section style=\"flex: 1; min-width: 0; padding-bottom: 20px;\">\n      <div style=\"font-size: 12px; font-weight: 800; color: #2563eb; text-transform: uppercase;\">阶段一 · 需求洞察与立项</div>\n      <div style=\"font-size: 13.5px; color: #334155; line-height: 1.6; margin-top: 4px;\">完成行业竞品深度调研与用户痛点画像建模，确定核心功能矩阵。</div>\n    </section>\n  </section>\n  <section style=\"display: flex; align-items: stretch;\">\n    <section style=\"width: 16px; flex-shrink: 0; margin-right: 14px; background-image: linear-gradient(90deg, transparent 7px, #93c5fd 7px, #93c5fd 9px, transparent 9px); display: flex; justify-content: center; align-items: flex-start;\">\n      <svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" style=\"margin-top: 1px; flex-shrink: 0; display: block;\"><circle cx=\"8\" cy=\"8\" r=\"6\" fill=\"#0284c7\" stroke=\"#ffffff\" stroke-width=\"2\"/></svg>\n    </section>\n    <section style=\"flex: 1; min-width: 0; padding-bottom: 20px;\">\n      <div style=\"font-size: 12px; font-weight: 800; color: #0284c7; text-transform: uppercase;\">阶段二 · 核心引擎敏捷迭代</div>\n      <div style=\"font-size: 13.5px; color: #334155; line-height: 1.6; margin-top: 4px;\">搭建自研 AST 语法树解析器与微信专用富文本样式渲染引擎。</div>\n    </section>\n  </section>\n  <section style=\"display: flex; align-items: stretch;\">\n    <section style=\"width: 16px; flex-shrink: 0; margin-right: 14px; display: flex; justify-content: center; align-items: flex-start;\">\n      <svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" style=\"margin-top: 1px; flex-shrink: 0; display: block;\"><circle cx=\"8\" cy=\"8\" r=\"6\" fill=\"#16a34a\" stroke=\"#ffffff\" stroke-width=\"2\"/></svg>\n    </section>\n    <section style=\"flex: 1; min-width: 0;\">\n      <div style=\"font-size: 12px; font-weight: 800; color: #16a34a; text-transform: uppercase;\">阶段三 · 全网公测与商业化发布</div>\n      <div style=\"font-size: 13.5px; color: #334155; line-height: 1.6; margin-top: 4px;\">接入微信公众号、知乎、掘金一键多渠道分发网关，服务 10w+ 创作者。</div>\n    </section>\n  </section>\n</section>"
   },
   {
     id: "l-task-checklist",
@@ -915,7 +935,7 @@ export const materials = [
     title: "极简方格·任务待办清单",
     description: "Notion 风格方形复选框 + 已完成与未完成对照清单",
     tags: ["清单", "Checklist", "待办", "Notion", "任务"],
-    html: "<section style=\"margin: 22px 0; padding: 18px 20px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.02);\" data-material=\"true\">\n  <div style=\"font-size: 14px; font-weight: 800; color: #0f172a; margin-bottom: 12px;\">📋 发布前自查清单 (Pre-flight Checklist)</div>\n  <div style=\"display: flex; align-items: center; gap: 10px; margin-bottom: 8px;\">\n    <span style=\"width: 18px; height: 18px; background: #10b981; color: #ffffff; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; flex-shrink: 0;\">✓</span>\n    <span style=\"font-size: 13.5px; color: #64748b; text-decoration: line-through;\">检查文章首图与封面比例是否为 2.35:1 官方规范</span>\n  </div>\n  <div style=\"display: flex; align-items: center; gap: 10px; margin-bottom: 8px;\">\n    <span style=\"width: 18px; height: 18px; background: #10b981; color: #ffffff; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; flex-shrink: 0;\">✓</span>\n    <span style=\"font-size: 13.5px; color: #64748b; text-decoration: line-through;\">校对代码块中关键字高亮与中英文空格规范</span>\n  </div>\n  <div style=\"display: flex; align-items: center; gap: 10px;\">\n    <svg width=\"18\" height=\"18\" viewBox=\"0 0 18 18\" style=\"flex-shrink: 0; display: inline-block;\"><rect x=\"1\" y=\"1\" width=\"16\" height=\"16\" rx=\"4\" fill=\"none\" stroke=\"#cbd5e1\" stroke-width=\"2\"/></svg>\n    <span style=\"font-size: 13.5px; color: #1e293b; font-weight: 600;\">一键同步多平台分发并配置原创声明标签</span>\n  </div>\n</section>"
+    html: "<section style=\"margin: 22px 0; padding: 18px 20px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.02);\" data-material=\"true\">\n  <div style=\"font-size: 14px; font-weight: 800; color: #0f172a; margin-bottom: 12px;\">📋 发布前自查清单 (Pre-flight Checklist)</div>\n  <div style=\"display: flex; align-items: center; margin-bottom: 8px;\">\n    <span style=\"width: 18px; height: 18px; background: #10b981; color: #ffffff; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; flex-shrink: 0; margin-right: 10px;\">✓</span>\n    <span style=\"font-size: 13.5px; color: #64748b; text-decoration: line-through;\">检查文章首图与封面比例是否为 2.35:1 官方规范</span>\n  </div>\n  <div style=\"display: flex; align-items: center; margin-bottom: 8px;\">\n    <span style=\"width: 18px; height: 18px; background: #10b981; color: #ffffff; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; flex-shrink: 0; margin-right: 10px;\">✓</span>\n    <span style=\"font-size: 13.5px; color: #64748b; text-decoration: line-through;\">校对代码块中关键字高亮与中英文空格规范</span>\n  </div>\n  <div style=\"display: flex; align-items: center;\">\n    <svg width=\"18\" height=\"18\" viewBox=\"0 0 18 18\" style=\"flex-shrink: 0; display: inline-block; margin-right: 10px;\"><rect x=\"1\" y=\"1\" width=\"16\" height=\"16\" rx=\"4\" fill=\"none\" stroke=\"#cbd5e1\" stroke-width=\"2\"/></svg>\n    <span style=\"font-size: 13.5px; color: #1e293b; font-weight: 600;\">一键同步多平台分发并配置原创声明标签</span>\n  </div>\n</section>"
   },
   {
     id: "l-pros-cons-grid",
@@ -925,7 +945,7 @@ export const materials = [
     title: "红蓝对比·优缺点左右卡",
     description: "左侧翠绿优势清单 vs 右侧珊瑚红劣势清单对比",
     tags: ["对比", "优缺点", "Pros", "Cons", "选型"],
-    html: "<section style=\"margin: 24px 0; display: flex; gap: 12px; box-sizing: border-box;\" data-material=\"true\">\n  <section style=\"flex: 1; min-width: 0; padding: 16px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; box-sizing: border-box;\">\n    <div style=\"font-size: 13.5px; font-weight: 800; color: #166534; margin-bottom: 8px;\">✅ 核心优势 (Pros)</div>\n    <ul style=\"margin: 0; padding-left: 16px; font-size: 12.5px; color: #14532d; line-height: 1.7;\">\n      <li>毫秒级热重载排版渲染</li>\n      <li>全自动同步至微信公众号</li>\n      <li>支持自定义 CSS 深度定制</li>\n    </ul>\n  </section>\n  <section style=\"flex: 1; min-width: 0; padding: 16px; background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; box-sizing: border-box;\">\n    <div style=\"font-size: 13.5px; font-weight: 800; color: #991b1b; margin-bottom: 8px;\">⚠️ 潜在局限 (Cons)</div>\n    <ul style=\"margin: 0; padding-left: 16px; font-size: 12.5px; color: #7f1d1d; line-height: 1.7;\">\n      <li>需要一定 Markdown 语法基础</li>\n      <li>部分小众平台授权有效期受限</li>\n    </ul>\n  </section>\n</section>"
+    html: "<section style=\"margin: 24px 0; display: flex; box-sizing: border-box;\" data-material=\"true\">\n  <section style=\"flex: 1; min-width: 0; padding: 16px; margin-right: 12px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; box-sizing: border-box;\">\n    <div style=\"font-size: 13.5px; font-weight: 800; color: #166534; margin-bottom: 8px;\">✅ 核心优势 (Pros)</div>\n    <ul style=\"margin: 0; padding-left: 16px; font-size: 12.5px; color: #14532d; line-height: 1.7;\">\n      <li>毫秒级热重载排版渲染</li>\n      <li>全自动同步至微信公众号</li>\n      <li>支持自定义 CSS 深度定制</li>\n    </ul>\n  </section>\n  <section style=\"flex: 1; min-width: 0; padding: 16px; background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; box-sizing: border-box;\">\n    <div style=\"font-size: 13.5px; font-weight: 800; color: #991b1b; margin-bottom: 8px;\">⚠️ 潜在局限 (Cons)</div>\n    <ul style=\"margin: 0; padding-left: 16px; font-size: 12.5px; color: #7f1d1d; line-height: 1.7;\">\n      <li>需要一定 Markdown 语法基础</li>\n      <li>部分小众平台授权有效期受限</li>\n    </ul>\n  </section>\n</section>"
   },
   {
     id: "tech-macos-window",
@@ -945,7 +965,7 @@ export const materials = [
     title: "接口路由与参数规范卡",
     description: "POST 翠绿药丸徽章 + 请求路径 + 参数结构表",
     tags: ["API", "RESTful", "接口", "后端", "架构"],
-    html: "<section style=\"margin: 22px 0; padding: 16px 20px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px;\" data-material=\"true\">\n  <div style=\"display: flex; align-items: center; gap: 10px; margin-bottom: 10px;\">\n    <span style=\"background: #16a34a; color: #ffffff; font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 4px; font-family: monospace;\">POST</span>\n    <code style=\"font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 700; color: #0f172a;\">/api/v2/articles/sync</code>\n  </div>\n  <div style=\"font-size: 12.5px; color: #64748b; margin-bottom: 8px;\">支持传入 Markdown 原文并指定目标分发平台列表与授权令牌。</div>\n  <div style=\"background: #ffffff; padding: 8px 12px; border-radius: 6px; border: 1px solid #e2e8f0; font-family: monospace; font-size: 12px; color: #334155;\">\n    Content-Type: application/json; charset=utf-8\n  </div>\n</section>"
+    html: "<section style=\"margin: 22px 0; padding: 16px 20px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px;\" data-material=\"true\">\n  <div style=\"display: flex; align-items: center; margin-bottom: 10px;\">\n    <span style=\"background: #16a34a; color: #ffffff; font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 4px; font-family: monospace; margin-right: 10px; flex-shrink: 0;\">POST</span>\n    <code style=\"font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 700; color: #0f172a;\">/api/v2/articles/sync</code>\n  </div>\n  <div style=\"font-size: 12.5px; color: #64748b; margin-bottom: 8px;\">支持传入 Markdown 原文并指定目标分发平台列表与授权令牌。</div>\n  <div style=\"background: #ffffff; padding: 8px 12px; border-radius: 6px; border: 1px solid #e2e8f0; font-family: monospace; font-size: 12px; color: #334155;\">\n    Content-Type: application/json; charset=utf-8\n  </div>\n</section>"
   },
   {
     id: "tech-kbd-shortcuts",
@@ -955,7 +975,7 @@ export const materials = [
     title: "立体按键·键盘快捷键组合展示栏",
     description: "拟物立体质感 KBD 键盘按键 + 功能快捷操作说明",
     tags: ["快捷键", "KBD", "键盘", "效率", "工具"],
-    html: "<section style=\"margin: 20px 0; padding: 14px 18px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;\" data-material=\"true\">\n  <span style=\"font-size: 13.5px; font-weight: 700; color: #1e293b;\">⚡ 全屏专注排版模式</span>\n  <div style=\"display: flex; align-items: center; gap: 4px;\">\n    <kbd style=\"display: inline-block; padding: 4px 8px; font-family: inherit; font-size: 11px; font-weight: 700; color: #1e293b; background: #ffffff; border: 1px solid #cbd5e1; border-bottom: 2px solid #94a3b8; border-radius: 5px; box-shadow: 0 1px 2px rgba(0,0,0,0.05);\">Ctrl</kbd>\n    <span style=\"color: #94a3b8; font-weight: 700;\">+</span>\n    <kbd style=\"display: inline-block; padding: 4px 8px; font-family: inherit; font-size: 11px; font-weight: 700; color: #1e293b; background: #ffffff; border: 1px solid #cbd5e1; border-bottom: 2px solid #94a3b8; border-radius: 5px; box-shadow: 0 1px 2px rgba(0,0,0,0.05);\">Shift</kbd>\n    <span style=\"color: #94a3b8; font-weight: 700;\">+</span>\n    <kbd style=\"display: inline-block; padding: 4px 8px; font-family: inherit; font-size: 11px; font-weight: 700; color: #1e293b; background: #ffffff; border: 1px solid #cbd5e1; border-bottom: 2px solid #94a3b8; border-radius: 5px; box-shadow: 0 1px 2px rgba(0,0,0,0.05);\">F</kbd>\n  </div>\n</section>"
+    html: "<section style=\"margin: 20px 0; padding: 14px 18px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;\" data-material=\"true\">\n  <span style=\"font-size: 13.5px; font-weight: 700; color: #1e293b; margin-right: 8px;\">⚡ 全屏专注排版模式</span>\n  <div style=\"display: flex; align-items: center;\">\n    <kbd style=\"display: inline-block; padding: 4px 8px; font-family: inherit; font-size: 11px; font-weight: 700; color: #1e293b; background: #ffffff; border: 1px solid #cbd5e1; border-bottom: 2px solid #94a3b8; border-radius: 5px; box-shadow: 0 1px 2px rgba(0,0,0,0.05);\">Ctrl</kbd>\n    <span style=\"color: #94a3b8; font-weight: 700; margin: 0 4px;\">+</span>\n    <kbd style=\"display: inline-block; padding: 4px 8px; font-family: inherit; font-size: 11px; font-weight: 700; color: #1e293b; background: #ffffff; border: 1px solid #cbd5e1; border-bottom: 2px solid #94a3b8; border-radius: 5px; box-shadow: 0 1px 2px rgba(0,0,0,0.05);\">Shift</kbd>\n    <span style=\"color: #94a3b8; font-weight: 700; margin: 0 4px;\">+</span>\n    <kbd style=\"display: inline-block; padding: 4px 8px; font-family: inherit; font-size: 11px; font-weight: 700; color: #1e293b; background: #ffffff; border: 1px solid #cbd5e1; border-bottom: 2px solid #94a3b8; border-radius: 5px; box-shadow: 0 1px 2px rgba(0,0,0,0.05);\">F</kbd>\n  </div>\n</section>"
   },
   {
     id: "tbl-slate-movie-rank",
@@ -1323,11 +1343,7 @@ export const materials = [
     tags: ["表格", "极客", "代码", "终端", "监控", "指标"],
     html: `<section style="margin: 24px 0; border: 1.5px solid #334155; border-radius: 10px; overflow: hidden; background: #0f172a; clear: both;" data-material="true">
   <div style="display: flex; align-items: center; justify-content: space-between; padding: 9px 14px; background: #1e293b; border-bottom: 1px solid #334155;">
-    <div style="display: flex; align-items: center; gap: 6px;">
-      <span style="width: 10px; height: 10px; border-radius: 50%; background: #ef4444; display: inline-block;"></span>
-      <span style="width: 10px; height: 10px; border-radius: 50%; background: #f59e0b; display: inline-block;"></span>
-      <span style="width: 10px; height: 10px; border-radius: 50%; background: #10b981; display: inline-block;"></span>
-    </div>
+    <svg width="46" height="12" viewBox="0 0 46 12" style="display: block; flex-shrink: 0;"><circle cx="6" cy="6" r="5" fill="#ef4444"/><circle cx="22" cy="6" r="5" fill="#f59e0b"/><circle cx="38" cy="6" r="5" fill="#10b981"/></svg>
     <span style="font-family: monospace; font-size: 11px; color: #94a3b8; font-weight: 700;">cluster_metrics.log</span>
   </div>
   <table style="width: 100%; border-collapse: collapse; font-family: 'JetBrains Mono', Consolas, monospace; font-size: 13px; text-align: left; margin: 0; box-sizing: border-box;">
@@ -1543,7 +1559,7 @@ export const materials = [
     html: `<section style="margin: 24px 0; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 20px rgba(99,102,241,0.12); border: 1px solid #e0e7ff; background: #ffffff; clear: both;" data-material="true">
   <table style="width: 100%; border-collapse: collapse; font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif; font-size: 13.5px; text-align: center; margin: 0; box-sizing: border-box;">
     <thead>
-      <tr style="background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%); color: #ffffff;">
+      <tr style="background-color: #4f46e5; background-image: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%); color: #ffffff;">
         <th style="padding: 12px 14px; font-weight: 700; color: #ffffff; text-align: left;">评测维度</th>
         <th style="padding: 12px 14px; font-weight: 700; color: #ffffff;">竞品 A</th>
         <th style="padding: 12px 14px; font-weight: 700; color: #ffffff;">竞品 B</th>
@@ -1612,7 +1628,7 @@ export const materials = [
     description: "珊瑚粉渐变表头 + 每日三餐饮食计划 + 热量卡路里预估",
     tags: ["表格", "小红书", "食谱", "打卡", "减脂", "日程"],
     html: `<section style="margin: 24px 0; border: 1.5px solid #fda4af; border-radius: 14px; overflow: hidden; background: #ffffff; box-shadow: 0 4px 14px rgba(244,63,94,0.08); clear: both;" data-material="true">
-  <div style="background: linear-gradient(135deg, #fb7185, #f43f5e); padding: 10px 16px; text-align: center; color: #ffffff; font-size: 15px; font-weight: 800; letter-spacing: 0.5px;">
+  <div style="background-color: #f43f5e; background-image: linear-gradient(135deg, #fb7185, #f43f5e); padding: 10px 16px; text-align: center; color: #ffffff; font-size: 15px; font-weight: 800; letter-spacing: 0.5px;">
     🥗 超自律 7 天掉秤食谱打卡 💖
   </div>
   <table style="width: 100%; border-collapse: collapse; font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif; font-size: 13.5px; text-align: center; margin: 0; box-sizing: border-box;">
@@ -1652,7 +1668,7 @@ export const materials = [
     title: "暖阳米黄·柔和荧光马克笔",
     description: "135爆款暖阳米黄微底衬，温润舒适，重点标注第一推荐",
     tags: ["下划线", "暖阳", "米黄", "马克笔", "低饱和", "重点"],
-    html: `<span style="text-decoration: none; background: linear-gradient(180deg, transparent 58%, rgba(254, 240, 138, 0.75) 58%); padding: 0 4px 1px; border-radius: 2px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">暖阳米黄柔和划重点</span>`
+    html: `<span style="text-decoration: none; background-image: linear-gradient(180deg, transparent 58%, rgba(254, 240, 138, 0.75) 58%); padding: 0 4px 1px; border-radius: 2px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">暖阳米黄柔和划重点</span>`
   },
   {
     id: "u-sage-green",
@@ -1662,7 +1678,7 @@ export const materials = [
     title: "鼠尾草绿·低饱和清新微衬",
     description: "莫兰迪低饱和鼠尾草浅绿，护眼文艺，干货科普首选",
     tags: ["下划线", "鼠尾草绿", "莫兰迪", "清新", "护眼", "干货"],
-    html: `<span style="text-decoration: none; background: linear-gradient(180deg, transparent 58%, rgba(209, 250, 229, 0.8) 58%); padding: 0 4px 1px; border-radius: 2px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">鼠尾草绿清新划重点</span>`
+    html: `<span style="text-decoration: none; background-image: linear-gradient(180deg, transparent 58%, rgba(209, 250, 229, 0.8) 58%); padding: 0 4px 1px; border-radius: 2px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">鼠尾草绿清新划重点</span>`
   },
   {
     id: "u-morandi-blue",
@@ -1682,7 +1698,7 @@ export const materials = [
     title: "复古暖咖·牛皮纸质感微衬",
     description: "复古牛皮纸暖咖底衬 + 雅致细线，人文阅读与生活志质感",
     tags: ["下划线", "暖咖", "牛皮纸", "复古", "质感", "人文"],
-    html: `<span style="text-decoration: none; background: linear-gradient(180deg, transparent 60%, rgba(245, 230, 211, 0.9) 60%); border-bottom: 1.5px solid #a87d51; padding: 0 4px 2px; border-radius: 2px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">复古暖咖牛皮纸微衬</span>`
+    html: `<span style="text-decoration: none; background-image: linear-gradient(180deg, transparent 60%, rgba(245, 230, 211, 0.9) 60%); border-bottom: 1.5px solid #a87d51; padding: 0 4px 2px; border-radius: 2px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">复古暖咖牛皮纸微衬</span>`
   },
   {
     id: "u-slate-wavy",
@@ -1692,7 +1708,7 @@ export const materials = [
     title: "低调炭灰·手绘波浪细线",
     description: "壹伴同款低饱和炭灰手绘波浪线，不突兀，轻盈灵动",
     tags: ["下划线", "波浪", "炭灰", "手绘", "低饱和", "极简"],
-    html: `<span style="text-decoration: none; background-image: url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='4' viewBox='0 0 10 4'%3E%3Cpath d='M0 2.5 Q 2.5 0.5, 5 2.5 T 10 2.5' fill='none' stroke='%23475569' stroke-opacity='0.75' stroke-width='1.3'/%3E%3C/svg%3E&quot;); background-repeat: repeat-x; background-position: 0 100%; background-size: 10px 4px; padding-bottom: 4px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">低调炭灰手绘波浪强调</span>`
+    html: `<span style="text-decoration: none; background-image: linear-gradient(135deg, transparent 21%, rgba(71, 85, 105, 0.8) 26%, rgba(71, 85, 105, 0.8) 40%, transparent 45%), linear-gradient(45deg, transparent 55%, rgba(71, 85, 105, 0.8) 60%, rgba(71, 85, 105, 0.8) 74%, transparent 79%); background-repeat: repeat-x; background-position: 0 100%; background-size: 8px 4px; padding-bottom: 6px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">低调炭灰手绘波浪强调</span>`
   },
   {
     id: "u-apricot-wavy",
@@ -1702,7 +1718,7 @@ export const materials = [
     title: "温润暖杏·柔和手绘波浪",
     description: "暖杏橙黄波浪细线，温暖亲切，小红书与情感文首选",
     tags: ["下划线", "暖杏", "波浪", "温暖", "小红书", "生活"],
-    html: `<span style="text-decoration: none; background-image: url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='4' viewBox='0 0 10 4'%3E%3Cpath d='M0 2.5 Q 2.5 0.5, 5 2.5 T 10 2.5' fill='none' stroke='%23f97316' stroke-width='1.3'/%3E%3C/svg%3E&quot;); background-repeat: repeat-x; background-position: 0 100%; background-size: 10px 4px; padding-bottom: 4px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">温润暖杏柔和波浪强调</span>`
+    html: `<span style="text-decoration: none; background-image: linear-gradient(135deg, transparent 21%, #f97316 26%, #f97316 40%, transparent 45%), linear-gradient(45deg, transparent 55%, #f97316 60%, #f97316 74%, transparent 79%); background-repeat: repeat-x; background-position: 0 100%; background-size: 8px 4px; padding-bottom: 6px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">温润暖杏柔和波浪强调</span>`
   },
   {
     id: "u-green-wavy",
@@ -1712,7 +1728,7 @@ export const materials = [
     title: "青翠生机·大波浪绿色细线",
     description: "135/壹伴爆款清新大波浪绿色细线，舒展灵动，护眼活泼",
     tags: ["下划线", "大波浪", "绿色", "细线", "清新", "手绘", "护眼"],
-    html: `<span style="text-decoration: none; background-image: url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='5' viewBox='0 0 12 5'%3E%3Cpath d='M0 3 Q 3 0.5, 6 3 T 12 3' fill='none' stroke='%2310b981' stroke-width='1.5'/%3E%3C/svg%3E&quot;); background-repeat: repeat-x; background-position: 0 100%; background-size: 12px 5px; padding-bottom: 5px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">青翠生机大波浪绿色细线</span>`
+    html: `<span style="text-decoration: none; background-image: linear-gradient(135deg, transparent 21%, #10b981 26%, #10b981 40%, transparent 45%), linear-gradient(45deg, transparent 55%, #10b981 60%, #10b981 74%, transparent 79%); background-repeat: repeat-x; background-position: 0 100%; background-size: 10px 5px; padding-bottom: 7px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">青翠生机大波浪绿色细线</span>`
   },
   {
     id: "u-editorial-minimal",
@@ -1732,7 +1748,7 @@ export const materials = [
     title: "晨雾浅灰·Notion极简胶囊底衬",
     description: "Notion风格浅灰胶囊微衬 + 极细底边，结构清晰现代",
     tags: ["下划线", "Notion", "胶囊", "浅灰", "极简", "现代"],
-    html: `<span style="text-decoration: none; background: rgba(241, 245, 249, 0.95); border-bottom: 2px solid #cbd5e1; padding: 2px 6px 3px; border-radius: 4px; color: #1e293b; font-weight: 600; display: inline;" data-tag="u" data-material="true">Notion极简胶囊高亮</span>`
+    html: `<span style="text-decoration: none; background-color: rgba(241, 245, 249, 0.95); border-bottom: 2px solid #cbd5e1; padding: 2px 6px 3px; border-radius: 4px; color: #1e293b; font-weight: 600; display: inline;" data-tag="u" data-material="true">Notion极简胶囊高亮</span>`
   },
   {
     id: "u-fine-dotted",
@@ -1782,7 +1798,7 @@ export const materials = [
     title: "水墨微澜·极简渐变水墨底托",
     description: "水墨微渐变柔和底衬 + 沉水青蓝底线，东方意境，文雅清透",
     tags: ["下划线", "水墨", "国风", "渐变", "意境", "文雅"],
-    html: `<span style="text-decoration: none; background: linear-gradient(90deg, rgba(30, 41, 59, 0.08) 0%, rgba(30, 41, 59, 0.02) 100%); border-bottom: 2px solid #475569; padding: 2px 6px; border-radius: 2px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">水墨微澜渐变水墨底托</span>`
+    html: `<span style="text-decoration: none; background-image: linear-gradient(90deg, rgba(30, 41, 59, 0.08) 0%, rgba(30, 41, 59, 0.02) 100%); border-bottom: 2px solid #475569; padding: 2px 6px; border-radius: 2px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">水墨微澜渐变水墨底托</span>`
   },
   {
     id: "u-ice-mist",
@@ -1792,7 +1808,7 @@ export const materials = [
     title: "极地冰雾·浅蓝半透微底衬",
     description: "极浅海盐冰蓝微底衬，现代科技冷静感，清新通透",
     tags: ["下划线", "浅蓝", "冰雾", "科技", "通透", "清新"],
-    html: `<span style="text-decoration: none; background: linear-gradient(180deg, transparent 58%, rgba(186, 230, 253, 0.65) 58%); padding: 0 4px 1px; border-radius: 2px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">极地冰雾清透微底衬</span>`
+    html: `<span style="text-decoration: none; background-image: linear-gradient(180deg, transparent 58%, rgba(186, 230, 253, 0.65) 58%); padding: 0 4px 1px; border-radius: 2px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">极地冰雾清透微底衬</span>`
   },
   {
     id: "u-blush-rose",
@@ -1802,7 +1818,7 @@ export const materials = [
     title: "莫兰迪粉·温柔晚风浅底衬",
     description: "莫兰迪低饱和灰粉微底衬，温柔治愈，美妆女性生活首选",
     tags: ["下划线", "莫兰迪", "灰粉", "温柔", "美妆", "女性"],
-    html: `<span style="text-decoration: none; background: linear-gradient(180deg, transparent 58%, rgba(251, 207, 232, 0.65) 58%); padding: 0 4px 1px; border-radius: 2px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">莫兰迪灰粉温柔微底衬</span>`
+    html: `<span style="text-decoration: none; background-image: linear-gradient(180deg, transparent 58%, rgba(251, 207, 232, 0.65) 58%); padding: 0 4px 1px; border-radius: 2px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">莫兰迪灰粉温柔微底衬</span>`
   },
   {
     id: "d-sparkle-diamond",
@@ -1812,7 +1828,7 @@ export const materials = [
     title: "星芒闪耀·双侧流光居中微光分割线",
     description: "居中 ✨ 闪光星芒 + 双侧渐变流光细线",
     tags: ["分割线", "星芒", "极简", "装饰", "优雅"],
-    html: "<section style=\"margin: 28px 0; text-align: center; display: flex; align-items: center; justify-content: center; gap: 14px;\" data-material=\"true\">\n  <div style=\"flex: 1; height: 1px; background: linear-gradient(90deg, transparent, #cbd5e1);\"></div>\n  <span style=\"font-size: 14px; color: #64748b; transform: scale(1.2);\">✦ ✦ ✦</span>\n  <div style=\"flex: 1; height: 1px; background: linear-gradient(90deg, #cbd5e1, transparent);\"></div>\n</section>"
+    html: "<section style=\"margin: 28px 0; text-align: center; display: flex; align-items: center; justify-content: center; clear: both;\" data-material=\"true\">\n  <div style=\"flex: 1; height: 1px; background-image: linear-gradient(90deg, transparent, #cbd5e1);\"></div>\n  <span style=\"font-size: 16px; color: #64748b; line-height: 1; margin: 0 14px; flex-shrink: 0;\">✦ ✦ ✦</span>\n  <div style=\"flex: 1; height: 1px; background-image: linear-gradient(90deg, #cbd5e1, transparent);\"></div>\n</section>"
   },
   {
     id: "d-scissors-coupon",
@@ -1822,7 +1838,7 @@ export const materials = [
     title: "虚线剪刀·优惠券裁切打孔分割线",
     description: "✂️ 经典裁切剪刀 + 细密打孔虚线",
     tags: ["分割线", "剪刀", "打孔", "虚线", "活动"],
-    html: "<section style=\"margin: 28px 0; display: flex; align-items: center; gap: 8px; color: #94a3b8;\" data-material=\"true\">\n  <span style=\"font-size: 16px; transform: rotate(-90deg);\">✂️</span>\n  <div style=\"flex: 1; border-top: 1.5px dashed #cbd5e1; height: 0;\"></div>\n</section>"
+    html: "<section style=\"margin: 26px auto; width: 100%; display: flex; align-items: center; box-sizing: border-box; clear: both;\" data-material=\"true\">\n  <span style=\"margin-right: 8px; font-size: 16px; line-height: 1; color: #94a3b8; flex-shrink: 0;\">✂️</span>\n  <section style=\"flex: 1; height: 0; border-top: 1.5px dashed #cbd5e1; font-size: 0; line-height: 0;\"></section>\n</section>"
   },
   {
     id: "d-wave-marker-yellow",
@@ -1846,10 +1862,10 @@ export const materials = [
     title: "极客赛博·霓虹渐变脉冲光线",
     description: "双向渐变青蓝光轨 + 居中发光晶体命令符 ◈ [SYSTEM_BREAK] ◈",
     tags: ["分割线", "极客", "赛博", "霓虹", "脉冲", "科技"],
-    html: `<section style="margin: 30px auto; width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; clear: both;" data-material="true">
-  <div style="flex: 1; height: 1.5px; background: linear-gradient(90deg, transparent, #38bdf8);"></div>
-  <span style="color: #38bdf8; font-family: 'JetBrains Mono', Consolas, monospace; font-size: 12px; font-weight: bold; letter-spacing: 1.5px;">◈ [SYSTEM_BREAK] ◈</span>
-  <div style="flex: 1; height: 1.5px; background: linear-gradient(90deg, #38bdf8, transparent);"></div>
+    html: `<section style="margin: 30px auto; width: 100%; display: flex; align-items: center; justify-content: center; clear: both;" data-material="true">
+  <div style="flex: 1; height: 1.5px; background-image: linear-gradient(90deg, transparent, #38bdf8);"></div>
+  <span style="color: #38bdf8; font-family: 'JetBrains Mono', Consolas, monospace; font-size: 12px; font-weight: bold; letter-spacing: 1.5px; margin: 0 10px; flex-shrink: 0;">◈ [SYSTEM_BREAK] ◈</span>
+  <div style="flex: 1; height: 1.5px; background-image: linear-gradient(90deg, #38bdf8, transparent);"></div>
 </section>`
   },
   {
@@ -1860,10 +1876,10 @@ export const materials = [
     title: "国风水墨·朱砂双线祥云如意线",
     description: "朱砂红双重纤细平直线 + 居中古雅朱红 ❖ 祥云文气纹样",
     tags: ["分割线", "国风", "水墨", "朱砂", "古风", "祥云"],
-    html: `<section style="margin: 30px auto; width: 100%; display: flex; align-items: center; justify-content: center; gap: 12px; clear: both;" data-material="true">
-  <div style="flex: 1; height: 1px; background: linear-gradient(90deg, transparent, #b91c1c);"></div>
-  <span style="color: #b91c1c; font-family: 'Songti SC', 'Source Han Serif SC', serif; font-size: 13.5px; letter-spacing: 3px; font-weight: 600;">❖ 雲水流轉 ❖</span>
-  <div style="flex: 1; height: 1px; background: linear-gradient(90deg, #b91c1c, transparent);"></div>
+    html: `<section style="margin: 30px auto; width: 100%; display: flex; align-items: center; justify-content: center; clear: both;" data-material="true">
+  <div style="flex: 1; height: 1px; background-image: linear-gradient(90deg, transparent, #b91c1c);"></div>
+  <span style="color: #b91c1c; font-family: 'Songti SC', 'Source Han Serif SC', serif; font-size: 13.5px; letter-spacing: 3px; font-weight: 600; margin: 0 12px; flex-shrink: 0;">❖ 雲水流轉 ❖</span>
+  <div style="flex: 1; height: 1px; background-image: linear-gradient(90deg, #b91c1c, transparent);"></div>
 </section>`
   },
   {
@@ -1887,10 +1903,10 @@ export const materials = [
     title: "清新草木·嫩绿晨露小树叶线",
     description: "双侧柔和浅绿渐变细线 + 居中清新绿植萌芽 🌱 🌿 🍃 呼吸点缀",
     tags: ["分割线", "草木", "绿叶", "清新", "自然", "萌芽"],
-    html: `<section style="margin: 28px auto; width: 100%; display: flex; align-items: center; justify-content: center; gap: 12px; clear: both;" data-material="true">
-  <div style="flex: 1; height: 1px; background: linear-gradient(90deg, transparent, #86efac);"></div>
-  <span style="font-size: 16px; line-height: 1;">🌿 🌱 🍃</span>
-  <div style="flex: 1; height: 1px; background: linear-gradient(90deg, #86efac, transparent);"></div>
+    html: `<section style="margin: 28px auto; width: 100%; display: flex; align-items: center; justify-content: center; clear: both;" data-material="true">
+  <div style="flex: 1; height: 1px; background-image: linear-gradient(90deg, transparent, #86efac);"></div>
+  <span style="font-size: 16px; line-height: 1; margin: 0 12px; flex-shrink: 0;">🌿 🌱 🍃</span>
+  <div style="flex: 1; height: 1px; background-image: linear-gradient(90deg, #86efac, transparent);"></div>
 </section>`
   },
   {
@@ -1901,10 +1917,10 @@ export const materials = [
     title: "极简黑金·鎏金微光四芒星线",
     description: "从透明向暖金辉光过渡的细腻渐变光束 + 居中精致四芒星 ✧",
     tags: ["分割线", "黑金", "轻奢", "四芒星", "金色", "渐变"],
-    html: `<section style="margin: 32px auto; width: 100%; display: flex; align-items: center; justify-content: center; gap: 12px; clear: both;" data-material="true">
-  <div style="flex: 1; height: 1px; background: linear-gradient(90deg, transparent 0%, #f59e0b 50%, #d97706 100%);"></div>
-  <span style="color: #d97706; font-size: 15px; font-weight: bold;">✧</span>
-  <div style="flex: 1; height: 1px; background: linear-gradient(90deg, #d97706 0%, #f59e0b 50%, transparent 100%);"></div>
+    html: `<section style="margin: 32px auto; width: 100%; display: flex; align-items: center; justify-content: center; clear: both;" data-material="true">
+  <div style="flex: 1; height: 1px; background-image: linear-gradient(90deg, transparent 0%, #f59e0b 50%, #d97706 100%);"></div>
+  <span style="color: #d97706; font-size: 15px; font-weight: bold; margin: 0 12px; flex-shrink: 0;">✧</span>
+  <div style="flex: 1; height: 1px; background-image: linear-gradient(90deg, #d97706 0%, #f59e0b 50%, transparent 100%);"></div>
 </section>`
   },
   {
@@ -1915,10 +1931,10 @@ export const materials = [
     title: "手账撕票·双孔锯齿撕裂虚线",
     description: "左右打孔圆角 + 细密票据撕裂虚线，手账与活动优惠感十足",
     tags: ["分割线", "手账", "撕票", "锯齿", "虚线", "优惠券"],
-    html: `<section style="margin: 28px auto; width: 100%; display: flex; align-items: center; gap: 6px; clear: both;" data-material="true">
-  <span style="width: 8px; height: 8px; border-radius: 50%; background: #cbd5e1; display: inline-block; flex-shrink: 0;"></span>
-  <div style="flex: 1; border-top: 1.5px dashed #cbd5e1; height: 0;"></div>
-  <span style="width: 8px; height: 8px; border-radius: 50%; background: #cbd5e1; display: inline-block; flex-shrink: 0;"></span>
+    html: `<section style="margin: 28px auto; width: 100%; display: flex; align-items: center; clear: both;" data-material="true">
+  <svg width="8" height="8" viewBox="0 0 8 8" style="display: block; flex-shrink: 0;"><circle cx="4" cy="4" r="4" fill="#cbd5e1"/></svg>
+  <section style="flex: 1; border-top: 1.5px dashed #cbd5e1; height: 0; margin: 0 6px;"></section>
+  <svg width="8" height="8" viewBox="0 0 8 8" style="display: block; flex-shrink: 0;"><circle cx="4" cy="4" r="4" fill="#cbd5e1"/></svg>
 </section>`
   },
   {
@@ -1929,10 +1945,10 @@ export const materials = [
     title: "莫兰迪·低饱和双菱形雅致微线",
     description: "低饱和度豆沙灰绿对称微细线 + 居中对称双实心菱形 ◆ ◆",
     tags: ["分割线", "莫兰迪", "菱形", "极简", "雅致", "高级感"],
-    html: `<section style="margin: 28px auto; width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; clear: both;" data-material="true">
-  <div style="flex: 1; height: 1px; background: linear-gradient(90deg, transparent, #a3b18a);"></div>
-  <span style="color: #588157; font-size: 11px; letter-spacing: 2px;">◆ ◆</span>
-  <div style="flex: 1; height: 1px; background: linear-gradient(90deg, #a3b18a, transparent);"></div>
+    html: `<section style="margin: 28px auto; width: 100%; display: flex; align-items: center; justify-content: center; clear: both;" data-material="true">
+  <div style="flex: 1; height: 1px; background-image: linear-gradient(90deg, transparent, #a3b18a);"></div>
+  <span style="color: #588157; font-size: 11px; letter-spacing: 2px; margin: 0 10px; flex-shrink: 0;">◆ ◆</span>
+  <div style="flex: 1; height: 1px; background-image: linear-gradient(90deg, #a3b18a, transparent);"></div>
 </section>`
   },
   {
@@ -1943,7 +1959,7 @@ export const materials = [
     title: "观点精粹·30秒核心要点速览",
     description: "高亮总结卡片，帮助读者30秒抓住全文核心精髓",
     tags: ["导读", "TLDR", "摘要", "要点", "开头"],
-    html: "<section style=\"margin: 0 0 24px 0; padding: 18px 20px; background: #f8fafc; border-left: 4px solid #3b82f6; border-radius: 0 12px 12px 0; box-shadow: 0 2px 10px rgba(0,0,0,0.02);\" data-material=\"true\">\n  <div style=\"display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;\">\n    <div style=\"font-size: 14px; font-weight: 800; color: #1e3a8a; display: flex; align-items: center; gap: 6px;\">\n      <span>⚡</span> <span>TL;DR · 30秒核心要点</span>\n    </div>\n    <span style=\"font-size: 11px; color: #64748b; background: #e2e8f0; padding: 2px 8px; border-radius: 9999px;\">精读约 5 分钟</span>\n  </div>\n  <ul style=\"margin: 0; padding-left: 18px; font-size: 13px; color: #334155; line-height: 1.75;\">\n    <li><strong>痛点所在：</strong> 传统内容跨平台排版耗时长、格式易崩塌。</li>\n    <li><strong>解决方案：</strong> 采用 AST 抽象语法树与专属 CSS 隔离渲染引擎。</li>\n    <li><strong>落地效果：</strong> 全网矩阵同步发布效率提升 10 倍以上。</li>\n  </ul>\n</section>"
+    html: "<section style=\"margin: 0 0 24px 0; padding: 18px 20px; background: #f8fafc; border-left: 4px solid #3b82f6; border-radius: 0 12px 12px 0; box-shadow: 0 2px 10px rgba(0,0,0,0.02);\" data-material=\"true\">\n  <div style=\"display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;\">\n    <div style=\"font-size: 14px; font-weight: 800; color: #1e3a8a; display: flex; align-items: center;\">\n      <span style=\"margin-right: 6px; flex-shrink: 0;\">⚡</span> <span>TL;DR · 30秒核心要点</span>\n    </div>\n    <span style=\"font-size: 11px; color: #64748b; background: #e2e8f0; padding: 2px 8px; border-radius: 9999px;\">精读约 5 分钟</span>\n  </div>\n  <ul style=\"margin: 0; padding-left: 18px; font-size: 13px; color: #334155; line-height: 1.75;\">\n    <li><strong>痛点所在：</strong> 传统内容跨平台排版耗时长、格式易崩塌。</li>\n    <li><strong>解决方案：</strong> 采用 AST 抽象语法树与专属 CSS 隔离渲染引擎。</li>\n    <li><strong>落地效果：</strong> 全网矩阵同步发布效率提升 10 倍以上。</li>\n  </ul>\n</section>"
   },
   {
     id: "fw-social-matrix",
@@ -2004,12 +2020,12 @@ export const materials = [
     description: "将有序列表项转化为圆形彩色数字徽章卡片",
     tags: ["列表", "数字徽章", "序号", "步骤"],
     html: `<section style="margin: 20px 0;" data-material="true">
-  <div style="display: flex; align-items: flex-start; gap: 10px; margin-bottom: 10px;">
-    <span style="background: #2563eb; color: #ffffff; font-size: 12px; font-weight: 700; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 50%; flex-shrink: 0;">1</span>
+  <div style="display: flex; align-items: flex-start; margin-bottom: 10px;">
+    <span style="background: #2563eb; color: #ffffff; font-size: 12px; font-weight: 700; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 50%; flex-shrink: 0; margin-right: 10px;">1</span>
     <span style="font-size: 14.5px; line-height: 1.7; color: #334155;">第一步：梳理文章核心结构与视觉节奏</span>
   </div>
-  <div style="display: flex; align-items: flex-start; gap: 10px;">
-    <span style="background: #2563eb; color: #ffffff; font-size: 12px; font-weight: 700; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 50%; flex-shrink: 0;">2</span>
+  <div style="display: flex; align-items: flex-start;">
+    <span style="background: #2563eb; color: #ffffff; font-size: 12px; font-weight: 700; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 50%; flex-shrink: 0; margin-right: 10px;">2</span>
     <span style="font-size: 14.5px; line-height: 1.7; color: #334155;">第二步：选择排版主题并一键同步导出</span>
   </div>
 </section>`
@@ -2023,12 +2039,12 @@ export const materials = [
     description: "将无序列表圆点转化为清新小绿叶 🌱 图标",
     tags: ["列表", "绿叶", "小清新", "清单"],
     html: `<section style="margin: 20px 0;" data-material="true">
-  <div style="display: flex; align-items: flex-start; gap: 8px; margin-bottom: 8px;">
-    <span style="font-size: 15px; line-height: 1.6; flex-shrink: 0;">🌱</span>
+  <div style="display: flex; align-items: flex-start; margin-bottom: 8px;">
+    <span style="font-size: 15px; line-height: 1.6; flex-shrink: 0; margin-right: 8px;">🌱</span>
     <span style="font-size: 14.5px; line-height: 1.7; color: #2b2b2b;">核心要点清单一：保持段落呼吸感与合适留白</span>
   </div>
-  <div style="display: flex; align-items: flex-start; gap: 8px;">
-    <span style="font-size: 15px; line-height: 1.6; flex-shrink: 0;">🌱</span>
+  <div style="display: flex; align-items: flex-start;">
+    <span style="font-size: 15px; line-height: 1.6; flex-shrink: 0; margin-right: 8px;">🌱</span>
     <span style="font-size: 14.5px; line-height: 1.7; color: #2b2b2b;">核心要点清单二：善用对比与重点色突出核心结论</span>
   </div>
 </section>`
@@ -2042,12 +2058,12 @@ export const materials = [
     description: "带绿色小对勾 ✅ 与微底色的 Checklist 列表",
     tags: ["列表", "对勾", "待办", "Checklist", "卡片"],
     html: `<section style="margin: 20px 0;" data-material="true">
-  <div style="margin-bottom: 8px; padding: 8px 12px; background: #f8fafc; border-left: 3px solid #10b981; border-radius: 0 6px 6px 0; display: flex; align-items: center; gap: 8px;">
-    <span style="font-size: 14px; line-height: 1;">✅</span>
+  <div style="margin-bottom: 8px; padding: 8px 12px; background: #f8fafc; border-left: 3px solid #10b981; border-radius: 0 6px 6px 0; display: flex; align-items: center;">
+    <span style="font-size: 14px; line-height: 1; margin-right: 8px; flex-shrink: 0;">✅</span>
     <span style="font-size: 14.5px; color: #334155;">已完成标题层级与关键词高亮核验</span>
   </div>
-  <div style="padding: 8px 12px; background: #f8fafc; border-left: 3px solid #10b981; border-radius: 0 6px 6px 0; display: flex; align-items: center; gap: 8px;">
-    <span style="font-size: 14px; line-height: 1;">✅</span>
+  <div style="padding: 8px 12px; background: #f8fafc; border-left: 3px solid #10b981; border-radius: 0 6px 6px 0; display: flex; align-items: center;">
+    <span style="font-size: 14px; line-height: 1; margin-right: 8px; flex-shrink: 0;">✅</span>
     <span style="font-size: 14.5px; color: #334155;">已确认配图比例与文末导流名片正常显示</span>
   </div>
 </section>`

@@ -103,13 +103,13 @@ function buildCalloutCardElement(doc, rawType, titleText, bodyHtml) {
   const card = doc.createElement('section');
   card.setAttribute('data-material', 'true');
   card.setAttribute('data-tag', 'callout');
-  card.setAttribute('style', `margin: 20px 0; padding: 14px 18px; background: ${cfg.bg}; border: 1px solid ${cfg.border}; border-left: 4px solid ${cfg.accent}; border-radius: 8px; display: flex; align-items: flex-start; gap: 12px; box-sizing: border-box;`);
+  card.setAttribute('style', `margin: 20px 0; padding: 14px 18px; background: ${cfg.bg}; border: 1px solid ${cfg.border}; border-left: 4px solid ${cfg.accent}; border-radius: 8px; display: flex; align-items: flex-start; box-sizing: border-box;`);
   const safeTitle = String(titleText || cfg.label)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
   card.innerHTML = `
-    <span style="font-size: 18px; line-height: 1; flex-shrink: 0; margin-top: 2px;">${cfg.icon}</span>
+    <span style="font-size: 18px; line-height: 1; flex-shrink: 0; margin-top: 2px; margin-right: 12px;">${cfg.icon}</span>
     <section style="flex: 1; min-width: 0;">
       <section style="font-size: 14px; font-weight: 700; color: ${cfg.titleColor}; margin-bottom: 4px;">${safeTitle}</section>
       <section style="font-size: 13.5px; color: ${cfg.textColor}; line-height: 1.65;">${bodyHtml}</section>
@@ -1274,22 +1274,51 @@ export function compileToWeChatHtml(htmlContent, themeId = 'raw-markdown', codeT
       const h3IconSize = h3Spec.iconSize || '30px';
       const h3PadTop = h3Spec.textMarginTop || '38px';
       const h3Lh = h3Spec.lineHeight || '2.4em';
-      section.setAttribute('style', cleanCss(`
-        display: block;
-        font-size: ${h3FontSize};
-        font-weight: ${h3Weight};
-        color: ${h3Color};
-        margin-top: ${h3MarginTop};
-        margin-bottom: ${h3MarginBottom};
-        text-align: center;
-        background-image: url("${h3Icon}");
-        background-position: center top;
-        background-repeat: no-repeat;
-        background-size: ${h3IconSize} ${h3IconSize};
-        padding-top: ${h3PadTop};
-        line-height: ${h3Lh};
-      `));
-      section.innerHTML = el.innerHTML;
+      const isSvgDataIcon = /^data:image\/svg\+xml,/i.test(h3Icon);
+      if (isSvgDataIcon) {
+        let decodedSvg = '';
+        try {
+          decodedSvg = decodeURIComponent(h3Icon.replace(/^data:image\/svg\+xml,/i, ''));
+        } catch {
+          decodedSvg = '';
+        }
+        const sizedSvg = decodedSvg
+          ? decodedSvg.replace(
+              /<svg\b([^>]*)>/i,
+              `<svg$1 width="${h3IconSize}" height="${h3IconSize}" style="display: inline-block; vertical-align: top;">`
+            )
+          : '';
+        section.setAttribute('style', cleanCss(`
+          display: block;
+          font-size: ${h3FontSize};
+          font-weight: ${h3Weight};
+          color: ${h3Color};
+          margin-top: ${h3MarginTop};
+          margin-bottom: ${h3MarginBottom};
+          text-align: center;
+          line-height: ${h3Lh};
+        `));
+        section.innerHTML = sizedSvg
+          ? `<section style="text-align: center; line-height: 1; margin-bottom: 6px;">${sizedSvg}</section><section>${el.innerHTML}</section>`
+          : el.innerHTML;
+      } else {
+        section.setAttribute('style', cleanCss(`
+          display: block;
+          font-size: ${h3FontSize};
+          font-weight: ${h3Weight};
+          color: ${h3Color};
+          margin-top: ${h3MarginTop};
+          margin-bottom: ${h3MarginBottom};
+          text-align: center;
+          background-image: url("${h3Icon}");
+          background-position: center top;
+          background-repeat: no-repeat;
+          background-size: ${h3IconSize} ${h3IconSize};
+          padding-top: ${h3PadTop};
+          line-height: ${h3Lh};
+        `));
+        section.innerHTML = el.innerHTML;
+      }
       el.parentNode.replaceChild(section, el);
     });
 
@@ -3081,12 +3110,12 @@ function stripExternalLinks(root) {
  * styles to the outer wrapper and add the decorative header.
  */
 function restructureCodeBlocks(root) {
-  const dotsSvg = 'data:image/svg+xml,' + encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" x="0px" y="0px" width="450px" height="130px">' +
-    '<ellipse cx="65" cy="65" rx="50" ry="52" stroke="#dc3c36" stroke-width="2" fill="#ed6c60"/>' +
-    '<ellipse cx="225" cy="65" rx="50" ry="52" stroke="#da9721" stroke-width="2" fill="#f7c151"/>' +
-    '<ellipse cx="385" cy="65" rx="50" ry="52" stroke="#1ba125" stroke-width="2" fill="#64c856"/>' +
-    '</svg>');
+  const dotsInlineSvg =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="42" height="12" viewBox="0 0 42 12" style="display: inline-block; vertical-align: middle; flex-shrink: 0;">' +
+    '<circle cx="6" cy="6" r="4.8" fill="#ed6c60" stroke="#dc3c36" stroke-width="0.6"/>' +
+    '<circle cx="21" cy="6" r="4.8" fill="#f7c151" stroke="#da9721" stroke-width="0.6"/>' +
+    '<circle cx="36" cy="6" r="4.8" fill="#64c856" stroke="#1ba125" stroke-width="0.6"/>' +
+    '</svg>';
 
   root.querySelectorAll('pre').forEach(pre => {
     const preStyle = pre.getAttribute('style') || '';
@@ -3134,23 +3163,20 @@ function restructureCodeBlocks(root) {
     const bgColor = wrapperStyles.find(s => s.startsWith('background-color'));
     const bgVal = bgColor ? bgColor.split(':')[1].trim() : '#282c34';
     header.setAttribute('style', cleanCssInline(
-      'height: 30px; ' +
-      'padding: 0 14px; ' +
+      'height: 28px; ' +
+      'padding: 0 12px; ' +
       'background-color: ' + bgVal + '; ' +
-      'background-image: url("' + dotsSvg + '"); ' +
-      'background-size: 40px; ' +
-      'background-repeat: no-repeat; ' +
-      'background-position: 10px 10px; ' +
       'border-radius: 5px 5px 0 0; ' +
-      'margin-bottom: -7px; ' +
       'width: 100%; ' +
       'max-width: 100%; ' +
       'box-sizing: border-box; ' +
-      'display: block; ' +
-      'text-align: left;'
+      'display: flex; ' +
+      'align-items: center; ' +
+      'justify-content: space-between;'
     ));
     header.innerHTML =
-      '<span style="display: block; float: right; line-height: 30px; color: #5c6370; ' +
+      dotsInlineSvg +
+      '<span style="display: inline-block; line-height: 28px; color: #5c6370; ' +
       'font-family: -apple-system, sans-serif; font-size: 11px; font-weight: 600; ' +
       'text-transform: uppercase; letter-spacing: 0.05em;">' + (langName || 'CODE') + '</span>';
 

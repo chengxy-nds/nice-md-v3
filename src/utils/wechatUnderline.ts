@@ -124,6 +124,56 @@ function softenHighlightColor(color: string): string {
   return color;
 }
 
+export function buildWeChatWavyUnderlineImage(color: string): string {
+  const safeColor = (color || '#475569').trim();
+  return (
+    `linear-gradient(135deg, transparent 21%, ${safeColor} 26%, ${safeColor} 40%, transparent 45%), ` +
+    `linear-gradient(45deg, transparent 55%, ${safeColor} 60%, ${safeColor} 74%, transparent 79%)`
+  );
+}
+
+export function buildWeChatWavyUnderlineCss(
+  color: string,
+  waveWidth = 8,
+  waveHeight = 4
+): string {
+  const w = Math.max(8, Math.round(waveWidth));
+  const h = Math.max(4, Math.round(waveHeight));
+  const padBottom = h + 2;
+  return (
+    `background-image: ${buildWeChatWavyUnderlineImage(color)}; ` +
+    `background-repeat: repeat-x; ` +
+    `background-position: 0 100%; ` +
+    `background-size: ${w}px ${h}px; ` +
+    `padding-bottom: ${padBottom}px;`
+  );
+}
+
+function extractWaveDimensions(rawBg: string, bgSizeAttr: string): [number, number] {
+  const sizeMatch = bgSizeAttr.match(/(\d+(?:\.\d+)?)px\s+(\d+(?:\.\d+)?)px/i);
+  if (sizeMatch) {
+    const w = Math.round(parseFloat(sizeMatch[1]));
+    if (w >= 12) return [10, 5];
+    return [8, 4];
+  }
+  const svgWMatch = rawBg.match(/width\s*=\s*["']?(\d+)/i);
+  if (svgWMatch && parseInt(svgWMatch[1], 10) >= 12) {
+    return [10, 5];
+  }
+  return [8, 4];
+}
+
+function isBottomRepeatingLineGradient(styleMap: Map<string, string>): boolean {
+  const repeat = (styleMap.get('background-repeat') || '').toLowerCase();
+  if (repeat.includes('repeat-x')) return true;
+  const pos = (styleMap.get('background-position') || '').toLowerCase();
+  if (pos.includes('100%') || pos.includes('bottom')) return true;
+  const size = (styleMap.get('background-size') || '').toLowerCase();
+  const sizeMatch = size.match(/(\d+(?:\.\d+)?)px\s+(\d+(?:\.\d+)?)px/);
+  if (sizeMatch && parseFloat(sizeMatch[2]) <= 12) return true;
+  return false;
+}
+
 /**
  * Normalizes an inline style string on an underline / highlight element (`<u>`, `<ins>`,
  * or `<span data-tag="u">`) so all visual styles survive WeChat Official Account paste.
@@ -138,14 +188,17 @@ export function normalizeUnderlineStyleForWeChat(
     styleMap.set(prop, val);
   }
 
-  let wavyFallbackColor: string | null = null;
+  let wavyColor: string | null = null;
+  let wavyDimensions: [number, number] = [8, 4];
   let hasSvgWavy = false;
   let hasCssWavy = false;
 
+  const existingBgSize = styleMap.get('background-size') || '';
   const bgImage = styleMap.get('background-image') || '';
   if (/data:image\/svg\+xml/i.test(bgImage)) {
     hasSvgWavy = true;
-    wavyFallbackColor = extractColorFromSvgDataUri(bgImage) || '#475569';
+    wavyColor = extractColorFromSvgDataUri(bgImage) || '#475569';
+    wavyDimensions = extractWaveDimensions(bgImage, existingBgSize);
     styleMap.delete('background-image');
     styleMap.delete('background-repeat');
     styleMap.delete('background-position');
@@ -156,7 +209,8 @@ export function normalizeUnderlineStyleForWeChat(
   if (bgShorthand) {
     if (/data:image\/svg\+xml/i.test(bgShorthand)) {
       hasSvgWavy = true;
-      wavyFallbackColor = wavyFallbackColor || extractColorFromSvgDataUri(bgShorthand) || '#475569';
+      wavyColor = wavyColor || extractColorFromSvgDataUri(bgShorthand) || '#475569';
+      wavyDimensions = extractWaveDimensions(bgShorthand, existingBgSize);
       styleMap.delete('background');
       styleMap.delete('background-repeat');
       styleMap.delete('background-position');
@@ -167,7 +221,7 @@ export function normalizeUnderlineStyleForWeChat(
       if (!styleMap.has('background-image')) {
         styleMap.set('background-image', bgShorthand);
       }
-      if (!styleMap.has('background-color')) {
+      if (!styleMap.has('background-color') && !isBottomRepeatingLineGradient(styleMap)) {
         const stopColor = extractFirstColorToken(bgShorthand);
         if (stopColor) {
           styleMap.set('background-color', softenHighlightColor(stopColor));
@@ -182,20 +236,12 @@ export function normalizeUnderlineStyleForWeChat(
     }
   }
 
-  const finalBgImage = styleMap.get('background-image') || '';
-  if (/gradient\(/i.test(finalBgImage) && !styleMap.has('background-color')) {
-    const stopColor = extractFirstColorToken(finalBgImage);
-    if (stopColor) {
-      styleMap.set('background-color', softenHighlightColor(stopColor));
-    }
-  }
-
   const textDec = styleMap.get('text-decoration') || '';
   const textDecStyle = styleMap.get('text-decoration-style') || '';
   if (/\bwavy\b/i.test(textDec) || /\bwavy\b/i.test(textDecStyle)) {
     hasCssWavy = true;
-    wavyFallbackColor =
-      wavyFallbackColor ||
+    wavyColor =
+      wavyColor ||
       extractFirstColorToken(textDec) ||
       styleMap.get('text-decoration-color') ||
       '#475569';
@@ -208,10 +254,27 @@ export function normalizeUnderlineStyleForWeChat(
   }
 
   if ((hasSvgWavy || hasCssWavy) && !styleMap.has('border-bottom')) {
-    styleMap.set('border-bottom', `2px dotted ${wavyFallbackColor || '#475569'}`);
+    const [waveW, waveH] = wavyDimensions;
+    styleMap.set('background-image', buildWeChatWavyUnderlineImage(wavyColor || '#475569'));
+    styleMap.set('background-repeat', 'repeat-x');
+    styleMap.set('background-position', '0 100%');
+    styleMap.set('background-size', `${waveW}px ${waveH}px`);
     const padBottom = styleMap.get('padding-bottom');
-    if (!padBottom || parseFloat(padBottom) > 3) {
-      styleMap.set('padding-bottom', '2px');
+    const minPad = waveH + 2;
+    if (!padBottom || parseFloat(padBottom) < minPad) {
+      styleMap.set('padding-bottom', `${minPad}px`);
+    }
+  }
+
+  const finalBgImage = styleMap.get('background-image') || '';
+  if (
+    /gradient\(/i.test(finalBgImage) &&
+    !styleMap.has('background-color') &&
+    !isBottomRepeatingLineGradient(styleMap)
+  ) {
+    const stopColor = extractFirstColorToken(finalBgImage);
+    if (stopColor) {
+      styleMap.set('background-color', softenHighlightColor(stopColor));
     }
   }
 
