@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch, nextTick } from 'vue';
+import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue';
 import { X, Check, Search, ChevronDown } from '@lucide/vue';
 import { getMaterialTemplatesForKey, normalizeBackgroundTemplateId, styleCategories, styleCategoryMap } from '../utils/materialTemplates';
 import { sanitizeWeChatHtml } from '../utils/sanitizeHtml';
@@ -117,13 +117,22 @@ watch(
   { immediate: true }
 );
 
+function handleWindowKeydown(e) {
+  if (e.key === 'Escape' && props.visible) {
+    emit('close');
+  }
+}
+
+onMounted(() => window.addEventListener('keydown', handleWindowKeydown));
+onUnmounted(() => window.removeEventListener('keydown', handleWindowKeydown));
+
 function getRenderHtml(item) {
   if (item.id === 'none') {
     const label = typeLabels[props.elementKey] || '样式';
     if (['body', 'background'].includes(props.elementKey)) {
-      return `<div style="min-height: 140px; padding: 24px 20px; background: #ffffff; border: 1px dashed #cbd5e1; border-radius: 12px; display: flex; flex-direction: column; justify-content: center; text-align: center; box-sizing: border-box;">
-        <div style="font-size: 15px; font-weight: 700; color: #1e293b; margin-bottom: 6px;">◻ 极简纯色 (默认无底纹)</div>
-        <div style="font-size: 12.5px; color: #64748b;">保持纯白纸面质感，适合极简阅读风格</div>
+      return `<div style="min-height: 120px; padding: 20px; background: #ffffff; border: 1px dashed #cbd5e1; border-radius: 10px; display: flex; flex-direction: column; justify-content: center; text-align: center; box-sizing: border-box;">
+        <div style="font-size: 14px; font-weight: 600; color: #0f172a; margin-bottom: 5px;">极简纯色（默认无底纹）</div>
+        <div style="font-size: 12.5px; color: #64748b;">纯白纸面质感，适合极简长文阅读</div>
       </div>`;
     }
     return `<div style="text-align: center; color: #64748b; font-size: 14px; font-weight: 700; border-bottom: 2px solid var(--brand-primary, #00C8D7); padding-bottom: 4px; display: inline-block;">默认主题${label}</div>`;
@@ -134,15 +143,14 @@ function getRenderHtml(item) {
     const bgImg = item.bgImage || 'none';
     const bgSize = item.bgSize || 'auto';
     const bgPos = item.bgPosition || '0 0';
-    return `<div style="min-height: 150px; padding: 22px 20px; background-color: #ffffff; background-image: ${bgImg}; background-size: ${bgSize}; background-position: ${bgPos}; background-repeat: repeat; border: 1px solid #e2e8f0; border-radius: 12px; display: flex; flex-direction: column; justify-content: center; box-sizing: border-box; box-shadow: 0 2px 8px rgba(0,0,0,0.03);">
-      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
-        <div style="font-size: 14.5px; font-weight: 700; color: #0f172a; display: flex; align-items: center; gap: 6px;">
-          <span>🎨 ${item.name}</span>
-        </div>
-        <span style="font-size: 11px; font-weight: 600; color: #00A9B8; background: rgba(0,200,215,0.08); padding: 2px 8px; border-radius: 9999px;">${item.tag || '底纹'}</span>
+    const bgColor = item.id === 'paper-lines' ? '#fcfbf8' : item.id === 'blueprint' ? '#f8fafc' : '#ffffff';
+    return `<div style="min-height: 132px; padding: 20px; background-color: ${bgColor}; background-image: ${bgImg}; background-size: ${bgSize}; background-position: ${bgPos}; background-repeat: repeat; border: 1px solid #e2e8f0; border-radius: 10px; display: flex; flex-direction: column; justify-content: center; box-sizing: border-box;">
+      <div style="display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 7px;">
+        <div style="font-size: 14px; font-weight: 600; color: #0f172a;">${item.name}</div>
+        <span style="font-size: 11px; font-weight: 500; color: #64748b;">${item.tag || '底纹'}</span>
       </div>
-      <p style="margin: 0; font-size: 13px; color: #475569; line-height: 1.8; font-weight: 400;">
-        ${item.description || '细腻排版背景肌理，为整篇公众号长文营造沉浸式纸张呼吸感与层次美学。'}
+      <p style="margin: 0; font-size: 12.5px; color: #475569; line-height: 1.75; font-weight: 400;">
+        ${item.description || '细腻排版背景肌理，为长文营造舒适纸面呼吸感。'}
       </p>
     </div>`;
   }
@@ -150,14 +158,18 @@ function getRenderHtml(item) {
   if (props.elementKey === 'u' || props.elementKey === 'underlines') {
     if (typeof item.render === 'function') {
       const underlined = item.render('划重点核心语句');
-      return `<div style="padding: 12px 16px; background: #fafafa; border: 1px solid #f0f0f0; border-radius: 8px; font-size: 14px; color: #27272a; line-height: 1.8;">
-        <div style="font-size: 12px; font-weight: 700; color: #71717a; margin-bottom: 4px;">🏷️ ${item.name}</div>
+      return `<div style="padding: 13px 16px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 14px; color: #1e293b; line-height: 1.85;">
+        <div style="font-size: 11.5px; font-weight: 600; color: #64748b; margin-bottom: 5px;">${item.name}</div>
         <span>示例文本：在微信排版中对 ${underlined} 进行醒目修饰。</span>
       </div>`;
     }
   }
   if (item.html) return item.html;
-  if (['callout', 'callouts', 'ul', 'ol', 'li', 'table', 'tables', 'header_widget', 'footer_widget'].includes(props.elementKey) && item.previewHtml) {
+  if (['header_widget', 'footer_widget'].includes(props.elementKey) && typeof item.render === 'function') {
+    const rendered = item.render({});
+    if (rendered) return rendered;
+  }
+  if (['callout', 'callouts', 'ul', 'ol', 'li', 'table', 'tables'].includes(props.elementKey) && item.previewHtml) {
     return item.previewHtml;
   }
   if (typeof item.render === 'function') {
