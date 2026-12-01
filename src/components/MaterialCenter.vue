@@ -285,7 +285,14 @@ function handleApplyBackground(mat) {
             @keydown.space.prevent="openPreview(mat)"
           >
             <div class="mc-render-stage">
-              <div class="mc-render-paper" v-html="getSanitizedHtml(mat)"></div>
+              <div
+                class="mc-render-paper"
+                :class="{
+                  'is-centered': ['headings', 'underlines', 'dividers'].includes(mat.category),
+                  'is-inline': mat.category === 'underlines'
+                }"
+                v-html="getSanitizedHtml(mat)"
+              ></div>
             </div>
             <span class="mc-preview-trigger" aria-hidden="true">
               <Eye size="13" />
@@ -375,7 +382,11 @@ function handleApplyBackground(mat) {
             </button>
           </header>
           <div class="mc-preview-modal-content">
-            <div class="mc-preview-modal-render" v-html="getSanitizedHtml(selectedPreview)"></div>
+            <div
+              class="mc-preview-modal-render"
+              :class="{ 'is-inline': selectedPreview.category === 'underlines' }"
+              v-html="getSanitizedHtml(selectedPreview)"
+            ></div>
           </div>
           <footer class="mc-preview-modal-footer">
             <button
@@ -862,6 +873,15 @@ function handleApplyBackground(mat) {
   isolation: isolate;
 }
 
+.mc-render-paper.is-centered {
+  justify-content: center;
+}
+
+.mc-render-paper.is-inline {
+  align-items: center;
+  text-align: center;
+}
+
 .mc-render-stage {
   position: absolute;
   inset: 0;
@@ -1106,6 +1126,11 @@ function handleApplyBackground(mat) {
   border: 1px solid #e4e9ef;
   border-radius: 4px;
   box-sizing: border-box;
+}
+
+.mc-preview-modal-render.is-inline {
+  align-items: center;
+  text-align: center;
 }
 
 .mc-preview-modal.is-compact .mc-preview-modal-content {
