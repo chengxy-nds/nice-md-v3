@@ -5348,22 +5348,128 @@ class YidianAdapter extends CodeAdapter {
   }
 }
 
-// 43. SohuFocus (搜狐焦点) Adapter
+// 43. SohuFocus (搜狐焦点) Adapter — Wechatsync mp-fe-pc.focus.cn draft API with tab-fill fallback
 class SohuFocusAdapter extends CodeAdapter {
   constructor() {
     super('sohufocus');
   }
 
+  async uploadFocusImage(src) {
+    if (!src || !/^https?:\/\//i.test(src) || src.includes('51f.com') || src.includes('focus.cn')) {
+      return src;
+    }
+    try {
+      const imgRes = await fetch(src, { method: 'GET', credentials: 'omit' });
+      if (!imgRes.ok) return src;
+      const blob = await imgRes.blob();
+      const fd = new FormData();
+      fd.append('image', blob, 'image.png');
+      const upRes = await fetch('https://mp-fe-pc.focus.cn/common/image/upload?type=2', {
+        method: 'POST',
+        credentials: 'include',
+        body: fd
+      });
+      if (!upRes.ok) return src;
+      const upJson = await upRes.json().catch(() => null);
+      if (upJson && upJson.code === 200 && upJson.data) {
+        const p = String(upJson.data);
+        return /^https?:\/\//i.test(p) ? p : `https://t-img.51f.com/sh740wsh${p}`;
+      }
+    } catch (e) {}
+    return src;
+  }
+
   async publish(article) {
-    return this.createResult(true, {
+    const title = article?.title || '';
+    const markdown = article?.markdown || '';
+    const html = article?.html || '';
+    const cover = article?.cover || '';
+    const fallbackResult = () => this.createResult(true, {
       postUrl: 'https://mp.focus.cn/fe/index.html#/info/publish',
       draftOnly: true,
       requiresTabFill: true,
-      title: article?.title || '',
-      markdown: article?.markdown || '',
-      html: article?.html || '',
-      cover: article?.cover || ''
+      title,
+      markdown,
+      html,
+      cover
     });
+
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 3500);
+      let statusRes;
+      try {
+        statusRes = await fetch('https://mp-fe-pc.focus.cn/user/status', {
+          method: 'GET',
+          credentials: 'include',
+          cache: 'no-store',
+          signal: controller.signal
+        });
+      } finally {
+        clearTimeout(timer);
+      }
+      if (!statusRes || !statusRes.ok) return fallbackResult();
+      const statusJson = await statusRes.json().catch(() => null);
+      if (!statusJson || statusJson.code !== 200 || !statusJson.data?.uid) {
+        return fallbackResult();
+      }
+
+      // Rewrite external images in HTML to Focus CDN
+      let finalHtml = html || markdown;
+      const imgUrls = new Set();
+      const imgRegex = /<img[^>]+src=["'](https?:\/\/[^"']+)["']/gi;
+      let m;
+      while ((m = imgRegex.exec(finalHtml)) !== null) {
+        if (m[1]) imgUrls.add(m[1]);
+      }
+      let firstUploadedPath = '';
+      for (const u of imgUrls) {
+        const uploaded = await this.uploadFocusImage(u);
+        if (uploaded && uploaded !== u) {
+          finalHtml = finalHtml.split(u).join(uploaded);
+          if (!firstUploadedPath) {
+            firstUploadedPath = uploaded.replace(/^https?:\/\/t-img\.51f\.com\/sh740wsh/i, '');
+          }
+        }
+      }
+
+      let headImg = firstUploadedPath;
+      if (cover && /^https?:\/\//i.test(cover)) {
+        const upCover = await this.uploadFocusImage(cover);
+        if (upCover) {
+          headImg = upCover.replace(/^https?:\/\/t-img\.51f\.com\/sh740wsh/i, '');
+        }
+      }
+
+      const plainSummary = finalHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+      const draftRes = await fetch('https://mp-fe-pc.focus.cn/news/info/publishNewsInfo', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json;charset=UTF-8' },
+        body: JSON.stringify({
+          title,
+          content: finalHtml,
+          summary: plainSummary,
+          headImg: headImg || '',
+          cityId: 1,
+          category: 0,
+          status: 4
+        })
+      });
+      if (draftRes.ok) {
+        const draftJson = await draftRes.json().catch(() => null);
+        if (draftJson && draftJson.code === 200 && draftJson.data) {
+          const aid = String(draftJson.data);
+          return this.createResult(true, {
+            postId: aid,
+            postUrl: `https://mp.focus.cn/fe/index.html#/info/subinfo/${aid}`,
+            draftOnly: true
+          });
+        }
+      }
+    } catch (e) {}
+
+    return fallbackResult();
   }
 }
 

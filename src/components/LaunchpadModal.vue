@@ -542,6 +542,7 @@ const platforms = ref([
     iconUrl: './svg/豆瓣网.svg',
     color: '#007722',
     writeUrl: 'https://www.douban.com/topic/create?subtype=note',
+    loginUrl: 'https://accounts.douban.com/passport/login',
     status: 'idle',
     progress: 0,
     actionLabel: '复制并前往创作',
@@ -967,6 +968,7 @@ const platforms = ref([
     iconUrl: './svg/sohufocus.svg',
     color: '#e53935',
     writeUrl: 'https://mp.focus.cn/fe/index.html#/info/publish',
+    loginUrl: 'https://login.focus.cn/pcLogin',
     status: 'idle',
     progress: 0,
     actionLabel: '前往搜狐焦点发布',
@@ -1859,13 +1861,14 @@ const openLoginTab = (platform) => {
     openCmsConfigModal(platform);
     return;
   }
-  if (!platform.writeUrl) return;
+  const targetUrl = platform.loginUrl || platform.writeUrl;
+  if (!targetUrl) return;
   soundEngine.playClick();
   pendingLoginPlatformId = platform.id;
   if (isExtensionInstalled.value) {
-    window.postMessage({ type: 'NICEMD_OPEN_TAB', url: platform.writeUrl }, '*');
+    window.postMessage({ type: 'NICEMD_OPEN_TAB', url: targetUrl }, '*');
   } else {
-    window.open(platform.writeUrl, '_blank');
+    window.open(targetUrl, '_blank');
   }
 };
 

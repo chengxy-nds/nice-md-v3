@@ -52,12 +52,15 @@ function setupWebRequestRules() {
       } else if (host.includes('51cto.com')) {
         requestHeaders['Referer'] = 'https://blog.51cto.com/';
       } else if (host.includes('douban.com')) {
-        requestHeaders['Origin'] = 'https://www.douban.com';
-        requestHeaders['Referer'] = details.url && details.url.includes('/j/note/')
-          ? 'https://www.douban.com/note/create'
-          : (details.url && details.url.includes('/rexxar/api/')
-            ? 'https://www.douban.com/topic/create?subtype=note'
-            : 'https://www.douban.com/');
+        if (details.url && details.url.includes('/j/note/')) {
+          requestHeaders['Origin'] = 'https://www.douban.com';
+          requestHeaders['Referer'] = 'https://www.douban.com/note/create';
+        } else if ((details.url && details.url.includes('/rexxar/api/')) || host.includes('upload.douban.com')) {
+          requestHeaders['Origin'] = 'https://www.douban.com';
+          requestHeaders['Referer'] = 'https://www.douban.com/topic/create?subtype=note';
+        } else {
+          requestHeaders['Referer'] = 'https://www.douban.com/';
+        }
       } else if (host.includes('xueqiu.com')) {
         requestHeaders['Referer'] = 'https://mp.xueqiu.com/';
       } else if (host.includes('eastmoney.com')) {
@@ -72,8 +75,14 @@ function setupWebRequestRules() {
       } else if (host.includes('sohu.com')) {
         requestHeaders['Origin'] = 'https://mp.sohu.com';
         requestHeaders['Referer'] = 'https://mp.sohu.com/';
-      } else if (host.includes('focus.cn')) {
+      } else if (host.includes('mp-fe-pc.focus.cn')) {
         requestHeaders['Origin'] = 'https://mp.focus.cn';
+        requestHeaders['Referer'] = 'https://mp.focus.cn/';
+      } else if (host.includes('login.focus.cn')) {
+        requestHeaders['Referer'] = 'https://login.focus.cn/';
+      } else if (host.includes('u.focus.cn')) {
+        requestHeaders['Referer'] = 'https://u.focus.cn/';
+      } else if (host.includes('focus.cn')) {
         requestHeaders['Referer'] = 'https://mp.focus.cn/';
       } else if (host.includes('dayu.com')) {
         requestHeaders['Origin'] = 'https://mp.dayu.com';
@@ -1312,29 +1321,160 @@ async function checkSingleLogin(platformId) {
     // 15. 豆瓣 (douban)
     if (platformId === 'douban') {
       try {
-        const dbcl2 = await getCookieVal('https://www.douban.com', 'dbcl2');
-        if (!dbcl2) return { loggedIn: false };
-        const uidFromCookie = (dbcl2.replace(/^"|"$/g, '').split(':')[0] || '').trim();
-        const response = await doFetch('https://www.douban.com/mine/');
-        const finalUrl = response.url || '';
-        if (finalUrl.includes('accounts.douban.com') || finalUrl.includes('/login')) {
-          return { loggedIn: false };
-        }
-        const html = await response.text();
-        const peopleMatch = finalUrl.match(/\/people\/([^/?#]+)/);
-        const uid = (peopleMatch && peopleMatch[1]) || uidFromCookie;
-        const navNameMatch =
-          html.match(/class="nav-user-account"[\s\S]*?<span>([^<]+?)的帐号<\/span>/i) ||
-          html.match(/<title>\s*([^<\n]+?)\s*<\/title>/i);
-        const avatarMatch =
-          html.match(/class="userface"[^>]*src="([^"]+)"/i) ||
-          html.match(/src="(https:\/\/img\d+\.doubanio\.com\/icon\/u[^"]+)"/i);
-        if (peopleMatch || (navNameMatch && navNameMatch[1] && !navNameMatch[1].includes('登录'))) {
+        const [urlCookies, domCookies] = await Promise.all([
+          getActiveCookies({ url: 'https://www.douban.com' }),
+          getActiveCookies({ domain: 'douban.com' })
+        ]);
+        const dbCookies = [...(urlCookies || []), ...(domCookies || [])];
+        const dbcl2Cookie = dbCookies.find(c => c && c.name === 'dbcl2' && c.value);
+        const ckCookie = dbCookies.find(c => c && c.name === 'ck' && c.value);
+        if (!dbcl2Cookie) return { loggedIn: false };
+        const uidFromCookie = (dbcl2Cookie.value.replace(/^"|"$/g, '').split(':')[0] || '').trim();
+        const decodeEscaped = (raw) => {
+          if (!raw) return '';
+          return String(raw).replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+        };
+        const isGenericTitle = (t) => !t || /^(豆瓣|登录|403|Forbidden|页面不存在|安全验证)/i.test(t.trim()) || t.includes('登录');
+        const htmlHeaders = { Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' };
+        let explicitLoggedOut = false;
+
+        // 1. Primary: probe /topic/create?subtype=note using field-level regexes (avoids nested-brace JSON.parse crash)
+        try {
+          const topicRes = await doFetch('https://www.douban.com/topic/create?subtype=note', {
+            redirect: 'follow',
+            cache: 'no-store',
+            headers: htmlHeaders
+          });
+          const topicUrl = topicRes.url || '';
+          if (topicUrl.includes('accounts.douban.com') || topicUrl.includes('/login')) {
+            explicitLoggedOut = true;
+          } else if (topicRes.ok) {
+            const topicHtml = await topicRes.text();
+            const extractBalancedJsonObject = (src, startIdx) => {
+              if (startIdx < 0 || src[startIdx] !== '{') return null;
+              let depth = 0, inStr = false, esc = false;
+              for (let i = startIdx; i < src.length && i < startIdx + 4000; i++) {
+                const ch = src[i];
+                if (inStr) {
+                  if (esc) esc = false;
+                  else if (ch === '\\') esc = true;
+                  else if (ch === '"') inStr = false;
+                } else {
+                  if (ch === '"') inStr = true;
+                  else if (ch === '{') depth++;
+                  else if (ch === '}') {
+                    depth--;
+                    if (depth === 0) return src.slice(startIdx, i + 1);
+                  }
+                }
+              }
+              return null;
+            };
+            const userKeyMatch = topicHtml.match(/(?:^|[,{\s])"?user"?\s*:\s*\{/);
+            if (userKeyMatch) {
+              const braceIdx = userKeyMatch.index + userKeyMatch[0].length - 1;
+              const balanced = extractBalancedJsonObject(topicHtml, braceIdx);
+              if (balanced) {
+                try {
+                  const userObj = JSON.parse(balanced);
+                  if (userObj && (userObj.id || userObj.name)) {
+                    return {
+                      loggedIn: true,
+                      userId: String(userObj.id || uidFromCookie || ''),
+                      username: userObj.name || uidFromCookie || '豆瓣用户',
+                      avatar: userObj.avatar ? String(userObj.avatar).replace(/\\\//g, '/') : null
+                    };
+                  }
+                } catch (e) {}
+              }
+            }
+            const userIdMatch =
+              topicHtml.match(/user\s*:\s*\{\s*"id"\s*:\s*"(\d+)"/) ||
+              topicHtml.match(/"user"\s*:\s*\{[\s\S]{0,300}?"id"\s*:\s*"?(\d+)"?/);
+            const userNameMatch =
+              topicHtml.match(/user\s*:\s*\{[\s\S]{0,600}?"name"\s*:\s*"([^"]+)"/) ||
+              topicHtml.match(/"user"\s*:\s*\{[\s\S]{0,600}?"name"\s*:\s*"([^"]+)"/);
+            const avatarMatch =
+              topicHtml.match(/user\s*:\s*\{[\s\S]{0,600}?"avatar"\s*:\s*"([^"]+)"/) ||
+              topicHtml.match(/"user"\s*:\s*\{[\s\S]{0,600}?"avatar"\s*:\s*"([^"]+)"/);
+            if (userIdMatch || userNameMatch) {
+              return {
+                loggedIn: true,
+                userId: String((userIdMatch && userIdMatch[1]) || uidFromCookie || ''),
+                username: decodeEscaped(userNameMatch ? userNameMatch[1] : '') || uidFromCookie || '豆瓣用户',
+                avatar: avatarMatch ? avatarMatch[1].replace(/\\\//g, '/') : null
+              };
+            }
+          }
+        } catch (e) {}
+
+        // 2. Fallback: /mine/ redirect
+        try {
+          const response = await doFetch('https://www.douban.com/mine/', {
+            redirect: 'follow',
+            cache: 'no-store',
+            headers: htmlHeaders
+          });
+          const finalUrl = response.url || '';
+          if (finalUrl.includes('accounts.douban.com') || finalUrl.includes('/login')) {
+            explicitLoggedOut = true;
+            return { loggedIn: false };
+          }
+          if (response.ok) {
+            const html = await response.text();
+            const peopleMatch = finalUrl.match(/\/people\/([^/?#]+)/);
+            const uid = (peopleMatch && peopleMatch[1]) || uidFromCookie;
+            const navAccountMatch = html.match(/class="nav-user-account"[\s\S]*?<span>([^<]+?)的帐号<\/span>/i);
+            const titleMatch = html.match(/<title>\s*([^<\n]+?)\s*<\/title>/i);
+            const validTitle = titleMatch && !isGenericTitle(titleMatch[1]) ? titleMatch[1].trim() : '';
+            const avatarMatch =
+              html.match(/class="userface"[^>]*src="([^"]+)"/i) ||
+              html.match(/src="(https:\/\/img\d+\.doubanio\.com\/icon\/u[^"]+)"/i);
+            if (peopleMatch || (navAccountMatch && navAccountMatch[1]) || validTitle) {
+              return {
+                loggedIn: true,
+                userId: uid || '',
+                username: (navAccountMatch && navAccountMatch[1] ? navAccountMatch[1].trim() : '') || validTitle || uid || '豆瓣用户',
+                avatar: avatarMatch ? avatarMatch[1] : null
+              };
+            }
+          }
+        } catch (e) {}
+
+        // 3. Fallback: homepage nav-user-account
+        try {
+          const homeRes = await doFetch('https://www.douban.com/', {
+            redirect: 'follow',
+            cache: 'no-store',
+            headers: htmlHeaders
+          });
+          if (homeRes.ok) {
+            const homeHtml = await homeRes.text();
+            const navAccountMatch = homeHtml.match(/class="nav-user-account"[\s\S]*?<span>([^<]+?)的帐号<\/span>/i);
+            const avatarMatch =
+              homeHtml.match(/class="userface"[^>]*src="([^"]+)"/i) ||
+              homeHtml.match(/src="(https:\/\/img\d+\.doubanio\.com\/icon\/u[^"]+)"/i);
+            if (navAccountMatch && navAccountMatch[1]) {
+              return {
+                loggedIn: true,
+                userId: uidFromCookie || '',
+                username: navAccountMatch[1].trim() || uidFromCookie || '豆瓣用户',
+                avatar: avatarMatch ? avatarMatch[1] : null
+              };
+            }
+            if (/class="nav-login"/i.test(homeHtml) && /accounts\.douban\.com\/passport\/login/i.test(homeHtml)) {
+              explicitLoggedOut = true;
+            }
+          }
+        } catch (e) {}
+
+        // 4. Verified cookie-pair fallback
+        if (!explicitLoggedOut && /^\d+$/.test(uidFromCookie) && ckCookie) {
           return {
             loggedIn: true,
-            userId: uid || '',
-            username: (navNameMatch && navNameMatch[1] ? navNameMatch[1].trim() : '') || uid || '豆瓣用户',
-            avatar: avatarMatch ? avatarMatch[1] : null
+            userId: uidFromCookie,
+            username: uidFromCookie,
+            avatar: null
           };
         }
       } catch (e) {}
@@ -2570,11 +2710,19 @@ async function checkSingleLogin(platformId) {
         if (!res.ok || finalUrl.includes('login') || finalUrl.includes('passport')) return { loggedIn: false };
         const html = await res.text();
         const wmidMatch = html.match(/wmid['"]?\s*[:=]\s*['"]([^'"]+)['"]/i);
-        const nameMatch = html.match(/wmName['"]?\s*[:=]\s*['"]([^'"]+)['"]/i)
+        const nameMatch = html.match(/weMediaName['"]?\s*[:=]\s*['"]([^'"]+)['"]/i)
+          || html.match(/wmName['"]?\s*[:=]\s*['"]([^'"]+)['"]/i)
           || html.match(/nickName['"]?\s*[:=]\s*['"]([^'"]+)['"]/i)
           || html.match(/accountName['"]?\s*[:=]\s*['"]([^'"]+)['"]/i);
+        const avatarMatch = html.match(/wmAvator['"]?\s*[:=]\s*['"](https?:\/\/[^'"]+)['"]/i)
+          || html.match(/avatar['"]?\s*[:=]\s*['"](https?:\/\/[^'"]+)['"]/i);
         if (wmidMatch || nameMatch) {
-          return { loggedIn: true, userId: wmidMatch ? wmidMatch[1] : '', username: (nameMatch ? nameMatch[1] : '') || '大鱼号创作者', avatar: null };
+          return {
+            loggedIn: true,
+            userId: wmidMatch ? wmidMatch[1] : '',
+            username: (nameMatch ? nameMatch[1] : '') || '大鱼号创作者',
+            avatar: avatarMatch ? avatarMatch[1] : null
+          };
         }
       } catch (e) {}
       return { loggedIn: false };
@@ -2583,6 +2731,31 @@ async function checkSingleLogin(platformId) {
     // 39. Yidian (yidian)
     if (platformId === 'yidian') {
       try {
+        try {
+          const homeRes = await doFetch('https://mp.yidianzixun.com/', { redirect: 'follow', cache: 'no-store' });
+          const homeUrl = homeRes.url || '';
+          if (homeRes.ok && !homeUrl.includes('login')) {
+            const html = await homeRes.text();
+            const mpuserBlock = html.match(/window\.mpuser\s*=\s*(\{[\s\S]*?\});/)
+              || html.match(/id=["']__val_["'][^>]*>([\s\S]*?)<\//i);
+            const rawBlock = mpuserBlock ? mpuserBlock[1] : html;
+            const idMatch = rawBlock.match(/["']?id["']?\s*:\s*["']?(\d{4,})["']?/);
+            const nameMatch = rawBlock.match(/["']?media_name["']?\s*:\s*["']([^"']+)["']/);
+            const picMatch = rawBlock.match(/["']?media_pic["']?\s*:\s*["'](https?:\/\/[^"']+)["']/);
+            if (nameMatch || (mpuserBlock && idMatch)) {
+              const decodedName = nameMatch
+                ? nameMatch[1].replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
+                : '';
+              return {
+                loggedIn: true,
+                userId: idMatch ? String(idMatch[1]) : '',
+                username: decodedName || '一点号创作者',
+                avatar: picMatch ? picMatch[1].replace(/\\\//g, '/') : null
+              };
+            }
+          }
+        } catch (e) {}
+
         const res = await doFetch('https://mp.yidianzixun.com/model/Account?action=get_account_info', { cache: 'no-store' });
         if (res.ok) {
           const json = await res.json().catch(() => null);
@@ -2592,7 +2765,7 @@ async function checkSingleLogin(platformId) {
               loggedIn: true,
               userId: String(data.media_id || data.uid || data.id || ''),
               username: data.media_name || data.name || data.nickname || '一点号创作者',
-              avatar: data.avatar || data.logo || null
+              avatar: data.avatar || data.media_pic || data.logo || null
             };
           }
         }
@@ -2602,21 +2775,46 @@ async function checkSingleLogin(platformId) {
 
     // 40. Sohu Focus (sohufocus)
     if (platformId === 'sohufocus') {
-      try {
-        const res = await doFetch('https://mp.focus.cn/api/user/info', { cache: 'no-store' });
-        if (res.ok) {
-          const json = await res.json().catch(() => null);
-          const u = json?.data;
-          if (json && (json.code === 200 || json.code === 0 || json.status === 1) && u && (u.uid || u.id || u.nickName || u.name)) {
-            return {
-              loggedIn: true,
-              userId: String(u.uid || u.id || ''),
-              username: u.nickName || u.name || '搜狐焦点创作者',
-              avatar: u.avatar || u.headImg || null
-            };
+      const decodeFocusText = (raw) => {
+        if (!raw) return '';
+        return String(raw).replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+      };
+      const parseFocusUser = (json) => {
+        if (!json || typeof json !== 'object') return null;
+        const okCode = json.code === 200 || json.code === 0 || json.errorCode === 0 || json.status === 1;
+        if (!okCode) return null;
+        const u = json.data;
+        if (!u || typeof u !== 'object') return null;
+        const uid = u.uid || u.userId || u.id || u.passportId || '';
+        const name = decodeFocusText(u.accountName || u.nickName || u.userName || u.name || '');
+        const avatar = u.avatar || u.headImg || u.headUrl || u.logo || null;
+        if (!uid && !name) return null;
+        return {
+          loggedIn: true,
+          userId: String(uid || ''),
+          username: name || String(uid) || '搜狐焦点创作者',
+          avatar: avatar || null
+        };
+      };
+      const focusEndpoints = [
+        'https://mp-fe-pc.focus.cn/user/status',
+        'https://login.focus.cn/passport/getUserInfo',
+        'https://u.focus.cn/api/v1/user'
+      ];
+      for (const ep of focusEndpoints) {
+        try {
+          const res = await doFetch(ep, {
+            redirect: 'follow',
+            cache: 'no-store',
+            headers: { Accept: 'application/json, text/plain, */*' }
+          });
+          if (res.ok) {
+            const json = await res.json().catch(() => null);
+            const parsed = parseFocusUser(json);
+            if (parsed) return parsed;
           }
-        }
-      } catch (e) {}
+        } catch (e) {}
+      }
       return { loggedIn: false };
     }
 

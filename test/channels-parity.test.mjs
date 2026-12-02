@@ -1183,6 +1183,117 @@ test('Self-hosted CMS XML-RPC helpers validate URLs strictly and WordPress/Typec
   assert.match(launchpadSrc, /nicemd_cms_meta_v1/);
 });
 
+test('Douban login check extracts nested user JSON cleanly, strips Origin from generic GET DNR rule, and includes fallbacks', () => {
+  // 1. Broken non-greedy userMatch JSON.parse must be gone, replaced by balanced-brace extractor
+  assert.doesNotMatch(backgroundSrc, /const user = JSON\.parse\(userMatch\[1\]\)/);
+  assert.doesNotMatch(desktopBridgeSrc, /const user = JSON\.parse\(userMatch\[1\]\)/);
+  assert.match(backgroundSrc, /extractBalancedJsonObject/);
+  assert.match(desktopBridgeSrc, /extractBalancedJsonObject/);
+
+  // 2. DNR rule 5 (||douban.com) must NOT inject Origin header onto generic GET HTML fetches
+  const rule5Match = backgroundSrc.match(/id:\s*5,\s*priority:\s*1,[\s\S]*?urlFilter:\s*'\|\|douban\.com'[\s\S]*?\}/);
+  assert.ok(rule5Match, 'Could not locate DNR rule 5 in background.js');
+  assert.doesNotMatch(rule5Match[0], /header:\s*'Origin'/, 'DNR rule 5 must not inject Origin on generic douban.com GETs');
+  assert.match(backgroundSrc, /urlFilter:\s*'\|\|upload\.douban\.com\/'/);
+
+  // 3. Execute background.js balanced-brace extractor against real nested Douban user payload (loc:{name} before user.name)
+  const fnMatch = backgroundSrc.match(/const extractBalancedJsonObject = \(src, startIdx\) => \{[\s\S]*?\n            \};/);
+  assert.ok(fnMatch, 'Could not extract extractBalancedJsonObject from background.js');
+  const extractBalancedJsonObject = vm.runInNewContext(`(${fnMatch[0].replace(/^const extractBalancedJsonObject = /, '').replace(/;$/, '')})`);
+  const sampleDoubanTopicHtml = `<script>window.__INIT__={user: {"id": "23456789", "loc": {"id": "108288", "name": "\\u5317\\u4eac"}, "name": "\\u8c46\\u74e3\\u4f5c\\u8005", "avatar": "https:\\/\\/img1.doubanio.com\\/icon\\/up23456789-1.jpg"}, ck: "Xy9z"};</script>`;
+  const keyMatch = sampleDoubanTopicHtml.match(/(?:^|[,{\s])"?user"?\s*:\s*\{/);
+  assert.ok(keyMatch);
+  const rawObj = extractBalancedJsonObject(sampleDoubanTopicHtml, keyMatch.index + keyMatch[0].length - 1);
+  const parsedUser = JSON.parse(rawObj);
+  assert.equal(parsedUser.id, '23456789');
+  assert.equal(parsedUser.name, '豆瓣作者');
+  assert.equal(parsedUser.avatar, 'https://img1.doubanio.com/icon/up23456789-1.jpg');
+
+  // 4. Both extension and Electron include verified dbcl2+ck fallback and LaunchpadModal has explicit loginUrl
+  assert.match(backgroundSrc, /const ckCookie = dbCookies\.find/);
+  assert.match(desktopBridgeSrc, /const ckCookie = dbCookies\.find/);
+  assert.match(launchpadSrc, /loginUrl:\s*'https:\/\/accounts\.douban\.com\/passport\/login'/);
+  assert.match(launchpadSrc, /const targetUrl = platform\.loginUrl \|\| platform\.writeUrl/);
+});
+
+test('SohuFocus uses live Focus.cn auth endpoints, DNR rules, pcLogin URL, and mp-fe-pc draft adapter; Dayu & Yidian match live fields', async () => {
+  // 1. Dead mp.focus.cn/api/user/info removed from both extension and Electron
+  assert.doesNotMatch(backgroundSrc, /mp\.focus\.cn\/api\/user\/info/);
+  assert.doesNotMatch(desktopBridgeSrc, /mp\.focus\.cn\/api\/user\/info/);
+
+  // 2. Live verified Focus.cn endpoints & DNR rules present in both
+  for (const ep of [
+    'https://mp-fe-pc.focus.cn/user/status',
+    'https://login.focus.cn/passport/getUserInfo',
+    'https://u.focus.cn/api/v1/user'
+  ]) {
+    assert.ok(backgroundSrc.includes(ep), `background.js missing SohuFocus endpoint: ${ep}`);
+    assert.ok(desktopBridgeSrc.includes(ep), `desktop-bridge.cjs missing SohuFocus endpoint: ${ep}`);
+  }
+  assert.match(backgroundSrc, /urlFilter:\s*'\|\|mp-fe-pc\.focus\.cn\/'/);
+  assert.match(backgroundSrc, /urlFilter:\s*'\|\|login\.focus\.cn\/'/);
+  assert.match(backgroundSrc, /urlFilter:\s*'\|\|u\.focus\.cn\/'/);
+  assert.match(launchpadSrc, /loginUrl:\s*'https:\/\/login\.focus\.cn\/pcLogin'/);
+
+  // 3. Dayu & Yidian live fields (weMediaName/wmAvator and window.mpuser/media_name)
+  assert.match(backgroundSrc, /weMediaName/);
+  assert.match(backgroundSrc, /wmAvator/);
+  assert.match(desktopBridgeSrc, /weMediaName/);
+  assert.match(desktopBridgeSrc, /wmAvator/);
+  assert.match(backgroundSrc, /window\\\.mpuser/);
+  assert.match(desktopBridgeSrc, /window\\\.mpuser/);
+
+  // 4. SohuFocusAdapter direct publish via mp-fe-pc.focus.cn + image upload + tab-fill fallback
+  const { publishAdapters } = require(path.join(ROOT, 'electron/publish-adapters.cjs'));
+  const origFetch = globalThis.fetch;
+  const tinyPng = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  let publishedBody = null;
+  try {
+    globalThis.fetch = async (url, opts = {}) => {
+      const u = String(url);
+      if (u === 'https://mp-fe-pc.focus.cn/user/status') {
+        return new Response(JSON.stringify({ code: 200, data: { uid: 9988, accountName: '焦点号测试' } }), { status: 200 });
+      }
+      if (u.includes('cdn.example.com/focus.png')) {
+        return new Response(tinyPng, { status: 200, headers: { 'content-type': 'image/png' } });
+      }
+      if (u === 'https://mp-fe-pc.focus.cn/common/image/upload?type=2') {
+        assert.ok(opts.body instanceof FormData);
+        return new Response(JSON.stringify({ code: 200, data: '/2026/05/abc.png' }), { status: 200 });
+      }
+      if (u === 'https://mp-fe-pc.focus.cn/news/info/publishNewsInfo') {
+        publishedBody = JSON.parse(opts.body);
+        return new Response(JSON.stringify({ code: 200, data: 667788 }), { status: 200 });
+      }
+      return new Response('{}', { status: 404 });
+    };
+
+    const res = await publishAdapters.sohufocus.publish({
+      title: '搜狐焦点草稿测试',
+      markdown: '正文',
+      html: '<p>正文<img src="https://cdn.example.com/focus.png"></p>',
+      cover: ''
+    });
+    assert.ok(!res.requiresTabFill);
+    assert.equal(res.postId, '667788');
+    assert.equal(res.postUrl, 'https://mp.focus.cn/fe/index.html#/info/subinfo/667788');
+    assert.equal(publishedBody.status, 4);
+    assert.ok(publishedBody.content.includes('https://t-img.51f.com/sh740wsh/2026/05/abc.png'));
+
+    // Unauthenticated fallback
+    globalThis.fetch = async () => new Response(JSON.stringify({ code: 401 }), { status: 200 });
+    const fb = await publishAdapters.sohufocus.publish({
+      title: '焦点回退标题',
+      markdown: '正文',
+      html: '<p>正文</p>'
+    });
+    assert.equal(fb.requiresTabFill, true);
+    assert.equal(fb.postUrl, 'https://mp.focus.cn/fe/index.html#/info/publish');
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
 
 
 
