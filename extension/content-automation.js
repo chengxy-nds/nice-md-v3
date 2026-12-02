@@ -2237,7 +2237,32 @@ if (!window.__NICEMD_AUTOMATION_INITIALIZED__) {
               console.log(`[NiceMD Automation] Editor already contains article content for ${platform}, skipping duplicate paste.`);
             } else {
               console.log(`[NiceMD Automation] Editor element found on attempt ${attempts}, injecting single paste.`);
-              simulatePaste(editorEl, payload.markdown, payload.html, config.format);
+              let htmlToPaste = payload.html;
+              if (platform === 'om' && htmlToPaste && /data-material|data-heading|inline-table|table-cell/i.test(htmlToPaste)) {
+                try {
+                  const parser = new DOMParser();
+                  const doc = parser.parseFromString(`<div id="__om_clean__">${htmlToPaste}</div>`, 'text/html');
+                  const root = doc.getElementById('__om_clean__');
+                  if (root) {
+                    root.querySelectorAll('section[data-heading], section[data-material="true"]').forEach((sec) => {
+                      sec.querySelectorAll('svg').forEach(s => s.remove());
+                      const headingTag = (sec.getAttribute('data-heading') || 'h2').toLowerCase();
+                      const tagName = /^h[1-6]$/.test(headingTag) ? headingTag : 'h2';
+                      const text = (sec.textContent || '').replace(/\s+/g, ' ').trim();
+                      if (text) {
+                        const h = doc.createElement(tagName);
+                        h.textContent = text;
+                        sec.replaceWith(h);
+                      } else {
+                        sec.remove();
+                      }
+                    });
+                    root.querySelectorAll('svg').forEach(s => s.remove());
+                    htmlToPaste = root.innerHTML;
+                  }
+                } catch (e) {}
+              }
+              simulatePaste(editorEl, payload.markdown, htmlToPaste, config.format);
             }
           }
         }

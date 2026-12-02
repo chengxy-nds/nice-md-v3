@@ -368,6 +368,183 @@ class CodeAdapter {
     }
   }
 
+  // Normalize unparsed NiceMD extended Markdown (++underline++, ==highlight==, ~~del~~, CJK-blocked **bold**) inside HTML text nodes outside <pre>/<code>
+  static normalizeExtendedMarkdownHtml(html) {
+    const src = String(html || '');
+    if (!src) return src;
+    if (!/(?:\+\+|==|~~|\*\*)/.test(src)) return src;
+
+    const transformTextSegment = (segment) => {
+      let out = segment;
+      // 1. ++underline++ (protect C++, G++, i++ and arithmetic)
+      out = out.replace(/(^|[^A-Za-z0-9])\+\+([^\n+][^\n]*?)\+\+/g, (full, prefix, inner) => {
+        const cleaned = inner.trim();
+        if (!cleaned || cleaned.endsWith('+')) return full;
+        if (/^\s/.test(inner) && /^[0-9+\-*/=]/.test(cleaned)) return full;
+        return `${prefix}<u>${cleaned}</u>`;
+      });
+      // 2. ==highlight== (skip ===)
+      out = out.replace(/(^|[^=])==([^=\n]+?)==(?!=)/g, (full, prefix, inner) => {
+        const cleaned = inner.trim();
+        if (!cleaned) return full;
+        return `${prefix}<mark style="background-color:#fef08a;padding:0 2px;">${cleaned}</mark>`;
+      });
+      // 3. ~~strikethrough~~
+      out = out.replace(/~~([^~\n]+?)~~/g, (full, inner) => {
+        const cleaned = inner.trim();
+        if (!cleaned) return full;
+        return `<del>${cleaned}</del>`;
+      });
+      // 4. Paired **bold** that CommonMark skipped due to CJK punctuation or trailing space
+      out = out.replace(/\*\*([^\n*][^\n]*?)\*\*/g, (full, inner) => {
+        const cleaned = inner.trim();
+        if (!cleaned) return full;
+        return `<strong>${cleaned}</strong>`;
+      });
+      return out;
+    };
+
+    // Split preserving <pre>, <code>, <script>, <style> blocks and HTML tags untouched
+    const tokenRegex = /(<pre\b[\s\S]*?<\/pre>|<code\b[\s\S]*?<\/code>|<script\b[\s\S]*?<\/script>|<style\b[\s\S]*?<\/style>|<[^>]+>)/gi;
+    const parts = src.split(tokenRegex);
+    let result = parts.map((part, idx) => (idx % 2 === 1 ? part : transformTextSegment(part))).join('');
+
+    // Second pass: handle ** wrapping inline tags like **“<u>text</u>**” or orphaned stray ** right next to </u> / </mark>
+    const blockParts = result.split(/(<pre\b[\s\S]*?<\/pre>|<code\b[\s\S]*?<\/code>)/gi);
+    result = blockParts.map((part, idx) => {
+      if (idx % 2 === 1) return part;
+      let fixed = part;
+      // Handle ++...++, ==...==, ~~...~~ that span inline tags (e.g. == <strong>text</strong> == or ++<strong>text</strong>++)
+      fixed = fixed.replace(/(^|[^A-Za-z0-9])\+\+((?:(?!<\/(?:p|div|li|h[1-6]|blockquote|section)>|\+\+).)+?)\+\+/g, (full, prefix, inner) => {
+        const cleaned = inner.trim();
+        if (!cleaned || cleaned.endsWith('+')) return full;
+        if (/^\s/.test(inner) && /^[0-9+\-*/=]/.test(cleaned)) return full;
+        return `${prefix}<u>${cleaned}</u>`;
+      });
+      fixed = fixed.replace(/(^|[^=])==((?:(?!<\/(?:p|div|li|h[1-6]|blockquote|section)>|==).)+?)==(?!=)/g, (full, prefix, inner) => {
+        const cleaned = inner.trim();
+        if (!cleaned) return full;
+        return `${prefix}<mark style="background-color:#fef08a;padding:0 2px;">${cleaned}</mark>`;
+      });
+      fixed = fixed.replace(/~~((?:(?!<\/(?:p|div|li|h[1-6]|blockquote|section)>|~~).)+?)~~/g, (full, inner) => {
+        const cleaned = inner.trim();
+        if (!cleaned) return full;
+        return `<del>${cleaned}</del>`;
+      });
+      // Pair **...** that spans inline tags (e.g. **“<u>...</u>**”)
+      fixed = fixed.replace(/\*\*((?:(?!<\/(?:p|div|li|h[1-6]|blockquote|section)>|\*\*).)+?)\*\*/g, (full, inner) => {
+        const cleaned = inner.trim();
+        if (!cleaned) return full;
+        return `<strong>${cleaned}</strong>`;
+      });
+      // Handle orphaned ** glued right after </u> or </mark> (e.g. “<u>须择其淳厚，爱惜家累。</u>**”) when paragraph has unmatched **
+      fixed = fixed.replace(/(<p\b[^>]*>)([\s\S]*?)(<\/p>)/gi, (full, open, body, close) => {
+        const starCount = (body.match(/\*\*/g) || []).length;
+        if (starCount % 2 === 1) {
+          body = body.replace(/(<\/(?:u|mark|del)>)\s*\*\*(?=[”"'’」』）)。，！？；：,.\s]|$)/g, '$1');
+        }
+        return `${open}${body}${close}`;
+      });
+      return fixed;
+    }).join('');
+
+    return result;
+  }
+
+  // Convert WeChat decorative <section> heading cards (display:inline-table / width:34px) into clean semantic HTML for strict editors like QiE (om.qq.com)
+  static sanitizeHtmlForStrictEditor(html) {
+    let out = String(html || '');
+    if (!out) return out;
+
+    // 1. Replace WeChat decorative heading blocks (<section ... data-heading="h1..h6">...</section>) with clean <h2>/<h3>
+    // Walk nested <section> tags safely using a depth counter so nested sections don't truncate early
+    const replaceSectionBlocks = (input) => {
+      const openRe = /<section\b([^>]*)>/gi;
+      let res = '';
+      let cursor = 0;
+      let m;
+      while ((m = openRe.exec(input)) !== null) {
+        if (m.index < cursor) continue;
+        const attrs = m[1] || '';
+        const headingAttr = attrs.match(/data-heading=["'](h[1-6])["']/i);
+        const isMaterial = /data-material=["']true["']/i.test(attrs);
+        if (!headingAttr && !isMaterial) continue;
+
+        // Find matching closing </section>
+        let depth = 1;
+        let scanIdx = openRe.lastIndex;
+        const tagRe = /<\/?section\b[^>]*>/gi;
+        tagRe.lastIndex = scanIdx;
+        let closeMatch = null;
+        let endIdx = -1;
+        while ((closeMatch = tagRe.exec(input)) !== null) {
+          if (/^<section\b/i.test(closeMatch[0])) {
+            depth++;
+          } else {
+            depth--;
+            if (depth === 0) {
+              endIdx = tagRe.lastIndex;
+              break;
+            }
+          }
+        }
+        if (endIdx === -1) continue;
+
+        const blockHtml = input.slice(m.index, endIdx);
+        const hasTableOrNarrowLayout = /display\s*:\s*(?:inline-table|table-row|table-cell|inline-flex|flex)|width\s*:\s*(?:[1-5]?\d)px/i.test(blockHtml);
+        if (headingAttr || hasTableOrNarrowLayout) {
+          res += input.slice(cursor, m.index);
+          // Extract clean text pieces (strip SVG and tags, join badge + title cleanly with a space)
+          const innerWithoutSvg = blockHtml.replace(/<svg\b[\s\S]*?<\/svg>/gi, ' ');
+          const textPieces = innerWithoutSvg
+            .replace(/<\/(?:section|div|span|p|td|th|h[1-6])>/gi, '\n')
+            .replace(/<[^>]+>/g, '')
+            .split('\n')
+            .map(s => s.replace(/\s+/g, ' ').trim())
+            .filter(Boolean);
+          const mergedText = textPieces.join(' ').trim();
+          const tag = headingAttr ? headingAttr[1].toLowerCase() : 'h2';
+          if (mergedText) {
+            res += `<${tag}>${mergedText}</${tag}>`;
+          }
+          cursor = endIdx;
+          openRe.lastIndex = endIdx;
+        }
+      }
+      res += input.slice(cursor);
+      return res;
+    };
+
+    out = replaceSectionBlocks(out);
+
+    // 2. Strip inline SVG decorative ornaments that strict editors collapse
+    out = out.replace(/<svg\b[\s\S]*?<\/svg>/gi, '');
+
+    // 3. Strip layout-breaking inline CSS declarations (inline-table, table-cell, flex, fixed narrow width/height, writing-mode, absolute/fixed position)
+    out = out.replace(/\sstyle=(["'])([\s\S]*?)\1/gi, (full, quote, styleStr) => {
+      const kept = styleStr
+        .split(';')
+        .map(s => s.trim())
+        .filter(Boolean)
+        .filter(decl => {
+          const prop = decl.split(':')[0].trim().toLowerCase();
+          const val = (decl.split(':').slice(1).join(':') || '').trim().toLowerCase();
+          if (prop === 'writing-mode' || prop === 'float' || prop === 'clear') return false;
+          if (prop === 'position' && /(?:absolute|fixed|sticky)/.test(val)) return false;
+          if (prop === 'display' && /(?:inline-table|table|table-row|table-cell|flex|inline-flex|grid)/.test(val)) return false;
+          if ((prop === 'width' || prop === 'min-width' || prop === 'max-width' || prop === 'height' || prop === 'min-height' || prop === 'max-height') && /^\d+(?:\.\d+)?px$/.test(val)) return false;
+          if (/^margin/.test(prop) && /-\d/.test(val)) return false;
+          return true;
+        });
+      return kept.length > 0 ? ` style=${quote}${kept.join('; ')}${quote}` : '';
+    });
+
+    // 4. Replace remaining <section> wrappers with plain <div> so editors don't drop or mis-style them
+    out = out.replace(/<section\b[^>]*>/gi, '<div>').replace(/<\/section>/gi, '</div>');
+
+    return out;
+  }
+
   // Unified image extraction and replacements
   async processImages(content, uploadFn, options = {}) {
     const { skipPatterns = [] } = options;
@@ -2390,7 +2567,7 @@ class BaijiahaoAdapter extends CodeAdapter {
   }
 
   async publish(article) {
-    let content = article.html || article.markdown || '';
+    let content = CodeAdapter.normalizeExtendedMarkdownHtml(article.html || article.markdown || '');
     let firstUploadedBodyUrl = '';
     let resolvedCoverUrl = '';
 
@@ -3639,6 +3816,7 @@ class SohuAdapter extends CodeAdapter {
 
       if (account && account.id) {
         let contentHtml = html || (markdown ? `<p>${markdown.replace(/\n\n+/g, '</p><p>').replace(/\n/g, '<br>')}</p>` : '');
+        contentHtml = CodeAdapter.normalizeExtendedMarkdownHtml(contentHtml);
         // Upload external images to Sohu CDN (skip already-hosted Sohu images)
         const allImgUrls = Array.from(new Set(
           (contentHtml.match(/<img[^>]+src=["'](https?:\/\/[^"']+)["']/gi) || [])
@@ -3737,13 +3915,14 @@ class SohuAdapter extends CodeAdapter {
       console.warn('[NiceMD sohu] Direct v4 API save failed, falling back to v4 addarticle editor:', err?.message || err);
     }
 
+    const normalizedFallbackHtml = CodeAdapter.normalizeExtendedMarkdownHtml(html || '');
     return this.createResult(true, {
       postUrl: addArticleUrl,
       draftOnly: true,
       requiresTabFill: true,
       title,
       markdown,
-      html,
+      html: normalizedFallbackHtml,
       cover: uploadedCover || cover || firstBodyImg || ''
     });
   }
@@ -5250,13 +5429,17 @@ class OmAdapter extends CodeAdapter {
   }
 
   async publish(article) {
+    const rawHtml = article?.html || (article?.markdown ? markdownToSimpleHtml(article.markdown) : '');
+    const cleanHtml = CodeAdapter.sanitizeHtmlForStrictEditor(
+      CodeAdapter.normalizeExtendedMarkdownHtml(rawHtml)
+    );
     return this.createResult(true, {
       postUrl: 'https://om.qq.com/article/articlePublish',
       draftOnly: true,
       requiresTabFill: true,
       title: article?.title || '',
       markdown: article?.markdown,
-      html: article?.html,
+      html: cleanHtml,
       cover: article?.cover
     });
   }
@@ -6273,6 +6456,7 @@ if (typeof globalThis !== 'undefined') {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     publishAdapters,
+    CodeAdapter,
     DoubanAdapter,
     XueqiuAdapter,
     WordPressAdapter,

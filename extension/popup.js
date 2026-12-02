@@ -428,6 +428,72 @@ document.addEventListener('DOMContentLoaded', () => {
     extBodyStats.textContent = `${chars.toLocaleString()} 字 · 约 ${readMin} 分钟`;
   }
 
+  function normalizePopupExtendedHtml(html) {
+    const src = String(html || '');
+    if (!src || !/(?:\+\+|==|~~|\*\*)/.test(src)) return src;
+    const transformText = (segment) => {
+      let out = segment;
+      out = out.replace(/(^|[^A-Za-z0-9])\+\+([^\n+][^\n]*?)\+\+/g, (full, prefix, inner) => {
+        const cleaned = inner.trim();
+        if (!cleaned || cleaned.endsWith('+')) return full;
+        if (/^\s/.test(inner) && /^[0-9+\-*/=]/.test(cleaned)) return full;
+        return `${prefix}<u>${cleaned}</u>`;
+      });
+      out = out.replace(/(^|[^=])==([^=\n]+?)==(?!=)/g, (full, prefix, inner) => {
+        const cleaned = inner.trim();
+        if (!cleaned) return full;
+        return `${prefix}<mark style="background-color:#fef08a;padding:0 2px;">${cleaned}</mark>`;
+      });
+      out = out.replace(/~~([^~\n]+?)~~/g, (full, inner) => {
+        const cleaned = inner.trim();
+        if (!cleaned) return full;
+        return `<del>${cleaned}</del>`;
+      });
+      out = out.replace(/\*\*([^\n*][^\n]*?)\*\*/g, (full, inner) => {
+        const cleaned = inner.trim();
+        if (!cleaned) return full;
+        return `<strong>${cleaned}</strong>`;
+      });
+      return out;
+    };
+    const tokenRegex = /(<pre\b[\s\S]*?<\/pre>|<code\b[\s\S]*?<\/code>|<script\b[\s\S]*?<\/script>|<style\b[\s\S]*?<\/style>|<[^>]+>)/gi;
+    let result = src.split(tokenRegex).map((part, idx) => (idx % 2 === 1 ? part : transformText(part))).join('');
+    result = result.split(/(<pre\b[\s\S]*?<\/pre>|<code\b[\s\S]*?<\/code>)/gi).map((part, idx) => {
+      if (idx % 2 === 1) return part;
+      let fixed = part;
+      fixed = fixed.replace(/(^|[^A-Za-z0-9])\+\+((?:(?!<\/(?:p|div|li|h[1-6]|blockquote|section)>|\+\+).)+?)\+\+/g, (full, prefix, inner) => {
+        const cleaned = inner.trim();
+        if (!cleaned || cleaned.endsWith('+')) return full;
+        if (/^\s/.test(inner) && /^[0-9+\-*/=]/.test(cleaned)) return full;
+        return `${prefix}<u>${cleaned}</u>`;
+      });
+      fixed = fixed.replace(/(^|[^=])==((?:(?!<\/(?:p|div|li|h[1-6]|blockquote|section)>|==).)+?)==(?!=)/g, (full, prefix, inner) => {
+        const cleaned = inner.trim();
+        if (!cleaned) return full;
+        return `${prefix}<mark style="background-color:#fef08a;padding:0 2px;">${cleaned}</mark>`;
+      });
+      fixed = fixed.replace(/~~((?:(?!<\/(?:p|div|li|h[1-6]|blockquote|section)>|~~).)+?)~~/g, (full, inner) => {
+        const cleaned = inner.trim();
+        if (!cleaned) return full;
+        return `<del>${cleaned}</del>`;
+      });
+      fixed = fixed.replace(/\*\*((?:(?!<\/(?:p|div|li|h[1-6]|blockquote|section)>|\*\*).)+?)\*\*/g, (full, inner) => {
+        const cleaned = inner.trim();
+        if (!cleaned) return full;
+        return `<strong>${cleaned}</strong>`;
+      });
+      fixed = fixed.replace(/(<p\b[^>]*>)([\s\S]*?)(<\/p>)/gi, (full, open, body, close) => {
+        const starCount = (body.match(/\*\*/g) || []).length;
+        if (starCount % 2 === 1) {
+          body = body.replace(/(<\/(?:u|mark|del)>)\s*\*\*(?=[”"'’」』）)。，！？；：,.\s]|$)/g, '$1');
+        }
+        return `${open}${body}${close}`;
+      });
+      return fixed;
+    }).join('');
+    return result;
+  }
+
   function renderMarkdownPreview() {
     const title = extTitle.value.trim();
     const md = extContent.value || '';
@@ -440,12 +506,12 @@ document.addEventListener('DOMContentLoaded', () => {
     let renderedBody = '';
     try {
       if (window.marked && typeof window.marked.parse === 'function') {
-        renderedBody = window.marked.parse(md);
+        renderedBody = normalizePopupExtendedHtml(window.marked.parse(md));
       } else {
-        renderedBody = `<p>${escapeHtml(md).replace(/\n\n+/g, '</p><p>').replace(/\n/g, '<br>')}</p>`;
+        renderedBody = normalizePopupExtendedHtml(`<p>${escapeHtml(md).replace(/\n\n+/g, '</p><p>').replace(/\n/g, '<br>')}</p>`);
       }
     } catch {
-      renderedBody = `<p>${escapeHtml(md).replace(/\n/g, '<br>')}</p>`;
+      renderedBody = normalizePopupExtendedHtml(`<p>${escapeHtml(md).replace(/\n/g, '<br>')}</p>`);
     }
 
     const titleHtml = title ? `<div class="preview-doc-title">${escapeHtml(title)}</div>` : '';
@@ -747,10 +813,10 @@ document.addEventListener('DOMContentLoaded', () => {
     let compiledHtml = '';
     try {
       compiledHtml = (window.marked && window.marked.parse)
-        ? window.marked.parse(markdown)
-        : markdown.replace(/\n/g, '<br>');
+        ? normalizePopupExtendedHtml(window.marked.parse(markdown))
+        : normalizePopupExtendedHtml(markdown.replace(/\n/g, '<br>'));
     } catch {
-      compiledHtml = markdown.replace(/\n/g, '<br>');
+      compiledHtml = normalizePopupExtendedHtml(markdown.replace(/\n/g, '<br>'));
     }
 
     const rowMap = new Map();

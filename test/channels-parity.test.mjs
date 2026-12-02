@@ -1532,6 +1532,95 @@ test('Douban extended Markdown rendering, Baijiahao cover_images upload/auto-fal
   assert.match(backgroundSrc, /if \(defaultPlat\.id === 'om'\)/);
 });
 
+test('Sohu extended Markdown (++ / == / stray **) normalizes cleanly and QiE (om) sanitizes WeChat decorative headings', async () => {
+  const { publishAdapters, CodeAdapter } = require(path.join(ROOT, 'electron/publish-adapters.cjs'));
+  const popupSrc = fs.readFileSync(path.join(ROOT, 'extension/popup.js'), 'utf8');
+
+  // 1. Exact Screenshot 1 Sohu samples + inline-tag-spanning + code protection
+  const rawSohuHtml = [
+    '<p>他不是让你挑嘴皮子最灵的，只留了八个字：“++须择其淳厚，爱惜家累。 ++**”</p>',
+    '<p>== “家累” ==两个字用得太绝了，== <strong>重点</strong> ==也要高亮。</p>',
+    '<p>++太阳底下哪有什么新鲜的账，无非是换了转账工具，人性连一寸都没挪过窝。 ++</p>',
+    '<p>语言 C++ 和变量 i++ 不应误伤，<code>++code++ ==stay==</code> 必须保持原样。</p>'
+  ].join('\n');
+
+  const normalized = CodeAdapter.normalizeExtendedMarkdownHtml(rawSohuHtml);
+  assert.match(normalized, /“<u>须择其淳厚，爱惜家累。<\/u>”/);
+  assert.doesNotMatch(normalized, /\+\+须择/);
+  assert.doesNotMatch(normalized, /<\/u>\*\*/);
+  assert.match(normalized, /<mark style="background-color:#fef08a;padding:0 2px;">“家累”<\/mark>两个字/);
+  assert.match(normalized, /<mark style="background-color:#fef08a;padding:0 2px;"><strong>重点<\/strong><\/mark>/);
+  assert.match(normalized, /<u>太阳底下哪有什么新鲜的账，无非是换了转账工具，人性连一寸都没挪过窝。<\/u>/);
+  assert.match(normalized, /语言 C\+\+ 和变量 i\+\+/);
+  assert.match(normalized, /<code>\+\+code\+\+ ==stay==<\/code>/);
+
+  // Verify SohuAdapter.publish sends normalized HTML to v4 draft API
+  const origFetch = globalThis.fetch;
+  let capturedSohuContent = '';
+  try {
+    globalThis.fetch = async (url, opts = {}) => {
+      const u = String(url);
+      if (u.includes('mp.sohu.com/mpbp/bp/account/list')) {
+        return new Response(JSON.stringify({ code: 2000000, data: { data: [{ accounts: [{ id: 12345, nickName: '测试号' }] }] } }), { status: 200 });
+      }
+      if (u.includes('mp.sohu.com/mpbp/bp/news/v4/news/draft/v2')) {
+        const body = JSON.parse(String(opts.body || '{}'));
+        capturedSohuContent = body.content || '';
+        return new Response(JSON.stringify({ code: 2000000, data: { id: 'sohu_99' } }), { status: 200 });
+      }
+      return new Response('{}', { status: 404 });
+    };
+    const sohuRes = await publishAdapters.sohu.publish({
+      title: '搜狐语法测试',
+      markdown: '++正文下划线 ++',
+      html: rawSohuHtml
+    });
+    assert.equal(sohuRes.success, true);
+    assert.match(capturedSohuContent, /<u>须择其淳厚，爱惜家累。<\/u>/);
+    assert.match(capturedSohuContent, /<mark[^>]*>“家累”<\/mark>/);
+    assert.doesNotMatch(capturedSohuContent, /\+\+太阳底下/);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+
+  // 2. Exact Screenshot 2 QiE (om) decorative WeChat heading template (h-135-3d-mint-num)
+  const wechatDecorativeHeading = [
+    '<section data-material="true" data-heading="h2" style="margin: 24px 0 14px; text-align: center;">',
+    '  <section style="display: inline-table; border-collapse: separate;">',
+    '    <section style="display: table-cell; width: 36px; vertical-align: middle;">',
+    '      <section style="width: 34px; height: 30px; background: #10b981; color: #fff; border-radius: 6px;">03</section>',
+    '    </section>',
+    '    <section style="display: table-cell; padding-left: 10px; vertical-align: middle;">',
+    '      <svg width="10" height="10"><circle cx="5" cy="5" r="5" /></svg>',
+    '      <span>当知县，那就得守底线</span>',
+    '    </section>',
+    '  </section>',
+    '</section>',
+    '<p>其实过日子最怕的，++就是暗暗较劲 ++。</p>'
+  ].join('');
+
+  const sanitizedOm = CodeAdapter.sanitizeHtmlForStrictEditor(wechatDecorativeHeading);
+  assert.match(sanitizedOm, /<h2>03 当知县，那就得守底线<\/h2>/);
+  assert.doesNotMatch(sanitizedOm, /inline-table|table-cell|width:\s*34px|<svg/i);
+
+  const omRes = await publishAdapters.om.publish({
+    title: '企鹅号排版测试',
+    markdown: '## 03 当知县，那就得守底线\n\n其实过日子最怕的，++就是暗暗较劲 ++。',
+    html: wechatDecorativeHeading
+  });
+  assert.equal(omRes.requiresTabFill, true);
+  assert.match(omRes.html, /<h2>03 当知县，那就得守底线<\/h2>/);
+  assert.match(omRes.html, /<u>就是暗暗较劲<\/u>/);
+  assert.doesNotMatch(omRes.html, /inline-table|width:\s*34px|<svg/i);
+
+  // 3. Structural checks: LaunchpadModal excludes om/sohu from WeChat decorative compilation, popup.js normalizes extended HTML, content-automation sanitizes om DOM
+  assert.match(launchpadSrc, /SEMANTIC_HTML_PLATFORMS\s*=\s*new Set\(\['om',\s*'sohu'\]\)/);
+  assert.match(popupSrc, /function normalizePopupExtendedHtml\(/);
+  assert.match(popupSrc, /normalizePopupExtendedHtml\(window\.marked\.parse/);
+  assert.match(automationSrc, /platform === 'om'/);
+});
+
+
 
 
 

@@ -352,15 +352,29 @@ export function ensureMarkdownExtensions() {
       {
         name: 'highlight',
         level: 'inline',
-        start(src) { return src.indexOf('=='); },
-        tokenizer(src) {
-          const match = src.match(/^==([^=\n]+?)==/);
-          if (match) {
-            return { type: 'highlight', raw: match[0], text: match[1] };
+        start(src) {
+          let idx = src.indexOf('==');
+          while (idx !== -1) {
+            if (src[idx + 2] !== '=') return idx;
+            while (src[idx] === '=') idx++;
+            idx = src.indexOf('==', idx);
           }
+          return -1;
+        },
+        tokenizer(src) {
+          if (src.startsWith('===')) return;
+          const match = src.match(/^==([^=\n]+?)==/);
+          if (!match) return;
+          const inner = match[1].trim();
+          if (!inner) return;
+          return {
+            type: 'highlight',
+            raw: match[0],
+            tokens: this.lexer.inlineTokens(inner)
+          };
         },
         renderer(token) {
-          return `<mark>${escapeHtml(token.text)}</mark>`;
+          return `<mark>${this.parser.parseInline(token.tokens)}</mark>`;
         }
       },
       {
@@ -375,10 +389,12 @@ export function ensureMarkdownExtensions() {
           return -1;
         },
         tokenizer(src) {
-          const match = src.match(/^\+\+([^\s+][^\n]*?)\+\+/);
+          const match = src.match(/^\+\+([^\n]+?)\+\+/);
           if (!match) return;
-          const inner = match[1].trimEnd();
-          if (!inner || inner.endsWith('+')) return;
+          const rawInner = match[1];
+          const inner = rawInner.trim();
+          if (!inner || inner.startsWith('+') || inner.endsWith('+')) return;
+          if (/^\s/.test(rawInner) && /^[0-9+\-*/=]/.test(inner)) return;
           return {
             type: 'plusUnderline',
             raw: match[0],

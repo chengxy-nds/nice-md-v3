@@ -2146,9 +2146,10 @@ const handleLaunch = async () => {
     const effectiveStyles = resolveEffectivePreviewStyles(props.customStyles, activeThemeObj);
     const effectiveCustomCss = resolveEffectiveCustomCss(effectiveStyles, activeThemeObj);
     const targetCodeTheme = effectiveStyles?.code?.codeThemeId || props.codeThemeId;
-    // 仅微信公众号等需要内联样式的 HTML 渠道使用 WeChat 排版编译；
-    // 知乎等平台（Draft.js / Markdown）需要干净的语义化 HTML，避免被微信 <section> 包装导致段落/行距异常
-    const targetHtml = plat.format === 'html'
+    // 仅微信公众号等支持微信卡片内联样式的 HTML 渠道使用 WeChat 排版编译；
+    // 企鹅号(om)、搜狐号(sohu)等严格富文本编辑器会破坏微信 <section style="display:inline-table; width:34px"> 装饰标题导致竖排重叠，必须使用干净语义化 HTML
+    const SEMANTIC_HTML_PLATFORMS = new Set(['om', 'sohu']);
+    const targetHtml = (plat.format === 'html' && !SEMANTIC_HTML_PLATFORMS.has(plat.id))
       ? compileToWeChatHtml(props.html, props.themeId, targetCodeTheme, effectiveCustomCss, effectiveStyles, null, { isExport: true })
       : stripOssProcessFromHtml(props.html || '');
 
@@ -2246,7 +2247,10 @@ const copyPlatformContent = async (platform) => {
       const effectiveStyles = resolveEffectivePreviewStyles(props.customStyles, activeThemeObj);
       const effectiveCustomCss = resolveEffectiveCustomCss(effectiveStyles, activeThemeObj);
       const targetCodeTheme = effectiveStyles?.code?.codeThemeId || props.codeThemeId;
-      const finalHtml = compileToWeChatHtml(props.html, props.themeId, targetCodeTheme, effectiveCustomCss, effectiveStyles, null, { isExport: true });
+      const SEMANTIC_HTML_PLATFORMS = new Set(['om', 'sohu']);
+      const finalHtml = !SEMANTIC_HTML_PLATFORMS.has(platform.id)
+        ? compileToWeChatHtml(props.html, props.themeId, targetCodeTheme, effectiveCustomCss, effectiveStyles, null, { isExport: true })
+        : stripOssProcessFromHtml(props.html || '');
       const htmlBlob = new Blob([finalHtml], { type: 'text/html' });
       const textBlob = new Blob([props.markdown], { type: 'text/plain' });
       const item = new ClipboardItem({
