@@ -25,6 +25,7 @@ export const materialCategories = [
 
 export const styleCategories = [
   { id: 'all', name: '全部风格' },
+  { id: 'atelier', name: '高定大刊' },
   { id: 'fresh', name: '清新活力' },
   { id: 'business', name: '商务科技' },
   { id: 'guofeng', name: '国风古韵' },
@@ -33,6 +34,7 @@ export const styleCategories = [
 ];
 
 export const styleCategoryMap = {
+  'atelier': { name: '高定大刊', color: '#8c6d3f', bg: '#faf6ef', border: '#e5dac8' },
   'fresh': { name: '清新活力', color: '#16a34a', bg: '#f0fdf4', border: '#dcfce7' },
   'business': { name: '商务科技', color: '#2563eb', bg: '#eff6ff', border: '#dbeafe' },
   'guofeng': { name: '国风古韵', color: '#b91c1c', bg: '#fef2f2', border: '#fee2e2' },
@@ -705,6 +707,127 @@ export const headingTemplates = [
   </section>
 </section>`;
     }
+  },
+  // ── 高定大刊 · 标题新批次（五大设计流派）──
+  {
+    id: 'h-atelier-monocle-double',
+    name: '高定 · 纽约客报刊双轨标题',
+    description: '顶部双轨报头细线 + 静谧序号眉标 + 居中宋体主标，古典纸媒印刷秩序',
+    tag: '纽约客报刊',
+    styleCategory: 'atelier',
+    hasAutoNumber: true,
+    hasCustomPrefix: true,
+    defaultPrefix: '',
+    previewHtml: `<div style="border-top:2px solid #181512;border-bottom:1px solid #d4cab8;padding:9px 4px;text-align:center;background-color:#faf7f2;"><div style="font-size:10px;letter-spacing:2.4px;color:#8a5a36;font-weight:600;margin-bottom:4px;font-variant-numeric:tabular-nums;font-family:'Songti SC',Georgia,serif;">— 01 —</div><div style="font-size:15.5px;font-weight:700;color:#181512;letter-spacing:1.2px;font-family:'Songti SC','Noto Serif SC',Georgia,serif;">秩序与留白的纸墨美学</div></div>`,
+    render: (title, index = 1, options = {}) => {
+      const prefix = String(options.prefix || '').trim();
+      const num = String(index ?? 1).padStart(2, '0');
+      const label = prefix ? `${prefix} ${num}` : `— ${num} —`;
+      const cleanTitle = String(title || '').trim();
+      return `<section style="margin: 34px 0 22px; clear: both; box-sizing: border-box;" data-material="true">
+  <section style="border-top: 2px solid #181512; padding-top: 3px; box-sizing: border-box;">
+    <section style="border-top: 1px solid #d4cab8; border-bottom: 1px solid #d4cab8; padding: 14px 8px 13px; text-align: center; box-sizing: border-box;">
+      <section style="font-size: 11px; font-weight: 600; color: #8a5a36; letter-spacing: 2.6px; margin-bottom: 7px; font-variant-numeric: tabular-nums; font-family: 'Songti SC', Georgia, serif;">${label}</section>
+      <section style="font-size: 20px; font-weight: 700; color: #181512; letter-spacing: 1.4px; line-height: 1.45; font-family: 'Songti SC', 'Noto Serif SC', 'STSong', Georgia, serif; word-break: break-word;">${cleanTitle}</section>
+    </section>
+  </section>
+</section>`;
+    }
+  },
+  {
+    id: 'h-atelier-folio-index',
+    name: '高定 · 瑞士网格索引标题',
+    description: '2px 纯黑顶轨 + 克莱因蓝等宽序号 + 不对称建筑分割线，纯正国际主义平面秩序',
+    tag: '瑞士网格',
+    styleCategory: 'atelier',
+    hasAutoNumber: true,
+    hasCustomPrefix: false,
+    previewHtml: `<div style="border-top:2px solid #111111;padding-top:10px;display:flex;align-items:baseline;"><span style="font-size:21px;font-weight:800;color:#0047ab;line-height:1;padding-right:12px;border-right:1px solid #d4d4d8;font-variant-numeric:tabular-nums;font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',sans-serif;">01</span><span style="padding-left:12px;font-size:15.5px;font-weight:700;color:#111111;letter-spacing:0.2px;line-height:1.35;">建筑空间里的光影刻度</span></div>`,
+    render: (title, index = 1) => {
+      const num = String(index ?? 1).padStart(2, '0');
+      const cleanTitle = String(title || '').trim();
+      return `<section style="margin: 34px 0 22px; clear: both; box-sizing: border-box;" data-material="true">
+  <section style="border-top: 2px solid #111111; padding-top: 14px; display: flex; align-items: baseline; box-sizing: border-box;">
+    <section style="font-size: 25px; font-weight: 800; color: #0047ab; line-height: 1; padding-right: 16px; border-right: 1px solid #d4d4d8; flex-shrink: 0; font-variant-numeric: tabular-nums; font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;">${num}</section>
+    <section style="flex: 1; min-width: 0; padding-left: 16px; font-size: 19px; font-weight: 700; color: #111111; letter-spacing: 0.2px; line-height: 1.4; font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', sans-serif; word-break: break-word;">${cleanTitle}</section>
+  </section>
+</section>`;
+    }
+  },
+  {
+    id: 'h-atelier-songti-seal',
+    name: '高定 · 京都和纸卷首标题',
+    description: '和纸暖白底衬 + 苔青上下细轨 + 中文卷次眉标与宋体主标，独立茶书触感',
+    tag: '京都茶室',
+    styleCategory: 'atelier',
+    hasAutoNumber: true,
+    hasCustomPrefix: false,
+    previewHtml: `<div style="text-align:center;"><div style="display:inline-block;background-color:#f7f4ed;border-top:1px solid #355949;border-bottom:1px solid #355949;padding:8px 22px;"><div style="font-size:10px;color:#5b7867;letter-spacing:3px;margin-bottom:3px;font-family:'Songti SC',serif;">卷一</div><div style="font-size:15px;font-weight:700;color:#24312b;letter-spacing:2px;font-family:'Songti SC','Noto Serif SC',serif;">松风煮茗，慢读草木</div></div></div>`,
+    render: (title, index = 1) => {
+      const cnNums = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+      const n = Number(index ?? 1);
+      const cnLabel = (n >= 1 && n <= cnNums.length) ? `卷${cnNums[n - 1]}` : `卷${n}`;
+      const cleanTitle = String(title || '').trim();
+      return `<section style="margin: 34px 0 24px; text-align: center; clear: both; box-sizing: border-box;" data-material="true">
+  <section style="display: inline-block; max-width: 92%; background-color: #f7f4ed; border-top: 1px solid #355949; border-bottom: 1px solid #355949; padding: 12px 28px; box-sizing: border-box;">
+    <section style="font-size: 10.5px; color: #5b7867; letter-spacing: 3.5px; margin-bottom: 6px; font-family: 'Songti SC', 'Noto Serif SC', 'STSong', serif;">${cnLabel}</section>
+    <section style="font-size: 19px; font-weight: 700; color: #24312b; letter-spacing: 2.2px; line-height: 1.48; font-family: 'Songti SC', 'Noto Serif SC', 'STSong', Georgia, serif; word-break: break-word;">${cleanTitle}</section>
+  </section>
+</section>`;
+    }
+  },
+  {
+    id: 'h-atelier-prussian-beam',
+    name: '高定 · 法式画报衬线标题',
+    description: '居中波尔多酒红宋体主标 + 极细菱点顶线 + 舒朗留白，法式艺术画册格调',
+    tag: '法式画报',
+    styleCategory: 'atelier',
+    hasAutoNumber: true,
+    hasCustomPrefix: true,
+    defaultPrefix: '',
+    previewHtml: `<div style="text-align:center;padding:8px 6px;"><div style="display:flex;align-items:center;justify-content:center;margin-bottom:6px;"><span style="width:26px;height:1px;background-color:#dec5cc;display:inline-block;"></span><svg width="8" height="8" viewBox="0 0 8 8" fill="none" style="margin:0 9px;"><polygon points="4,0.6 7.4,4 4,7.4 0.6,4" stroke="#7c2d42" stroke-width="1"/></svg><span style="width:26px;height:1px;background-color:#dec5cc;display:inline-block;"></span></div><div style="font-size:15.5px;font-weight:600;color:#5c1d2e;letter-spacing:1.8px;font-family:'Songti SC','Noto Serif SC',Georgia,serif;">系统演进中的结构性优雅</div></div>`,
+    render: (title, index = 1, options = {}) => {
+      const prefix = String(options.prefix || '').trim();
+      const num = String(index ?? 1).padStart(2, '0');
+      const kicker = prefix ? `${prefix} ${num}` : `第 ${num} 节`;
+      const cleanTitle = String(title || '').trim();
+      return `<section style="margin: 34px 0 22px; text-align: center; clear: both; box-sizing: border-box;" data-material="true">
+  <section style="display: flex; align-items: center; justify-content: center; margin-bottom: 9px;">
+    <section style="width: 34px; height: 1px; background-color: #dec5cc;"></section>
+    <svg width="9" height="9" viewBox="0 0 9 9" fill="none" style="margin: 0 10px; flex-shrink: 0; display: block;"><polygon points="4.5,0.7 8.3,4.5 4.5,8.3 0.7,4.5" stroke="#7c2d42" stroke-width="1"/></svg>
+    <section style="width: 34px; height: 1px; background-color: #dec5cc;"></section>
+  </section>
+  <section style="font-size: 10.5px; color: #9c6272; letter-spacing: 3px; margin-bottom: 6px; font-variant-numeric: tabular-nums; font-family: 'Songti SC', Georgia, serif;">${kicker}</section>
+  <section style="font-size: 20px; font-weight: 600; color: #5c1d2e; letter-spacing: 1.8px; line-height: 1.48; font-family: 'Songti SC', 'Noto Serif SC', 'STSong', Georgia, serif; word-break: break-word;">${cleanTitle}</section>
+  <section style="width: 44px; height: 1px; background-color: #e6cfd5; margin: 12px auto 0;"></section>
+</section>`;
+    }
+  },
+  {
+    id: 'h-atelier-obsidian-plate',
+    name: '高定 · 暗夜画册鎏金铭牌',
+    description: '哑光曜石深色展板 + 纤细香槟金眉线 + 象牙白宋体主标，美术馆画册质感',
+    tag: '暗夜画册',
+    styleCategory: 'atelier',
+    hasAutoNumber: true,
+    hasCustomPrefix: true,
+    defaultPrefix: '',
+    previewHtml: `<div style="background-color:#161618;border:1px solid #2c2a26;padding:12px 15px;"><div style="display:flex;align-items:center;margin-bottom:6px;"><span style="display:inline-block;width:20px;height:1.5px;background-color:#c8a46b;margin-right:8px;"></span><span style="font-size:10.5px;color:#c8a46b;letter-spacing:2px;font-weight:600;font-variant-numeric:tabular-nums;font-family:Georgia,serif;">01</span></div><div style="font-size:15px;font-weight:600;color:#f4efe6;font-family:'Songti SC','Noto Serif SC',Georgia,serif;letter-spacing:1.2px;">经典工业设计的长期主义</div></div>`,
+    render: (title, index = 1, options = {}) => {
+      const prefix = String(options.prefix || '').trim();
+      const num = String(index ?? 1).padStart(2, '0');
+      const label = prefix ? `${prefix} ${num}` : num;
+      const cleanTitle = String(title || '').trim();
+      return `<section style="margin: 34px 0 22px; clear: both; box-sizing: border-box;" data-material="true">
+  <section style="background-color: #161618; border: 1px solid #2c2a26; padding: 18px 22px; box-sizing: border-box; text-align: left;">
+    <section style="display: flex; align-items: center; margin-bottom: 9px;">
+      <section style="width: 24px; height: 1.5px; background-color: #c8a46b; margin-right: 10px; flex-shrink: 0;"></section>
+      <section style="font-size: 11px; font-weight: 600; color: #c8a46b; letter-spacing: 2.2px; font-variant-numeric: tabular-nums; font-family: Georgia, 'Songti SC', serif;">${label}</section>
+    </section>
+    <section style="font-size: 20px; font-weight: 600; color: #f4efe6; letter-spacing: 1.4px; line-height: 1.46; font-family: 'Songti SC', 'Noto Serif SC', 'STSong', Georgia, serif; word-break: break-word;">${cleanTitle}</section>
+  </section>
+</section>`;
+    }
   }
 ];
 
@@ -857,6 +980,55 @@ export const quoteTemplates = [
       <span style="background-image: linear-gradient(180deg, transparent 62%, rgba(253, 224, 71, 0.38) 62%); padding: 0 3px;">${content}</span>
     </p>
   </section>
+</section>`
+  },
+  // ── 高定大刊 · 金句/引用新批次（五大设计流派）──
+  {
+    id: 'q-atelier-museum-pull',
+    name: '高定 · 纽约客大引号拉引',
+    description: '无底色无边框的纯粹大刊拉引，雕塑感古铜大引号 + 舒朗宋体正文',
+    tag: '纽约客报刊',
+    styleCategory: 'atelier',
+    previewHtml: `<div style="padding:6px 4px;"><svg width="22" height="16" viewBox="0 0 28 22" fill="none" style="display:block;margin-bottom:7px;"><path d="M11.2 0.8C5.4 3.4 1.6 8.2 1.6 14.3C1.6 18.4 4.3 21.1 7.6 21.1C10.8 21.1 13.1 18.8 13.1 15.8C13.1 12.9 10.9 10.8 8.1 10.8C7.2 10.8 6.5 11 6 11.2C6.5 7.9 8.7 5.1 12.2 3.3L11.2 0.8ZM25.4 0.8C19.6 3.4 15.8 8.2 15.8 14.3C15.8 18.4 18.5 21.1 21.8 21.1C25 21.1 27.3 18.8 27.3 15.8C27.3 12.9 25.1 10.8 22.3 10.8C21.4 10.8 20.7 11 20.2 11.2C20.7 7.9 22.9 5.1 26.4 3.3L25.4 0.8Z" fill="#9a7248" fill-opacity="0.72"/></svg><div style="font-family:'Songti SC',Georgia,serif;font-size:13.5px;line-height:1.9;color:#181512;">真正的秩序不在于堆砌元素，而在于留出足以呼吸的空白。</div></div>`,
+    render: (content) => `<section style="margin: 30px 0; padding: 6px 10px 10px; background-color: transparent; box-sizing: border-box;" data-material="true">
+  <svg width="28" height="20" viewBox="0 0 28 22" fill="none" style="display: block; margin-bottom: 10px;"><path d="M11.2 0.8C5.4 3.4 1.6 8.2 1.6 14.3C1.6 18.4 4.3 21.1 7.6 21.1C10.8 21.1 13.1 18.8 13.1 15.8C13.1 12.9 10.9 10.8 8.1 10.8C7.2 10.8 6.5 11 6 11.2C6.5 7.9 8.7 5.1 12.2 3.3L11.2 0.8ZM25.4 0.8C19.6 3.4 15.8 8.2 15.8 14.3C15.8 18.4 18.5 21.1 21.8 21.1C25 21.1 27.3 18.8 27.3 15.8C27.3 12.9 25.1 10.8 22.3 10.8C21.4 10.8 20.7 11 20.2 11.2C20.7 7.9 22.9 5.1 26.4 3.3L25.4 0.8Z" fill="#9a7248" fill-opacity="0.75"/></svg>
+  <p style="margin: 0; font-size: 16.5px; line-height: 1.98; color: #181512; font-family: 'Songti SC', 'Noto Serif SC', 'STSong', Georgia, serif; letter-spacing: 0.6px; word-break: break-word;">${content}</p>
+  <section style="width: 36px; height: 1px; background-color: #9a7248; margin-top: 14px;"></section>
+</section>`
+  },
+  {
+    id: 'q-atelier-folio-epigraph',
+    name: '高定 · 法式画报扉页题记',
+    description: '淡绯丝绸纸面 + 极细短横线居中收口 + 舒朗衬线题记，巴黎书册韵味',
+    tag: '法式画报',
+    styleCategory: 'atelier',
+    previewHtml: `<div style="background-color:#faf6f7;border:1px solid #ecdcdf;border-radius:6px;padding:13px 15px;text-align:center;"><div style="width:24px;height:1px;background-color:#b88693;margin:0 auto 9px;"></div><div style="font-size:12.5px;line-height:1.9;color:#4c2430;font-family:'Songti SC',Georgia,serif;">慢下来，才能听见材料与时间对话的声音。</div><div style="width:24px;height:1px;background-color:#b88693;margin:9px auto 0;"></div></div>`,
+    render: (content) => `<section style="margin: 28px 0; padding: 24px 28px; background-color: #faf6f7; border: 1px solid #ecdcdf; border-radius: 6px; text-align: center; box-sizing: border-box;" data-material="true">
+  <section style="width: 28px; height: 1px; background-color: #b88693; margin: 0 auto 14px;"></section>
+  <p style="margin: 0; font-size: 15.5px; line-height: 2; color: #4c2430; font-family: 'Songti SC', 'Noto Serif SC', 'STSong', Georgia, serif; letter-spacing: 0.8px; word-break: break-word;">${content}</p>
+  <section style="width: 28px; height: 1px; background-color: #b88693; margin: 14px auto 0;"></section>
+</section>`
+  },
+  {
+    id: 'q-atelier-margin-note',
+    name: '高定 · 瑞士建筑展签引用',
+    description: '墨黑顶线与浅灰底线夹排 + 克莱因蓝左侧标尺，纯粹国际主义建筑书版式',
+    tag: '瑞士网格',
+    styleCategory: 'atelier',
+    previewHtml: `<div style="border-top:1px solid #111111;border-bottom:1px solid #d4d4d8;border-left:3px solid #0047ab;padding:11px 14px;background-color:#ffffff;"><div style="font-size:12.5px;line-height:1.82;color:#111111;font-weight:500;">结构先于装饰，比例先于配色，克制本身就是力量。</div></div>`,
+    render: (content) => `<section style="margin: 26px 0; padding: 16px 20px; background-color: #ffffff; border-top: 1px solid #111111; border-bottom: 1px solid #d4d4d8; border-left: 3px solid #0047ab; box-sizing: border-box;" data-material="true">
+  <p style="margin: 0; font-size: 15px; line-height: 1.88; color: #111111; font-weight: 500; font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', sans-serif; word-break: break-word;">${content}</p>
+</section>`
+  },
+  {
+    id: 'q-atelier-cinnabar-scroll',
+    name: '高定 · 暗夜画册鎏金引文',
+    description: '哑光曜石黑卡片 + 香槟金细左线 + 象牙白宋体引文，沉静深邃的画册内页',
+    tag: '暗夜画册',
+    styleCategory: 'atelier',
+    previewHtml: `<div style="background-color:#161618;border:1px solid #2c2a26;border-left:2px solid #c8a46b;padding:12px 15px;"><div style="font-family:'Songti SC',serif;font-size:12.5px;line-height:1.88;color:#ece6dc;">文以载道，版以养心，留白与明暗自有分寸。</div></div>`,
+    render: (content) => `<section style="margin: 28px 0; padding: 20px 24px; background-color: #161618; border: 1px solid #2c2a26; border-left: 2px solid #c8a46b; box-sizing: border-box;" data-material="true">
+  <p style="margin: 0; font-size: 15.5px; line-height: 1.98; color: #ece6dc; font-family: 'Songti SC', 'Noto Serif SC', 'STSong', Georgia, serif; letter-spacing: 0.6px; word-break: break-word;">${content}</p>
 </section>`
   }
 ];
@@ -1047,6 +1219,60 @@ export const calloutTemplates = [
   </section>
   <section style="font-size: 14px; color: #334155; line-height: 1.75; word-break: break-word;">${content}</section>
 </section>`
+  },
+  // ── 高定大刊 · 提示/卡片新批次（五大设计流派）──
+  {
+    id: 'c-atelier-curatorial-note',
+    name: '高定 · 瑞士网格简报卡',
+    description: '2px 墨黑顶线 + 克莱因蓝几何锚点 + 纯净留白，克制理性的瑞士建筑简报',
+    tag: '瑞士网格',
+    styleCategory: 'atelier',
+    previewHtml: `<div style="background-color:#ffffff;border-top:2px solid #111111;border-bottom:1px solid #d4d4d8;padding:10px 2px;"><div style="display:flex;align-items:center;margin-bottom:6px;"><span style="display:inline-block;width:7px;height:7px;background-color:#0047ab;margin-right:7px;"></span><span style="font-size:11.5px;font-weight:700;color:#111111;letter-spacing:1.2px;">核心简报</span></div><div style="font-size:12px;color:#27272a;line-height:1.78;">高质感版式以结构比例与留白取胜，而非花哨装饰堆砌。</div></div>`,
+    render: (content, titleText) => `<section style="margin: 26px 0; background-color: #ffffff; border-top: 2px solid #111111; border-bottom: 1px solid #d4d4d8; padding: 16px 2px; box-sizing: border-box;" data-material="true" data-tag="callout">
+  <section style="display: flex; align-items: center; margin-bottom: 10px;">
+    <section style="width: 7px; height: 7px; background-color: #0047ab; margin-right: 9px; flex-shrink: 0;"></section>
+    <section style="font-size: 12.5px; font-weight: 700; color: #111111; letter-spacing: 1.4px; font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', sans-serif;">${titleText || '核心简报'}</section>
+  </section>
+  <section style="font-size: 14.5px; color: #27272a; line-height: 1.88; font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif; word-break: break-word;">${content}</section>
+</section>`
+  },
+  {
+    id: 'c-atelier-key-takeaway',
+    name: '高定 · 京都和纸手札卡',
+    description: '暖和纸米白底面 + 苔青细轨收边 + 雅致印章「札」，清雅静谧的东方批注',
+    tag: '京都茶室',
+    styleCategory: 'atelier',
+    previewHtml: `<div style="background-color:#f5f1e8;border-top:1px solid #c5beae;border-bottom:1px solid #c5beae;padding:11px 14px;"><div style="margin-bottom:6px;"><span style="display:inline-block;border:1px solid #355949;color:#355949;font-size:10.5px;font-weight:700;padding:1px 6px;font-family:'Songti SC',serif;letter-spacing:1.5px;">札 · 提要</span></div><div style="font-size:12px;color:#24312b;line-height:1.85;font-family:'Songti SC',serif;">留出纸面呼吸感，让关键论点在手机端自然浮现。</div></div>`,
+    render: (content, titleText) => `<section style="margin: 26px 0; padding: 18px 20px; background-color: #f5f1e8; border-top: 1px solid #c5beae; border-bottom: 1px solid #c5beae; box-sizing: border-box;" data-material="true" data-tag="callout">
+  <section style="margin-bottom: 10px; line-height: 1;">
+    <span style="display: inline-block; border: 1px solid #355949; color: #355949; font-size: 11.5px; font-weight: 700; letter-spacing: 2px; padding: 2px 8px; font-family: 'Songti SC', 'Noto Serif SC', 'STSong', serif;">札 · ${titleText || '手记提要'}</span>
+  </section>
+  <section style="font-size: 14.5px; color: #24312b; line-height: 1.94; font-family: 'Songti SC', 'Noto Serif SC', 'STSong', Georgia, serif; word-break: break-word;">${content}</section>
+</section>`
+  },
+  {
+    id: 'c-atelier-pine-colophon',
+    name: '高定 · 法式画报注记卡',
+    description: '淡绯瓷白底面 + 极细居中题头与短横线，克制温婉的巴黎画册注记',
+    tag: '法式画报',
+    styleCategory: 'atelier',
+    previewHtml: `<div style="background-color:#fbf7f8;border:1px solid #ecdcdf;border-radius:6px;padding:11px 14px;"><div style="text-align:center;font-size:11px;font-weight:600;color:#5c1d2e;letter-spacing:2.4px;font-family:'Songti SC',serif;padding-bottom:7px;margin-bottom:8px;border-bottom:1px solid #efe0e4;">沙龙注记</div><div style="font-size:12px;color:#4a333a;line-height:1.84;font-family:'Songti SC',serif;">文中历史纪年与书影尺寸均依原版画册核校。</div></div>`,
+    render: (content, titleText) => `<section style="margin: 26px 0; background-color: #fbf7f8; border: 1px solid #ecdcdf; border-radius: 6px; padding: 18px 22px; box-sizing: border-box;" data-material="true" data-tag="callout">
+  <section style="text-align: center; font-size: 12px; font-weight: 600; color: #5c1d2e; letter-spacing: 2.6px; padding-bottom: 10px; margin-bottom: 12px; border-bottom: 1px solid #efe0e4; font-family: 'Songti SC', 'Noto Serif SC', 'STSong', serif;">${titleText || '沙龙注记'}</section>
+  <section style="font-size: 14.5px; color: #4a333a; line-height: 1.92; font-family: 'Songti SC', 'Noto Serif SC', 'STSong', Georgia, serif; word-break: break-word;">${content}</section>
+</section>`
+  },
+  {
+    id: 'c-atelier-brass-brief',
+    name: '高定 · 暗夜画册鎏金卡',
+    description: '哑光曜石黑卡片 + 香槟金细顶轨与静谧题头 + 象牙白正文，典雅深邃',
+    tag: '暗夜画册',
+    styleCategory: 'atelier',
+    previewHtml: `<div style="background-color:#161618;border:1px solid #2c2a26;border-top:2px solid #c8a46b;padding:11px 14px;"><div style="font-size:11px;font-weight:600;letter-spacing:2.2px;color:#c8a46b;margin-bottom:7px;font-family:'Songti SC',serif;">关键观察</div><div style="font-size:12px;color:#e6e0d5;line-height:1.82;">真正的经典作品在材质与明暗对比上毫不妥协。</div></div>`,
+    render: (content, titleText) => `<section style="margin: 26px 0; background-color: #161618; border: 1px solid #2c2a26; border-top: 2px solid #c8a46b; padding: 18px 22px; box-sizing: border-box;" data-material="true" data-tag="callout">
+  <section style="font-size: 12px; font-weight: 600; color: #c8a46b; letter-spacing: 2.4px; margin-bottom: 11px; font-family: 'Songti SC', 'Noto Serif SC', Georgia, serif;">${titleText || '关键观察'}</section>
+  <section style="font-size: 14.5px; color: #e6e0d5; line-height: 1.9; font-family: 'Songti SC', 'Noto Serif SC', 'STSong', Georgia, serif; word-break: break-word;">${content}</section>
+</section>`
   }
 ];
 
@@ -1222,6 +1448,37 @@ export const underlineTemplates = [
     styleCategory: 'fresh',
     previewHtml: `<span style="background-image: linear-gradient(180deg, transparent 58%, rgba(244, 182, 200, 0.58) 58%); padding: 0 4px 1px; border-radius: 2px; font-weight: 600; color: inherit;">莫兰迪灰粉</span>`,
     render: (text) => `<span style="text-decoration: none; background-image: linear-gradient(180deg, transparent 58%, rgba(244, 182, 200, 0.58) 58%); padding: 0 4px 1px; border-radius: 2px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">${text}</span>`
+  },
+  // ── 高定大刊 · 下划线新批次（五大设计流派）──
+  {
+    id: 'u-atelier-bronze-hairline',
+    name: '高定 · 纽约客棕褐荧光衬底',
+    shortName: '棕褐荧光',
+    description: '暖棕纸感半截荧光底衬，模拟杂志精读彩笔划重点，克制温润',
+    tag: '纽约客报刊',
+    styleCategory: 'atelier',
+    previewHtml: `<span style="background-image: linear-gradient(180deg, transparent 54%, rgba(196, 154, 92, 0.36) 54%); padding: 0 3px; color: #181512; font-weight: 600;">纽约客棕褐荧光衬底</span>`,
+    render: (text) => `<span style="text-decoration: none; background-image: linear-gradient(180deg, transparent 54%, rgba(196, 154, 92, 0.36) 54%); padding: 0 3px; color: #181512; font-weight: 600; display: inline;" data-tag="u" data-material="true">${text}</span>`
+  },
+  {
+    id: 'u-atelier-cinnabar-double',
+    name: '高定 · 法式波尔多双轨线',
+    shortName: '波尔多双线',
+    description: '深波尔多酒红字色 + 3px 玫瑰金双轨底线，优雅古典且微信原生高还原',
+    tag: '法式浪漫画报',
+    styleCategory: 'atelier',
+    previewHtml: `<span style="border-bottom: 3px double #b5687a; padding-bottom: 2px; color: #6d2136; font-weight: 600;">法式波尔多双轨线</span>`,
+    render: (text) => `<span style="text-decoration: none; border-bottom: 3px double #b5687a; padding-bottom: 2px; color: #6d2136; font-weight: 600; display: inline;" data-tag="u" data-material="true">${text}</span>`
+  },
+  {
+    id: 'u-atelier-prussian-wash',
+    name: '高定 · 包豪斯克莱因蓝标块',
+    shortName: '克莱因蓝块',
+    description: '锐利 0px 克莱因蓝实心色块 + 纯白粗体文字，瑞士平面海报级重点强调',
+    tag: '瑞士包豪斯',
+    styleCategory: 'atelier',
+    previewHtml: `<span style="background-color: #0047ab; color: #ffffff; padding: 1px 6px; font-weight: 700;">包豪斯克莱因蓝标块</span>`,
+    render: (text) => `<span style="text-decoration: none; background-color: #0047ab; color: #ffffff; padding: 1px 6px; font-weight: 700; display: inline;" data-tag="u" data-material="true">${text}</span>`
   }
 ];
 
@@ -1416,6 +1673,45 @@ export const dividerTemplates = [
   <svg width="26" height="10" viewBox="0 0 26 10" style="margin: 0 12px; flex-shrink: 0; display: block;"><polygon points="6,1 10,5 6,9 2,5" fill="#588157"/><polygon points="20,1 24,5 20,9 16,5" fill="#a3b18a"/></svg>
   <section style="flex: 1; height: 1px; background-image: linear-gradient(90deg, #a3b18a, transparent);"></section>
 </section>`
+  },
+  // ── 高定大刊 · 分割线新批次（五大设计流派）──
+  {
+    id: 'd-atelier-double-rail',
+    name: '高定 · 瑞士双色建筑刻尺',
+    description: '不对称克莱因蓝刻度条 + 极细灰线，克制利落的瑞士平面网格隔断',
+    tag: '瑞士网格',
+    styleCategory: 'atelier',
+    previewHtml: `<div style="display:flex;align-items:center;margin:8px 0;"><div style="width:36px;height:2.5px;background-color:#0047ab;flex-shrink:0;"></div><div style="flex:1;height:1px;background-color:#d4d4d8;margin-left:10px;"></div></div>`,
+    render: () => `<section style="margin: 30px auto; width: 100%; display: flex; align-items: center; clear: both; box-sizing: border-box;" data-material="true">
+  <section style="width: 42px; height: 2.5px; background-color: #0047ab; flex-shrink: 0;"></section>
+  <section style="flex: 1; height: 1px; background-color: #d4d4d8; margin-left: 12px;"></section>
+</section>`
+  },
+  {
+    id: 'd-atelier-section-mark',
+    name: '高定 · 法式画报菱印细线',
+    description: '居中镂空波尔多细菱印 + 淡樱细线，克制优雅的法式画册分节线',
+    tag: '法式画报',
+    styleCategory: 'atelier',
+    previewHtml: `<div style="display:flex;align-items:center;margin:6px 0;"><div style="flex:1;height:1px;background-color:#e6cfd5;"></div><svg width="24" height="10" viewBox="0 0 24 10" fill="none" style="margin:0 10px;flex-shrink:0;"><circle cx="3" cy="5" r="1.1" fill="#c99aa7"/><polygon points="12,1.2 15.8,5 12,8.8 8.2,5" stroke="#7c2d42" stroke-width="1"/><circle cx="21" cy="5" r="1.1" fill="#c99aa7"/></svg><div style="flex:1;height:1px;background-color:#e6cfd5;"></div></div>`,
+    render: () => `<section style="margin: 30px auto; width: 100%; display: flex; align-items: center; justify-content: center; clear: both; box-sizing: border-box;" data-material="true">
+  <section style="flex: 1; height: 1px; background-color: #e6cfd5;"></section>
+  <svg width="26" height="10" viewBox="0 0 26 10" fill="none" style="margin: 0 14px; flex-shrink: 0; display: block;"><circle cx="3" cy="5" r="1.2" fill="#c99aa7"/><polygon points="13,1.2 16.8,5 13,8.8 9.2,5" stroke="#7c2d42" stroke-width="1"/><circle cx="23" cy="5" r="1.2" fill="#c99aa7"/></svg>
+  <section style="flex: 1; height: 1px; background-color: #e6cfd5;"></section>
+</section>`
+  },
+  {
+    id: 'd-atelier-folio-roman',
+    name: '高定 · 京都竹节菱印分割线',
+    description: '苔青极细实线衔接双层和风菱印，清雅沉静的日式茶书章节隔断',
+    tag: '京都茶室',
+    styleCategory: 'atelier',
+    previewHtml: `<div style="display:flex;align-items:center;margin:6px 0;"><div style="flex:1;height:1px;background-color:#c6d0c8;"></div><svg width="20" height="11" viewBox="0 0 22 12" fill="none" style="margin:0 10px;flex-shrink:0;"><polygon points="11,1 16,6 11,11 6,6" stroke="#355949" stroke-width="1.1"/><polygon points="11,4 13,6 11,8 9,6" fill="#355949"/></svg><div style="flex:1;height:1px;background-color:#c6d0c8;"></div></div>`,
+    render: () => `<section style="margin: 30px auto; width: 100%; display: flex; align-items: center; justify-content: center; clear: both; box-sizing: border-box;" data-material="true">
+  <section style="flex: 1; height: 1px; background-color: #c6d0c8;"></section>
+  <svg width="22" height="12" viewBox="0 0 22 12" fill="none" style="margin: 0 14px; flex-shrink: 0; display: block;"><polygon points="11,1 16,6 11,11 6,6" stroke="#355949" stroke-width="1.1"/><polygon points="11,4 13,6 11,8 9,6" fill="#355949"/></svg>
+  <section style="flex: 1; height: 1px; background-color: #c6d0c8;"></section>
+</section>`
   }
 ];
 
@@ -1573,6 +1869,41 @@ export const listTemplates = [
   </section>
 </li>`;
     }
+  },
+  // ── 高定大刊 · 步骤/列表新批次（五大设计流派）──
+  {
+    id: 'l-atelier-editorial-index',
+    name: '高定 · 包豪斯黑方标序号列表',
+    description: '锐利 22px 纯黑等宽方标 + 克莱因蓝细底线，明快利落的瑞士海报清单',
+    tag: '瑞士包豪斯',
+    styleCategory: 'atelier',
+    previewHtml: `<div style="font-size:12px;color:#111111;"><div style="display:flex;align-items:flex-start;border-bottom:1px solid #dbe5f4;padding:6px 0;"><span style="display:inline-block;width:20px;height:20px;line-height:20px;text-align:center;background-color:#111111;color:#ffffff;font-size:10.5px;font-weight:800;margin-right:10px;flex-shrink:0;font-variant-numeric:tabular-nums;">01</span><span>明确文章结构与核心叙事主线</span></div><div style="display:flex;align-items:flex-start;padding:6px 0;"><span style="display:inline-block;width:20px;height:20px;line-height:20px;text-align:center;background-color:#0047ab;color:#ffffff;font-size:10.5px;font-weight:800;margin-right:10px;flex-shrink:0;font-variant-numeric:tabular-nums;">02</span><span>通过比例对比建立清晰视觉节奏</span></div></div>`,
+    render: (itemHtml, index = 1) => {
+      const num = String(index ?? 1).padStart(2, '0');
+      const badgeBg = Number(index) % 2 === 0 ? '#0047ab' : '#111111';
+      return `<li style="list-style: none; margin: 0; padding: 0;" data-material="true">
+  <section style="display: flex; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid #dbe5f4; box-sizing: border-box;">
+    <span style="display: inline-block; width: 22px; height: 22px; line-height: 22px; text-align: center; background-color: ${badgeBg}; color: #ffffff; font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 2px; margin-right: 12px; flex-shrink: 0; font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;">${num}</span>
+    <section style="flex: 1; min-width: 0; font-size: 15px; color: #111111; line-height: 1.8; word-break: break-word;">${itemHtml}</section>
+  </section>
+</li>`;
+    }
+  },
+  {
+    id: 'l-atelier-pine-bullet',
+    name: '高定 · 法式沙龙菱标清单',
+    description: '精致波尔多玫瑰菱形徽标 + 淡樱底线 + 舒朗衬线行距，柔雅精致的法式清单',
+    tag: '法式浪漫画报',
+    styleCategory: 'atelier',
+    previewHtml: `<div style="font-size:12px;color:#4a333a;line-height:1.8;"><div style="display:flex;align-items:center;border-bottom:1px solid #f2e4e8;padding:5px 0;"><svg width="8" height="8" viewBox="0 0 8 8" style="margin-right:10px;flex-shrink:0;"><polygon points="4,0 8,4 4,8 0,4" fill="#8f475b"/></svg><span>柔润留白，呈现细腻纸面温度</span></div><div style="display:flex;align-items:center;padding:5px 0;"><svg width="8" height="8" viewBox="0 0 8 8" style="margin-right:10px;flex-shrink:0;"><polygon points="4,0 8,4 4,8 0,4" fill="#8f475b"/></svg><span>字距与行高保持优雅呼吸感</span></div></div>`,
+    render: (itemHtml) => `<li style="list-style: none; margin: 0; padding: 0;" data-material="true">
+  <section style="display: flex; align-items: flex-start; padding: 9px 0; border-bottom: 1px solid #f2e4e8; box-sizing: border-box;">
+    <span style="display: inline-block; width: 8px; height: 8px; margin-top: 9px; margin-right: 12px; flex-shrink: 0; line-height: 0;">
+      <svg width="8" height="8" viewBox="0 0 8 8" style="display: block;"><polygon points="4,0 8,4 4,8 0,4" fill="#8f475b"/></svg>
+    </span>
+    <section style="flex: 1; min-width: 0; font-size: 15px; color: #4a333a; line-height: 1.88; font-family: 'Songti SC', 'Noto Serif SC', 'STSong', Georgia, serif; word-break: break-word;">${itemHtml}</section>
+  </section>
+</li>`
   }
 ];
 
@@ -2302,6 +2633,76 @@ export const tableTemplates = [
     </tbody>
   </table>
 </section>`
+  },
+  // ── 高定大刊 · 表格新批次 ──
+  {
+    id: 'tbl-atelier-booktabs',
+    name: '高定 · 纽约客学术三线表',
+    description: '纯正 Booktabs 三线表：上下 2px 墨黑粗线 + 无竖框线 + 棕褐等宽重点数据',
+    tag: '纽约客报刊',
+    styleCategory: 'atelier',
+    previewHtml: `<div style="background-color:#faf7f2;padding:10px 12px;"><table style="width:100%;border-collapse:collapse;border-top:2px solid #181512;border-bottom:2px solid #181512;font-size:11.5px;font-variant-numeric:tabular-nums;"><thead><tr style="border-bottom:1px solid #181512;"><th style="padding:6px 4px;text-align:left;color:#181512;font-weight:700;">指标</th><th style="padding:6px 4px;text-align:left;color:#181512;font-weight:700;">基准</th><th style="padding:6px 4px;text-align:right;color:#181512;font-weight:700;">增幅</th></tr></thead><tbody><tr style="border-bottom:1px solid #e7e2d8;"><td style="padding:6px 4px;color:#181512;font-weight:600;">深度完读率</td><td style="padding:6px 4px;color:#57534e;">42.0%</td><td style="padding:6px 4px;text-align:right;color:#8a5a36;font-weight:700;">+18.4%</td></tr><tr><td style="padding:6px 4px;color:#181512;font-weight:600;">收藏转发比</td><td style="padding:6px 4px;color:#57534e;">6.8%</td><td style="padding:6px 4px;text-align:right;color:#8a5a36;font-weight:700;">+9.2%</td></tr></tbody></table></div>`,
+    render: () => `<section style="margin: 26px 0; padding: 16px 18px; background-color: #faf7f2; clear: both; box-sizing: border-box;" data-material="true" data-tag="table">
+  <section style="font-size: 11px; letter-spacing: 1.8px; color: #8a5a36; font-weight: 600; margin-bottom: 10px; font-family: 'Songti SC', Georgia, serif;">表一　核心数据对照</section>
+  <table style="width: 100%; border-collapse: collapse; border-top: 2px solid #181512; border-bottom: 2px solid #181512; border-left: none; border-right: none; font-size: 13.5px; font-variant-numeric: tabular-nums; margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;">
+    <thead>
+      <tr style="border-bottom: 1px solid #181512;">
+        <th style="border: none; border-bottom: 1px solid #181512; padding: 10px 8px 10px 0; text-align: left; font-weight: 700; font-size: 12.5px; letter-spacing: 0.8px; color: #181512;">评估维度</th>
+        <th style="border: none; border-bottom: 1px solid #181512; padding: 10px 8px; text-align: left; font-weight: 700; font-size: 12.5px; letter-spacing: 0.8px; color: #181512;">旧版基线</th>
+        <th style="border: none; border-bottom: 1px solid #181512; padding: 10px 0 10px 8px; text-align: right; font-weight: 700; font-size: 12.5px; letter-spacing: 0.8px; color: #181512;">改版表现</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr style="border-bottom: 1px solid #e7e2d8;">
+        <td style="border: none; border-bottom: 1px solid #e7e2d8; padding: 10px 8px 10px 0; color: #181512; font-weight: 600;">深度完读率</td>
+        <td style="border: none; border-bottom: 1px solid #e7e2d8; padding: 10px 8px; color: #57534e;">42.0%</td>
+        <td style="border: none; border-bottom: 1px solid #e7e2d8; padding: 10px 0 10px 8px; text-align: right; color: #8a5a36; font-weight: 700;">60.4%</td>
+      </tr>
+      <tr style="border-bottom: 1px solid #e7e2d8;">
+        <td style="border: none; border-bottom: 1px solid #e7e2d8; padding: 10px 8px 10px 0; color: #181512; font-weight: 600;">平均停留时长</td>
+        <td style="border: none; border-bottom: 1px solid #e7e2d8; padding: 10px 8px; color: #57534e;">02:14</td>
+        <td style="border: none; border-bottom: 1px solid #e7e2d8; padding: 10px 0 10px 8px; text-align: right; color: #8a5a36; font-weight: 700;">03:48</td>
+      </tr>
+      <tr>
+        <td style="border: none; padding: 10px 8px 10px 0; color: #181512; font-weight: 600;">收藏转发比</td>
+        <td style="border: none; padding: 10px 8px; color: #57534e;">6.8%</td>
+        <td style="border: none; padding: 10px 0 10px 8px; text-align: right; color: #8a5a36; font-weight: 700;">16.0%</td>
+      </tr>
+    </tbody>
+  </table>
+</section>`
+  },
+  {
+    id: 'tbl-atelier-gallery-spec',
+    name: '高定 · 暗夜画册参数表',
+    description: '哑光曜石底面 + 香槟金上下细轨 + 象牙白精排参数，典藏画册规格表',
+    tag: '暗夜画册',
+    styleCategory: 'atelier',
+    previewHtml: `<div style="background-color:#161618;border-top:1.5px solid #c8a46b;border-bottom:1.5px solid #c8a46b;"><table style="width:100%;border-collapse:collapse;font-size:11.5px;background-color:#161618;"><thead><tr style="background-color:#1e1e21;border-bottom:1px solid #352f25;"><th style="padding:7px 10px;text-align:left;color:#c8a46b;font-weight:600;letter-spacing:1.4px;">条目</th><th style="padding:7px 10px;text-align:left;color:#f1ebe0;font-weight:600;letter-spacing:1.4px;">说明</th></tr></thead><tbody><tr style="border-bottom:1px solid #26262a;"><td style="padding:7px 10px;background-color:#1a1a1d;color:#c8a46b;font-weight:600;width:36%;border-right:1px solid #26262a;">版次年代</td><td style="padding:7px 10px;color:#e6e0d5;">二零二六 · 典藏初版</td></tr><tr><td style="padding:7px 10px;background-color:#1a1a1d;color:#c8a46b;font-weight:600;border-right:1px solid #26262a;">装帧工艺</td><td style="padding:7px 10px;color:#e6e0d5;">哑光特种黑卡 · 烫香槟金</td></tr></tbody></table></div>`,
+    render: () => `<section style="margin: 26px 0; background-color: #161618; border-top: 1.5px solid #c8a46b; border-bottom: 1.5px solid #c8a46b; border-left: 1px solid #2a2722; border-right: 1px solid #2a2722; clear: both; box-sizing: border-box;" data-material="true" data-tag="table">
+  <table style="width: 100%; border-collapse: collapse; border: none; font-size: 13.5px; font-variant-numeric: tabular-nums; margin: 0; background-color: #161618;">
+    <thead>
+      <tr style="background-color: #1e1e21;">
+        <th style="border: none; border-bottom: 1px solid #352f25; padding: 11px 14px; text-align: left; color: #c8a46b; font-weight: 600; font-size: 12px; letter-spacing: 2px; width: 32%; font-family: 'Songti SC', Georgia, serif;">条目</th>
+        <th style="border: none; border-bottom: 1px solid #352f25; padding: 11px 14px; text-align: left; color: #f1ebe0; font-weight: 600; font-size: 12px; letter-spacing: 2px; font-family: 'Songti SC', Georgia, serif;">说明</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr style="border-bottom: 1px solid #26262a;">
+        <td style="border: none; border-bottom: 1px solid #26262a; border-right: 1px solid #26262a; padding: 10px 14px; background-color: #1a1a1d; color: #c8a46b; font-weight: 600; font-family: 'Songti SC', 'Noto Serif SC', serif;">编目版次</td>
+        <td style="border: none; border-bottom: 1px solid #26262a; padding: 10px 14px; background-color: #161618; color: #e6e0d5;">二零二六 · 典藏初版</td>
+      </tr>
+      <tr style="border-bottom: 1px solid #26262a;">
+        <td style="border: none; border-bottom: 1px solid #26262a; border-right: 1px solid #26262a; padding: 10px 14px; background-color: #1a1a1d; color: #c8a46b; font-weight: 600; font-family: 'Songti SC', 'Noto Serif SC', serif;">材质工艺</td>
+        <td style="border: none; border-bottom: 1px solid #26262a; padding: 10px 14px; background-color: #161618; color: #e6e0d5;">180g 哑光特种黑卡 · 烫香槟金</td>
+      </tr>
+      <tr>
+        <td style="border: none; border-right: 1px solid #26262a; padding: 10px 14px; background-color: #1a1a1d; color: #c8a46b; font-weight: 600; font-family: 'Songti SC', 'Noto Serif SC', serif;">阅读建议</td>
+        <td style="border: none; padding: 10px 14px; background-color: #161618; color: #e6e0d5;">全文约 2,800 字 · 建议静心精读</td>
+      </tr>
+    </tbody>
+  </table>
+</section>`
   }
 ];
 
@@ -2362,6 +2763,32 @@ export const headerWidgetTemplates = [
       return `<section style="margin: 0 0 24px 0; padding: 13px 2px; border-top: 1px solid #cbd5e1; border-bottom: 1px solid #cbd5e1; box-sizing: border-box;" data-material="true">
   <div style="font-size: 11.5px; font-weight: 700; color: #64748b; letter-spacing: 1.2px; margin-bottom: 5px;">阅读提示</div>
   <div style="font-size: 13.5px; color: #334155; line-height: 1.7; word-break: break-word;">${guideText}</div>
+</section>`;
+    }
+  },
+  // ── 高定大刊 · 顶部导读新批次 ──
+  {
+    id: 'hw-atelier-masthead',
+    name: '高定 · 纽约客卷首报头导读',
+    description: '居中宋体刊首题名 + 双轨期号栏 + 棉纸导读语，古典纸媒开篇仪式感',
+    tag: '纽约客报刊',
+    styleCategory: 'atelier',
+    previewHtml: `<div style="background-color:#faf7f2;border-top:2px solid #181512;border-bottom:1px solid #181512;padding:9px 11px;text-align:center;"><div style="font-size:13.5px;font-weight:700;letter-spacing:3.5px;color:#181512;font-family:'Songti SC',Georgia,serif;margin-bottom:5px;">卷首导读</div><div style="font-size:10px;letter-spacing:1.4px;color:#8a5a36;border-top:1px solid #dfd6c7;border-bottom:1px solid #dfd6c7;padding:3px 0;margin-bottom:6px;">第一期 · 约 6 分钟</div><div style="font-size:11.5px;color:#2e2924;line-height:1.72;font-family:'Songti SC',serif;text-align:left;">本期聚焦纸墨排版秩序与深度长文的视觉呼吸感。</div></div>`,
+    render: (options = {}) => {
+      const issueLabel = options.issueLabel || '第一期 · 专论';
+      const readTime = options.readTime || '约 6 分钟';
+      const guideText = options.guideText || '本期聚焦内容结构与出版物级视觉秩序，建议留出片刻安静时光完整阅读。';
+      return `<section style="margin: 0 0 28px 0; background-color: #faf7f2; border-top: 2px solid #181512; border-bottom: 1px solid #181512; padding: 16px 18px; clear: both; box-sizing: border-box;" data-material="true">
+  <section style="text-align: center; font-size: 16px; font-weight: 700; letter-spacing: 4.5px; color: #181512; font-family: 'Songti SC', 'Noto Serif SC', Georgia, serif; margin-bottom: 10px;">卷首导读</section>
+  <table style="width: 100%; border-collapse: collapse; border: none; border-top: 1px solid #dfd6c7; border-bottom: 1px solid #dfd6c7; margin: 0 0 12px 0;">
+    <tbody>
+      <tr>
+        <td style="padding: 5px 0; border: none; text-align: left; font-size: 11px; font-weight: 600; letter-spacing: 1.6px; color: #8a5a36; font-family: 'Songti SC', Georgia, serif;">${issueLabel}</td>
+        <td style="padding: 5px 0; border: none; text-align: right; font-size: 11px; color: #756b5f; font-variant-numeric: tabular-nums; font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;">阅读时长 ${readTime}</td>
+      </tr>
+    </tbody>
+  </table>
+  <section style="font-size: 14.5px; color: #2e2924; line-height: 1.9; font-family: 'Songti SC', 'Noto Serif SC', 'STSong', Georgia, serif; word-break: break-word;">${guideText}</section>
 </section>`;
     }
   }
@@ -2434,6 +2861,32 @@ export const footerWidgetTemplates = [
     render: (options = {}) => {
       const title = options.title || '往期推荐';
       return buildPreviousArticlesFooter(title);
+    }
+  },
+  // ── 高定大刊 · 文末组件新批次 ──
+  {
+    id: 'fw-atelier-colophon',
+    name: '高定 · 暗夜画册典藏尾签',
+    description: '哑光曜石封底卡片 + 香槟金细眉线 + 象牙白编后记，克制沉静的书册落款',
+    tag: '暗夜画册',
+    styleCategory: 'atelier',
+    previewHtml: `<div style="background-color:#161618;border:1px solid #2c2a26;padding:12px 14px;"><div style="font-size:10.5px;letter-spacing:2.4px;color:#c8a46b;font-weight:600;margin-bottom:5px;font-family:'Songti SC',serif;">编后记</div><div style="font-size:12px;color:#e6e0d5;line-height:1.78;font-family:'Songti SC',serif;">感谢读至此处。若本文对你有所启发，欢迎收藏或转给同路人。</div></div>`,
+    render: (options = {}) => {
+      const author = options.author || '编辑部出品';
+      const note = options.note || '感谢读至此处。我们持续关注深度思考、设计秩序与长期主义，欢迎星标或分享给同路人。';
+      const edition = options.edition || '二零二六';
+      return `<section style="margin: 36px 0 12px 0; background-color: #161618; border: 1px solid #2c2a26; border-top: 2px solid #c8a46b; padding: 20px 22px 18px; clear: both; box-sizing: border-box;" data-material="true">
+  <table style="width: 100%; border-collapse: collapse; border: none; margin: 0 0 12px 0;">
+    <tbody>
+      <tr>
+        <td style="padding: 0; border: none; text-align: left; font-size: 11.5px; font-weight: 600; letter-spacing: 2.6px; color: #c8a46b; font-family: 'Songti SC', Georgia, serif;">编后记</td>
+        <td style="padding: 0; border: none; text-align: right; font-size: 10.5px; letter-spacing: 2px; color: #8c8579; font-family: 'Songti SC', Georgia, serif;">${edition}</td>
+      </tr>
+    </tbody>
+  </table>
+  <section style="font-size: 14px; color: #e6e0d5; line-height: 1.92; font-family: 'Songti SC', 'Noto Serif SC', 'STSong', Georgia, serif; margin-bottom: 14px; word-break: break-word;">${note}</section>
+  <section style="font-size: 11.5px; color: #c8a46b; letter-spacing: 1.2px; font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;">撰文与装帧 · ${author}</section>
+</section>`;
     }
   }
 ];
@@ -2565,6 +3018,58 @@ export const backgroundTemplates = [
       const bg = options.backgroundColor || '#ffffff';
       return `<section style="margin: 20px 0; padding: 22px 20px; background-color: ${bg}; background-image: radial-gradient(ellipse 4px 0.85px at center, rgba(15, 23, 42, 0.22) 0%, rgba(15, 23, 42, 0.22) 95%, transparent 100%), radial-gradient(ellipse 0.85px 4px at center, rgba(15, 23, 42, 0.22) 0%, rgba(15, 23, 42, 0.22) 95%, transparent 100%); background-position: 0 0; background-size: 24px 24px; border: 1px solid #e2e8f0; border-radius: 10px;" data-material="true"><p style="margin:0;font-size:14px;color:#334155;">微十字矩阵排版内容区域</p></section>`;
     }
+  },
+  // ── 高定大刊 · 背景纸面新批次（五大设计流派）──
+  {
+    id: 'cotton-weave',
+    name: '高定 · 京都和纸微点肌理',
+    description: '温润和纸米白底面 + 18px 苔青极细纸纤维点阵，独立茶书与东方随笔专属',
+    tag: '京都茶室',
+    tags: ['和纸', '高定', '茶室', '底纹'],
+    styleCategory: 'atelier',
+    bgColor: '#f4f1ea',
+    bgImage: 'radial-gradient(rgba(53, 89, 73, 0.14) 1px, transparent 1px)',
+    bgSize: '18px 18px',
+    bgPosition: '0 0',
+    previewHtml: `<div style="background-color:#f4f1ea;background-image:radial-gradient(rgba(53,89,73,0.18) 1px, transparent 1px);background-size:14px 14px;border:1px solid #d9d4c7;height:36px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#2c352f;font-family:'Songti SC',serif;">京都和纸微点肌理</div>`,
+    render: (options = {}) => {
+      const bg = options.backgroundColor || '#f4f1ea';
+      return `<section style="margin: 20px 0; padding: 24px 22px; background-color: ${bg}; background-image: radial-gradient(rgba(53, 89, 73, 0.14) 1px, transparent 1px); background-size: 18px 18px; border-top: 1px dashed #a9b8ad; border-bottom: 1px dashed #a9b8ad;" data-material="true"><p style="margin:0;font-size:14px;color:#2c352f;font-family:'Songti SC','Noto Serif SC',serif;">京都和纸微点肌理内容区域</p></section>`;
+    }
+  },
+  {
+    id: 'gallery-ledger',
+    name: '高定 · 法式瓷白丝绸斜纹',
+    description: '暖瓷白底面 + 轻盈 45° 淡樱斜向丝绸织纹，法式沙龙画报与时尚生活专属',
+    tag: '法式浪漫画报',
+    tags: ['法式', '瓷白', '高定', '斜纹'],
+    styleCategory: 'atelier',
+    bgColor: '#fdfbfa',
+    bgImage: 'repeating-linear-gradient(45deg, transparent 0, transparent 13px, rgba(143, 71, 91, 0.06) 13px, rgba(143, 71, 91, 0.06) 14px)',
+    bgSize: '20px 20px',
+    bgPosition: '0 0',
+    previewHtml: `<div style="background-color:#fdfbfa;background-image:repeating-linear-gradient(45deg, transparent 0, transparent 9px, rgba(143,71,91,0.08) 9px, rgba(143,71,91,0.08) 10px);border:1px solid #ead8dc;height:36px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#6d2136;font-family:'Songti SC',serif;">法式瓷白丝绸斜纹</div>`,
+    render: (options = {}) => {
+      const bg = options.backgroundColor || '#fdfbfa';
+      return `<section style="margin: 20px 0; padding: 24px 22px; background-color: ${bg}; background-image: repeating-linear-gradient(45deg, transparent 0, transparent 13px, rgba(143, 71, 91, 0.06) 13px, rgba(143, 71, 91, 0.06) 14px); border-top: 1px solid #ead8dc; border-bottom: 1px solid #ead8dc;" data-material="true"><p style="margin:0;font-size:14px;color:#4a333a;font-family:'Songti SC','Noto Serif SC',serif;">法式瓷白丝绸斜纹内容区域</p></section>`;
+    }
+  },
+  {
+    id: 'prussian-grid',
+    name: '高定 · 瑞士包豪斯蓝图点阵',
+    description: '纯白画廊纸面 + 20px 克莱因蓝精密建筑坐标点阵，理性锐利的瑞士海报肌理',
+    tag: '瑞士包豪斯',
+    tags: ['包豪斯', '克莱因蓝', '高定', '点阵'],
+    styleCategory: 'atelier',
+    bgColor: '#ffffff',
+    bgImage: 'radial-gradient(rgba(0, 71, 171, 0.16) 1px, transparent 1px)',
+    bgSize: '20px 20px',
+    bgPosition: '0 0',
+    previewHtml: `<div style="background-color:#ffffff;background-image:radial-gradient(rgba(0,71,171,0.22) 1px, transparent 1px);background-size:14px 14px;border:1.5px solid #111111;height:36px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#0047ab;font-weight:700;">瑞士包豪斯蓝图点阵</div>`,
+    render: (options = {}) => {
+      const bg = options.backgroundColor || '#ffffff';
+      return `<section style="margin: 20px 0; padding: 24px 22px; background-color: ${bg}; background-image: radial-gradient(rgba(0, 71, 171, 0.16) 1px, transparent 1px); background-size: 20px 20px; border: 1.5px solid #111111;" data-material="true"><p style="margin:0;font-size:14px;color:#111111;">瑞士包豪斯蓝图点阵内容区域</p></section>`;
+    }
   }
 ];
 
@@ -2580,7 +3085,10 @@ export function normalizeBackgroundTemplateId(textureId) {
     'bg-stripes-diag': 'stripes-diag',
     'bg-paper-lines': 'paper-lines',
     'bg-blueprint': 'blueprint',
-    'bg-cross': 'cross'
+    'bg-cross': 'cross',
+    'bg-cotton-weave': 'cotton-weave',
+    'bg-gallery-ledger': 'gallery-ledger',
+    'bg-prussian-grid': 'prussian-grid'
   };
   if (aliasMap[raw]) return aliasMap[raw];
   const norm = raw.replace(/^bg-/, '').replace(/-classic$/, '').replace(/-none$/, '');

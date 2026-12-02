@@ -8,6 +8,7 @@ export const MANAGE_CATEGORIES = [
   { id: 'tech', label: '技术社区' },
   { id: 'media', label: '媒体平台' },
   { id: 'global', label: '海外平台' },
+  { id: 'cms', label: '自建博客' },
 ];
 
 export const MANAGE_STATUS_FILTERS = [
@@ -38,6 +39,7 @@ export function getManageCategoryLabel(plat) {
   if (!plat) return '';
   if (plat.category === 'tech') return '技术社区';
   if (plat.category === 'global') return '海外平台';
+  if (plat.category === 'cms') return '自建博客';
   if (plat.category === 'tool') return '本地工具';
   return '媒体平台';
 }
@@ -67,6 +69,7 @@ export function filterAndPartitionManagePlatforms(
     tech: 0,
     media: 0,
     global: 0,
+    cms: 0,
   };
 
   let loggedInCount = 0;
@@ -76,6 +79,7 @@ export function filterAndPartitionManagePlatforms(
     if (plat.category === 'tech') categoryCounts.tech += 1;
     else if (plat.category === 'media' || plat.category === 'tool') categoryCounts.media += 1;
     else if (plat.category === 'global') categoryCounts.global += 1;
+    else if (plat.category === 'cms') categoryCounts.cms += 1;
 
     if (isPlatformAvailable(plat)) {
       loggedInCount += 1;

@@ -209,7 +209,7 @@ export function compileToWeChatHtml(htmlContent, themeId = 'raw-markdown', codeT
   // 1. Global Container Styling with selected background pattern & body color
   const bodyPadding = customStyles?.body?.padding || '5px';
   const bodyFontSize = customStyles?.body?.fontSize || theme.typography?.p?.size || '16px';
-  const bodyFontFamily = customStyles?.body?.fontFamily || '-apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
+  const bodyFontFamily = customStyles?.body?.fontFamily || theme.typography?.body?.fontFamily || '-apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
   const hasPatternImage = pattern.backgroundImage && pattern.backgroundImage !== 'none';
   root.setAttribute('style', cleanCss(`
     font-family: ${bodyFontFamily};
@@ -1213,6 +1213,78 @@ export function compileToWeChatHtml(htmlContent, themeId = 'raw-markdown', codeT
         tableEl.parentNode.insertBefore(wrapper, tableEl);
         wrapper.appendChild(banner);
         wrapper.appendChild(tableEl);
+      } else if (tblMatId === 'tbl-atelier-booktabs') {
+        tableEl.setAttribute('style', cleanCss(`
+          width: 100%;
+          border-collapse: collapse;
+          border-top: 2px solid #1c1917;
+          border-bottom: 2px solid #1c1917;
+          border-left: none;
+          border-right: none;
+          font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", sans-serif;
+          font-size: 13.5px;
+          font-variant-numeric: tabular-nums;
+          margin: 0;
+          box-sizing: border-box;
+          display: table;
+        `));
+        tableEl.querySelectorAll('thead tr').forEach(tr => {
+          tr.setAttribute('style', cleanCss('border-bottom: 1px solid #1c1917; background-color: transparent;'));
+        });
+        tableEl.querySelectorAll('thead th').forEach((th, idx, allThs) => {
+          const align = idx === 0 ? 'left' : (idx === allThs.length - 1 ? 'right' : 'left');
+          th.setAttribute('style', cleanCss(`border: none; border-bottom: 1px solid #1c1917; padding: 11px 12px; font-weight: 700; font-size: 12.5px; letter-spacing: 0.8px; color: #1c1917; text-align: ${align}; background-color: transparent;`));
+        });
+        tableEl.querySelectorAll('tbody tr').forEach((tr, rowIdx, allRows) => {
+          const isLast = rowIdx === allRows.length - 1;
+          const borderB = isLast ? 'none' : '1px solid #e7e2d8';
+          tr.setAttribute('style', cleanCss(`border-bottom: ${borderB}; background-color: transparent;`));
+          const allTds = tr.querySelectorAll('td');
+          allTds.forEach((td, colIdx) => {
+            const align = colIdx === 0 ? 'left' : (colIdx === allTds.length - 1 ? 'right' : 'left');
+            const color = colIdx === 0 ? '#1c1917' : (colIdx === allTds.length - 1 ? '#8c6d3f' : '#57534e');
+            const weight = colIdx === 0 || colIdx === allTds.length - 1 ? '600' : '400';
+            td.setAttribute('style', cleanCss(`border: none; border-bottom: ${borderB}; padding: 10px 12px; color: ${color}; font-weight: ${weight}; text-align: ${align}; background-color: transparent; font-variant-numeric: tabular-nums;`));
+          });
+        });
+        const wrapper = createTableWrapper('margin: 26px 0; overflow-x: auto; clear: both; display: block; box-sizing: border-box; background-color: #faf8f4; padding: 14px 16px; width: 100%;');
+        tableEl.parentNode.insertBefore(wrapper, tableEl);
+        wrapper.appendChild(tableEl);
+      } else if (tblMatId === 'tbl-atelier-gallery-spec') {
+        tableEl.setAttribute('style', cleanCss(`
+          width: 100%;
+          border-collapse: collapse;
+          border: none;
+          font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+          font-size: 13.5px;
+          font-variant-numeric: tabular-nums;
+          margin: 0;
+          box-sizing: border-box;
+          display: table;
+          background-color: #141416;
+        `));
+        tableEl.querySelectorAll('thead tr').forEach(tr => {
+          tr.setAttribute('style', cleanCss('background-color: #1d1e22; border-bottom: 1px solid #4a3f2f;'));
+        });
+        tableEl.querySelectorAll('thead th').forEach((th, idx) => {
+          th.setAttribute('style', cleanCss(`border: none; border-bottom: 1px solid #4a3f2f; padding: 11px 14px; font-weight: 600; font-size: 12px; letter-spacing: 1.5px; color: ${idx === 0 ? '#cfa86e' : '#f1ebe0'}; text-align: left; background-color: #1d1e22;`));
+        });
+        tableEl.querySelectorAll('tbody tr').forEach((tr, rowIdx, allRows) => {
+          const isLast = rowIdx === allRows.length - 1;
+          const borderB = isLast ? 'none' : '1px solid #2b2924';
+          tr.setAttribute('style', cleanCss(`border-bottom: ${borderB}; background-color: #141416;`));
+          const allTds = tr.querySelectorAll('td');
+          allTds.forEach((td, colIdx) => {
+            if (colIdx === 0) {
+              td.setAttribute('style', cleanCss(`border: none; border-bottom: ${borderB}; border-right: 1px solid #2b2924; padding: 10px 14px; background-color: #191a1e; color: #dfbe87; font-weight: 600; text-align: left; width: 32%;`));
+            } else {
+              td.setAttribute('style', cleanCss(`border: none; border-bottom: ${borderB}; padding: 10px 14px; background-color: #141416; color: #e6e0d5; font-weight: 400; text-align: left;`));
+            }
+          });
+        });
+        const wrapper = createTableWrapper('margin: 26px 0; overflow-x: auto; border-top: 2px solid #cfa86e; border-bottom: 2px solid #cfa86e; border-left: 1px solid #2f2c25; border-right: 1px solid #2f2c25; background-color: #141416; clear: both; display: block; box-sizing: border-box; width: 100%;');
+        tableEl.parentNode.insertBefore(wrapper, tableEl);
+        wrapper.appendChild(tableEl);
       }
     });
   }
@@ -1490,7 +1562,7 @@ export function compileToWeChatHtml(htmlContent, themeId = 'raw-markdown', codeT
 
   root.querySelectorAll('hr').forEach(hr => {
     const section = doc.createElement('section');
-    section.setAttribute('style', cleanCss(`
+    section.setAttribute('style', cleanCss(wechatTypo.hr || `
       border: none;
       border-top: 1px solid ${colors.border};
       margin: 24px 0;
@@ -1891,38 +1963,128 @@ export function compileToWeChatHtml(htmlContent, themeId = 'raw-markdown', codeT
     }
   });
 
-  // 9. Tables (wrapped in overflow container with zebra striping and explicit cell alignment)
+  // 9. Tables (wrapped in overflow container with theme-specific table architecture)
+  const tableVariant = wechatTypo.tableVariant || '';
   root.querySelectorAll('table').forEach(table => {
     if (isMaterialEl(table)) return;
-    table.setAttribute('style', cleanCss(`
-      border-collapse: collapse;
-      width: 100%;
-      margin: 0;
-      font-size: 14px;
-      display: table;
-      text-align: left;
-    `));
-
-    // Cell explicit styling & alignment
-    table.querySelectorAll('th, td').forEach(cell => {
-      const align = cell.getAttribute('align') || cell.style.textAlign || 'left';
-      const isHeader = cell.tagName.toLowerCase() === 'th';
-      const cellBg = isHeader ? (colors.accentBg || colors.bgLight || '#f0f0f0') : 'inherit';
-      cell.setAttribute('style', cleanCss(`
-        border: 1px solid ${colors.border || '#e1e4e8'};
-        padding: 8px 12px;
-        min-width: 85px;
-        text-align: ${align};
-        background-color: ${cellBg};
-        font-weight: ${isHeader ? 'bold' : 'normal'};
+    if (tableVariant === 'booktabs') {
+      const ruleColor = wechatTypo.tableRuleColor || colors.text;
+      const rowBorder = wechatTypo.tableRowBorder || colors.border;
+      const headerBg = wechatTypo.tableHeaderBg || 'transparent';
+      table.setAttribute('style', cleanCss(`
+        border-collapse: collapse;
+        width: 100%;
+        margin: 0;
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+        display: table;
+        text-align: left;
+        border-top: 2px solid ${ruleColor};
+        border-bottom: 2px solid ${ruleColor};
+        border-left: none;
+        border-right: none;
       `));
-    });
+      table.querySelectorAll('th').forEach(cell => {
+        const align = cell.getAttribute('align') || cell.style.textAlign || 'left';
+        cell.setAttribute('style', cleanCss(`
+          border: none;
+          border-bottom: 1px solid ${ruleColor};
+          padding: 10px 12px;
+          min-width: 80px;
+          text-align: ${align};
+          background-color: ${headerBg};
+          color: ${wechatTypo.tableHeaderColor || colors.text};
+          font-weight: 700;
+          letter-spacing: 0.04em;
+        `));
+      });
+      const bodyRows = table.querySelectorAll('tbody tr');
+      bodyRows.forEach((tr, rowIdx) => {
+        const isLast = rowIdx === bodyRows.length - 1;
+        tr.setAttribute('style', 'background-color: transparent;');
+        tr.querySelectorAll('td').forEach(cell => {
+          const align = cell.getAttribute('align') || cell.style.textAlign || 'left';
+          cell.setAttribute('style', cleanCss(`
+            border: none;
+            border-bottom: ${isLast ? 'none' : `1px solid ${rowBorder}`};
+            padding: 9px 12px;
+            min-width: 80px;
+            text-align: ${align};
+            background-color: transparent;
+            color: ${colors.text};
+            font-weight: normal;
+          `));
+        });
+      });
+    } else if (tableVariant === 'swiss-grid') {
+      const headBg = wechatTypo.tableHeaderBg || '#111111';
+      const headColor = wechatTypo.tableHeaderColor || '#ffffff';
+      const cellBorder = wechatTypo.tableRowBorder || '#cbd5e1';
+      const stripeBg = wechatTypo.tableStripeBg || '#f8fafc';
+      table.setAttribute('style', cleanCss('border-collapse: collapse; width: 100%; margin: 0; font-size: 14px; font-variant-numeric: tabular-nums; display: table; text-align: left; border: 1.5px solid #111111;'));
+      table.querySelectorAll('th').forEach(cell => {
+        const align = cell.getAttribute('align') || cell.style.textAlign || 'left';
+        cell.setAttribute('style', cleanCss(`border: 1px solid #111111; padding: 10px 12px; min-width: 80px; text-align: ${align}; background-color: ${headBg}; color: ${headColor}; font-weight: 700;`));
+      });
+      table.querySelectorAll('tbody tr').forEach((tr, rowIdx) => {
+        const rowBg = rowIdx % 2 === 1 ? stripeBg : '#ffffff';
+        tr.setAttribute('style', `background-color: ${rowBg};`);
+        tr.querySelectorAll('td').forEach(cell => {
+          const align = cell.getAttribute('align') || cell.style.textAlign || 'left';
+          cell.setAttribute('style', cleanCss(`border: 1px solid ${cellBorder}; padding: 9px 12px; min-width: 80px; text-align: ${align}; background-color: ${rowBg}; color: #18181b;`));
+        });
+      });
+    } else if (tableVariant === 'striped-soft' || tableVariant === 'salon-soft' || tableVariant === 'obsidian-gallery') {
+      const isDarkTbl = tableVariant === 'obsidian-gallery';
+      const headBg = wechatTypo.tableHeaderBg || (isDarkTbl ? '#1e1f24' : '#ebe6db');
+      const headColor = wechatTypo.tableHeaderColor || (isDarkTbl ? '#e2c48f' : colors.text);
+      const rowBorder = wechatTypo.tableRowBorder || (isDarkTbl ? '#2e2b25' : colors.border);
+      const stripeBg = wechatTypo.tableStripeBg || 'transparent';
+      const topRule = isDarkTbl ? '1.5px solid #cfa86e' : `1px solid ${rowBorder}`;
+      table.setAttribute('style', cleanCss(`border-collapse: collapse; width: 100%; margin: 0; font-size: 14px; font-variant-numeric: tabular-nums; display: table; text-align: left; border-top: ${topRule}; border-bottom: ${topRule}; ${isDarkTbl ? 'background-color: #17181c;' : ''}`));
+      table.querySelectorAll('th').forEach(cell => {
+        const align = cell.getAttribute('align') || cell.style.textAlign || 'left';
+        cell.setAttribute('style', cleanCss(`border: none; border-bottom: 1px solid ${rowBorder}; padding: 10px 12px; min-width: 80px; text-align: ${align}; background-color: ${headBg}; color: ${headColor}; font-weight: 700;`));
+      });
+      table.querySelectorAll('tbody tr').forEach((tr, rowIdx) => {
+        const rowBg = isDarkTbl ? '#17181c' : (rowIdx % 2 === 1 ? stripeBg : 'transparent');
+        tr.setAttribute('style', `background-color: ${rowBg};`);
+        tr.querySelectorAll('td').forEach(cell => {
+          const align = cell.getAttribute('align') || cell.style.textAlign || 'left';
+          cell.setAttribute('style', cleanCss(`border: none; border-bottom: 1px solid ${rowBorder}; padding: 9px 12px; min-width: 80px; text-align: ${align}; background-color: ${rowBg}; color: ${isDarkTbl ? '#e6e0d5' : colors.text};`));
+        });
+      });
+    } else {
+      table.setAttribute('style', cleanCss(`
+        border-collapse: collapse;
+        width: 100%;
+        margin: 0;
+        font-size: 14px;
+        display: table;
+        text-align: left;
+      `));
 
-    // Zebra striping on rows
-    table.querySelectorAll('tbody tr').forEach((tr, i) => {
-      const rowBg = (i % 2 === 1) ? 'rgba(0, 0, 0, 0.02)' : '#ffffff';
-      tr.setAttribute('style', `background-color: ${rowBg};`);
-    });
+      // Cell explicit styling & alignment
+      table.querySelectorAll('th, td').forEach(cell => {
+        const align = cell.getAttribute('align') || cell.style.textAlign || 'left';
+        const isHeader = cell.tagName.toLowerCase() === 'th';
+        const cellBg = isHeader ? (colors.accentBg || colors.bgLight || '#f0f0f0') : 'inherit';
+        cell.setAttribute('style', cleanCss(`
+          border: 1px solid ${colors.border || '#e1e4e8'};
+          padding: 8px 12px;
+          min-width: 85px;
+          text-align: ${align};
+          background-color: ${cellBg};
+          font-weight: ${isHeader ? 'bold' : 'normal'};
+        `));
+      });
+
+      // Zebra striping on rows
+      table.querySelectorAll('tbody tr').forEach((tr, i) => {
+        const rowBg = (i % 2 === 1) ? 'rgba(0, 0, 0, 0.02)' : '#ffffff';
+        tr.setAttribute('style', `background-color: ${rowBg};`);
+      });
+    }
 
     // Wrap in section.table-container for mobile horizontal scrolling in WeChat MP Editor
     table.setAttribute('data-tag', 'table');

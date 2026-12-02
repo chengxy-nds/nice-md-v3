@@ -318,6 +318,206 @@ export const themes = [
       table: { headerBg: 'rgba(97, 175, 239, 0.1)', borderColor: 'var(--border-color)', radius: '6px' },
       hr: { variant: 'solid', color: 'var(--border-color)' }
     }
+  },
+  {
+    id: 'atelier-monocle',
+    name: '高定 · 纽约客报刊',
+    icon: 'BookOpen',
+    dark: false,
+    description: '古典棉纸报刊风：双轨居中报头 + 大引号无框拉引 + 棕褐荧光强调 + 学术三线表。',
+    tag: '高定 · 报刊',
+    styles: {
+      '--bg-app': '#f4efe6',
+      '--bg-editor': '#ffffff',
+      '--bg-preview': '#faf7f2',
+      '--text-main': '#181512',
+      '--text-muted': '#6e655b',
+      '--border-color': '#dfd6c6',
+      '--accent-color': '#8a5a36',
+      '--accent-hover': '#6b4224',
+      '--accent-bg': 'rgba(138, 90, 54, 0.06)',
+      '--code-bg': '#f2ece1',
+      '--code-text': '#7a3f22',
+      '--shadow-sm': 'none',
+      '--shadow-md': 'none'
+    },
+    typography: {
+      body: { fontFamily: '-apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", sans-serif', color: '#181512' },
+      h1: { variant: 'broadsheet', fontFamily: '"Songti SC", "Noto Serif SC", "STSong", Georgia, serif', size: '1.68em', weight: 700, align: 'center', color: '#181512', borderColor: '#181512', bottomBorderColor: '#181512', padding: '16px 8px 14px', letterSpacing: '0.1em', lineHeight: 1.38, marginTop: '1.6em', marginBottom: '1.35em' },
+      h2: { variant: 'ornament-line', fontFamily: '"Songti SC", "Noto Serif SC", "STSong", Georgia, serif', size: '1.28em', weight: 700, align: 'center', color: '#181512', padding: '0 0 18px 0', letterSpacing: '0.08em', marginTop: '1.75em', marginBottom: '1em' },
+      h3: { variant: 'simple', fontFamily: '"Songti SC", "Noto Serif SC", "STSong", Georgia, serif', size: '1.08em', weight: 700, color: '#8a5a36', letterSpacing: '0.05em', marginTop: '1.35em', marginBottom: '0.6em' },
+      h4: { variant: 'simple', size: '0.96em', weight: 600, color: '#4c443c', letterSpacing: '0.04em', marginTop: '1.1em', marginBottom: '0.5em' },
+      p: { size: '15.5px', lineHeight: 1.92, letterSpacing: '0.04em', color: '#1f1b17', marginBottom: '16px', justify: true },
+      strong: { color: '#181512', weight: 700, highlightBg: 'rgba(196, 154, 92, 0.30)' },
+      em: { color: '#8a5a36' },
+      blockquote: { variant: 'pullquote-mark', fontFamily: '"Songti SC", "Noto Serif SC", "STSong", Georgia, serif', borderColor: '#dfd6c6', bg: 'transparent', textColor: '#3f3831', padding: '16px 22px 16px 46px' },
+      code: { bg: '#f2ece1', color: '#7a3f22', radius: '2px', padding: '2px 5px', size: '0.88em', border: '1px solid #e4dac8' },
+      a: { color: '#8a5a36', underline: true, underlineColor: '#cbb494' },
+      table: { variant: 'booktabs', ruleColor: '#181512', headerBg: 'transparent', headerColor: '#181512', borderColor: '#e4dac8' },
+      hr: { variant: 'double', color: '#181512', secondaryColor: '#cfc4b1' },
+      img: { radius: '2px' }
+    }
+  },
+  {
+    id: 'atelier-songti',
+    name: '高定 · 京都茶室',
+    icon: 'Feather',
+    dark: false,
+    description: '日式和纸书房风：双框印章主标 + 竹节虚线小标 + 和纸手札引用 + 榻榻米暖灰斑马表。',
+    tag: '高定 · 和风',
+    previewTexture: {
+      bgImage: 'radial-gradient(rgba(53, 89, 73, 0.08) 1px, transparent 1px)',
+      bgSize: '18px 18px'
+    },
+    styles: {
+      '--bg-app': '#ece8df',
+      '--bg-editor': '#ffffff',
+      '--bg-preview': '#f4f1ea',
+      '--text-main': '#24312b',
+      '--text-muted': '#617068',
+      '--border-color': '#d5cfc2',
+      '--accent-color': '#355949',
+      '--accent-hover': '#244034',
+      '--accent-bg': '#ebe6db',
+      '--code-bg': '#e9e4d9',
+      '--code-text': '#2c4d3e',
+      '--shadow-sm': 'none',
+      '--shadow-md': 'none'
+    },
+    typography: {
+      body: { fontFamily: '"Songti SC", "Noto Serif SC", "STSong", "SimSun", Georgia, serif', color: '#24312b' },
+      h1: { variant: 'washi-seal', fontFamily: '"Songti SC", "Noto Serif SC", "STSong", Georgia, serif', size: '1.46em', weight: 700, align: 'center', color: '#2b4a3c', bg: '#fbf9f4', borderColor: '#355949', padding: '11px 28px', letterSpacing: '0.16em', lineHeight: 1.45, marginTop: '1.6em', marginBottom: '1.4em' },
+      h2: { variant: 'bamboo-dash', fontFamily: '"Songti SC", "Noto Serif SC", "STSong", Georgia, serif', size: '1.22em', weight: 700, color: '#2b4a3c', borderColor: '#b5c2b8', padding: '0 0 9px 0', letterSpacing: '0.1em', marginTop: '1.65em', marginBottom: '0.95em' },
+      h3: { variant: 'simple', fontFamily: '"Songti SC", "Noto Serif SC", "STSong", Georgia, serif', size: '1.08em', weight: 700, color: '#4b6b5c', letterSpacing: '0.08em', marginTop: '1.3em', marginBottom: '0.6em' },
+      p: { fontFamily: '"Songti SC", "Noto Serif SC", "STSong", Georgia, serif', size: '16px', lineHeight: 2.04, letterSpacing: '0.07em', color: '#24312b', marginBottom: '18px', justify: true },
+      strong: { color: '#244537', weight: 700 },
+      em: { color: '#4b6b5c' },
+      blockquote: { variant: 'washi-card', fontFamily: '"Songti SC", "Noto Serif SC", "STSong", Georgia, serif', borderColor: '#a7b6ab', bg: '#ebe6db', textColor: '#384a42', padding: '18px 22px' },
+      code: { bg: '#e9e4d9', color: '#2c4d3e', radius: '3px', padding: '2px 6px', size: '0.86em', border: '1px solid #d4cebf' },
+      a: { color: '#355949', underline: true, underlineColor: '#9fb4a8' },
+      table: { variant: 'striped-soft', headerBg: '#e6e0d3', headerColor: '#2b4a3c', stripeBg: '#eeeadf', borderColor: '#d7d0c2' },
+      hr: { variant: 'dashed', color: '#b7c2b9' },
+      img: { radius: '3px' }
+    }
+  },
+  {
+    id: 'atelier-prussian',
+    name: '高定 · 瑞士包豪斯',
+    icon: 'Layers',
+    dark: false,
+    description: '国际主义网格风：克莱因蓝主标 + 双色建筑标尺线 + 网格细框引用 + 黑头网格表。',
+    tag: '高定 · 瑞士',
+    previewTexture: {
+      bgImage: 'radial-gradient(rgba(0, 71, 171, 0.14) 1px, transparent 1px)',
+      bgSize: '22px 22px'
+    },
+    styles: {
+      '--bg-app': '#f2f4f7',
+      '--bg-editor': '#ffffff',
+      '--bg-preview': '#ffffff',
+      '--text-main': '#111111',
+      '--text-muted': '#525866',
+      '--border-color': '#cbd5e1',
+      '--accent-color': '#0047ab',
+      '--accent-hover': '#003580',
+      '--accent-bg': '#f3f6fb',
+      '--code-bg': '#eef2f9',
+      '--code-text': '#0047ab',
+      '--shadow-sm': 'none',
+      '--shadow-md': 'none'
+    },
+    typography: {
+      body: { fontFamily: '-apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif', color: '#111111' },
+      h1: { variant: 'swiss-block', size: '1.54em', weight: 800, bg: '#0047ab', color: '#ffffff', shadowColor: '#111111', padding: '10px 20px', letterSpacing: '-0.02em', lineHeight: 1.32, marginTop: '1.5em', marginBottom: '1.3em' },
+      h2: { variant: 'swiss-stripe', size: '1.26em', weight: 800, color: '#111111', borderColor: '#0047ab', secondaryColor: '#e2e8f0', padding: '0 0 10px 0', letterSpacing: '-0.01em', marginTop: '1.65em', marginBottom: '0.95em' },
+      h3: { variant: 'simple', size: '1.08em', weight: 700, color: '#0047ab', letterSpacing: '0.02em', marginTop: '1.3em', marginBottom: '0.55em' },
+      p: { size: '15.5px', lineHeight: 1.82, letterSpacing: '0.01em', color: '#18181b', marginBottom: '15px' },
+      strong: { color: '#0047ab', weight: 700 },
+      em: { color: '#0047ab' },
+      blockquote: { variant: 'swiss-offset', frameColor: '#111111', shadowColor: '#0047ab', borderColor: '#111111', bg: '#ffffff', textColor: '#1f2937', padding: '16px 20px' },
+      code: { bg: '#eef2f9', color: '#0047ab', radius: '0px', padding: '2px 6px', size: '0.88em', border: '1px solid #c7d6ef' },
+      a: { color: '#0047ab', underline: true, underlineColor: '#0047ab' },
+      table: { variant: 'swiss-grid', headerBg: '#111111', headerColor: '#ffffff', stripeBg: '#f8fafc', borderColor: '#cbd5e1' },
+      hr: { variant: 'solid', color: '#111111' },
+      img: { radius: '0px' }
+    }
+  },
+  {
+    id: 'atelier-cinnabar',
+    name: '高定 · 法式浪漫画报',
+    icon: 'Compass',
+    dark: false,
+    description: '巴黎沙龙画报风：菱印细线居中主标 + 浅绯缎带小标 + 柔和圆角沙龙引文 + 瓷白圆角表。',
+    tag: '高定 · 法式',
+    styles: {
+      '--bg-app': '#f8f3f4',
+      '--bg-editor': '#ffffff',
+      '--bg-preview': '#fdfbfa',
+      '--text-main': '#2d2226',
+      '--text-muted': '#7d6870',
+      '--border-color': '#ead8dc',
+      '--accent-color': '#6d2136',
+      '--accent-hover': '#4f1525',
+      '--accent-bg': '#faf3f5',
+      '--code-bg': '#f9eff2',
+      '--code-text': '#6d2136',
+      '--shadow-sm': 'none',
+      '--shadow-md': 'none'
+    },
+    typography: {
+      body: { fontFamily: '-apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", sans-serif', color: '#2d2226' },
+      h1: { variant: 'salon-crest', fontFamily: '"Songti SC", "Noto Serif SC", "STSong", Georgia, serif', size: '1.62em', weight: 600, align: 'center', color: '#6d2136', padding: '26px 0 6px 0', letterSpacing: '0.14em', lineHeight: 1.45, marginTop: '1.6em', marginBottom: '1.3em' },
+      h2: { variant: 'salon-ribbon', fontFamily: '"Songti SC", "Noto Serif SC", "STSong", Georgia, serif', size: '1.18em', weight: 600, align: 'center', color: '#6d2136', bg: '#f8eff1', borderColor: '#e8d3d9', radius: '4px', padding: '7px 22px', letterSpacing: '0.1em', marginTop: '1.75em', marginBottom: '1.05em' },
+      h3: { variant: 'simple', fontFamily: '"Songti SC", "Noto Serif SC", "STSong", Georgia, serif', size: '1.06em', weight: 600, color: '#8f475b', letterSpacing: '0.06em', marginTop: '1.3em', marginBottom: '0.6em' },
+      p: { size: '15.5px', lineHeight: 1.95, letterSpacing: '0.04em', color: '#33282c', marginBottom: '17px', justify: true },
+      strong: { color: '#6d2136', weight: 700, underlineColor: 'rgba(155, 76, 98, 0.38)' },
+      em: { color: '#8f475b' },
+      blockquote: { variant: 'salon-frame', fontFamily: '"Songti SC", "Noto Serif SC", "STSong", Georgia, serif', borderColor: '#e9d6dc', bg: '#faf4f5', textColor: '#5c3c46', radius: '12px', padding: '20px 26px', align: 'center' },
+      code: { bg: '#f9eff2', color: '#6d2136', radius: '4px', padding: '2px 6px', size: '0.86em', border: '1px solid #eedbe0' },
+      a: { color: '#6d2136', underline: true, underlineColor: '#d7aeb9' },
+      table: { variant: 'salon-soft', headerBg: '#f8eff1', headerColor: '#6d2136', borderColor: '#ead8dc' },
+      hr: { variant: 'gradient', color: '#c48d9b' },
+      img: { radius: '10px' }
+    }
+  },
+  {
+    id: 'atelier-obsidian',
+    name: '高定 · 暗夜黑胶画册',
+    icon: 'Sparkles',
+    dark: true,
+    description: '莱卡暗夜画册风：深邃曜石黑纸面 + 拉丝香槟金渐变主标 + 哑光铭牌小标 + 暗金展签表。',
+    tag: '高定 · 暗夜',
+    styles: {
+      '--bg-app': '#0f1012',
+      '--bg-editor': '#141416',
+      '--bg-preview': '#141416',
+      '--text-main': '#ebe6dc',
+      '--text-muted': '#9f988c',
+      '--border-color': '#2e2c28',
+      '--accent-color': '#cfa86e',
+      '--accent-hover': '#e2be86',
+      '--accent-bg': '#1d1e22',
+      '--code-bg': '#222126',
+      '--code-text': '#e5c488',
+      '--shadow-sm': 'none',
+      '--shadow-md': 'none'
+    },
+    typography: {
+      body: { fontFamily: '-apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", sans-serif', color: '#ebe6dc', bg: '#141416' },
+      h1: { variant: 'obsidian-gold', fontFamily: '"Songti SC", "Noto Serif SC", "STSong", Georgia, serif', size: '1.62em', weight: 600, align: 'left', color: '#f6f1e7', borderColor: '#cfa86e', padding: '0 0 14px 0', letterSpacing: '0.1em', lineHeight: 1.4, marginTop: '1.5em', marginBottom: '1.3em' },
+      h2: { variant: 'obsidian-plate', fontFamily: '"Songti SC", "Noto Serif SC", "STSong", Georgia, serif', size: '1.22em', weight: 600, align: 'left', bg: '#1e1f24', color: '#e5c896', borderColor: '#cfa86e', bottomBorderColor: '#2f2d28', padding: '10px 16px', letterSpacing: '0.07em', marginTop: '1.65em', marginBottom: '0.95em' },
+      h3: { variant: 'simple', size: '1.06em', weight: 600, color: '#cfa86e', letterSpacing: '0.08em', marginTop: '1.3em', marginBottom: '0.55em' },
+      h4: { variant: 'simple', size: '0.96em', weight: 600, color: '#d8d1c5', letterSpacing: '0.05em', marginTop: '1.1em', marginBottom: '0.5em' },
+      p: { size: '15.5px', lineHeight: 1.9, letterSpacing: '0.04em', color: '#ebe6dc', marginBottom: '16px', justify: true },
+      strong: { color: '#e8c78c', weight: 700 },
+      em: { color: '#cfa86e' },
+      blockquote: { variant: 'obsidian-velvet', fontFamily: '"Songti SC", "Noto Serif SC", "STSong", Georgia, serif', borderColor: '#3d3324', bg: '#1b1c20', textColor: '#d7cfc0', radius: '6px', padding: '18px 22px' },
+      code: { bg: '#222126', color: '#e5c488', radius: '3px', padding: '2px 6px', size: '0.88em', border: '1px solid #3a342a' },
+      a: { color: '#dfb87b', underline: true, underlineColor: '#7a6441' },
+      table: { variant: 'obsidian-gallery', headerBg: '#1e1f24', headerColor: '#e2c48f', borderColor: '#2e2b25' },
+      hr: { variant: 'gradient', color: '#cfa86e' },
+      img: { radius: '4px' }
+    }
   }
 ];
 
@@ -338,6 +538,11 @@ export const builtInThemeIds = new Set([
   'vue-emerald',
   'nordic-ice',
   'typora-dark',
+  'atelier-monocle',
+  'atelier-songti',
+  'atelier-prussian',
+  'atelier-cinnabar',
+  'atelier-obsidian',
   'default'
 ]);
 
@@ -453,11 +658,18 @@ export function getThemeDefaultStyles(themeId = 'raw-markdown') {
   const borderColor = styles['--border-color'] || '#eaeef2';
 
   return {
-    body: { color: textMain, backgroundColor: bgPreview, padding: '5px' },
+    body: {
+      color: textMain,
+      backgroundColor: bgPreview,
+      padding: '5px',
+      ...(typo.body?.fontFamily ? { fontFamily: typo.body.fontFamily } : {})
+    },
     p: { fontSize: parseFontSize(typo.p?.size, '16px'), color: typo.p?.color || textMain, lineHeight: String(typo.p?.lineHeight || 1.8), letterSpacing: typo.p?.letterSpacing || '0.05em' },
     h1: {
       fontSize: parseFontSize(typo.h1?.size, '24px'),
-      color: typo.h1?.color && typo.h1.color !== '#ffffff' ? typo.h1.color : primary,
+      color: ['editorial-inset', 'swiss-block', 'obsidian-gold'].includes(typo.h1?.variant)
+        ? typo.h1.color
+        : (typo.h1?.color && typo.h1.color !== '#ffffff' ? typo.h1.color : primary),
       fontWeight: String(typo.h1?.weight || 700),
       backgroundColor: undefined,
       padding: undefined,
@@ -485,11 +697,11 @@ export function getThemeDefaultStyles(themeId = 'raw-markdown') {
     ol: { listStyleType: 'decimal' },
     li: { color: textMain, fontSize: '15px', lineHeight: '1.8' },
     table: { borderColor: typo.table?.borderColor || borderColor, headerBg: typo.table?.headerBg || accentBg },
-    th: { backgroundColor: typo.table?.headerBg || accentBg, color: textMain, fontWeight: '700' },
+    th: { backgroundColor: typo.table?.headerBg || accentBg, color: typo.table?.headerColor || textMain, fontWeight: '700' },
     td: { borderColor: typo.table?.borderColor || borderColor, color: textMain },
     hr: { borderColor: typo.hr?.color || borderColor },
     a: { color: typo.a?.color || primary, textDecoration: 'none' },
-    img: { borderRadius: theme.id === 'raw-markdown' ? '0px' : '8px', display: 'block', margin: '0 auto', maxWidth: '100%', boxShadow: 'none', border: 'none' }
+    img: { borderRadius: typo.img?.radius || (theme.id === 'raw-markdown' ? '0px' : '8px'), display: 'block', margin: '0 auto', maxWidth: '100%', boxShadow: 'none', border: 'none' }
   };
 }
 

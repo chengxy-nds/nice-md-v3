@@ -1428,5 +1428,295 @@ export const materials = [
     description: '低饱和灰粉微底衬，温和清晰，适合生活与人文类内容',
     tags: ['下划线', '莫兰迪', '灰粉', '温柔', '美妆', '女性'],
     html: renderTpl('u-blush-rose', '莫兰迪灰粉温柔微底衬')
+  },
+
+  // ── 高定大刊 · 全新精品批次（五大设计流派，不改动原有素材）──
+  {
+    id: 'bg-cotton-weave',
+    category: 'backgrounds',
+    tag: '京都茶室',
+    styleCategory: 'atelier',
+    title: '高定 · 京都和纸微点肌理',
+    description: '温润和纸米白底面 + 18px 苔青极细纸纤维点阵，独立茶书触感',
+    tags: ['高定', '京都', '和纸', '底纹'],
+    html: buildBgSwatch('cotton-weave', '#f4f1ea', 'border-radius: 2px; border: 1px solid #d5cfc2')
+  },
+  {
+    id: 'bg-gallery-ledger',
+    category: 'backgrounds',
+    tag: '法式画报',
+    styleCategory: 'atelier',
+    title: '高定 · 法式瓷白丝绸斜纹',
+    description: '暖瓷白底面 + 轻盈 45° 淡樱斜向丝绸织纹，法式画册专属',
+    tags: ['高定', '法式', '瓷白', '斜纹'],
+    html: buildBgSwatch('gallery-ledger', '#fdfbfa', 'border-radius: 6px; border: 1px solid #ead8dc')
+  },
+  {
+    id: 'bg-prussian-grid',
+    category: 'backgrounds',
+    tag: '瑞士网格',
+    styleCategory: 'atelier',
+    title: '高定 · 瑞士蓝图坐标点阵',
+    description: '纯白画廊纸面 + 20px 克莱因蓝精密建筑坐标点阵',
+    tags: ['高定', '瑞士', '克莱因蓝', '点阵'],
+    html: buildBgSwatch('prussian-grid', '#ffffff', 'border-radius: 2px; border: 1px solid #cbd5e1')
+  },
+  {
+    id: 'h-atelier-monocle-double',
+    category: 'headings',
+    tag: '纽约客报刊',
+    styleCategory: 'atelier',
+    title: '高定 · 纽约客报刊双轨标题',
+    description: '顶部双轨报头细线 + 静谧序号眉标 + 居中宋体主标',
+    tags: ['高定', '纽约客', '报刊', '宋体', '标题'],
+    html: renderTpl('h-atelier-monocle-double', '秩序与留白的纸墨美学', 1)
+  },
+  {
+    id: 'h-atelier-folio-index',
+    category: 'headings',
+    tag: '瑞士网格',
+    styleCategory: 'atelier',
+    title: '高定 · 瑞士网格索引标题',
+    description: '2px 纯黑顶轨 + 克莱因蓝等宽序号 + 不对称建筑分割线',
+    tags: ['高定', '瑞士', '克莱因蓝', '网格', '标题'],
+    html: renderTpl('h-atelier-folio-index', '建筑空间里的光影刻度', 1)
+  },
+  {
+    id: 'h-atelier-songti-seal',
+    category: 'headings',
+    tag: '京都茶室',
+    styleCategory: 'atelier',
+    title: '高定 · 京都和纸卷首标题',
+    description: '和纸暖白底衬 + 苔青上下细轨 + 中文卷次眉标与宋体主标',
+    tags: ['高定', '京都', '和纸', '宋体', '标题'],
+    html: renderTpl('h-atelier-songti-seal', '松风煮茗，慢读人间草木', 1)
+  },
+  {
+    id: 'h-atelier-prussian-beam',
+    category: 'headings',
+    tag: '法式画报',
+    styleCategory: 'atelier',
+    title: '高定 · 法式画报衬线标题',
+    description: '居中波尔多酒红宋体主标 + 极细菱点顶线 + 舒朗留白',
+    tags: ['高定', '法式', '波尔多', '衬线', '标题'],
+    html: renderTpl('h-atelier-prussian-beam', '系统演进中的结构性优雅', 1)
+  },
+  {
+    id: 'h-atelier-obsidian-plate',
+    category: 'headings',
+    tag: '暗夜画册',
+    styleCategory: 'atelier',
+    title: '高定 · 暗夜画册鎏金铭牌',
+    description: '哑光曜石深色展板 + 香槟金细眉线 + 象牙白宋体主标',
+    tags: ['高定', '暗夜', '画册', '鎏金', '标题'],
+    html: renderTpl('h-atelier-obsidian-plate', '经典工业设计的长期主义', 1)
+  },
+  {
+    id: 'q-atelier-museum-pull',
+    category: 'quotes',
+    tag: '纽约客报刊',
+    styleCategory: 'atelier',
+    title: '高定 · 纽约客大引号拉引',
+    description: '无底色无边框的纯粹大刊拉引，雕塑感古铜大引号 + 舒朗宋体正文',
+    tags: ['高定', '纽约客', '大引号', '拉引', '金句'],
+    html: renderTpl('q-atelier-museum-pull', '真正的秩序不在于堆砌元素，而在于留出足以呼吸的空白。')
+  },
+  {
+    id: 'q-atelier-folio-epigraph',
+    category: 'quotes',
+    tag: '法式画报',
+    styleCategory: 'atelier',
+    title: '高定 · 法式画报扉页题记',
+    description: '淡绯丝绸纸面 + 极细短横线居中收口 + 舒朗衬线题记',
+    tags: ['高定', '法式', '扉页', '金句'],
+    html: renderTpl('q-atelier-folio-epigraph', '慢下来，才能听见材料与时间对话的声音。')
+  },
+  {
+    id: 'q-atelier-margin-note',
+    category: 'quotes',
+    tag: '瑞士网格',
+    styleCategory: 'atelier',
+    title: '高定 · 瑞士建筑展签引用',
+    description: '墨黑顶线与浅灰底线夹排 + 克莱因蓝左侧标尺',
+    tags: ['高定', '瑞士', '展签', '引用'],
+    html: renderTpl('q-atelier-margin-note', '结构先于装饰，比例先于配色，克制本身就是力量。')
+  },
+  {
+    id: 'q-atelier-cinnabar-scroll',
+    category: 'quotes',
+    tag: '暗夜画册',
+    styleCategory: 'atelier',
+    title: '高定 · 暗夜画册鎏金引文',
+    description: '哑光曜石黑卡片 + 香槟金细左线 + 象牙白宋体引文',
+    tags: ['高定', '暗夜', '画册', '鎏金', '引用'],
+    html: renderTpl('q-atelier-cinnabar-scroll', '文以载道，版以养心，留白与明暗自有分寸。')
+  },
+  {
+    id: 'c-atelier-curatorial-note',
+    category: 'callouts',
+    tag: '瑞士网格',
+    styleCategory: 'atelier',
+    title: '高定 · 瑞士网格简报卡',
+    description: '2px 墨黑顶线 + 克莱因蓝几何锚点 + 纯净留白',
+    tags: ['高定', '瑞士', '克莱因蓝', '简报', '卡片'],
+    html: renderTpl('c-atelier-curatorial-note', '高质感版式以结构比例与留白取胜，而非花哨装饰堆砌。', '核心简报')
+  },
+  {
+    id: 'c-atelier-key-takeaway',
+    category: 'callouts',
+    tag: '京都茶室',
+    styleCategory: 'atelier',
+    title: '高定 · 京都和纸手札卡',
+    description: '暖和纸米白底面 + 苔青细轨收边 + 雅致印章「札」',
+    tags: ['高定', '京都', '和纸', '手札', '卡片'],
+    html: renderTpl('c-atelier-key-takeaway', '留出纸面呼吸感，让关键论点在手机端自然浮现。', '手记提要')
+  },
+  {
+    id: 'c-atelier-pine-colophon',
+    category: 'callouts',
+    tag: '法式画报',
+    styleCategory: 'atelier',
+    title: '高定 · 法式画报注记卡',
+    description: '淡绯瓷白底面 + 极细居中题头与短横线，巴黎画册注记',
+    tags: ['高定', '法式', '注记', '卡片'],
+    html: renderTpl('c-atelier-pine-colophon', '文中历史纪年与书影尺寸均依原版画册核校，保留原始注疏体例。', '沙龙注记')
+  },
+  {
+    id: 'c-atelier-brass-brief',
+    category: 'callouts',
+    tag: '暗夜画册',
+    styleCategory: 'atelier',
+    title: '高定 · 暗夜画册鎏金卡',
+    description: '哑光曜石黑卡片 + 香槟金细顶轨与静谧题头 + 象牙白正文',
+    tags: ['高定', '暗夜', '画册', '鎏金', '卡片'],
+    html: renderTpl('c-atelier-brass-brief', '真正的经典作品在材质与明暗对比上毫不妥协，用一致的比例跨越时间周期。', '关键观察')
+  },
+  {
+    id: 'u-atelier-bronze-hairline',
+    category: 'underlines',
+    tag: '纽约客报刊',
+    styleCategory: 'atelier',
+    title: '高定 · 纽约客棕褐荧光衬底',
+    description: '暖棕纸感半截荧光底衬，模拟杂志精读彩笔划重点',
+    tags: ['高定', '下划线', '纽约客', '荧光'],
+    html: renderTpl('u-atelier-bronze-hairline', '纽约客棕褐荧光衬底')
+  },
+  {
+    id: 'u-atelier-cinnabar-double',
+    category: 'underlines',
+    tag: '法式画报',
+    styleCategory: 'atelier',
+    title: '高定 · 法式波尔多双轨线',
+    description: '深波尔多酒红字色 + 3px 玫瑰金双轨底线，优雅古典',
+    tags: ['高定', '下划线', '法式', '双线'],
+    html: renderTpl('u-atelier-cinnabar-double', '法式波尔多双轨线')
+  },
+  {
+    id: 'u-atelier-prussian-wash',
+    category: 'underlines',
+    tag: '瑞士网格',
+    styleCategory: 'atelier',
+    title: '高定 · 瑞士克莱因蓝标块',
+    description: '锐利 0px 克莱因蓝实心色块 + 纯白粗体文字',
+    tags: ['高定', '下划线', '瑞士', '克莱因蓝'],
+    html: renderTpl('u-atelier-prussian-wash', '瑞士克莱因蓝标块')
+  },
+  {
+    id: 'd-atelier-double-rail',
+    category: 'dividers',
+    tag: '瑞士网格',
+    styleCategory: 'atelier',
+    title: '高定 · 瑞士双色建筑刻尺',
+    description: '不对称克莱因蓝刻度条 + 极细灰线，瑞士平面网格隔断',
+    tags: ['高定', '分割线', '瑞士', '克莱因蓝'],
+    html: renderTpl('d-atelier-double-rail')
+  },
+  {
+    id: 'd-atelier-section-mark',
+    category: 'dividers',
+    tag: '法式画报',
+    styleCategory: 'atelier',
+    title: '高定 · 法式画报菱印细线',
+    description: '居中镂空波尔多细菱印 + 淡樱细线，克制优雅的画册分节线',
+    tags: ['高定', '分割线', '法式', '菱印'],
+    html: renderTpl('d-atelier-section-mark')
+  },
+  {
+    id: 'd-atelier-folio-roman',
+    category: 'dividers',
+    tag: '京都茶室',
+    styleCategory: 'atelier',
+    title: '高定 · 京都竹节菱印分割线',
+    description: '苔青极细实线衔接双层和风菱印，清雅沉静的日式茶书章节隔断',
+    tags: ['高定', '分割线', '京都', '菱印'],
+    html: renderTpl('d-atelier-folio-roman')
+  },
+  {
+    id: 'l-atelier-editorial-index',
+    category: 'lists',
+    tag: '瑞士网格',
+    styleCategory: 'atelier',
+    title: '高定 · 瑞士方标序号列表',
+    description: '锐利 22px 纯黑/克莱因蓝方标序号 + 细底线，明快利落',
+    tags: ['高定', '列表', '瑞士', '序号'],
+    html: buildListDemo('l-atelier-editorial-index', [
+      '明确文章结构与核心叙事主线，控制单段信息密度',
+      '通过强对比比例与网格建立清晰、果断的视觉节奏',
+      '全篇保持色彩聚焦，克莱因蓝仅用于核心视觉锚点'
+    ])
+  },
+  {
+    id: 'l-atelier-pine-bullet',
+    category: 'lists',
+    tag: '法式画报',
+    styleCategory: 'atelier',
+    title: '高定 · 法式画报菱标清单',
+    description: '波尔多玫瑰菱形徽标 + 淡樱底线 + 舒朗衬线行距',
+    tags: ['高定', '列表', '法式', '菱标'],
+    html: buildListDemo('l-atelier-pine-bullet', [
+      '以瓷白底面与柔润留白呈现细腻的纸面温度',
+      '标题与正文采用优雅衬线层级与细线装饰呼应',
+      '行距舒朗克制，移动端阅读轻松不压迫'
+    ])
+  },
+  {
+    id: 'tbl-atelier-booktabs',
+    category: 'tables',
+    tag: '纽约客报刊',
+    styleCategory: 'atelier',
+    title: '高定 · 纽约客学术三线表',
+    description: '纯正 Booktabs 三线表：上下 2px 墨黑粗线 + 无竖框线 + 棕褐等宽重点数据',
+    tags: ['高定', '表格', '纽约客', '三线表'],
+    html: renderTpl('tbl-atelier-booktabs')
+  },
+  {
+    id: 'tbl-atelier-gallery-spec',
+    category: 'tables',
+    tag: '暗夜画册',
+    styleCategory: 'atelier',
+    title: '高定 · 暗夜画册参数表',
+    description: '哑光曜石底面 + 香槟金上下细轨 + 象牙白精排参数',
+    tags: ['高定', '表格', '暗夜', '画册', '鎏金'],
+    html: renderTpl('tbl-atelier-gallery-spec')
+  },
+  {
+    id: 'hw-atelier-masthead',
+    category: 'header_widgets',
+    tag: '纽约客报刊',
+    styleCategory: 'atelier',
+    title: '高定 · 纽约客卷首报头导读',
+    description: '居中宋体刊首题名 + 双轨期号栏 + 棉纸导读语，纸媒开篇仪式感',
+    tags: ['高定', '顶部导读', '纽约客', '报头'],
+    html: renderTpl('hw-atelier-masthead')
+  },
+  {
+    id: 'fw-atelier-colophon',
+    category: 'footer_widgets',
+    tag: '暗夜画册',
+    styleCategory: 'atelier',
+    title: '高定 · 暗夜画册典藏尾签',
+    description: '哑光曜石封底卡片 + 香槟金细眉线 + 象牙白编后记，典藏落款',
+    tags: ['高定', '文末组件', '暗夜', '画册'],
+    html: renderTpl('fw-atelier-colophon')
   }
 ];

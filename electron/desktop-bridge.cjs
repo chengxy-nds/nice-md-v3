@@ -37,6 +37,9 @@ function setupWebRequestRules() {
       } else if (host.includes('juejin.cn')) {
         requestHeaders['Origin'] = 'https://juejin.cn';
         requestHeaders['Referer'] = 'https://juejin.cn/';
+      } else if (host.includes('picupload.weibo.com')) {
+        requestHeaders['Origin'] = 'https://weibo.com';
+        requestHeaders['Referer'] = 'https://weibo.com/';
       } else if (host.includes('weibo.com')) {
         requestHeaders['Origin'] = 'https://card.weibo.com';
         requestHeaders['Referer'] = 'https://card.weibo.com/article/v5/editor';
@@ -52,14 +55,32 @@ function setupWebRequestRules() {
         requestHeaders['Origin'] = 'https://www.douban.com';
         requestHeaders['Referer'] = details.url && details.url.includes('/j/note/')
           ? 'https://www.douban.com/note/create'
-          : 'https://www.douban.com/';
+          : (details.url && details.url.includes('/rexxar/api/')
+            ? 'https://www.douban.com/topic/create?subtype=note'
+            : 'https://www.douban.com/');
       } else if (host.includes('xueqiu.com')) {
         requestHeaders['Referer'] = 'https://mp.xueqiu.com/';
       } else if (host.includes('eastmoney.com')) {
+        requestHeaders['Origin'] = 'https://mp.eastmoney.com';
         requestHeaders['Referer'] = 'https://mp.eastmoney.com/';
+      } else if (host.includes('woshipm.com')) {
+        requestHeaders['Origin'] = 'https://www.woshipm.com';
+        requestHeaders['Referer'] = 'https://www.woshipm.com/writing';
+        if (details.url && details.url.includes('admin-ajax.php')) {
+          requestHeaders['X-Requested-With'] = 'XMLHttpRequest';
+        }
       } else if (host.includes('sohu.com')) {
         requestHeaders['Origin'] = 'https://mp.sohu.com';
         requestHeaders['Referer'] = 'https://mp.sohu.com/';
+      } else if (host.includes('focus.cn')) {
+        requestHeaders['Origin'] = 'https://mp.focus.cn';
+        requestHeaders['Referer'] = 'https://mp.focus.cn/';
+      } else if (host.includes('dayu.com')) {
+        requestHeaders['Origin'] = 'https://mp.dayu.com';
+        requestHeaders['Referer'] = 'https://mp.dayu.com/';
+      } else if (host.includes('yidianzixun.com')) {
+        requestHeaders['Origin'] = 'https://mp.yidianzixun.com';
+        requestHeaders['Referer'] = 'https://mp.yidianzixun.com/';
       } else if (host.includes('oschina.net')) {
         requestHeaders['Referer'] = 'https://my.oschina.net/';
       } else if (host.includes('baijiahao.baidu.com')) {
@@ -89,7 +110,7 @@ function setupWebRequestRules() {
         requestHeaders['Referer'] = 'https://om.qq.com/';
       } else if (host.includes('sspai.com')) {
         requestHeaders['Origin'] = 'https://sspai.com';
-        requestHeaders['Referer'] = 'https://sspai.com/';
+        requestHeaders['Referer'] = 'https://sspai.com/write';
       } else if (host.includes('post.smzdm.com')) {
         requestHeaders['Origin'] = 'https://post.smzdm.com';
         requestHeaders['Referer'] = 'https://post.smzdm.com/';
@@ -304,7 +325,13 @@ const PLATFORM_NAMES = {
   instagram: 'Instagram',
   medium: 'Medium',
   devto: 'Dev.to',
-  substack: 'Substack'
+  substack: 'Substack',
+  dayu: '大鱼号',
+  yidian: '一点号',
+  sohufocus: '搜狐焦点',
+  wordpress: 'WordPress',
+  typecho: 'Typecho',
+  metaweblog: 'MetaWeblog'
 };
 
 function inferPlatformId(url, platformId) {
@@ -313,6 +340,9 @@ function inferPlatformId(url, platformId) {
   if (lower.includes('weixin.qq.com') || lower.includes('mp.weixin')) return 'wechat';
   if (lower.includes('om.qq.com')) return 'om';
   if (lower.includes('mp.163.com')) return 'netease';
+  if (lower.includes('mp.dayu.com')) return 'dayu';
+  if (lower.includes('yidianzixun.com')) return 'yidian';
+  if (lower.includes('focus.cn')) return 'sohufocus';
   if (lower.includes('x.com') || lower.includes('twitter.com')) return 'twitter';
   if (lower.includes('facebook.com')) return 'facebook';
   if (lower.includes('dev.to')) return 'devto';
@@ -522,12 +552,18 @@ const PLATFORM_COOKIE_DOMAINS = {
   facebook: ['facebook.com'],
   medium: ['medium.com'],
   devto: ['dev.to'],
-  substack: ['substack.com']
+  substack: ['substack.com'],
+  dayu: ['dayu.com', 'uc.cn'],
+  yidian: ['yidianzixun.com'],
+  sohufocus: ['focus.cn', 'sohu.com'],
+  wordpress: [],
+  typecho: [],
+  metaweblog: []
 };
 
 async function hasAnyPlatformCookies(platformId) {
   const domains = PLATFORM_COOKIE_DOMAINS[platformId];
-  if (!domains) return true;
+  if (!domains || domains.length === 0) return true;
   try {
     const checks = await Promise.all(
       domains.map((domain) => session.defaultSession.cookies.get({ domain }).catch(() => []))
@@ -2523,6 +2559,69 @@ async function checkSingleLogin(platformId) {
           return { loggedIn: true, userId: '', username: 'Substack 已登录', avatar: null };
         }
       } catch (e) {}
+      return { loggedIn: false };
+    }
+
+    // 38. Dayu (dayu)
+    if (platformId === 'dayu') {
+      try {
+        const res = await doFetch('https://mp.dayu.com/dashboard/index', { redirect: 'follow', cache: 'no-store' });
+        const finalUrl = res.url || '';
+        if (!res.ok || finalUrl.includes('login') || finalUrl.includes('passport')) return { loggedIn: false };
+        const html = await res.text();
+        const wmidMatch = html.match(/wmid['"]?\s*[:=]\s*['"]([^'"]+)['"]/i);
+        const nameMatch = html.match(/wmName['"]?\s*[:=]\s*['"]([^'"]+)['"]/i)
+          || html.match(/nickName['"]?\s*[:=]\s*['"]([^'"]+)['"]/i)
+          || html.match(/accountName['"]?\s*[:=]\s*['"]([^'"]+)['"]/i);
+        if (wmidMatch || nameMatch) {
+          return { loggedIn: true, userId: wmidMatch ? wmidMatch[1] : '', username: (nameMatch ? nameMatch[1] : '') || '大鱼号创作者', avatar: null };
+        }
+      } catch (e) {}
+      return { loggedIn: false };
+    }
+
+    // 39. Yidian (yidian)
+    if (platformId === 'yidian') {
+      try {
+        const res = await doFetch('https://mp.yidianzixun.com/model/Account?action=get_account_info', { cache: 'no-store' });
+        if (res.ok) {
+          const json = await res.json().catch(() => null);
+          const data = json?.data || json?.result || json;
+          if (data && (data.media_id || data.uid || data.id || data.name || data.media_name)) {
+            return {
+              loggedIn: true,
+              userId: String(data.media_id || data.uid || data.id || ''),
+              username: data.media_name || data.name || data.nickname || '一点号创作者',
+              avatar: data.avatar || data.logo || null
+            };
+          }
+        }
+      } catch (e) {}
+      return { loggedIn: false };
+    }
+
+    // 40. Sohu Focus (sohufocus)
+    if (platformId === 'sohufocus') {
+      try {
+        const res = await doFetch('https://mp.focus.cn/api/user/info', { cache: 'no-store' });
+        if (res.ok) {
+          const json = await res.json().catch(() => null);
+          const u = json?.data;
+          if (json && (json.code === 200 || json.code === 0 || json.status === 1) && u && (u.uid || u.id || u.nickName || u.name)) {
+            return {
+              loggedIn: true,
+              userId: String(u.uid || u.id || ''),
+              username: u.nickName || u.name || '搜狐焦点创作者',
+              avatar: u.avatar || u.headImg || null
+            };
+          }
+        }
+      } catch (e) {}
+      return { loggedIn: false };
+    }
+
+    // 41-43. Self-hosted CMS (wordpress / typecho / metaweblog)
+    if (platformId === 'wordpress' || platformId === 'typecho' || platformId === 'metaweblog') {
       return { loggedIn: false };
     }
 

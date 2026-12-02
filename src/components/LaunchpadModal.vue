@@ -23,7 +23,9 @@ import {
   Layers,
   Maximize2,
   Search,
-  ArrowUpRight
+  ArrowUpRight,
+  Settings2,
+  Globe
 } from '@lucide/vue';
 import { soundEngine } from '../utils/synthAudio';
 import { compileToWeChatHtml, stripOssProcessFromHtml } from '../utils/wechatStyles';
@@ -539,7 +541,7 @@ const platforms = ref([
     category: 'media',
     iconUrl: './svg/豆瓣网.svg',
     color: '#007722',
-    writeUrl: 'https://www.douban.com/note/create',
+    writeUrl: 'https://www.douban.com/topic/create?subtype=note',
     status: 'idle',
     progress: 0,
     actionLabel: '复制并前往创作',
@@ -925,6 +927,111 @@ const platforms = ref([
     avatar: ''
   },
   {
+    id: 'dayu',
+    name: '大鱼号',
+    category: 'media',
+    iconUrl: './svg/dayu.svg',
+    color: '#ff6a00',
+    writeUrl: 'https://mp.dayu.com/dashboard/article/write',
+    status: 'idle',
+    progress: 0,
+    actionLabel: '前往大鱼号创作',
+    format: 'html',
+    loginStatus: 'not_logged_in',
+    selected: false,
+    enabled: false,
+    username: '',
+    avatar: ''
+  },
+  {
+    id: 'yidian',
+    name: '一点号',
+    category: 'media',
+    iconUrl: './svg/yidian.svg',
+    color: '#e60012',
+    writeUrl: 'https://mp.yidianzixun.com/#/Writing/articleEditor',
+    status: 'idle',
+    progress: 0,
+    actionLabel: '前往一点号创作',
+    format: 'html',
+    loginStatus: 'not_logged_in',
+    selected: false,
+    enabled: false,
+    username: '',
+    avatar: ''
+  },
+  {
+    id: 'sohufocus',
+    name: '搜狐焦点',
+    category: 'media',
+    iconUrl: './svg/sohufocus.svg',
+    color: '#e53935',
+    writeUrl: 'https://mp.focus.cn/fe/index.html#/info/publish',
+    status: 'idle',
+    progress: 0,
+    actionLabel: '前往搜狐焦点发布',
+    format: 'html',
+    loginStatus: 'not_logged_in',
+    selected: false,
+    enabled: false,
+    username: '',
+    avatar: ''
+  },
+  {
+    id: 'wordpress',
+    name: 'WordPress',
+    category: 'cms',
+    iconUrl: './svg/wordpress.svg',
+    color: '#21759b',
+    writeUrl: '',
+    isCms: true,
+    status: 'idle',
+    progress: 0,
+    actionLabel: '同步到 WordPress',
+    format: 'html',
+    loginStatus: 'not_logged_in',
+    selected: false,
+    enabled: false,
+    username: '',
+    avatar: ''
+  },
+  {
+    id: 'typecho',
+    name: 'Typecho',
+    category: 'cms',
+    iconUrl: './svg/typecho.svg',
+    color: '#467b96',
+    writeUrl: '',
+    isCms: true,
+    status: 'idle',
+    progress: 0,
+    actionLabel: '同步到 Typecho',
+    format: 'md',
+    loginStatus: 'not_logged_in',
+    selected: false,
+    enabled: false,
+    username: '',
+    avatar: ''
+  },
+  {
+    id: 'metaweblog',
+    name: 'MetaWeblog',
+    category: 'cms',
+    iconUrl: './svg/metaweblog.svg',
+    color: '#4f46e5',
+    writeUrl: '',
+    isCms: true,
+    status: 'idle',
+    progress: 0,
+    actionLabel: '同步到 MetaWeblog',
+    format: 'html',
+    loginStatus: 'not_logged_in',
+    selected: false,
+    enabled: false,
+    username: '',
+    avatar: ''
+  },
+  {
     id: 'zip-download',
     name: 'Markdown 离线包',
     category: 'tool',
@@ -1022,10 +1129,331 @@ const clearManageFilters = () => {
   manageTab.value = 'all';
 };
 
+// ── Self-hosted CMS Configuration (WordPress / Typecho / MetaWeblog) ──
+const CMS_META_STORAGE_KEY = 'nicemd_cms_meta_v1';
+const cmsMetaMap = reactive({});
+const cmsSessionSecrets = reactive({});
+const showCmsConfigModal = ref(false);
+const activeCmsPlatform = ref(null);
+const cmsForm = reactive({
+  url: '',
+  username: '',
+  password: '',
+  endpoint: ''
+});
+const cmsFormError = ref('');
+const cmsSaving = ref(false);
+const cmsTestState = reactive({
+  testing: false,
+  ok: false,
+  message: ''
+});
+
+const validateSafeCmsUrl = (raw) => {
+  const str = String(raw || '').trim();
+  if (!str) return null;
+  try {
+    const parsed = new URL(str);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    if (parsed.username || parsed.password) return null;
+    return parsed.toString().replace(/\/+$/, '');
+  } catch {
+    return null;
+  }
+};
+
+const getCmsDefaultEndpointHint = (platformId) => {
+  if (platformId === 'wordpress') return '默认自动拼接 /xmlrpc.php（如开启应用密码可在此填写）';
+  if (platformId === 'typecho') return '默认自动拼接 /index.php/action/xmlrpc';
+  return '支持自定义 MetaWeblog XML-RPC 完整接口地址（如博客园 / Halo / 自建站）';
+};
+
+const saveCmsMetaLocal = () => {
+  try {
+    const clean = {};
+    for (const [id, meta] of Object.entries(cmsMetaMap)) {
+      if (meta && meta.url) {
+        clean[id] = {
+          url: meta.url,
+          username: meta.username || '',
+          endpoint: meta.endpoint || '',
+          hasPassword: !!meta.hasPassword
+        };
+      }
+    }
+    localStorage.setItem(CMS_META_STORAGE_KEY, JSON.stringify(clean));
+  } catch (e) {
+    logger.warn('Failed to save CMS metadata', e);
+  }
+};
+
+const applyCmsConfigToPlatform = (platformId, meta) => {
+  const plat = platforms.value.find(p => p.id === platformId);
+  if (!plat) return;
+  if (meta && meta.url && meta.username && (meta.hasPassword || cmsSessionSecrets[platformId])) {
+    let host = meta.url;
+    try { host = new URL(meta.url).hostname; } catch {}
+    plat.loginStatus = 'logged_in';
+    plat.userId = meta.username;
+    plat.username = `${meta.username} @ ${host}`;
+    plat.siteUrl = meta.url;
+  } else {
+    plat.loginStatus = 'not_logged_in';
+    plat.userId = '';
+    plat.username = '';
+    plat.siteUrl = '';
+    plat.selected = false;
+  }
+};
+
+const loadCmsMetaLocal = () => {
+  try {
+    const raw = localStorage.getItem(CMS_META_STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') {
+      for (const id of ['wordpress', 'typecho', 'metaweblog']) {
+        if (parsed[id] && parsed[id].url) {
+          cmsMetaMap[id] = {
+            url: String(parsed[id].url),
+            username: String(parsed[id].username || ''),
+            endpoint: String(parsed[id].endpoint || ''),
+            hasPassword: Boolean(parsed[id].hasPassword)
+          };
+          applyCmsConfigToPlatform(id, cmsMetaMap[id]);
+        }
+      }
+    }
+  } catch (e) {
+    logger.warn('Failed to load CMS metadata', e);
+  }
+};
+
+const sendExtensionCmsRequest = (type, payload = {}, timeoutMs = 10000) => {
+  return new Promise((resolve) => {
+    const requestId = Date.now() + Math.floor(Math.random() * 100000);
+    const responseType = `${type}_RESPONSE`;
+    let settled = false;
+    const done = (res) => {
+      if (settled) return;
+      settled = true;
+      window.removeEventListener('message', handler);
+      clearTimeout(timer);
+      resolve(res);
+    };
+    const handler = (event) => {
+      if (event.source !== window) return;
+      if (event.data && event.data.type === responseType && event.data.requestId === requestId) {
+        done(event.data);
+      }
+    };
+    const timer = setTimeout(() => {
+      done({ success: false, error: '请求超时，请检查站点网络或扩展连接' });
+    }, timeoutMs);
+    window.addEventListener('message', handler);
+    window.postMessage({ type, requestId, ...payload }, '*');
+  });
+};
+
+const syncCmsConfigsFromExtension = async () => {
+  if (!isExtensionInstalled.value) return;
+  const res = await sendExtensionCmsRequest('NICEMD_GET_CMS_CONFIGS', {}, 3500);
+  if (res && res.success && res.configs) {
+    for (const id of ['wordpress', 'typecho', 'metaweblog']) {
+      const cfg = res.configs[id];
+      if (cfg && cfg.url) {
+        cmsMetaMap[id] = {
+          url: cfg.url,
+          username: cfg.username || '',
+          endpoint: cfg.endpoint || '',
+          hasPassword: !!cfg.hasPassword
+        };
+      } else {
+        delete cmsMetaMap[id];
+      }
+      applyCmsConfigToPlatform(id, cmsMetaMap[id]);
+    }
+    saveCmsMetaLocal();
+  }
+};
+
+const openCmsConfigModal = (plat) => {
+  if (!plat) return;
+  soundEngine.playClick();
+  activeCmsPlatform.value = plat;
+  const existing = cmsMetaMap[plat.id] || {};
+  cmsForm.url = existing.url || '';
+  cmsForm.username = existing.username || '';
+  cmsForm.password = '';
+  cmsForm.endpoint = existing.endpoint || '';
+  cmsFormError.value = '';
+  cmsTestState.testing = false;
+  cmsTestState.ok = false;
+  cmsTestState.message = '';
+  showCmsConfigModal.value = true;
+};
+
+const closeCmsConfigModal = () => {
+  showCmsConfigModal.value = false;
+  activeCmsPlatform.value = null;
+  cmsForm.password = '';
+  cmsFormError.value = '';
+  cmsTestState.message = '';
+};
+
+const handleCmsTestConnection = async () => {
+  if (!activeCmsPlatform.value || cmsTestState.testing) return;
+  cmsFormError.value = '';
+  cmsTestState.message = '';
+  cmsTestState.ok = false;
+
+  const cleanUrl = validateSafeCmsUrl(cmsForm.url);
+  if (!cleanUrl) {
+    cmsFormError.value = '请输入合法的站点地址（仅支持 http:// 或 https://，且不可包含内嵌账号密码）';
+    return;
+  }
+  if (cmsForm.endpoint.trim() && !validateSafeCmsUrl(cmsForm.endpoint)) {
+    cmsFormError.value = '自定义 XML-RPC 接口地址格式无效';
+    return;
+  }
+  if (!cmsForm.username.trim()) {
+    cmsFormError.value = '请输入登录用户名';
+    return;
+  }
+  const platId = activeCmsPlatform.value.id;
+  const hasSavedPassword = !!(cmsMetaMap[platId]?.hasPassword || cmsSessionSecrets[platId]);
+  if (!cmsForm.password && !hasSavedPassword) {
+    cmsFormError.value = '请输入登录密码或应用密码';
+    return;
+  }
+
+  if (!isExtensionInstalled.value) {
+    cmsTestState.ok = false;
+    cmsTestState.message = '未检测到发布助手扩展，安装并启用扩展后可实时校验 XML-RPC 连通性';
+    return;
+  }
+
+  cmsTestState.testing = true;
+  const res = await sendExtensionCmsRequest('NICEMD_TEST_CMS_CONNECTION', {
+    payload: {
+      platform: platId,
+      url: cleanUrl,
+      username: cmsForm.username.trim(),
+      password: cmsForm.password || cmsSessionSecrets[platId] || '',
+      endpoint: cmsForm.endpoint.trim()
+    }
+  }, 12000);
+  cmsTestState.testing = false;
+  if (res && res.success) {
+    cmsTestState.ok = true;
+    cmsTestState.message = res.blogName ? `连接成功：${res.blogName}` : 'XML-RPC 接口校验通过';
+  } else {
+    cmsTestState.ok = false;
+    cmsTestState.message = (res && res.error) || '连接测试失败，请确认站点已开启 XML-RPC 并核对账号密码';
+  }
+};
+
+const handleCmsSave = async () => {
+  if (!activeCmsPlatform.value || cmsSaving.value) return;
+  cmsFormError.value = '';
+
+  const plat = activeCmsPlatform.value;
+  const cleanUrl = validateSafeCmsUrl(cmsForm.url);
+  if (!cleanUrl) {
+    cmsFormError.value = '请输入合法的站点地址（仅支持 http:// 或 https://，且不可包含内嵌账号密码）';
+    return;
+  }
+  let cleanEndpoint = '';
+  if (cmsForm.endpoint.trim()) {
+    const ep = validateSafeCmsUrl(cmsForm.endpoint);
+    if (!ep) {
+      cmsFormError.value = '自定义 XML-RPC 接口地址格式无效';
+      return;
+    }
+    cleanEndpoint = ep;
+  }
+  const cleanUser = cmsForm.username.trim();
+  if (!cleanUser) {
+    cmsFormError.value = '请输入登录用户名';
+    return;
+  }
+  const hasSavedPassword = !!(cmsMetaMap[plat.id]?.hasPassword || cmsSessionSecrets[plat.id]);
+  if (!cmsForm.password && !hasSavedPassword) {
+    cmsFormError.value = '请输入登录密码或应用密码';
+    return;
+  }
+
+  cmsSaving.value = true;
+  if (isExtensionInstalled.value) {
+    const res = await sendExtensionCmsRequest('NICEMD_SAVE_CMS_CONFIG', {
+      payload: {
+        platform: plat.id,
+        url: cleanUrl,
+        username: cleanUser,
+        password: cmsForm.password,
+        endpoint: cleanEndpoint
+      }
+    }, 6000);
+    cmsSaving.value = false;
+    if (!res || !res.success) {
+      cmsFormError.value = (res && res.error) || '保存站点配置失败';
+      return;
+    }
+    cmsMetaMap[plat.id] = {
+      url: cleanUrl,
+      username: cleanUser,
+      endpoint: cleanEndpoint,
+      hasPassword: true
+    };
+    if (cmsForm.password) {
+      cmsSessionSecrets[plat.id] = cmsForm.password;
+    }
+  } else {
+    cmsSaving.value = false;
+    cmsMetaMap[plat.id] = {
+      url: cleanUrl,
+      username: cleanUser,
+      endpoint: cleanEndpoint,
+      hasPassword: true
+    };
+    if (cmsForm.password) {
+      cmsSessionSecrets[plat.id] = cmsForm.password;
+    }
+  }
+
+  saveCmsMetaLocal();
+  applyCmsConfigToPlatform(plat.id, cmsMetaMap[plat.id]);
+  plat.enabled = true;
+  plat.selected = true;
+  saveEnabledPlatforms();
+  soundEngine.playChime?.();
+  closeCmsConfigModal();
+};
+
+const handleCmsDisconnect = async () => {
+  if (!activeCmsPlatform.value) return;
+  const plat = activeCmsPlatform.value;
+  soundEngine.playClick();
+  if (isExtensionInstalled.value) {
+    await sendExtensionCmsRequest('NICEMD_DELETE_CMS_CONFIG', { platform: plat.id }, 5000);
+  }
+  delete cmsMetaMap[plat.id];
+  delete cmsSessionSecrets[plat.id];
+  saveCmsMetaLocal();
+  applyCmsConfigToPlatform(plat.id, null);
+  plat.enabled = false;
+  saveEnabledPlatforms();
+  closeCmsConfigModal();
+};
+
 const togglePlatformEnabled = (plat) => {
   soundEngine.playClick();
   if (plat.loginStatus !== 'logged_in' && plat.id !== 'zip-download') {
-    openLoginTab(plat);
+    if (plat.isCms) {
+      openCmsConfigModal(plat);
+    } else {
+      openLoginTab(plat);
+    }
     return;
   }
   plat.enabled = !plat.enabled;
@@ -1426,6 +1854,11 @@ const checkAllLogins = async (arg = false) => {
 };
 
 const openLoginTab = (platform) => {
+  if (!platform) return;
+  if (platform.isCms) {
+    openCmsConfigModal(platform);
+    return;
+  }
   if (!platform.writeUrl) return;
   soundEngine.playClick();
   pendingLoginPlatformId = platform.id;
@@ -1525,6 +1958,18 @@ const getUserHomeUrl = (plat) => {
       return uid ? `https://dev.to/${uid}` : 'https://dev.to/dashboard';
     case 'substack':
       return uid ? `https://substack.com/@${uid.replace(/^@/, '')}` : 'https://substack.com/publish/home';
+    case 'dayu':
+      return 'https://mp.dayu.com/dashboard/index';
+    case 'yidian':
+      return 'https://mp.yidianzixun.com/';
+    case 'sohufocus':
+      return 'https://mp.focus.cn/';
+    case 'wordpress':
+    case 'typecho':
+    case 'metaweblog': {
+      const safeSite = validateSafeCmsUrl(cmsMetaMap[id]?.url || plat.siteUrl || '');
+      return safeSite || '';
+    }
     default:
       return plat.writeUrl || '';
   }
@@ -1609,6 +2054,14 @@ const publishPlatform = (plat, title, targetHtml) => {
       }
     };
     window.addEventListener('message', handler);
+    const cmsCreds = plat.isCms && cmsMetaMap[plat.id]?.url && cmsSessionSecrets[plat.id]
+      ? {
+          url: cmsMetaMap[plat.id].url,
+          username: cmsMetaMap[plat.id].username,
+          password: cmsSessionSecrets[plat.id],
+          endpoint: cmsMetaMap[plat.id].endpoint || ''
+        }
+      : undefined;
     window.postMessage({
       type: 'NICEMD_PUBLISH',
       payload: {
@@ -1618,7 +2071,8 @@ const publishPlatform = (plat, title, targetHtml) => {
         html: targetHtml,
         scheduled: isScheduled.value ? scheduledTime.value : null,
         isOriginal: isOriginalDeclaration.value,
-        cover: coverImage.value
+        cover: coverImage.value,
+        cmsCredentials: cmsCreds
       }
     }, '*');
   });
@@ -1847,7 +2301,10 @@ const handleBridgeMessage = (event) => {
       resolvers.forEach(fn => fn());
     }
     if (!wasInstalled && !hadPendingPing && props.isOpen && !isCheckingLogins.value) {
+      syncCmsConfigsFromExtension();
       checkAllLogins({ force: false, scope: 'visible' });
+    } else if (!wasInstalled) {
+      syncCmsConfigsFromExtension();
     }
   }
 
@@ -1930,6 +2387,7 @@ onMounted(() => {
   loadSavedEnabledPlatforms();
   loadOpenDraftsPref();
   loadCachedLogins(); // 立即载入本地缓存状态，打开 0ms 即时呈现
+  loadCmsMetaLocal(); // 载入自建博客站点元数据（不含明文密码）
 
   window.addEventListener('message', handleBridgeMessage);
   window.addEventListener('focus', handleWindowFocus);
@@ -2191,6 +2649,16 @@ onUnmounted(() => {
 
               <!-- Right: Clean Status Label & Chevron -->
               <div class="platform-action-wrap">
+                <button
+                  v-if="plat.isCms && plat.loginStatus === 'logged_in'"
+                  type="button"
+                  class="btn-cms-edit-inline"
+                  :aria-label="`配置 ${plat.name} 站点`"
+                  title="编辑站点配置"
+                  @click.stop="openCmsConfigModal(plat)"
+                >
+                  <Settings2 :size="13" />
+                </button>
                 <span 
                   v-if="plat.loginStatus === 'logged_in' || plat.id === 'zip-download'" 
                   class="status-text-ready"
@@ -2204,7 +2672,7 @@ onUnmounted(() => {
                 </span>
 
                 <span v-else class="text-go-login">
-                  去登录
+                  {{ plat.isCms ? '配置站点' : '去登录' }}
                 </span>
 
                 <ChevronRight size="14" class="row-chevron-arrow" />
@@ -2445,6 +2913,17 @@ onUnmounted(() => {
                   <span v-else class="manage-card-sub">本地下载</span>
                 </div>
 
+                <button
+                  v-if="plat.isCms"
+                  type="button"
+                  class="manage-cms-edit-btn"
+                  :aria-label="`编辑 ${plat.name} 站点配置`"
+                  title="修改站点配置"
+                  @click.stop="openCmsConfigModal(plat)"
+                >
+                  <Settings2 :size="13" />
+                </button>
+
                 <span
                   class="manage-switch"
                   :class="{ 'is-on': isPlatformShown(plat) }"
@@ -2462,7 +2941,7 @@ onUnmounted(() => {
               <div class="manage-section-title-group">
                 <h4 class="manage-section-title">未登录</h4>
                 <span class="manage-section-count">{{ manageView.unlogged.length }}</span>
-                <span class="manage-section-hint">登录后点击右上角刷新状态即可开启</span>
+                <span class="manage-section-hint">登录后点击右上角刷新状态即可开启；自建博客点击卡片即可配置站点</span>
               </div>
             </div>
 
@@ -2472,7 +2951,7 @@ onUnmounted(() => {
                 :key="plat.id"
                 type="button"
                 class="manage-card is-unlogged"
-                title="点击前往该平台登录"
+                :title="plat.isCms ? `配置 ${plat.name} 站点连接` : '点击前往该平台登录'"
                 @click="openLoginTab(plat)"
               >
                 <div class="manage-card-icon">
@@ -2486,8 +2965,9 @@ onUnmounted(() => {
                 </div>
 
                 <span class="manage-login-cta">
-                  <span>去登录</span>
-                  <ArrowUpRight :size="13" />
+                  <span>{{ plat.isCms ? '配置站点' : '去登录' }}</span>
+                  <Settings2 v-if="plat.isCms" :size="13" />
+                  <ArrowUpRight v-else :size="13" />
                 </span>
               </button>
             </div>
@@ -2543,6 +3023,155 @@ onUnmounted(() => {
         </div>
       </div>
     </div>
+
+    <!-- Self-Hosted CMS Configuration Modal (WordPress / Typecho / MetaWeblog) -->
+    <Teleport to="body">
+      <div
+        v-if="showCmsConfigModal && activeCmsPlatform"
+        class="cms-modal-backdrop"
+        @click.self="closeCmsConfigModal"
+      >
+        <div
+          class="cms-modal-card"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="cms-modal-title"
+        >
+          <div class="cms-modal-header">
+            <div class="cms-modal-title-group">
+              <div class="cms-modal-brand-icon">
+                <img
+                  v-if="activeCmsPlatform.iconUrl"
+                  :src="activeCmsPlatform.iconUrl"
+                  :alt="activeCmsPlatform.name"
+                />
+                <Globe v-else :size="18" />
+              </div>
+              <div>
+                <h3 id="cms-modal-title" class="cms-modal-title">
+                  配置 {{ activeCmsPlatform.name }} 站点
+                </h3>
+                <p class="cms-modal-subtitle">
+                  通过 XML-RPC 协议将草稿与正文图片同步至您的自建博客
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="cms-modal-close"
+              aria-label="关闭站点配置弹窗"
+              @click="closeCmsConfigModal"
+            >
+              <X :size="16" />
+            </button>
+          </div>
+
+          <form class="cms-modal-body" novalidate @submit.prevent="handleCmsSave">
+            <div class="cms-field">
+              <label for="cms-site-url" class="cms-label">站点地址 *</label>
+              <input
+                id="cms-site-url"
+                v-model="cmsForm.url"
+                type="url"
+                class="cms-input"
+                placeholder="https://blog.example.com"
+                autocomplete="url"
+                required
+              />
+            </div>
+
+            <div class="cms-field-row">
+              <div class="cms-field">
+                <label for="cms-username" class="cms-label">登录用户名 *</label>
+                <input
+                  id="cms-username"
+                  v-model="cmsForm.username"
+                  type="text"
+                  class="cms-input"
+                  placeholder="admin"
+                  autocomplete="username"
+                  required
+                />
+              </div>
+
+              <div class="cms-field">
+                <label for="cms-password" class="cms-label">密码 / 应用密码 *</label>
+                <input
+                  id="cms-password"
+                  v-model="cmsForm.password"
+                  type="password"
+                  class="cms-input"
+                  :placeholder="cmsMetaMap[activeCmsPlatform.id]?.hasPassword ? '已保存密码（留空则保持不变）' : '请输入密码或应用密码'"
+                  autocomplete="current-password"
+                />
+              </div>
+            </div>
+
+            <div class="cms-field">
+              <label for="cms-endpoint" class="cms-label">自定义 XML-RPC 地址（可选）</label>
+              <input
+                id="cms-endpoint"
+                v-model="cmsForm.endpoint"
+                type="url"
+                class="cms-input"
+                :placeholder="activeCmsPlatform.id === 'typecho' ? 'https://blog.example.com/index.php/action/xmlrpc' : 'https://blog.example.com/xmlrpc.php'"
+              />
+              <p class="cms-field-hint">{{ getCmsDefaultEndpointHint(activeCmsPlatform.id) }}</p>
+            </div>
+
+            <div v-if="cmsFormError" class="cms-feedback is-error" role="alert">
+              {{ cmsFormError }}
+            </div>
+
+            <div
+              v-if="cmsTestState.message"
+              class="cms-feedback"
+              :class="cmsTestState.ok ? 'is-success' : 'is-error'"
+              role="status"
+            >
+              {{ cmsTestState.message }}
+            </div>
+
+            <div class="cms-modal-footer">
+              <div class="cms-footer-left">
+                <button
+                  type="button"
+                  class="cms-btn-secondary"
+                  :disabled="cmsTestState.testing"
+                  @click="handleCmsTestConnection"
+                >
+                  {{ cmsTestState.testing ? '测试中...' : '测试连接' }}
+                </button>
+                <button
+                  v-if="cmsMetaMap[activeCmsPlatform.id]?.url"
+                  type="button"
+                  class="cms-btn-danger"
+                  @click="handleCmsDisconnect"
+                >
+                  断开站点
+                </button>
+              </div>
+              <div class="cms-footer-right">
+                <button
+                  type="button"
+                  class="cms-btn-ghost"
+                  @click="closeCmsConfigModal"
+                >
+                  取消
+                </button>
+                <button
+                  type="submit"
+                  class="cms-btn-primary"
+                  :disabled="cmsSaving"
+                >
+                  {{ cmsSaving ? '保存中...' : '保存配置' }}
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </Teleport>
 
     <!-- Cover Fullscreen Immersive Lightbox Modal (沉浸式悬浮大图预览) -->
     <Teleport to="body">

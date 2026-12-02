@@ -205,6 +205,21 @@ const SELECTORS = {
     title: 'textarea[placeholder*="Title"], textarea[placeholder*="Enter a title"], .page-title textarea, h1[contenteditable="true"]',
     editor: '.ProseMirror, [data-testid="editor"] [contenteditable="true"], [contenteditable="true"]',
     format: 'text/html'
+  },
+  dayu: {
+    title: 'input[placeholder*="请输入标题"], input[placeholder*="标题"], textarea[placeholder*="标题"], .article-title input',
+    editor: '.ProseMirror[contenteditable="true"], .ql-editor[contenteditable="true"], .edui-body-container[contenteditable="true"], [contenteditable="true"]',
+    format: 'text/html'
+  },
+  yidian: {
+    title: 'input[placeholder*="请输入标题"], input[placeholder*="标题"], textarea[placeholder*="标题"], .title-input input',
+    editor: '.ProseMirror[contenteditable="true"], .ql-editor[contenteditable="true"], .edui-body-container[contenteditable="true"], [contenteditable="true"]',
+    format: 'text/html'
+  },
+  sohufocus: {
+    title: 'input[placeholder*="请输入标题"], input[placeholder*="标题"], textarea[placeholder*="标题"], .title-input input',
+    editor: '.ProseMirror[contenteditable="true"], .ql-editor[contenteditable="true"], .edui-body-container[contenteditable="true"], [contenteditable="true"]',
+    format: 'text/html'
   }
 };
 
@@ -241,6 +256,9 @@ function getPlatformKey() {
   if (host.includes('developer.aliyun.com') || host.includes('aliyun.com')) return 'aliyun';
   if (host.includes('leetcode.cn')) return 'leetcode';
   if (host.includes('toutiao.com') || host.includes('snssdk.com')) return 'toutiao';
+  if (host.includes('dayu.com')) return 'dayu';
+  if (host.includes('yidianzixun.com')) return 'yidian';
+  if (host.includes('focus.cn')) return 'sohufocus';
   if (host === 'x.com' || host.endsWith('.x.com') || host.includes('twitter.com')) return 'twitter';
   if (host.includes('facebook.com')) return 'facebook';
   if (host.includes('instagram.com')) return 'instagram';

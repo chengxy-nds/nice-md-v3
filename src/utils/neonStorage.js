@@ -219,7 +219,9 @@ export async function initNeonTables(connectionString) {
       'raw-markdown', 'classic-indigo', 'mountain-warm', 'mountain-forest', 'mountain-tea',
       'mountain-red', 'mountain-purple', 'mountain-gold', '135-morandi',
       '135-guofeng', 'github-clean', 'typora-github', 'typora-vue',
-      'vue-emerald', 'nordic-ice', 'typora-dark', 'default'
+      'vue-emerald', 'nordic-ice', 'typora-dark',
+      'atelier-monocle', 'atelier-songti', 'atelier-prussian', 'atelier-cinnabar', 'atelier-obsidian',
+      'default'
     );
   `;
 
@@ -252,7 +254,9 @@ export async function testNeonConnection(connectionString) {
       'raw-markdown', 'classic-indigo', 'mountain-warm', 'mountain-forest', 'mountain-tea',
       'mountain-red', 'mountain-purple', 'mountain-gold', '135-morandi',
       '135-guofeng', 'github-clean', 'typora-github', 'typora-vue',
-      'vue-emerald', 'nordic-ice', 'typora-dark', 'default'
+      'vue-emerald', 'nordic-ice', 'typora-dark',
+      'atelier-monocle', 'atelier-songti', 'atelier-prussian', 'atelier-cinnabar', 'atelier-obsidian',
+      'default'
     );
   `;
   const platformCountRes = await sql`SELECT count(*)::int as count FROM nicemd_custom_platforms WHERE is_deleted = FALSE;`;

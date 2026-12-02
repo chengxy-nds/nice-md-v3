@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { themes, groupThemesByCategory } from './themePresets.js';
+import { themes, groupThemesByCategory, isBuiltInTheme, getThemeDefaultStyles } from './themePresets.js';
+import { buildThemeTypoCss, buildWechatTypo } from './themeTypography.js';
 
 test('groupThemesByCategory puts all built-in presets into builtIn when no custom themes exist', () => {
   const { builtIn, custom } = groupThemesByCategory([
@@ -25,8 +26,69 @@ test('groupThemesByCategory separates user custom themes from built-in themes an
 
 test('groupThemesByCategory classifies default exported themes as built-in with raw-markdown first', () => {
   const { builtIn } = groupThemesByCategory(themes);
-  assert.ok(builtIn.length >= 9);
+  assert.ok(builtIn.length >= 14);
   assert.equal(themes[0].id, 'raw-markdown');
   assert.equal(builtIn[0].id, 'raw-markdown');
   assert.ok(builtIn.some(t => t.id === 'classic-indigo'));
+});
+
+test('all 5 couture built-in themes have distinct architectural variants across web + WeChat', () => {
+  const expected = {
+    'atelier-monocle': { h1: 'broadsheet', quote: 'pullquote-mark', table: 'booktabs', dark: false },
+    'atelier-songti': { h1: 'washi-seal', quote: 'washi-card', table: 'striped-soft', dark: false },
+    'atelier-prussian': { h1: 'swiss-block', quote: 'swiss-offset', table: 'swiss-grid', dark: false },
+    'atelier-cinnabar': { h1: 'salon-crest', quote: 'salon-frame', table: 'salon-soft', dark: false },
+    'atelier-obsidian': { h1: 'obsidian-gold', quote: 'obsidian-velvet', table: 'obsidian-gallery', dark: true }
+  };
+
+  const seenH1 = new Set();
+  const seenQuotes = new Set();
+  const seenTables = new Set();
+
+  for (const [id, spec] of Object.entries(expected)) {
+    assert.equal(isBuiltInTheme(id), true, `${id} should be a built-in theme`);
+    const theme = themes.find(t => t.id === id);
+    assert.ok(theme, `${id} should exist in themes`);
+    assert.equal(Boolean(theme.dark), spec.dark, `${id} dark flag should match`);
+    assert.equal(theme.typography?.h1?.variant, spec.h1, `${id} h1 variant`);
+    assert.equal(theme.typography?.blockquote?.variant, spec.quote, `${id} blockquote variant`);
+    assert.equal(theme.typography?.table?.variant, spec.table, `${id} table variant`);
+
+    seenH1.add(theme.typography?.h1?.variant);
+    seenQuotes.add(theme.typography?.blockquote?.variant);
+    seenTables.add(theme.typography?.table?.variant);
+
+    const css = buildThemeTypoCss(theme);
+    assert.ok(css.includes(`[data-theme="${id}"]`), `${id} CSS should scope to data-theme`);
+    assert.ok(!css.includes('.markdown-body .markdown-body'), `${id} should not emit nested markdown-body selector`);
+
+    const colors = {
+      primary: theme.styles['--accent-color'],
+      secondary: theme.styles['--accent-hover'],
+      accentBg: theme.styles['--accent-bg'],
+      border: theme.styles['--border-color'],
+      text: theme.styles['--text-main'],
+      muted: theme.styles['--text-muted'],
+      codeBg: theme.styles['--code-bg'],
+      codeText: theme.styles['--code-text']
+    };
+    const wechat = buildWechatTypo(theme, colors);
+    assert.ok(wechat.h1, `${id} should produce WeChat h1 style`);
+    assert.ok(wechat.blockquote, `${id} should produce WeChat blockquote style`);
+    assert.equal(wechat.tableVariant, spec.table, `${id} WeChat tableVariant should match`);
+
+    const defaults = getThemeDefaultStyles(id);
+    assert.equal(defaults.body.backgroundColor, theme.styles['--bg-preview']);
+    if (id === 'atelier-prussian') {
+      assert.equal(defaults.h1.color, '#ffffff', 'Swiss block H1 should preserve white text on Klein blue');
+    }
+    if (id === 'atelier-obsidian') {
+      assert.equal(defaults.body.backgroundColor, '#141416', 'Obsidian paper must be true dark');
+      assert.equal(defaults.p.color, theme.styles['--text-main'], 'Obsidian body text must be high-contrast ivory');
+    }
+  }
+
+  assert.equal(seenH1.size, 5, 'all 5 couture themes must have unique h1 architectures');
+  assert.equal(seenQuotes.size, 5, 'all 5 couture themes must have unique blockquote architectures');
+  assert.equal(seenTables.size, 5, 'all 5 couture themes must have unique table architectures');
 });

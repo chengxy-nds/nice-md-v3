@@ -54,10 +54,10 @@ window.addEventListener('message', (event) => {
 
   // 2. Publish Launch
   if (message.type === 'NICEMD_PUBLISH') {
-    const { platform, title, markdown, html, cover, themeId, isScheduled, scheduledTime, isOriginal } = message.payload || {};
+    const { platform, title, markdown, html, cover, themeId, isScheduled, scheduledTime, isOriginal, cmsCredentials } = message.payload || {};
     const sent = safeSendMessage({
       type: 'LAUNCH_PUBLISH',
-      payload: { platform, title, markdown, html, cover, themeId, isScheduled, scheduledTime, isOriginal }
+      payload: { platform, title, markdown, html, cover, themeId, isScheduled, scheduledTime, isOriginal, cmsCredentials }
     }, (response, errMsg) => {
       if (response) {
         window.postMessage({
@@ -183,6 +183,71 @@ window.addEventListener('message', (event) => {
         success: false,
         error: 'Extension context invalidated'
       }, '*');
+    }
+  }
+
+  // 10. Self-hosted CMS Configuration & Connection Test
+  if (message.type === 'NICEMD_GET_CMS_CONFIGS') {
+    const requestId = message.requestId || Date.now();
+    const sent = safeSendMessage({ type: 'GET_CMS_CONFIGS' }, (response, errMsg) => {
+      window.postMessage({
+        type: 'NICEMD_GET_CMS_CONFIGS_RESPONSE',
+        requestId,
+        success: !!(response && response.success),
+        configs: (response && response.configs) || {},
+        error: (response && response.error) || errMsg || ''
+      }, '*');
+    });
+    if (!sent) {
+      window.postMessage({ type: 'NICEMD_GET_CMS_CONFIGS_RESPONSE', requestId, success: false, configs: {}, error: 'Extension context invalidated' }, '*');
+    }
+  }
+
+  if (message.type === 'NICEMD_SAVE_CMS_CONFIG') {
+    const requestId = message.requestId || Date.now();
+    const sent = safeSendMessage({ type: 'SAVE_CMS_CONFIG', payload: message.payload }, (response, errMsg) => {
+      window.postMessage({
+        type: 'NICEMD_SAVE_CMS_CONFIG_RESPONSE',
+        requestId,
+        success: !!(response && response.success),
+        config: response && response.config,
+        authInfo: response && response.authInfo,
+        error: (response && response.error) || errMsg || ''
+      }, '*');
+    });
+    if (!sent) {
+      window.postMessage({ type: 'NICEMD_SAVE_CMS_CONFIG_RESPONSE', requestId, success: false, error: 'Extension context invalidated' }, '*');
+    }
+  }
+
+  if (message.type === 'NICEMD_DELETE_CMS_CONFIG') {
+    const requestId = message.requestId || Date.now();
+    const sent = safeSendMessage({ type: 'DELETE_CMS_CONFIG', platform: message.platform }, (response, errMsg) => {
+      window.postMessage({
+        type: 'NICEMD_DELETE_CMS_CONFIG_RESPONSE',
+        requestId,
+        success: !!(response && response.success),
+        error: (response && response.error) || errMsg || ''
+      }, '*');
+    });
+    if (!sent) {
+      window.postMessage({ type: 'NICEMD_DELETE_CMS_CONFIG_RESPONSE', requestId, success: false, error: 'Extension context invalidated' }, '*');
+    }
+  }
+
+  if (message.type === 'NICEMD_TEST_CMS_CONNECTION') {
+    const requestId = message.requestId || Date.now();
+    const sent = safeSendMessage({ type: 'TEST_CMS_CONNECTION', payload: message.payload }, (response, errMsg) => {
+      window.postMessage({
+        type: 'NICEMD_TEST_CMS_CONNECTION_RESPONSE',
+        requestId,
+        success: !!(response && response.success),
+        blogName: (response && response.blogName) || '',
+        error: (response && response.error) || errMsg || ''
+      }, '*');
+    });
+    if (!sent) {
+      window.postMessage({ type: 'NICEMD_TEST_CMS_CONNECTION_RESPONSE', requestId, success: false, error: 'Extension context invalidated' }, '*');
     }
   }
 });

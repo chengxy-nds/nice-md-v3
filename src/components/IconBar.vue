@@ -1,7 +1,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue';
-/* 图标与对应视图语义对齐：模板中心使用 Palette，素材中心使用 Boxes */
-import { House, FileText, Palette, Boxes, Settings, Rocket, PanelLeftOpen } from '@lucide/vue';
+/* 图标与对应视图语义对齐：模板中心使用 LayoutTemplate，素材中心使用 Boxes */
+import { House, FileText, LayoutTemplate, Boxes, Settings, Rocket, PanelLeftOpen } from '@lucide/vue';
 import BrandLogo from './BrandLogo.vue';
 
 const props = defineProps({
@@ -247,7 +247,7 @@ onUnmounted(() => {
         aria-label="模板中心"
       >
         <span class="nav-glyph ic-palette">
-          <Palette size="20" stroke-width="2" />
+          <LayoutTemplate size="20" stroke-width="2" />
         </span>
         <div class="nav-tooltip" role="tooltip">
           <span class="nav-tooltip-label">模板中心</span>

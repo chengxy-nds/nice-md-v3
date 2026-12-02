@@ -31,15 +31,18 @@ function extractLaunchpadPlatforms(vueSource) {
 const uiPlatforms = extractLaunchpadPlatforms(launchpadSrc);
 const publishableUiPlatforms = uiPlatforms.filter(p => p.id !== 'zip-download');
 
-test('LaunchpadModal.vue registers all 38 platforms across tech, media, global, and tool categories (kuaishou & learnku removed)', () => {
-  assert.equal(uiPlatforms.length, 38, `Expected 38 platforms, found ${uiPlatforms.length}`);
+test('LaunchpadModal.vue registers all 44 platforms across tech, media, cms, global, and tool categories (kuaishou & learnku removed)', () => {
+  assert.equal(uiPlatforms.length, 44, `Expected 44 platforms, found ${uiPlatforms.length}`);
   const categories = new Set(uiPlatforms.map(p => p.category));
-  assert.deepEqual([...categories].sort(), ['global', 'media', 'tech', 'tool']);
+  assert.deepEqual([...categories].sort(), ['cms', 'global', 'media', 'tech', 'tool']);
 
   const globalIds = uiPlatforms.filter(p => p.category === 'global').map(p => p.id).sort();
   assert.deepEqual(globalIds, ['devto', 'facebook', 'instagram', 'medium', 'substack', 'twitter']);
 
-  for (const id of ['douyin', 'om', 'sspai', 'smzdm']) {
+  const cmsIds = uiPlatforms.filter(p => p.category === 'cms').map(p => p.id).sort();
+  assert.deepEqual(cmsIds, ['metaweblog', 'typecho', 'wordpress']);
+
+  for (const id of ['douyin', 'om', 'sspai', 'smzdm', 'dayu', 'yidian', 'sohufocus']) {
     assert.ok(uiPlatforms.some(p => p.id === id), `Missing domestic platform: ${id}`);
   }
   for (const removedId of ['kuaishou', 'learnku']) {
@@ -172,6 +175,7 @@ test('Tab-assisted and newly added adapters return requiresTabFill and formatted
   const pureTabAssistedIds = [
     'toutiao', 'infoq', 'nowcoder', 'leetcode', 'xiaohongshu',
     'netease', 'douyin', 'om', 'sspai',
+    'dayu', 'yidian', 'sohufocus',
     'twitter', 'facebook', 'instagram', 'medium', 'devto', 'substack'
   ];
 
@@ -215,6 +219,10 @@ test('manifest.json content-automation.js matches cover newly added & fixed edit
     'post.smzdm.com',
     'mp.eastmoney.com',
     'www.douban.com/note/*',
+    'www.douban.com/topic/*',
+    'mp.dayu.com',
+    'mp.yidianzixun.com',
+    'mp.focus.cn',
     'x.com',
     'www.facebook.com',
     'www.instagram.com',
@@ -560,7 +568,7 @@ test('Weibo, SSPAI, Douban, and Netease DOM automation fixes cover title, editor
   assert.match(automationSrc, /else if \(platform === 'sspai'\)/);
   assert.match(automationSrc, /xel\.setData/);
 
-  // Douban uses requiresTabFill on /note/create + Draft.js editor paste/beforeinput
+  // Douban falls back to requiresTabFill on /topic/create?subtype=note + Draft.js editor paste/beforeinput
   const { publishAdapters } = require(path.join(ROOT, 'electron/publish-adapters.cjs'));
   const dbRes = await publishAdapters.douban.publish({
     title: '豆瓣测试标题',
@@ -569,7 +577,7 @@ test('Weibo, SSPAI, Douban, and Netease DOM automation fixes cover title, editor
     cover: ''
   });
   assert.equal(dbRes.requiresTabFill, true);
-  assert.equal(dbRes.postUrl, 'https://www.douban.com/note/create');
+  assert.equal(dbRes.postUrl, 'https://www.douban.com/topic/create?subtype=note');
   assert.match(automationSrc, /\.public-DraftEditor-content\[contenteditable="true"\]/);
   assert.match(automationSrc, /else if \(platform === 'douban'\)/);
 
@@ -672,34 +680,36 @@ test('Eastmoney, Douban, Aliyun, Baijiahao, Sohu, OM, and SMZDM recent fixes are
   assert.match(settingsSrc, /v-for="plat in customPlatforms"/);
 });
 
-test('Douban adapter saves Draft.js draft via /j/note/autosave (with photo upload) and falls back cleanly', async () => {
+test('Douban adapter publishes private topic draft via /topic/create?subtype=note + rexxar/api/v2/topic/post (with photo upload) and falls back cleanly', async () => {
   const { publishAdapters } = require(path.join(ROOT, 'electron/publish-adapters.cjs'));
   const origFetch = globalThis.fetch;
-  let savedForm = null;
+  let postedBody = null;
+  let postedHeaders = null;
   const tinyPng = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
   try {
-    // 1. Authenticated flow: GET /note/create (unquoted JS siteCookie) -> POST /j/note/add_photo -> POST /j/note/autosave
+    // 1. Authenticated Wechatsync topic API flow: GET /topic/create?subtype=note -> POST upload.douban.com/j/group/topic/add_photo -> POST m.douban.com/rexxar/api/v2/topic/post
     globalThis.fetch = async (url, opts = {}) => {
       const u = String(url);
-      if (u === 'https://www.douban.com/note/create') {
+      if (u === 'https://www.douban.com/topic/create?subtype=note') {
         return new Response(
-          '<form id="note-editor-form"><input name="note_id" value="90123456"><input name="ck" value="Ab12"></form><script>var _POST_PARAMS={siteCookie:{value:"tok-xyz"}};</script>',
+          '<script>window.__INIT__={user: {"id": "12345678", "name": "豆友"}, upload_auth_token: "tok-xyz", ck: "Ab12"};</script>',
           { status: 200 }
         );
       }
       if (u.includes('cdn.example.com/db.png')) {
         return new Response(tinyPng, { status: 200, headers: { 'content-type': 'image/png' } });
       }
-      if (u === 'https://www.douban.com/j/note/add_photo') {
+      if (u === 'https://upload.douban.com/j/group/topic/add_photo') {
         assert.ok(opts.body instanceof FormData);
-        assert.equal(opts.body.get('note_id'), '90123456');
+        assert.equal(opts.body.get('ck'), 'Ab12');
         assert.equal(opts.body.get('upload_auth_token'), 'tok-xyz');
-        return new Response(JSON.stringify({ photo: { id: 'p77', url: 'https://img9.doubanio.com/view/note/l/public/p77.jpg', thumb: 'https://img9.doubanio.com/view/note/m/public/p77.jpg', width: 800, height: 600 } }), { status: 200 });
+        return new Response(JSON.stringify({ photo: { id: 'p77', url: 'https://img9.doubanio.com/view/group_topic/l/public/p77.jpg', thumb: 'https://img9.doubanio.com/view/group_topic/m/public/p77.jpg', width: 800, height: 600 } }), { status: 200 });
       }
-      if (u === 'https://www.douban.com/j/note/autosave') {
-        savedForm = new URLSearchParams(opts.body);
-        return new Response(JSON.stringify({ r: 0, note_id: '90123456' }), { status: 200 });
+      if (u === 'https://m.douban.com/rexxar/api/v2/topic/post') {
+        postedHeaders = opts.headers;
+        postedBody = JSON.parse(opts.body);
+        return new Response(JSON.stringify({ id: '90123456', url: 'https://www.douban.com/topic/90123456/' }), { status: 200 });
       }
       return new Response('{}', { status: 404 });
     };
@@ -710,21 +720,18 @@ test('Douban adapter saves Draft.js draft via /j/note/autosave (with photo uploa
       html: '<p>fallback</p>'
     });
 
-    assert.equal(res.requiresTabFill, true);
+    assert.ok(!res.requiresTabFill, 'Direct Douban topic/post should not require tab fill');
     assert.equal(res.postId, '90123456');
-    assert.equal(res.postUrl, 'https://www.douban.com/note/create');
-    assert.equal(res.title, '豆瓣日记同步测试');
-    assert.ok(savedForm, 'Should POST form payload to /j/note/autosave');
-    assert.equal(savedForm.get('note_id'), '90123456');
-    assert.equal(savedForm.get('note_title'), '豆瓣日记同步测试');
-    assert.equal(savedForm.get('ck'), 'Ab12');
-    assert.equal(savedForm.get('cannot_reply'), '');
-    assert.equal(savedForm.get('author_tags'), '');
-    assert.equal(savedForm.get('accept_donation'), '');
-    assert.equal(savedForm.get('donation_notice'), '');
-    assert.equal(savedForm.get('is_original'), '');
+    assert.equal(res.postUrl, 'https://www.douban.com/topic/90123456/edit');
+    assert.equal(res.draftOnly, true);
+    assert.ok(postedBody, 'Should POST JSON payload to rexxar/api/v2/topic/post');
+    assert.equal(postedHeaders['X-CSRF-TOKEN'], 'Ab12');
+    assert.equal(postedBody.title, '豆瓣日记同步测试');
+    assert.equal(postedBody.subtype, 'note');
+    assert.equal(postedBody.accessible, 'private');
+    assert.equal(postedBody.image_ids, '1_p77');
 
-    const draftJson = JSON.parse(savedForm.get('note_text'));
+    const draftJson = JSON.parse(postedBody.content);
     assert.ok(Array.isArray(draftJson.blocks) && draftJson.blocks.length >= 6);
     assert.equal(draftJson.blocks[0].type, 'header-one');
     assert.equal(draftJson.blocks[0].text, '一级标题');
@@ -734,15 +741,15 @@ test('Douban adapter saves Draft.js draft via /j/note/autosave (with photo uploa
     assert.ok(draftJson.blocks.some(b => b.type === 'atomic'));
     const entities = Object.values(draftJson.entityMap);
     assert.ok(entities.some(e => e.type === 'LINK' && e.data.url === 'https://easymd.xiaofucode.com/'));
-    assert.ok(entities.some(e => e.type === 'IMAGE' && e.data.id === 'p77' && e.data.url === 'https://img9.doubanio.com/view/note/l/public/p77.jpg'));
+    assert.ok(entities.some(e => e.type === 'IMAGE' && e.data.id === 'p77' && e.data.url === 'https://img9.doubanio.com/view/group_topic/l/public/p77.jpg'));
 
-    // 2. Non-JSON HTML response from /j/note/autosave MUST fall back to requiresTabFill: true (never false-positive)
+    // 2. Non-JSON HTML response from rexxar/api/v2/topic/post MUST fall back to requiresTabFill: true
     globalThis.fetch = async (url) => {
       const u = String(url);
-      if (u === 'https://www.douban.com/note/create') {
-        return new Response('<input name="note_id" value="90123456"><input name="ck" value="Ab12">', { status: 200 });
+      if (u === 'https://www.douban.com/topic/create?subtype=note') {
+        return new Response('<script>user: {"id": "123"}, ck: "Ab12"</script>', { status: 200 });
       }
-      if (u === 'https://www.douban.com/j/note/autosave') {
+      if (u === 'https://m.douban.com/rexxar/api/v2/topic/post') {
         return new Response('<html><body>需要验证</body></html>', { status: 200 });
       }
       return new Response('{}', { status: 404 });
@@ -753,9 +760,9 @@ test('Douban adapter saves Draft.js draft via /j/note/autosave (with photo uploa
       html: '<p>正文内容</p>'
     });
     assert.equal(htmlFbRes.requiresTabFill, true);
-    assert.equal(htmlFbRes.postUrl, 'https://www.douban.com/note/create');
+    assert.equal(htmlFbRes.postUrl, 'https://www.douban.com/topic/create?subtype=note');
 
-    // 3. Fallback flow when /note/create returns 403
+    // 3. Fallback flow when /topic/create?subtype=note returns 403
     globalThis.fetch = async () => new Response('Forbidden', { status: 403 });
     const fbRes = await publishAdapters.douban.publish({
       title: '回退标题',
@@ -763,19 +770,21 @@ test('Douban adapter saves Draft.js draft via /j/note/autosave (with photo uploa
       html: '<p>回退正文</p>'
     });
     assert.equal(fbRes.requiresTabFill, true);
-    assert.equal(fbRes.postUrl, 'https://www.douban.com/note/create');
+    assert.equal(fbRes.postUrl, 'https://www.douban.com/topic/create?subtype=note');
     assert.equal(fbRes.title, '回退标题');
   } finally {
     globalThis.fetch = origFetch;
   }
 
-  // Content automation allows Douban empty-editor checks, keeps payload across redirects, and finds title/body robustly
+  // Content automation + manifest + DNR rules cover Douban topic & note routes
   assert.match(automationSrc, /platform !== 'douban'/);
   assert.match(automationSrc, /findDoubanTitleInput/);
   assert.match(automationSrc, /findDoubanBodyEditor/);
   assert.match(automationSrc, /doubanBodyAttempts/);
   assert.match(automationSrc, /if \(platform !== 'douban'\)\s*\{\s*chrome\.storage\.local\.remove\(storageKey\)/);
   assert.ok(manifestJson.content_scripts[1].matches.includes('https://*.douban.com/note/*'));
+  assert.ok(manifestJson.content_scripts[1].matches.includes('https://www.douban.com/topic/*'));
+  assert.match(backgroundSrc, /urlFilter:\s*'\|\|m\.douban\.com\/rexxar\/api\/'/);
   assert.match(backgroundSrc, /urlFilter:\s*'\|\|www\.douban\.com\/j\/note\/'/);
 });
 
@@ -935,6 +944,245 @@ test('background.js declarativeNetRequest session rules have strictly unique IDs
   const appSrc = fs.readFileSync(path.join(ROOT, 'src/App.vue'), 'utf8');
   assert.doesNotMatch(appSrc, /FloatingPetalDock/);
 });
+
+test('Upgraded Wechatsync channels (Eastmoney, SSPAI, Xueqiu, Woshipm) use live draft and image APIs', async () => {
+  const { publishAdapters, markdownToXueqiuHtml } = require(path.join(ROOT, 'electron/publish-adapters.cjs'));
+  const origFetch = globalThis.fetch;
+  const origGetCookieValue = publishAdapters.eastmoney.getCookieValue;
+  const origSspaiGetCookie = publishAdapters.sspai.getCookieValue;
+  const tinyPng = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+  try {
+    // 1. Eastmoney direct SaveDraft API flow with ct/ut cookies
+    publishAdapters.eastmoney.getCookieValue = async (_url, name) => (name === 'ct' ? 'ct_tok' : (name === 'ut' ? 'ut_tok' : ''));
+    const emCalls = [];
+    globalThis.fetch = async (url, opts = {}) => {
+      const u = String(url);
+      emCalls.push({ u, method: opts.method || 'GET', body: opts.body });
+      if (u.includes('cdn.example.com/em.png')) {
+        return new Response(tinyPng, { status: 200, headers: { 'content-type': 'image/png' } });
+      }
+      if (u.includes('gbapi.eastmoney.com/iimage/image/byLink')) {
+        return new Response(JSON.stringify({ code: 200, data: { url: 'https://gbres.dfcfw.com/img/em1.png' } }), { status: 200 });
+      }
+      if (u.includes('emfront.eastmoney.com/apifront/Tran/GetData')) {
+        return new Response(JSON.stringify({
+          RRquestSuccess: true,
+          RCode: 200,
+          RData: JSON.stringify({ error_code: 0, draft_id: 'EM9988' })
+        }), { status: 200 });
+      }
+      return new Response('{}', { status: 404 });
+    };
+    const emRes = await publishAdapters.eastmoney.publish({
+      title: '东方财富直存草稿测试',
+      markdown: '正文',
+      html: '<p>测试<img src="https://cdn.example.com/em.png"></p>'
+    });
+    assert.ok(!emRes.requiresTabFill, 'Direct Eastmoney SaveDraft should not require tab fill');
+    assert.equal(emRes.postId, 'EM9988');
+    assert.equal(emRes.postUrl, 'https://mp.eastmoney.com/collect/pc_article/index.html#/?id=EM9988');
+    assert.equal(emCalls.filter(c => c.u.includes('emfront.eastmoney.com/apifront/Tran/GetData')).length, 2);
+
+    // 2. SSPAI direct API draft flow with JWT cookie + Qiniu upload
+    publishAdapters.sspai.getCookieValue = async (_url, name) => (name === 'sspai_jwt_token' ? 'jwt.token.abc' : '');
+    let sspaiBody = null;
+    globalThis.fetch = async (url, opts = {}) => {
+      const u = String(url);
+      if (u.includes('cdn.example.com/sp.png')) {
+        return new Response(tinyPng, { status: 200, headers: { 'content-type': 'image/png' } });
+      }
+      if (u.includes('sspai.com/api/v1/matrix/editor/attachment/upload/token/get')) {
+        return new Response(JSON.stringify({ error: 0, data: { token: 'qn-sp', key: '2026/sp.png' } }), { status: 200 });
+      }
+      if (u.includes('upload.qiniup.com')) {
+        return new Response(JSON.stringify({ key: '2026/sp.png' }), { status: 200 });
+      }
+      if (u.includes('sspai.com/api/v1/matrix/editor/article/add')) {
+        sspaiBody = JSON.parse(opts.body);
+        return new Response(JSON.stringify({ error: 0, data: { id: 54321 } }), { status: 200 });
+      }
+      return new Response('{}', { status: 404 });
+    };
+    const spRes = await publishAdapters.sspai.publish({
+      title: '少数派直存草稿',
+      markdown: '## 副标题\n\n![图](https://cdn.example.com/sp.png)',
+      html: '<h2>副标题</h2>'
+    });
+    assert.ok(!spRes.requiresTabFill, 'Direct SSPAI article/add should not require tab fill');
+    assert.equal(spRes.postId, '54321');
+    assert.equal(spRes.postUrl, 'https://sspai.com/write#54321');
+    assert.ok(sspaiBody && sspaiBody.body.includes('https://cdnfile.sspai.com/2026/sp.png'));
+
+    // 3. Xueqiu markdownToXueqiuHtml + /xq/statuses/draft/save.json
+    const xqHtml = markdownToXueqiuHtml('# 标题\n\n**重点** [链接](https://xueqiu.com)');
+    assert.match(xqHtml, /<h4>标题<\/h4>/);
+    assert.match(xqHtml, /<b>重点<\/b>/);
+    globalThis.fetch = async (url, opts = {}) => {
+      const u = String(url);
+      if (u.includes('mp.xueqiu.com/xq/statuses/draft/save.json')) {
+        assert.match(String(opts.body), /title=/);
+        return new Response(JSON.stringify({ id: 778899 }), { status: 200 });
+      }
+      return new Response('{}', { status: 404 });
+    };
+    const xqRes = await publishAdapters.xueqiu.publish({
+      title: '雪球专栏测试',
+      markdown: '# 标题\n\n正文内容'
+    });
+    assert.equal(xqRes.postId, '778899');
+    assert.equal(xqRes.postUrl, 'https://mp.xueqiu.com/write/draft/778899');
+
+    // 4. Woshipm wp-admin/admin-ajax.php + upyun upload
+    let woshipmBody = null;
+    globalThis.fetch = async (url, opts = {}) => {
+      const u = String(url);
+      if (u === 'https://www.woshipm.com/writing') {
+        return new Response('<script>var cfg={"jltoken":"jl-999"};</script>', { status: 200 });
+      }
+      if (u.includes('cdn.example.com/pm.png')) {
+        return new Response(tinyPng, { status: 200, headers: { 'content-type': 'image/png' } });
+      }
+      if (u.includes('woshipm.com/tensorflow/upyun/upload')) {
+        assert.equal(opts.headers.jlstar, 'Bearer jl-999');
+        return new Response(JSON.stringify({ data: [{ url: 'https://image.woshipm.com/wp-files/pm.png' }] }), { status: 200 });
+      }
+      if (u.includes('woshipm.com/wp-admin/admin-ajax.php')) {
+        woshipmBody = new URLSearchParams(opts.body);
+        return new Response(JSON.stringify({ post_id: 665544, url: 'https://www.woshipm.com/writing?pid=665544' }), { status: 200 });
+      }
+      return new Response('{}', { status: 404 });
+    };
+    const pmRes = await publishAdapters.woshipm.publish({
+      title: '产品经理直存测试',
+      html: '<p><img src="https://cdn.example.com/pm.png"></p>'
+    });
+    assert.equal(pmRes.postId, '665544');
+    assert.equal(pmRes.postUrl, 'https://www.woshipm.com/writing?pid=665544');
+    assert.equal(woshipmBody.get('action'), 'add_draft');
+    assert.ok(woshipmBody.get('post_content').includes('https://image.woshipm.com/wp-files/pm.png'));
+  } finally {
+    globalThis.fetch = origFetch;
+    publishAdapters.eastmoney.getCookieValue = origGetCookieValue;
+    publishAdapters.sspai.getCookieValue = origSspaiGetCookie;
+  }
+
+  // Structural assertions for other upgraded channels & DNR rules
+  assert.match(backgroundSrc, /urlFilter:\s*'\|\|emfront\.eastmoney\.com\/'/);
+  assert.match(backgroundSrc, /urlFilter:\s*'\|\|picupload\.weibo\.com\/'/);
+  assert.match(backgroundSrc, /urlFilter:\s*'\|\|woshipm\.com\/wp-admin\/admin-ajax\.php'/);
+  assert.match(backgroundSrc, /urlFilter:\s*'\|\|mp\.dayu\.com\/'/);
+  assert.match(backgroundSrc, /urlFilter:\s*'\|\|mp\.yidianzixun\.com\/'/);
+  assert.match(backgroundSrc, /urlFilter:\s*'\|\|mp\.focus\.cn\/'/);
+});
+
+test('Self-hosted CMS XML-RPC helpers validate URLs strictly and WordPress/Typecho/MetaWeblog adapters publish drafts with image uploads', async () => {
+  const {
+    publishAdapters,
+    escapeXml,
+    validateCmsUrl,
+    buildXmlRpcRequest,
+    parseXmlRpcResponse,
+    parseXmlRpcUploadUrl
+  } = require(path.join(ROOT, 'electron/publish-adapters.cjs'));
+
+  // 1. URL validation rejects dangerous schemes and embedded credentials
+  assert.equal(validateCmsUrl('https://blog.example.com///'), 'https://blog.example.com');
+  assert.equal(validateCmsUrl('http://localhost:8080/wp'), 'http://localhost:8080/wp');
+  assert.throws(() => validateCmsUrl(''), /不能为空/);
+  assert.throws(() => validateCmsUrl('javascript:alert(1)'), /仅支持 http:\/\/ 或 https:\/\//);
+  assert.throws(() => validateCmsUrl('file:///etc/passwd'), /仅支持 http:\/\/ 或 https:\/\//);
+  assert.throws(() => validateCmsUrl('https://user:pass@blog.example.com'), /内嵌账号密码/);
+
+  // 2. XML escaping, request building, and response parsing
+  assert.equal(escapeXml(`<tag attr="1" & '2'>`), '&lt;tag attr=&quot;1&quot; &amp; &apos;2&apos;&gt;');
+  const reqXml = buildXmlRpcRequest('wp.newPost', [0, 'admin', 'sec&ret', { post_title: 'A < B', draft: true }]);
+  assert.match(reqXml, /<methodName>wp\.newPost<\/methodName>/);
+  assert.match(reqXml, /<string>sec&amp;ret<\/string>/);
+  assert.match(reqXml, /<string>A &lt; B<\/string>/);
+  assert.match(reqXml, /<boolean>1<\/boolean>/);
+
+  assert.deepEqual(
+    parseXmlRpcResponse('<methodResponse><params><param><value><string>42</string></value></param></params></methodResponse>'),
+    { success: true, value: '42' }
+  );
+  assert.equal(
+    parseXmlRpcResponse('<methodResponse><fault><value><struct><member><name>faultString</name><value><string>Bad login</string></value></member></struct></value></fault></methodResponse>').success,
+    false
+  );
+  assert.deepEqual(
+    parseXmlRpcUploadUrl('<struct><member><name>url</name><value><string>https://blog.example.com/uploads/a.png</string></value></member></struct>'),
+    { success: true, url: 'https://blog.example.com/uploads/a.png' }
+  );
+
+  // 3. WordPress, Typecho, MetaWeblog end-to-end XML-RPC publish flows
+  const origFetch = globalThis.fetch;
+  const tinyPng = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  try {
+    let lastWpPostXml = '';
+    globalThis.fetch = async (url, opts = {}) => {
+      const u = String(url);
+      if (u.includes('cdn.example.com/cms.png')) {
+        return new Response(tinyPng, { status: 200, headers: { 'content-type': 'image/png' } });
+      }
+      if (u === 'https://wp.example.com/xmlrpc.php') {
+        const body = String(opts.body || '');
+        if (body.includes('<methodName>wp.uploadFile</methodName>')) {
+          return new Response('<methodResponse><params><param><value><struct><member><name>url</name><value><string>https://wp.example.com/wp-content/uploads/cms.png</string></value></member></struct></value></param></params></methodResponse>', { status: 200 });
+        }
+        if (body.includes('<methodName>wp.newPost</methodName>')) {
+          lastWpPostXml = body;
+          return new Response('<methodResponse><params><param><value><string>108</string></value></param></params></methodResponse>', { status: 200 });
+        }
+      }
+      if (u === 'https://tc.example.com/action/xmlrpc') {
+        const body = String(opts.body || '');
+        if (body.includes('<methodName>metaWeblog.newPost</methodName>')) {
+          return new Response('<methodResponse><params><param><value><i4>0</i4></value></param></params></methodResponse>', { status: 200 });
+        }
+        if (body.includes('<methodName>metaWeblog.getRecentPosts</methodName>')) {
+          return new Response('<methodResponse><params><param><value><array><data><value><struct><member><name>postid</name><value><int>205</int></value></member></struct></value></data></array></value></param></params></methodResponse>', { status: 200 });
+        }
+      }
+      if (u === 'https://mw.example.com/custom-rpc') {
+        return new Response('<methodResponse><params><param><value><string>309</string></value></param></params></methodResponse>', { status: 200 });
+      }
+      return new Response('', { status: 404 });
+    };
+
+    const wpRes = await publishAdapters.wordpress.publish({
+      title: 'WordPress 草稿',
+      html: '<p><img src="https://cdn.example.com/cms.png"></p>',
+      cmsCredentials: { url: 'https://wp.example.com', username: 'admin', password: 'app-password' }
+    });
+    assert.equal(wpRes.postId, '108');
+    assert.equal(wpRes.postUrl, 'https://wp.example.com/wp-admin/post.php?post=108&action=edit');
+    assert.ok(lastWpPostXml.includes('https://wp.example.com/wp-content/uploads/cms.png'));
+
+    const tcRes = await publishAdapters.typecho.publish({
+      title: 'Typecho 草稿',
+      markdown: '# 正文',
+      cmsCredentials: { url: 'https://tc.example.com', username: 'admin', password: 'secret' }
+    });
+    assert.equal(tcRes.postId, '205');
+    assert.equal(tcRes.postUrl, 'https://tc.example.com/admin/write-post.php?cid=205');
+
+    const mwRes = await publishAdapters.metaweblog.publish({
+      title: 'MetaWeblog 草稿',
+      html: '<p>Hello</p>',
+      cmsCredentials: { url: 'https://mw.example.com', endpoint: 'https://mw.example.com/custom-rpc', username: 'u', password: 'p' }
+    });
+    assert.equal(mwRes.postId, '309');
+    assert.equal(mwRes.postUrl, 'https://mw.example.com/?p=309');
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+
+  // LaunchpadModal never stores CMS passwords in localStorage
+  assert.doesNotMatch(launchpadSrc, /localStorage\.setItem\([^)]*password/i);
+  assert.match(launchpadSrc, /nicemd_cms_meta_v1/);
+});
+
 
 
 

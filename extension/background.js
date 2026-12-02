@@ -183,7 +183,7 @@ const DEFAULT_PLATFORMS_CONFIG = [
     id: 'douban',
     name: '豆瓣',
     color: '#007722',
-    writeUrl: 'https://www.douban.com/note/create',
+    writeUrl: 'https://www.douban.com/topic/create?subtype=note',
     matchHosts: ['douban.com', 'www.douban.com'],
     silentEnabled: true,
     selectors: {
@@ -497,6 +497,75 @@ const DEFAULT_PLATFORMS_CONFIG = [
     }
   },
   {
+    id: 'dayu',
+    name: '大鱼号',
+    color: '#ff6a00',
+    writeUrl: 'https://mp.dayu.com/dashboard/article/write',
+    matchHosts: ['mp.dayu.com'],
+    silentEnabled: true,
+    selectors: {
+      title: 'input[placeholder*="请输入标题"], input[placeholder*="标题"], textarea[placeholder*="标题"], .article-title input',
+      editor: '.ProseMirror[contenteditable="true"], .ql-editor[contenteditable="true"], .edui-body-container[contenteditable="true"], [contenteditable="true"]',
+      format: 'text/html'
+    }
+  },
+  {
+    id: 'yidian',
+    name: '一点号',
+    color: '#e60012',
+    writeUrl: 'https://mp.yidianzixun.com/#/Writing/articleEditor',
+    matchHosts: ['mp.yidianzixun.com'],
+    silentEnabled: true,
+    selectors: {
+      title: 'input[placeholder*="请输入标题"], input[placeholder*="标题"], textarea[placeholder*="标题"], .title-input input',
+      editor: '.ProseMirror[contenteditable="true"], .ql-editor[contenteditable="true"], .edui-body-container[contenteditable="true"], [contenteditable="true"]',
+      format: 'text/html'
+    }
+  },
+  {
+    id: 'sohufocus',
+    name: '搜狐焦点',
+    color: '#e53935',
+    writeUrl: 'https://mp.focus.cn/fe/index.html#/info/publish',
+    matchHosts: ['mp.focus.cn'],
+    silentEnabled: true,
+    selectors: {
+      title: 'input[placeholder*="请输入标题"], input[placeholder*="标题"], textarea[placeholder*="标题"], .title-input input',
+      editor: '.ProseMirror[contenteditable="true"], .ql-editor[contenteditable="true"], .edui-body-container[contenteditable="true"], [contenteditable="true"]',
+      format: 'text/html'
+    }
+  },
+  {
+    id: 'wordpress',
+    name: 'WordPress',
+    color: '#21759b',
+    writeUrl: '',
+    matchHosts: [],
+    silentEnabled: true,
+    isCms: true,
+    selectors: { title: '', editor: '', format: 'text/html' }
+  },
+  {
+    id: 'typecho',
+    name: 'Typecho',
+    color: '#467b96',
+    writeUrl: '',
+    matchHosts: [],
+    silentEnabled: true,
+    isCms: true,
+    selectors: { title: '', editor: '', format: 'text/plain' }
+  },
+  {
+    id: 'metaweblog',
+    name: 'MetaWeblog',
+    color: '#4f46e5',
+    writeUrl: '',
+    matchHosts: [],
+    silentEnabled: true,
+    isCms: true,
+    selectors: { title: '', editor: '', format: 'text/html' }
+  },
+  {
     id: 'zip-download',
     name: 'Markdown 离线包',
     color: '#6366f1',
@@ -606,6 +675,10 @@ function normalizePlatformsConfig(rawList) {
         }
       }
       if (defaultPlat.id === 'douban') {
+        if ((match.writeUrl || '').includes('/note/create')) {
+          match.writeUrl = defaultPlat.writeUrl;
+          modified = true;
+        }
         if (!match.selectors || !String(match.selectors.editor || '').includes('DraftEditor') || match.selectors.format !== 'text/html') {
           match.selectors = { ...defaultPlat.selectors };
           modified = true;
@@ -768,9 +841,171 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return;
   }
 
+  // 2.7 Self-hosted CMS configurations (WordPress / Typecho / MetaWeblog)
+  const CMS_STORAGE_KEY = 'nicemd_cms_configs_v1';
+  const ALLOWED_CMS_IDS = new Set(['wordpress', 'typecho', 'metaweblog']);
+  const validateSafeHttpUrl = (raw) => {
+    const str = String(raw || '').trim();
+    if (!str) return null;
+    try {
+      const parsed = new URL(str);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+      if (parsed.username || parsed.password) return null;
+      return parsed.toString().replace(/\/+$/, '');
+    } catch {
+      return null;
+    }
+  };
+
+  if (message.type === 'GET_CMS_CONFIGS') {
+    chrome.storage.local.get([CMS_STORAGE_KEY], (res) => {
+      const rawMap = (res && res[CMS_STORAGE_KEY] && typeof res[CMS_STORAGE_KEY] === 'object') ? res[CMS_STORAGE_KEY] : {};
+      const sanitized = {};
+      for (const [id, cfg] of Object.entries(rawMap)) {
+        if (!ALLOWED_CMS_IDS.has(id) || !cfg || typeof cfg !== 'object') continue;
+        sanitized[id] = {
+          url: String(cfg.url || ''),
+          username: String(cfg.username || ''),
+          endpoint: String(cfg.endpoint || ''),
+          hasPassword: Boolean(cfg.password),
+          updatedAt: cfg.updatedAt || 0
+        };
+      }
+      sendResponse({ success: true, configs: sanitized });
+    });
+    return true;
+  }
+
+  if (message.type === 'SAVE_CMS_CONFIG') {
+    const { platform, url, username, password, endpoint } = message.payload || {};
+    if (!ALLOWED_CMS_IDS.has(platform)) {
+      sendResponse({ success: false, error: '不支持的自建站类型' });
+      return;
+    }
+    const cleanUrl = validateSafeHttpUrl(url);
+    if (!cleanUrl) {
+      sendResponse({ success: false, error: '请输入合法的站点地址（仅支持 http:// 或 https://，且不可包含内嵌账号密码）' });
+      return;
+    }
+    let cleanEndpoint = '';
+    if (endpoint && String(endpoint).trim()) {
+      const ep = validateSafeHttpUrl(endpoint);
+      if (!ep) {
+        sendResponse({ success: false, error: '自定义 XML-RPC 接口地址格式无效' });
+        return;
+      }
+      cleanEndpoint = ep;
+    }
+    const cleanUser = String(username || '').trim();
+    if (!cleanUser) {
+      sendResponse({ success: false, error: '请输入登录用户名' });
+      return;
+    }
+    chrome.storage.local.get([CMS_STORAGE_KEY], (res) => {
+      const map = (res && res[CMS_STORAGE_KEY] && typeof res[CMS_STORAGE_KEY] === 'object') ? { ...res[CMS_STORAGE_KEY] } : {};
+      const existing = map[platform] || {};
+      const finalPassword = (password !== undefined && password !== null && String(password) !== '')
+        ? String(password)
+        : String(existing.password || '');
+      if (!finalPassword) {
+        sendResponse({ success: false, error: '请输入登录密码或应用密码' });
+        return;
+      }
+      map[platform] = {
+        url: cleanUrl,
+        username: cleanUser,
+        password: finalPassword,
+        endpoint: cleanEndpoint,
+        updatedAt: Date.now()
+      };
+      chrome.storage.local.set({ [CMS_STORAGE_KEY]: map }, () => {
+        let host = cleanUrl;
+        try { host = new URL(cleanUrl).hostname; } catch {}
+        sendResponse({
+          success: true,
+          config: {
+            url: cleanUrl,
+            username: cleanUser,
+            endpoint: cleanEndpoint,
+            hasPassword: true,
+            updatedAt: map[platform].updatedAt
+          },
+          authInfo: {
+            loggedIn: true,
+            userId: cleanUser,
+            username: `${cleanUser} @ ${host}`,
+            siteUrl: cleanUrl
+          }
+        });
+      });
+    });
+    return true;
+  }
+
+  if (message.type === 'DELETE_CMS_CONFIG') {
+    const platform = message.platform;
+    if (!ALLOWED_CMS_IDS.has(platform)) {
+      sendResponse({ success: false, error: '不支持的自建站类型' });
+      return;
+    }
+    chrome.storage.local.get([CMS_STORAGE_KEY], (res) => {
+      const map = (res && res[CMS_STORAGE_KEY] && typeof res[CMS_STORAGE_KEY] === 'object') ? { ...res[CMS_STORAGE_KEY] } : {};
+      delete map[platform];
+      chrome.storage.local.set({ [CMS_STORAGE_KEY]: map }, () => {
+        sendResponse({ success: true });
+      });
+    });
+    return true;
+  }
+
+  if (message.type === 'TEST_CMS_CONNECTION') {
+    const { platform, url, username, password, endpoint } = message.payload || {};
+    if (!ALLOWED_CMS_IDS.has(platform)) {
+      sendResponse({ success: false, error: '不支持的自建站类型' });
+      return;
+    }
+    const cleanUrl = validateSafeHttpUrl(url);
+    if (!cleanUrl) {
+      sendResponse({ success: false, error: '请输入合法的站点地址（仅支持 http:// 或 https://）' });
+      return;
+    }
+    if (endpoint && String(endpoint).trim() && !validateSafeHttpUrl(endpoint)) {
+      sendResponse({ success: false, error: '自定义 XML-RPC 接口地址格式无效' });
+      return;
+    }
+    (async () => {
+      try {
+        const adapter = self.publishAdapters ? self.publishAdapters[platform] : null;
+        if (!adapter || typeof adapter.testConnection !== 'function') {
+          sendResponse({ success: false, error: '未找到自建站连接适配器' });
+          return;
+        }
+        let resolvedPassword = String(password || '');
+        if (!resolvedPassword) {
+          const saved = await new Promise((resolve) => chrome.storage.local.get([CMS_STORAGE_KEY], (r) => resolve(r?.[CMS_STORAGE_KEY]?.[platform])));
+          resolvedPassword = String(saved?.password || '');
+        }
+        if (!String(username || '').trim() || !resolvedPassword) {
+          sendResponse({ success: false, error: '请填写用户名和密码后再测试连接' });
+          return;
+        }
+        const testResult = await adapter.testConnection({
+          url: cleanUrl,
+          username: String(username).trim(),
+          password: resolvedPassword,
+          endpoint: String(endpoint || '').trim()
+        });
+        sendResponse({ success: !!testResult?.success, blogName: testResult?.blogName || '', error: testResult?.error || '' });
+      } catch (err) {
+        sendResponse({ success: false, error: err && err.message ? err.message : '连接测试失败' });
+      }
+    })();
+    return true;
+  }
+
   // 3. Launch publishing flow
   if (message.type === 'LAUNCH_PUBLISH') {
-    const { platform, title, markdown, html, cover, isScheduled, scheduledTime, isOriginal } = message.payload;
+    const { platform, title, markdown, html, cover, isScheduled, scheduledTime, isOriginal, cmsCredentials } = message.payload;
     
     getNormalizedPlatformsConfig((configList) => {
       const targetPlatform = configList.find(p => p.id === platform);
@@ -779,7 +1014,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const silentEnabled = targetPlatform ? targetPlatform.silentEnabled !== false : true;
       
       if (adapter && silentEnabled) {
-        adapter.publish({ title, markdown, html, cover, isScheduled, scheduledTime, isOriginal }).then((result) => {
+        adapter.publish({ title, markdown, html, cover, isScheduled, scheduledTime, isOriginal, cmsCredentials }).then((result) => {
           if (result.localOnly) {
             sendResponse({ success: true, localOnly: true });
           } else if (result.requiresTabFill && result.postUrl) {
@@ -1110,7 +1345,7 @@ async function registerNetRequestRules() {
         ]
       },
       condition: {
-        urlFilter: '||www.douban.com',
+        urlFilter: '||douban.com',
         resourceTypes: ['xmlhttprequest', 'other']
       }
     },
@@ -1644,7 +1879,7 @@ async function registerNetRequestRules() {
         type: 'modifyHeaders',
         requestHeaders: [
           { header: 'Origin', operation: 'set', value: 'https://sspai.com' },
-          { header: 'Referer', operation: 'set', value: 'https://sspai.com/' }
+          { header: 'Referer', operation: 'set', value: 'https://sspai.com/write' }
         ]
       },
       condition: {
@@ -1800,6 +2035,127 @@ async function registerNetRequestRules() {
         urlFilter: '||www.douban.com/j/note/',
         resourceTypes: ['xmlhttprequest', 'other']
       }
+    },
+    {
+      id: 54,
+      priority: 2,
+      action: {
+        type: 'modifyHeaders',
+        requestHeaders: [
+          { header: 'Origin', operation: 'set', value: 'https://www.douban.com' },
+          { header: 'Referer', operation: 'set', value: 'https://www.douban.com/topic/create?subtype=note' }
+        ]
+      },
+      condition: {
+        urlFilter: '||m.douban.com/rexxar/api/',
+        resourceTypes: ['xmlhttprequest', 'other']
+      }
+    },
+    {
+      id: 55,
+      priority: 1,
+      action: {
+        type: 'modifyHeaders',
+        requestHeaders: [
+          { header: 'Origin', operation: 'set', value: 'https://mp.eastmoney.com' },
+          { header: 'Referer', operation: 'set', value: 'https://mp.eastmoney.com/' }
+        ]
+      },
+      condition: {
+        urlFilter: '||emfront.eastmoney.com/',
+        resourceTypes: ['xmlhttprequest', 'other']
+      }
+    },
+    {
+      id: 56,
+      priority: 1,
+      action: {
+        type: 'modifyHeaders',
+        requestHeaders: [
+          { header: 'Origin', operation: 'set', value: 'https://weibo.com' },
+          { header: 'Referer', operation: 'set', value: 'https://weibo.com/' }
+        ]
+      },
+      condition: {
+        urlFilter: '||picupload.weibo.com/',
+        resourceTypes: ['xmlhttprequest', 'other']
+      }
+    },
+    {
+      id: 57,
+      priority: 2,
+      action: {
+        type: 'modifyHeaders',
+        requestHeaders: [
+          { header: 'Origin', operation: 'set', value: 'https://www.woshipm.com' },
+          { header: 'Referer', operation: 'set', value: 'https://www.woshipm.com/writing' },
+          { header: 'X-Requested-With', operation: 'set', value: 'XMLHttpRequest' }
+        ]
+      },
+      condition: {
+        urlFilter: '||woshipm.com/wp-admin/admin-ajax.php',
+        resourceTypes: ['xmlhttprequest', 'other']
+      }
+    },
+    {
+      id: 58,
+      priority: 2,
+      action: {
+        type: 'modifyHeaders',
+        requestHeaders: [
+          { header: 'Origin', operation: 'set', value: 'https://www.woshipm.com' },
+          { header: 'Referer', operation: 'set', value: 'https://www.woshipm.com/writing' }
+        ]
+      },
+      condition: {
+        urlFilter: '||woshipm.com/tensorflow/upyun/upload',
+        resourceTypes: ['xmlhttprequest', 'other']
+      }
+    },
+    {
+      id: 59,
+      priority: 1,
+      action: {
+        type: 'modifyHeaders',
+        requestHeaders: [
+          { header: 'Origin', operation: 'set', value: 'https://mp.dayu.com' },
+          { header: 'Referer', operation: 'set', value: 'https://mp.dayu.com/' }
+        ]
+      },
+      condition: {
+        urlFilter: '||mp.dayu.com/',
+        resourceTypes: ['xmlhttprequest', 'other']
+      }
+    },
+    {
+      id: 60,
+      priority: 1,
+      action: {
+        type: 'modifyHeaders',
+        requestHeaders: [
+          { header: 'Origin', operation: 'set', value: 'https://mp.yidianzixun.com' },
+          { header: 'Referer', operation: 'set', value: 'https://mp.yidianzixun.com/' }
+        ]
+      },
+      condition: {
+        urlFilter: '||mp.yidianzixun.com/',
+        resourceTypes: ['xmlhttprequest', 'other']
+      }
+    },
+    {
+      id: 61,
+      priority: 1,
+      action: {
+        type: 'modifyHeaders',
+        requestHeaders: [
+          { header: 'Origin', operation: 'set', value: 'https://mp.focus.cn' },
+          { header: 'Referer', operation: 'set', value: 'https://mp.focus.cn/' }
+        ]
+      },
+      condition: {
+        urlFilter: '||mp.focus.cn/',
+        resourceTypes: ['xmlhttprequest', 'other']
+      }
     }
   ];
 
@@ -1906,7 +2262,13 @@ const PLATFORM_COOKIE_DOMAINS = {
   facebook: ['facebook.com'],
   medium: ['medium.com'],
   devto: ['dev.to'],
-  substack: ['substack.com']
+  substack: ['substack.com'],
+  dayu: ['dayu.com', 'uc.cn'],
+  yidian: ['yidianzixun.com'],
+  sohufocus: ['focus.cn', 'sohu.com'],
+  wordpress: [],
+  typecho: [],
+  metaweblog: []
 };
 
 function getCookiesSafe(details) {
@@ -1930,10 +2292,10 @@ function getCookiesSafe(details) {
 }
 
 async function hasAnyPlatformCookies(platformId, writeUrl, cookieStoreId) {
-  // Never fast-skip WeChat — always perform full verification
-  if (platformId === 'wechat' || platformId === 'weixin') return true;
+  // Never fast-skip WeChat or self-hosted CMS channels (CMS reads local site configs, not cookies)
+  if (platformId === 'wechat' || platformId === 'weixin' || platformId === 'wordpress' || platformId === 'typecho' || platformId === 'metaweblog') return true;
   const domains = PLATFORM_COOKIE_DOMAINS[platformId];
-  if (!domains || !chrome.cookies || !chrome.cookies.getAll) return true;
+  if (!domains || domains.length === 0 || !chrome.cookies || !chrome.cookies.getAll) return true;
   try {
     const queries = domains.map((domain) => {
       const q = { domain };
@@ -2884,6 +3246,33 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
         }
         const uidFromCookie = (dbcl2.value.replace(/^"|"$/g, '').split(':')[0] || '').trim();
 
+        // 1. Primary: probe /topic/create?subtype=note (Wechatsync live topic editor user payload)
+        try {
+          const topicRes = await fetch('https://www.douban.com/topic/create?subtype=note', {
+            method: 'GET',
+            credentials: 'include',
+            redirect: 'follow',
+            cache: 'no-store'
+          });
+          const topicUrl = topicRes.url || '';
+          if (topicRes.ok && !topicUrl.includes('accounts.douban.com') && !topicUrl.includes('/login')) {
+            const topicHtml = await topicRes.text();
+            const userMatch = topicHtml.match(/user\s*:\s*(\{"id"[\s\S]*?\})/);
+            if (userMatch && userMatch[1]) {
+              const user = JSON.parse(userMatch[1]);
+              if (user && (user.id || user.name)) {
+                return {
+                  loggedIn: true,
+                  userId: String(user.id || uidFromCookie || ''),
+                  username: user.name || uidFromCookie || '豆瓣用户',
+                  avatar: user.avatar || null
+                };
+              }
+            }
+          }
+        } catch (e) {}
+
+        // 2. Fallback: /mine/ redirect
         const response = await fetch('https://www.douban.com/mine/', {
           method: 'GET',
           credentials: 'include',
@@ -4673,6 +5062,103 @@ async function checkLoginStatus(platformId, writeUrl, cookieStoreId) {
             loggedIn: true,
             userId: '',
             username: 'Substack 已登录',
+            avatar: null
+          };
+        }
+      } catch (e) {}
+      return { loggedIn: false };
+    }
+
+    if (platformId === 'dayu') {
+      try {
+        const res = await fetch('https://mp.dayu.com/dashboard/index', {
+          method: 'GET',
+          credentials: 'include',
+          redirect: 'follow',
+          cache: 'no-store'
+        });
+        const finalUrl = res.url || '';
+        if (!res.ok || finalUrl.includes('login') || finalUrl.includes('passport')) {
+          return { loggedIn: false };
+        }
+        const html = await res.text();
+        const wmidMatch = html.match(/wmid['"]?\s*[:=]\s*['"]([^'"]+)['"]/i);
+        const nameMatch = html.match(/wmName['"]?\s*[:=]\s*['"]([^'"]+)['"]/i)
+          || html.match(/nickName['"]?\s*[:=]\s*['"]([^'"]+)['"]/i)
+          || html.match(/accountName['"]?\s*[:=]\s*['"]([^'"]+)['"]/i);
+        const avatarMatch = html.match(/avatar['"]?\s*[:=]\s*['"](https?:\/\/[^'"]+)['"]/i);
+        if (wmidMatch || nameMatch) {
+          return {
+            loggedIn: true,
+            userId: wmidMatch ? wmidMatch[1] : '',
+            username: (nameMatch ? nameMatch[1] : '') || '大鱼号创作者',
+            avatar: avatarMatch ? avatarMatch[1] : null
+          };
+        }
+      } catch (e) {}
+      return { loggedIn: false };
+    }
+
+    if (platformId === 'yidian') {
+      try {
+        const res = await fetch('https://mp.yidianzixun.com/model/Account?action=get_account_info', {
+          method: 'GET',
+          credentials: 'include',
+          cache: 'no-store'
+        });
+        if (res.ok) {
+          const json = await res.json().catch(() => null);
+          const data = json?.data || json?.result || json;
+          if (data && (data.media_id || data.uid || data.id || data.name || data.media_name)) {
+            return {
+              loggedIn: true,
+              userId: String(data.media_id || data.uid || data.id || ''),
+              username: data.media_name || data.name || data.nickname || '一点号创作者',
+              avatar: data.avatar || data.logo || null
+            };
+          }
+        }
+      } catch (e) {}
+      return { loggedIn: false };
+    }
+
+    if (platformId === 'sohufocus') {
+      try {
+        const res = await fetch('https://mp.focus.cn/api/user/info', {
+          method: 'GET',
+          credentials: 'include',
+          cache: 'no-store'
+        });
+        if (res.ok) {
+          const json = await res.json().catch(() => null);
+          const u = json?.data;
+          if (json && (json.code === 200 || json.code === 0 || json.status === 1) && u && (u.uid || u.id || u.nickName || u.name)) {
+            return {
+              loggedIn: true,
+              userId: String(u.uid || u.id || ''),
+              username: u.nickName || u.name || '搜狐焦点创作者',
+              avatar: u.avatar || u.headImg || null
+            };
+          }
+        }
+      } catch (e) {}
+      return { loggedIn: false };
+    }
+
+    if (platformId === 'wordpress' || platformId === 'typecho' || platformId === 'metaweblog') {
+      try {
+        const stored = await new Promise((resolve) => {
+          chrome.storage.local.get(['nicemd_cms_configs_v1'], (r) => resolve(r || {}));
+        });
+        const cfg = stored?.nicemd_cms_configs_v1?.[platformId];
+        if (cfg && cfg.url && cfg.username && cfg.password) {
+          let host = cfg.url;
+          try { host = new URL(cfg.url).hostname; } catch {}
+          return {
+            loggedIn: true,
+            userId: cfg.username,
+            username: `${cfg.username} @ ${host}`,
+            siteUrl: cfg.url,
             avatar: null
           };
         }

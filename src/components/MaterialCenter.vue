@@ -8,20 +8,9 @@ import {
   Copy,
   Plus,
   Boxes,
-  Heading,
-  Quote,
-  AlertCircle,
-  Minus,
-  ListOrdered,
-  UserCheck,
-  LayoutGrid,
   Palette,
-  Code,
-  Table,
-  Underline,
   RotateCcw,
-  Eye,
-  Sparkles
+  Maximize2
 } from '@lucide/vue';
 import {
   materialCategories,
@@ -43,26 +32,11 @@ const activeStyle = ref('all');
 const copiedId = ref(null);
 const selectedPreview = ref(null);
 
-const categoryIcons = {
-  all: Boxes,
-  backgrounds: LayoutGrid,
-  headings: Heading,
-  quotes: Quote,
-  callouts: AlertCircle,
-  lists: ListOrdered,
-  tech_cards: Code,
-  tables: Table,
-  underlines: Underline,
-  dividers: Minus,
-  header_widgets: Sparkles,
-  footer_widgets: UserCheck
-};
-
 const filteredMaterials = computed(() => {
-  return materials.filter(m => {
+  const q = searchQuery.value.trim().toLowerCase();
+  const matched = materials.filter(m => {
     const matchesCat = activeCategory.value === 'all' || m.category === activeCategory.value;
     const matchesStyle = activeStyle.value === 'all' || m.styleCategory === activeStyle.value;
-    const q = searchQuery.value.trim().toLowerCase();
     const matchesQuery = !q ||
       (m.title && m.title.toLowerCase().includes(q)) ||
       (m.tag && m.tag.toLowerCase().includes(q)) ||
@@ -70,21 +44,28 @@ const filteredMaterials = computed(() => {
       (m.tags && m.tags.some(t => t.toLowerCase().includes(q)));
     return matchesCat && matchesStyle && matchesQuery;
   });
+
+  if (activeStyle.value !== 'all') return matched;
+
+  // 高定大刊批次优先排前展示，其余既有素材原序完整保留
+  const curated = [];
+  const legacy = [];
+  for (const item of matched) {
+    if (item.styleCategory === 'atelier') curated.push(item);
+    else legacy.push(item);
+  }
+  return [...curated, ...legacy];
 });
 
 const isFiltered = computed(() => {
   return activeCategory.value !== 'all' || activeStyle.value !== 'all' || !!searchQuery.value.trim();
 });
 
-// ── 分批渲染：一次只画前 20 张卡片，滑到底再加载 20 张 ──
-// 111 个素材全量渲染时，每张卡片都要过一遍 DOMPurify 消毒再排版，
-// 主线程一次扛不住，手机上点进来就卡。先画 20 张，剩下的随滚动补。
+// 分批渲染：首屏先画 20 张卡片，滚到底按需补齐
 const PAGE_SIZE = 20;
 const visibleCount = ref(PAGE_SIZE);
 const visibleMaterials = computed(() => filteredMaterials.value.slice(0, visibleCount.value));
 
-// 预览 HTML 消毒结果缓存：素材是静态列表，消毒一次就够了，
-// 之后每次渲染直接取缓存，不用重复跑 DOMPurify。
 const sanitizedHtmlCache = new Map();
 function getSanitizedHtml(mat) {
   let html = sanitizedHtmlCache.get(mat.id);
@@ -95,12 +76,10 @@ function getSanitizedHtml(mat) {
   return html;
 }
 
-// 换分类 / 换风格 / 改搜索时回到第一批。
 watch(filteredMaterials, () => {
   visibleCount.value = PAGE_SIZE;
 });
 
-// 滑到底自动加载下一批：哨兵元素进入视口（提前 200px）就补 20 张。
 const loadMoreSentinel = ref(null);
 let loadMoreObserver = null;
 function setupLoadMoreObserver() {
@@ -174,11 +153,7 @@ function handleApplyBackground(mat) {
 
 <template>
   <div class="mc-root" @keydown.esc.window="closePreview">
-    <!-- Ambient subtle space light -->
-    <div class="mc-glow mc-glow-a"></div>
-    <div class="mc-glow mc-glow-b"></div>
-
-    <!-- Header：克制编辑台式顶栏（与主题画廊统一） -->
+    <!-- 顶部编辑台顶栏：温润纸感与克制秩序 -->
     <header class="mc-header">
       <div class="mc-header-main">
         <button class="mc-back-btn" @click="emit('back-to-editor')">
@@ -187,9 +162,9 @@ function handleApplyBackground(mat) {
         </button>
         <div class="mc-title-group">
           <h1 class="mc-title">素材中心</h1>
-          <span class="mc-count">{{ filteredMaterials.length }} 个组件</span>
+          <span class="mc-count">{{ filteredMaterials.length }} 件</span>
         </div>
-        <p class="mc-desc">精选排版组件，点击预览或直接插入到当前文章。</p>
+        <p class="mc-desc">点击卡片放大审阅，支持一键插入或复制源码。</p>
       </div>
 
       <div class="mc-search-box">
@@ -197,43 +172,40 @@ function handleApplyBackground(mat) {
         <input
           v-model="searchQuery"
           type="text"
-          placeholder="搜索素材名称或标签"
+          placeholder="搜索素材名称或风格"
         />
-        <button v-if="searchQuery" class="mc-clear-btn" @click="searchQuery = ''">
-          <X size="13" />
+        <button v-if="searchQuery" class="mc-clear-btn" aria-label="清空搜索" @click="searchQuery = ''">
+          <X size="12" />
         </button>
       </div>
     </header>
 
-    <!-- Content Workspace -->
+    <!-- 内容展陈区 -->
     <main class="mc-content">
-      <!-- Filter Control Section -->
+      <!-- 建筑感双层筛选导航（无药丸堆砌） -->
       <div class="mc-filter-panel">
-        <!-- Element Type Filter Row -->
-        <div class="mc-filter-row">
-          <span class="mc-filter-label">素材类型</span>
-          <nav class="mc-tabs">
+        <div class="mc-filter-row mc-filter-row-type">
+          <span class="mc-filter-label">类型</span>
+          <nav class="mc-tabs mc-type-tabs" aria-label="素材类型筛选">
             <button
               v-for="cat in materialCategories"
               :key="cat.id"
-              class="mc-tab"
+              class="mc-tab mc-type-tab"
               :class="{ 'is-active': activeCategory === cat.id }"
               @click="activeCategory = cat.id; soundEngine.playClick();"
             >
-              <component :is="categoryIcons[cat.id] || Boxes" size="12" />
               <span>{{ cat.name }}</span>
             </button>
           </nav>
         </div>
 
-        <!-- Style Filter Row -->
-        <div class="mc-filter-row">
-          <span class="mc-filter-label">视觉风格</span>
-          <nav class="mc-tabs style-tabs">
+        <div class="mc-filter-row mc-filter-row-style">
+          <span class="mc-filter-label">风格</span>
+          <nav class="mc-tabs mc-style-tabs" aria-label="视觉风格筛选">
             <button
               v-for="st in styleCategories"
               :key="st.id"
-              class="mc-tab style-tab"
+              class="mc-tab mc-style-tab"
               :class="{ 'is-active': activeStyle === st.id }"
               @click="activeStyle = st.id; soundEngine.playClick();"
             >
@@ -242,39 +214,43 @@ function handleApplyBackground(mat) {
           </nav>
         </div>
 
-        <!-- Active Filter Indicator Bar -->
         <div v-if="isFiltered" class="mc-active-filters">
           <span class="mc-filter-summary">
-            <span>当前筛选：</span>
+            <span>已选：</span>
             <span v-if="activeCategory !== 'all'" class="mc-filter-chip">
-              类型: {{ materialCategories.find(c => c.id === activeCategory)?.name }}
-              <X size="10" @click="activeCategory = 'all'" />
+              {{ materialCategories.find(c => c.id === activeCategory)?.name }}
+              <button class="mc-chip-remove" aria-label="清除类型筛选" @click="activeCategory = 'all'">
+                <X size="10" />
+              </button>
             </span>
             <span v-if="activeStyle !== 'all'" class="mc-filter-chip">
-              风格: {{ styleCategories.find(s => s.id === activeStyle)?.name }}
-              <X size="10" @click="activeStyle = 'all'" />
+              {{ styleCategories.find(s => s.id === activeStyle)?.name }}
+              <button class="mc-chip-remove" aria-label="清除风格筛选" @click="activeStyle = 'all'">
+                <X size="10" />
+              </button>
             </span>
             <span v-if="searchQuery.trim()" class="mc-filter-chip">
-              搜索: "{{ searchQuery }}"
-              <X size="10" @click="searchQuery = ''" />
+              “{{ searchQuery }}”
+              <button class="mc-chip-remove" aria-label="清除关键词" @click="searchQuery = ''">
+                <X size="10" />
+              </button>
             </span>
           </span>
           <button class="mc-reset-btn" @click="resetFilters">
             <RotateCcw size="11" />
-            <span>重置筛选</span>
+            <span>重置</span>
           </button>
         </div>
       </div>
 
-      <!-- Materials Grid -->
+      <!-- 展品网格：单一无套盒纸面，悬浮不遮挡正文 -->
       <div class="mc-grid">
-        <div
+        <article
           v-for="(mat, matIndex) in visibleMaterials"
           :key="mat.id"
           class="mc-card nx-stagger-item"
           :style="{ '--nx-i': matIndex }"
         >
-          <!-- Live render is also the entry point to a larger preview. -->
           <div
             class="mc-card-preview"
             role="button"
@@ -295,18 +271,18 @@ function handleApplyBackground(mat) {
               ></div>
             </div>
             <span class="mc-preview-trigger" aria-hidden="true">
-              <Eye size="13" />
-              <span>预览</span>
+              <Maximize2 size="12" />
+              <span>审阅</span>
             </span>
           </div>
 
-          <!-- One quiet metadata line replaces the stack of badges. -->
           <div class="mc-card-footer">
             <div class="mc-card-meta">
               <h4 class="mc-card-title" :data-tooltip="mat.title" data-tooltip-truncated="true">{{ mat.title }}</h4>
               <p class="mc-card-kind">
                 <span>{{ categoryNameMap[mat.category] || mat.category }}</span>
-                <span v-if="styleCategoryMap[mat.styleCategory]">· {{ styleCategoryMap[mat.styleCategory].name }}</span>
+                <span v-if="styleCategoryMap[mat.styleCategory]" class="mc-card-sep">/</span>
+                <span v-if="styleCategoryMap[mat.styleCategory]">{{ styleCategoryMap[mat.styleCategory].name }}</span>
               </p>
             </div>
             <div class="mc-card-actions" @click.stop>
@@ -321,6 +297,7 @@ function handleApplyBackground(mat) {
               </button>
               <button
                 class="mc-card-action"
+                :class="{ 'is-copied': copiedId === mat.id }"
                 :aria-label="copiedId === mat.id ? '已复制素材' : '复制素材 HTML'"
                 :title="copiedId === mat.id ? '已复制' : '复制 HTML'"
                 @click="handleCopy(mat)"
@@ -330,28 +307,28 @@ function handleApplyBackground(mat) {
               </button>
             </div>
           </div>
-        </div>
+        </article>
 
         <div v-if="filteredMaterials.length === 0" class="mc-empty">
-          <Boxes size="36" class="mc-empty-icon" />
-          <p>暂无找到匹配的排版素材</p>
+          <Boxes size="32" class="mc-empty-icon" />
+          <p>暂无匹配的排版素材</p>
           <button class="mc-empty-reset-btn" @click="resetFilters">
-            <RotateCcw size="13" />
-            <span>清空筛选条件</span>
+            <RotateCcw size="12" />
+            <span>清空筛选</span>
           </button>
         </div>
 
-        <!-- 分批加载哨兵：滑到底自动补 20 张，并显示已加载进度 -->
         <div
           v-if="visibleMaterials.length < filteredMaterials.length"
           ref="loadMoreSentinel"
           class="mc-load-more"
         >
-          <span>已显示 {{ visibleMaterials.length }} / {{ filteredMaterials.length }} 个素材，继续下滑加载更多</span>
+          <span>已陈列 {{ visibleMaterials.length }} / {{ filteredMaterials.length }} 件 · 继续浏览</span>
         </div>
       </div>
     </main>
 
+    <!-- 审阅弹窗 -->
     <Teleport to="body">
       <div
         v-if="selectedPreview"
@@ -374,11 +351,11 @@ function handleApplyBackground(mat) {
               <h2>{{ selectedPreview.title }}</h2>
               <p>
                 {{ categoryNameMap[selectedPreview.category] || selectedPreview.category }}
-                <span v-if="styleCategoryMap[selectedPreview.styleCategory]">· {{ styleCategoryMap[selectedPreview.styleCategory].name }}</span>
+                <span v-if="styleCategoryMap[selectedPreview.styleCategory]"> / {{ styleCategoryMap[selectedPreview.styleCategory].name }}</span>
               </p>
             </div>
             <button class="mc-preview-modal-close" aria-label="关闭预览" @click="closePreview">
-              <X size="17" />
+              <X size="16" />
             </button>
           </header>
           <div class="mc-preview-modal-content">
@@ -420,27 +397,20 @@ function handleApplyBackground(mat) {
   flex-direction: column;
   height: 100%;
   width: 100%;
-  background: var(--bg-app, #f8fafc);
-  color: var(--text-main, #222222);
-  font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif);
+  background: var(--bg-app, #F8FAFC);
+  color: var(--text-main, #0F172A);
+  font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", sans-serif);
   overflow: hidden;
 }
 
-/* Ambient subtle space light */
-.mc-glow {
-  display: none;
-}
-
-/* Header */
+/* ── 顶栏：与主工作区一致的冷白/石板顶栏 ── */
 .mc-header {
   position: relative;
   z-index: 2;
   margin: 0;
-  padding: 18px 24px 16px;
-  background: linear-gradient(180deg, rgba(0, 200, 215, 0.055) 0%, rgba(255, 255, 255, 0.96) 100%);
-  border-bottom: 1px solid var(--border-color, #E2E8F0);
-  border-radius: 0;
-  box-shadow: none;
+  padding: 20px 28px 18px;
+  background: var(--bg-toolbar, #FFFFFF);
+  border-bottom: 1px solid var(--border-color, rgba(15, 23, 42, 0.08));
   display: flex;
   flex-direction: row;
   align-items: flex-end;
@@ -453,7 +423,7 @@ function handleApplyBackground(mat) {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 5px;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -461,38 +431,44 @@ function handleApplyBackground(mat) {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  height: 1.75rem;
-  padding: 0 0.5rem 0 0;
-  border-radius: 6px;
-  border: 1px solid transparent;
+  height: 1.625rem;
+  padding: 0 0.4rem 0 0;
+  border: none;
   background: transparent;
   color: var(--text-muted, #64748B);
   font-size: 0.75rem;
   font-weight: 500;
   cursor: pointer;
-  transition: color var(--motion-fast) var(--ease-out);
+  transition: color 0.16s ease;
   user-select: none;
 }
 
 .mc-back-btn:hover {
-  background: transparent;
   color: var(--text-main, #0F172A);
 }
 
 .mc-title-group {
   display: flex;
   align-items: baseline;
-  gap: 0.625rem;
+  gap: 0.75rem;
 }
 
 .mc-title {
-  font-family: var(--font-heading, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif);
-  font-size: 1.45rem;
+  font-family: "Songti SC", "Noto Serif SC", "STSong", Georgia, serif;
+  font-size: 1.5rem;
   font-weight: 700;
   color: var(--text-main, #0F172A);
   margin: 0;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+}
+
+.mc-count {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  font-size: 0.75rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted, #64748B);
 }
 
 .mc-desc {
@@ -501,16 +477,6 @@ function handleApplyBackground(mat) {
   font-size: 0.8125rem;
   font-weight: 400;
   line-height: 1.45;
-}
-
-.mc-count {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-muted, #64748B);
-  background: transparent;
-  padding: 0;
 }
 
 .mc-search-box {
@@ -525,33 +491,33 @@ function handleApplyBackground(mat) {
 .mc-search-icon {
   position: absolute;
   left: 0.75rem;
-  color: #94A3B8;
+  color: var(--text-subtle, #94A3B8);
   pointer-events: none;
-  transition: color 0.2s ease;
+  transition: color 0.16s ease;
 }
 
 .mc-search-box input {
   width: 100%;
   height: 100%;
-  padding: 0 1.875rem 0 2rem;
-  border-radius: 9px;
-  border: 1px solid #E2E8F0;
-  background: #FFFFFF;
+  padding: 0 1.875rem 0 2.05rem;
+  border-radius: 6px;
+  border: 1px solid var(--border-color, rgba(15, 23, 42, 0.10));
+  background: var(--bg-app, #F8FAFC);
   color: var(--text-main, #0F172A);
-  font-size: 0.78125rem;
-  font-weight: 500;
+  font-size: 0.8125rem;
+  font-weight: 400;
   outline: none;
-  transition: background var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-base) var(--ease-out);
+  transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
 }
 
 .mc-search-box input::placeholder {
-  color: #94A3B8;
+  color: var(--text-subtle, #94A3B8);
 }
 
 .mc-search-box input:focus {
-  border-color: rgba(0, 184, 201, 0.55);
-  background: #ffffff;
-  box-shadow: 0 0 0 3px rgba(0, 184, 201, 0.12);
+  background: var(--bg-card, #FFFFFF);
+  border-color: var(--text-main, #0F172A);
+  box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.06);
 }
 
 .mc-clear-btn {
@@ -559,94 +525,81 @@ function handleApplyBackground(mat) {
   right: 0.5rem;
   width: 1.125rem;
   height: 1.125rem;
-  border-radius: 50%;
-  background: #E2E8F0;
+  border-radius: 4px;
+  background: var(--bg-capsule, #F1F5F9);
   border: none;
-  color: #64748B;
+  color: var(--text-muted, #64748B);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: background var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
 .mc-clear-btn:hover {
-  background: #CBD5E1;
-  color: #0F172A;
+  background: var(--border-strong, rgba(15, 23, 42, 0.14));
+  color: var(--text-main, #0F172A);
 }
 
-/* Content Area */
+/* ── 主展陈区 ── */
 .mc-content {
   position: relative;
   z-index: 1;
   flex: 1;
   overflow-y: auto;
-  padding: 1.125rem 1.5rem 2.5rem;
+  padding: 1.25rem 1.75rem 3rem;
 }
 
 .mc-content::-webkit-scrollbar {
-  width: 0.25rem;
+  width: 0.3rem;
 }
 
 .mc-content::-webkit-scrollbar-thumb {
   background: rgba(15, 23, 42, 0.14);
-  border-radius: 0.25rem;
+  border-radius: 999px;
 }
 
-/* Filter Control Panel */
+/* ── 筛选条：克制建筑排版（零药丸气泡） ── */
 .mc-filter-panel {
   display: flex;
   flex-direction: column;
-  gap: 0;
-  margin-bottom: 1.25rem;
-  padding: 0;
-  background: transparent;
-  border: 0;
-  border-radius: 0;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid var(--border-color, rgba(15, 23, 42, 0.08));
+  padding-bottom: 0.875rem;
 }
 
 .mc-filter-row {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  overflow-x: auto;
+  gap: 1.125rem;
   min-width: 0;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
 }
 
-.mc-filter-row + .mc-filter-row {
-  margin-top: 0.5rem;
-  padding-top: 0.5rem;
-  border-top: 1px solid #E2E8F0;
+.mc-filter-row-type {
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border-subtle, rgba(15, 23, 42, 0.06));
 }
 
-.mc-filter-row::-webkit-scrollbar {
-  display: none;
+.mc-filter-row-style {
+  padding-top: 0.625rem;
 }
 
 .mc-filter-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 0;
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   font-weight: 600;
-  color: var(--text-muted, #64748B);
-  min-width: 4rem;
+  letter-spacing: 0.08em;
+  color: var(--text-subtle, #94A3B8);
+  min-width: 2.25rem;
   flex-shrink: 0;
   user-select: none;
 }
 
-/* Category Tabs */
 .mc-tabs {
   display: flex;
   align-items: center;
-  gap: 0.4375rem;
-  padding: 0;
-  background: transparent;
-  border-radius: 0;
-  width: auto;
-  max-width: calc(100% - 5rem);
+  gap: 0.25rem;
+  flex: 1;
+  min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
   -ms-overflow-style: none;
@@ -656,48 +609,80 @@ function handleApplyBackground(mat) {
   display: none;
 }
 
-.mc-tab {
+/* 类型筛选：下划线导航 */
+.mc-type-tabs {
+  gap: 1.25rem;
+}
+
+.mc-type-tab {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 0.3125rem;
-  height: 1.9375rem;
-  padding: 0 0.875rem;
-  border-radius: 9999px;
+  height: 2rem;
+  padding: 0 0.125rem;
+  border: none;
+  border-bottom: 1.5px solid transparent;
+  background: transparent;
+  color: var(--text-muted, #64748B);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+  transition: color 0.16s ease, border-color 0.16s ease;
+}
+
+.mc-type-tab:hover {
+  color: var(--text-main, #0F172A);
+}
+
+.mc-type-tab.is-active {
+  color: var(--text-main, #0F172A);
+  font-weight: 600;
+  border-bottom-color: var(--text-main, #0F172A);
+}
+
+/* 风格筛选：克制矩形标签 */
+.mc-style-tabs {
+  gap: 0.375rem;
+}
+
+.mc-style-tab {
+  display: inline-flex;
+  align-items: center;
+  height: 1.8125rem;
+  padding: 0 0.75rem;
+  border-radius: 5px;
   border: 1px solid transparent;
-  background: #F1F5F9;
-  color: #475569;
+  background: transparent;
+  color: var(--text-muted, #64748B);
   font-size: 0.78125rem;
   font-weight: 500;
   cursor: pointer;
-  transition: background var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out);
   white-space: nowrap;
   user-select: none;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
 }
 
-.mc-tab:hover {
-  color: #0F172A;
-  background: #E2E8F0;
+.mc-style-tab:hover {
+  color: var(--text-main, #0F172A);
+  background: var(--sidebar-hover, rgba(15, 23, 42, 0.04));
 }
 
-.mc-tab.is-active {
-  background: var(--brand-primary, #00B8C9);
+.mc-style-tab.is-active {
+  background: var(--text-main, #0F172A);
   color: #FFFFFF;
-  box-shadow: 0 1px 3px rgba(0, 184, 201, 0.25);
-  font-weight: 600;
+  font-weight: 500;
 }
 
-.mc-tab-emoji {
-  font-size: 0.8125rem;
-  line-height: 1;
-}
-
-/* Active Filter Summary Bar */
+/* 已选筛选摘要 */
 .mc-active-filters {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  margin-top: 0.625rem;
   padding-top: 0.5rem;
-  border-top: 1px dashed #EDEDED;
+  border-top: 1px dashed var(--border-color, rgba(15, 23, 42, 0.10));
   font-size: 0.75rem;
 }
 
@@ -706,31 +691,35 @@ function handleApplyBackground(mat) {
   align-items: center;
   flex-wrap: wrap;
   gap: 0.375rem;
-  color: #71717A;
-  font-size: 0.6875rem;
+  color: var(--text-muted, #64748B);
+  font-size: 0.72rem;
 }
 
 .mc-filter-chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  background: #F4F4F5;
-  color: #18181B;
-  border: 1px solid #E4E4E7;
-  padding: 0.125rem 0.4375rem;
+  gap: 0.3rem;
+  background: var(--bg-card, #FFFFFF);
+  color: var(--text-main, #0F172A);
+  border: 1px solid var(--border-color, rgba(15, 23, 42, 0.10));
+  padding: 0.125rem 0.45rem;
   border-radius: 4px;
   font-weight: 500;
 }
 
-.mc-filter-chip svg {
+.mc-chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-muted, #64748B);
   cursor: pointer;
-  opacity: 0.6;
-  transition: opacity 0.15s;
 }
 
-.mc-filter-chip svg:hover {
-  opacity: 1;
-  color: #ef4444;
+.mc-chip-remove:hover {
+  color: var(--text-main, #0F172A);
 }
 
 .mc-reset-btn {
@@ -738,120 +727,119 @@ function handleApplyBackground(mat) {
   align-items: center;
   gap: 0.25rem;
   background: transparent;
-  border: 1px solid #E4E4E7;
-  color: #71717A;
-  font-size: 0.6875rem;
-  font-weight: 600;
-  padding: 0.1875rem 0.5rem;
+  border: 1px solid var(--border-strong, rgba(15, 23, 42, 0.14));
+  color: var(--text-secondary, #334155);
+  font-size: 0.72rem;
+  font-weight: 500;
+  padding: 0.2rem 0.55rem;
   border-radius: 4px;
   cursor: pointer;
-  transition: background var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), transform var(--motion-base) var(--ease-out), box-shadow var(--motion-base) var(--ease-out), opacity var(--motion-fast) var(--ease-out);
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .mc-reset-btn:hover {
-  background: #FEE2E2;
-  color: #B91C1C;
-  border-color: #FCA5A5;
+  background: var(--text-main, #0F172A);
+  color: #FFFFFF;
+  border-color: var(--text-main, #0F172A);
 }
 
-/* Grid */
+/* ── 展品网格 ── */
 .mc-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1.375rem;
 }
 
-/* Compact cards：圆角按 CapCut 模板卡实测约 10–12px，边框放淡。 */
+@media (min-width: 1520px) {
+  .mc-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* 展品卡：单一通透纸面，与全局冷白卡片系统一致 */
 .mc-card {
   position: relative;
-  background: #ffffff;
-  border: 1px solid #E2E8F0;
-  border-radius: 12px;
+  background: var(--bg-card, #FFFFFF);
+  border: 1px solid var(--border-color, rgba(15, 23, 42, 0.08));
+  border-radius: 8px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
   min-width: 0;
-  cursor: default;
-  transition: border-color var(--motion-fast) var(--ease-out), transform var(--motion-base) var(--ease-out), box-shadow var(--motion-base) var(--ease-out);
+  transition: border-color 0.2s ease, transform 0.22s ease, box-shadow 0.22s ease;
 }
 
 .mc-card:hover {
-  border-color: rgba(0, 184, 201, 0.38);
+  border-color: var(--border-strong, rgba(15, 23, 42, 0.20));
   transform: translateY(-2px);
-  box-shadow: 0 10px 24px -8px rgba(15, 23, 42, 0.1);
+  box-shadow: var(--shadow-md, 0 12px 26px -14px rgba(15, 23, 42, 0.14));
 }
 
 .mc-card:focus-within {
-  border-color: var(--brand-primary);
-  outline: 2px solid var(--brand-primary-subtle);
-  outline-offset: 1px;
+  border-color: var(--text-main, #0F172A);
 }
 
-/* Live preview */
+/* 展陈视窗：纯粹纸面，悬浮零灰幕、零文字遮挡 */
 .mc-card-preview {
   position: relative;
-  flex: 0 0 11rem;
+  flex: 0 0 12.25rem;
   width: 100%;
-  height: 11rem;
+  height: 12.25rem;
   padding: 0;
   box-sizing: border-box;
-  background: #ffffff;
+  background: #FFFFFF;
   overflow: hidden;
   cursor: zoom-in;
   outline: none;
 }
 
-.mc-card-preview::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  background: rgba(15, 23, 42, 0.5);
-  opacity: 0;
-  transition: opacity 0.16s ease;
-  pointer-events: none;
-}
-
 .mc-card-preview:focus-visible {
-  box-shadow: inset 0 0 0 2px #75a7dc;
+  box-shadow: inset 0 0 0 2px var(--text-main, #0F172A);
 }
 
+/* 右上角轻盈审阅角标：永不遮挡居中的素材主体 */
 .mc-preview-trigger {
   position: absolute;
-  top: 50%;
-  left: 50%;
+  top: 0.625rem;
+  right: 0.625rem;
   z-index: 2;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.375rem;
-  min-height: 2.25rem;
-  padding: 0 0.875rem;
-  border: 1px solid rgba(255, 255, 255, 0.72);
+  gap: 0.3rem;
+  height: 1.6875rem;
+  padding: 0 0.55rem;
+  border: 1px solid rgba(15, 23, 42, 0.12);
   border-radius: 5px;
-  background: #ffffff;
-  color: #1e293b;
-  font-size: 0.75rem;
-  font-weight: 600;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  color: #0F172A;
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
   opacity: 0;
-  transform: translate(-50%, calc(-50% + 4px));
-  transition: opacity 0.16s ease, transform 0.16s ease, background 0.15s ease;
+  transform: translateY(-2px);
+  transition: opacity 0.16s ease, transform 0.16s ease;
   pointer-events: none;
-}
-
-.mc-card-preview:hover::before,
-.mc-card-preview:focus-visible::before {
-  opacity: 1;
 }
 
 .mc-card-preview:hover .mc-preview-trigger,
 .mc-card-preview:focus-visible .mc-preview-trigger {
   opacity: 1;
-  transform: translate(-50%, -50%);
+  transform: translateY(0);
 }
 
-.mc-preview-trigger:hover {
-  background: #f1f6fc;
+.mc-render-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 1.25rem 1.375rem;
+  box-sizing: border-box;
+  background: #FFFFFF;
 }
 
 .mc-render-paper {
@@ -860,16 +848,16 @@ function handleApplyBackground(mat) {
   width: 100%;
   min-width: 0;
   height: 100%;
-  padding: 0.75rem 0.875rem;
-  border: 1px solid #E2E8F0;
-  border-radius: 6px;
-  background: #ffffff;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
   overflow: hidden;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  justify-content: flex-start;
+  justify-content: center;
   isolation: isolate;
 }
 
@@ -882,18 +870,6 @@ function handleApplyBackground(mat) {
   text-align: center;
 }
 
-.mc-render-stage {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  padding: 0.75rem 0.875rem;
-  box-sizing: border-box;
-  background: var(--bg-app, #F8FAFC);
-}
-
 .mc-render-paper :deep([data-material="true"]) {
   flex: 0 0 auto;
   max-width: 100%;
@@ -901,16 +877,6 @@ function handleApplyBackground(mat) {
   margin-bottom: 0 !important;
   box-sizing: border-box;
   overflow: hidden !important;
-}
-
-.mc-render-paper::after {
-  content: '';
-  position: absolute;
-  z-index: 1;
-  inset: auto 0 0;
-  height: 1rem;
-  pointer-events: none;
-  background: linear-gradient(to bottom, rgba(255, 255, 255, 0), #ffffff 85%);
 }
 
 .mc-render-paper :deep(table) {
@@ -944,12 +910,12 @@ function handleApplyBackground(mat) {
   overflow-wrap: anywhere;
 }
 
-/* Title and actions share one footer row. */
+/* 展签底栏：冷灰浅底托，与主画布无缝衔接 */
 .mc-card-footer {
-  min-height: 3.75rem;
-  padding: 0.5625rem 0.625rem 0.5625rem 0.75rem;
-  background: #ffffff;
-  border-top: 1px solid #EEF2F6;
+  min-height: 3.625rem;
+  padding: 0.625rem 0.75rem 0.625rem 0.9375rem;
+  background: var(--bg-app, #F8FAFC);
+  border-top: 1px solid var(--border-subtle, rgba(15, 23, 42, 0.06));
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -966,6 +932,7 @@ function handleApplyBackground(mat) {
   font-size: 0.8125rem;
   font-weight: 600;
   color: var(--text-main, #0F172A);
+  letter-spacing: 0.01em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -974,8 +941,8 @@ function handleApplyBackground(mat) {
 .mc-card-kind {
   display: flex;
   align-items: center;
-  gap: 0.25rem;
-  margin: 0.1875rem 0 0;
+  gap: 0.3rem;
+  margin: 0.2rem 0 0;
   font-size: 0.6875rem;
   color: var(--text-muted, #64748B);
   line-height: 1.2;
@@ -984,15 +951,15 @@ function handleApplyBackground(mat) {
   text-overflow: ellipsis;
 }
 
+.mc-card-sep {
+  opacity: 0.5;
+}
+
 .mc-card-actions {
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 0.1875rem;
-}
-
-.mc-card-action:active {
-  transform: scale(.9);
+  gap: 0.25rem;
 }
 
 .mc-card-action {
@@ -1003,21 +970,31 @@ function handleApplyBackground(mat) {
   height: 1.75rem;
   padding: 0;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: 5px;
   background: transparent;
   color: var(--text-muted, #64748B);
   cursor: pointer;
   transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
 }
 
+.mc-card-action:active {
+  transform: scale(0.92);
+}
+
 .mc-card-action:hover,
 .mc-card-action:focus-visible {
   color: var(--text-main, #0F172A);
-  background: #F1F5F9;
-  border-color: #E2E8F0;
+  background: var(--bg-capsule, #F1F5F9);
+  border-color: var(--border-color, rgba(15, 23, 42, 0.10));
   outline: none;
 }
 
+.mc-card-action.is-copied {
+  color: var(--text-main, #0F172A);
+  background: var(--bg-capsule, #F1F5F9);
+}
+
+/* ── 审阅弹窗 ── */
 .mc-preview-modal-backdrop {
   position: fixed;
   inset: 0;
@@ -1026,9 +1003,9 @@ function handleApplyBackground(mat) {
   align-items: center;
   justify-content: center;
   padding: 1.5rem;
-  background: rgba(15, 23, 42, 0.44);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: rgba(15, 23, 42, 0.42);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
 .mc-preview-modal {
@@ -1037,21 +1014,19 @@ function handleApplyBackground(mat) {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--glass-modal-border);
-  border-radius: 16px;
-  background: var(--glass-modal-bg);
-  backdrop-filter: var(--glass-modal-blur);
-  -webkit-backdrop-filter: var(--glass-modal-blur);
-  color: var(--text-main, #1e293b);
-  box-shadow: var(--glass-modal-shadow);
+  border: 1px solid var(--border-color, rgba(15, 23, 42, 0.12));
+  border-radius: 10px;
+  background: var(--bg-card, #FFFFFF);
+  color: var(--text-main, #0F172A);
+  box-shadow: var(--shadow-lg, 0 28px 60px -20px rgba(15, 23, 42, 0.24));
 }
 
 .mc-preview-modal.is-wide {
-  width: min(58rem, 100%);
+  width: min(56rem, 100%);
 }
 
 .mc-preview-modal.is-compact {
-  width: min(34rem, 100%);
+  width: min(35rem, 100%);
 }
 
 .mc-preview-modal-header {
@@ -1059,8 +1034,9 @@ function handleApplyBackground(mat) {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.875rem 1rem 0.875rem 1.25rem;
-  border-bottom: 1px solid #e8edf3;
+  padding: 1rem 1.125rem 1rem 1.375rem;
+  border-bottom: 1px solid var(--border-color, rgba(15, 23, 42, 0.08));
+  background: var(--bg-toolbar, #FFFFFF);
 }
 
 .mc-preview-modal-heading {
@@ -1070,16 +1046,17 @@ function handleApplyBackground(mat) {
 .mc-preview-modal-heading h2 {
   margin: 0;
   overflow: hidden;
-  color: #1e293b;
-  font-size: 0.9375rem;
-  font-weight: 600;
+  color: var(--text-main, #0F172A);
+  font-family: "Songti SC", "Noto Serif SC", "STSong", Georgia, serif;
+  font-size: 1rem;
+  font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .mc-preview-modal-heading p {
   margin: 0.25rem 0 0;
-  color: #718096;
+  color: var(--text-muted, #64748B);
   font-size: 0.75rem;
 }
 
@@ -1091,15 +1068,16 @@ function handleApplyBackground(mat) {
   height: 2rem;
   flex: 0 0 auto;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: 5px;
   background: transparent;
-  color: #718096;
+  color: var(--modal-close-fg, #64748B);
   cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
 .mc-preview-modal-close:hover {
-  background: #f3f6f9;
-  color: #334155;
+  background: var(--modal-close-bg-hover, rgba(15, 23, 42, 0.06));
+  color: var(--modal-close-fg-hover, #0F172A);
 }
 
 .mc-preview-modal-content {
@@ -1110,8 +1088,8 @@ function handleApplyBackground(mat) {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1.25rem;
-  background: #f5f7fa;
+  padding: 1.75rem;
+  background: var(--bg-app, #F8FAFC);
 }
 
 .mc-preview-modal-render {
@@ -1121,10 +1099,10 @@ function handleApplyBackground(mat) {
   flex-direction: column;
   align-items: stretch;
   justify-content: center;
-  padding: 1.25rem;
-  background: #ffffff;
-  border: 1px solid #e4e9ef;
-  border-radius: 4px;
+  padding: 1.75rem;
+  background: #FFFFFF;
+  border: 1px solid var(--border-color, rgba(15, 23, 42, 0.08));
+  border-radius: 6px;
   box-sizing: border-box;
 }
 
@@ -1134,8 +1112,8 @@ function handleApplyBackground(mat) {
 }
 
 .mc-preview-modal.is-compact .mc-preview-modal-content {
-  padding: 1.25rem 1.5rem;
-  background: #ffffff;
+  padding: 2rem 1.75rem;
+  background: #FFFFFF;
 }
 
 .mc-preview-modal.is-compact .mc-preview-modal-render {
@@ -1155,9 +1133,9 @@ function handleApplyBackground(mat) {
   display: flex;
   justify-content: flex-end;
   gap: 0.5rem;
-  padding: 0.75rem 1rem;
-  border-top: 1px solid #e8edf3;
-  background: #ffffff;
+  padding: 0.875rem 1.25rem;
+  border-top: 1px solid var(--border-color, rgba(15, 23, 42, 0.08));
+  background: var(--bg-toolbar, #FFFFFF);
 }
 
 .mc-modal-primary,
@@ -1167,94 +1145,97 @@ function handleApplyBackground(mat) {
   justify-content: center;
   gap: 0.375rem;
   min-height: 2.125rem;
-  padding: 0 0.75rem;
-  border: 1px solid #dce3ec;
-  border-radius: 4px;
+  padding: 0 0.875rem;
+  border-radius: 6px;
   font-family: inherit;
-  font-size: 0.75rem;
-  font-weight: 600;
+  font-size: 0.78125rem;
+  font-weight: 500;
   cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .mc-modal-secondary {
-  background: rgba(255, 255, 255, 0.78);
-  color: #475569;
-  border-radius: 8px;
+  background: var(--bg-card, #FFFFFF);
+  border: 1px solid var(--border-strong, rgba(15, 23, 42, 0.14));
+  color: var(--text-secondary, #334155);
 }
 
 .mc-modal-secondary:hover,
 .mc-modal-secondary.is-copied {
-  background: var(--brand-primary-subtle);
-  border-color: var(--brand-primary-border);
-  color: var(--brand-primary-hover);
+  background: var(--bg-capsule, #F1F5F9);
+  border-color: var(--border-strong, rgba(15, 23, 42, 0.22));
+  color: var(--text-main, #0F172A);
 }
 
 .mc-modal-primary {
-  border-color: var(--btn-primary-border);
-  background: var(--btn-primary-bg);
-  color: var(--btn-primary-text);
-  box-shadow: var(--btn-primary-shadow);
-  border-radius: 8px;
+  border: 1px solid var(--text-main, #0F172A);
+  background: var(--text-main, #0F172A);
+  color: #FFFFFF;
 }
 
 .mc-modal-primary:hover {
-  background: var(--btn-primary-hover);
-  box-shadow: var(--btn-primary-hover-shadow);
+  background: #1E293B;
+  border-color: #1E293B;
 }
 
 .mc-empty {
   grid-column: 1 / -1;
-  padding: 3.75rem 0;
+  padding: 4.5rem 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  color: var(--text-muted, #71717A);
+  color: var(--text-muted, #64748B);
   font-size: 0.8125rem;
 }
 
-/* 分批加载哨兵：占满网格一行，显示已加载进度 */
 .mc-load-more {
   grid-column: 1 / -1;
-  padding: 1rem 0 0.5rem;
+  padding: 1.25rem 0 0.5rem;
   display: flex;
   justify-content: center;
-  color: var(--text-muted, #71717A);
+  color: var(--text-subtle, #94A3B8);
   font-size: 0.75rem;
+  letter-spacing: 0.02em;
 }
 
 .mc-empty-icon {
-  margin-bottom: 0.625rem;
-  opacity: 0.4;
+  margin-bottom: 0.75rem;
+  opacity: 0.35;
 }
 
 .mc-empty-reset-btn {
-  margin-top: 0.75rem;
+  margin-top: 0.875rem;
   display: inline-flex;
   align-items: center;
-  gap: 0.375rem;
-  padding: 0.375rem 0.875rem;
-  border-radius: 6px;
-  border: 1px solid #EDEDED;
-  background: #ffffff;
-  color: #18181B;
+  gap: 0.35rem;
+  padding: 0.4rem 0.9rem;
+  border-radius: 5px;
+  border: 1px solid var(--border-strong, rgba(15, 23, 42, 0.14));
+  background: var(--bg-card, #FFFFFF);
+  color: var(--text-main, #0F172A);
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
-  transition: background var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), transform var(--motion-base) var(--ease-out), box-shadow var(--motion-base) var(--ease-out), opacity var(--motion-fast) var(--ease-out);
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
 .mc-empty-reset-btn:hover {
-  background: #F4F4F5;
+  background: var(--text-main, #0F172A);
+  color: #FFFFFF;
+}
+
+@media (max-width: 1080px) {
+  .mc-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 760px) {
   .mc-header {
-    height: auto;
-    min-height: 3.5rem;
-    padding: 0.625rem 0.875rem;
+    padding: 0.875rem 1rem;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: 0.625rem;
   }
 
   .mc-search-box {
@@ -1263,31 +1244,15 @@ function handleApplyBackground(mat) {
   }
 
   .mc-content {
-    padding: 0.875rem 0.875rem 2rem;
+    padding: 1rem 1rem 2.25rem;
   }
 
   .mc-filter-row {
-    gap: 0.5rem;
+    gap: 0.625rem;
   }
 
-  .mc-filter-label {
-    min-width: 3.5rem;
-  }
-
-  .mc-tabs {
-    max-width: calc(100% - 4rem);
-  }
-}
-
-@media (max-width: 1440px) {
-  .mc-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 1080px) {
-  .mc-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .mc-type-tabs {
+    gap: 0.875rem;
   }
 }
 
@@ -1309,244 +1274,144 @@ function handleApplyBackground(mat) {
     max-height: 65vh;
   }
 
-  .mc-preview-modal.is-compact .mc-preview-modal-content {
-    padding: 1rem;
-  }
-
   .mc-preview-modal-render {
     padding: 1rem;
   }
 }
 
 @media (hover: none) {
-  .mc-card-preview::before {
-    display: none;
-  }
-
   .mc-preview-trigger {
-    top: 0.625rem;
-    left: auto;
-    right: 0.625rem;
-    min-height: 1.75rem;
-    padding: 0 0.5625rem;
     opacity: 1;
     transform: none;
   }
 }
 
-/* ── Dark Mode ── */
+/* ── Dark Mode：同步全局石墨板岩主题令牌 ── */
 html.dark .mc-root,
 html[data-color-mode="dark"] .mc-root {
-  background: var(--bg-app, #0F1117);
+  background: var(--bg-app, #262C37);
   color: var(--text-main, #F1F5F9);
 }
 
 html.dark .mc-header,
 html[data-color-mode="dark"] .mc-header {
-  background: linear-gradient(180deg, rgba(31, 209, 224, 0.06) 0%, rgba(20, 23, 31, 0.96) 100%);
-  border-bottom-color: rgba(255, 255, 255, 0.08);
-  box-shadow: none;
-}
-
-html.dark .mc-filter-panel,
-html[data-color-mode="dark"] .mc-filter-panel {
-  background: transparent;
-  border-color: transparent;
-}
-
-html.dark .mc-filter-label,
-html[data-color-mode="dark"] .mc-filter-label {
-  color: #94A3B8;
-}
-
-html.dark .mc-title,
-html[data-color-mode="dark"] .mc-title {
-  color: #F1F5F9;
-}
-
-html.dark .mc-back-btn,
-html[data-color-mode="dark"] .mc-back-btn {
-  background: transparent;
-  border-color: transparent;
-  color: #94A3B8;
-}
-
-html.dark .mc-back-btn:hover,
-html[data-color-mode="dark"] .mc-back-btn:hover {
-  background: transparent;
-  color: #F1F5F9;
+  background: var(--bg-toolbar, #2C3341);
+  border-bottom-color: var(--border-color, rgba(255, 255, 255, 0.115));
 }
 
 html.dark .mc-search-box input,
 html[data-color-mode="dark"] .mc-search-box input {
-  background: #1B202B;
-  border-color: rgba(255, 255, 255, 0.1);
-  color: #F1F5F9;
+  background: var(--bg-app, #262C37);
+  border-color: var(--border-color, rgba(255, 255, 255, 0.115));
+  color: var(--text-main, #F1F5F9);
 }
 
 html.dark .mc-search-box input:focus,
 html[data-color-mode="dark"] .mc-search-box input:focus {
-  background: #222736;
-  border-color: rgba(31, 209, 224, 0.5);
-  box-shadow: 0 0 0 3px rgba(31, 209, 224, 0.14);
+  background: var(--bg-card, #363F50);
+  border-color: rgba(241, 245, 249, 0.42);
+  box-shadow: 0 0 0 2px rgba(241, 245, 249, 0.08);
 }
 
-html.dark .mc-count,
-html[data-color-mode="dark"] .mc-count {
-  color: #94A3B8;
+html.dark .mc-style-tab.is-active,
+html[data-color-mode="dark"] .mc-style-tab.is-active {
+  background: #F1F5F9;
+  color: #0F172A;
 }
 
-html.dark .mc-filter-row + .mc-filter-row,
-html[data-color-mode="dark"] .mc-filter-row + .mc-filter-row {
-  border-top-color: rgba(255, 255, 255, 0.07);
-}
-
-html.dark .mc-tabs,
-html[data-color-mode="dark"] .mc-tabs {
-  background: transparent;
-  border-color: transparent;
-}
-
-html.dark .mc-desc,
-html[data-color-mode="dark"] .mc-desc {
-  color: #94A3B8;
-}
-
-html.dark .mc-tab,
-html[data-color-mode="dark"] .mc-tab {
-  background: rgba(255, 255, 255, 0.06);
-  color: #94A3B8;
-}
-
-html.dark .mc-tab:hover,
-html[data-color-mode="dark"] .mc-tab:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: #F1F5F9;
-}
-
-html.dark .mc-tab.is-active,
-html[data-color-mode="dark"] .mc-tab.is-active {
-  background: var(--brand-primary, #1FD1E0);
-  color: #062228;
-  box-shadow: none;
+html.dark .mc-reset-btn:hover,
+html[data-color-mode="dark"] .mc-reset-btn:hover,
+html.dark .mc-empty-reset-btn:hover,
+html[data-color-mode="dark"] .mc-empty-reset-btn:hover {
+  background: #F1F5F9;
+  border-color: #F1F5F9;
+  color: #0F172A;
 }
 
 html.dark .mc-card,
 html[data-color-mode="dark"] .mc-card {
-  background: #161A23;
-  border-color: rgba(255, 255, 255, 0.08);
+  background: var(--bg-card, #363F50);
+  border-color: var(--border-color, rgba(255, 255, 255, 0.115));
 }
 
 html.dark .mc-card:hover,
 html[data-color-mode="dark"] .mc-card:hover {
-  border-color: rgba(31, 209, 224, 0.35);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.42);
+  border-color: var(--border-strong, rgba(255, 255, 255, 0.22));
+  box-shadow: 0 16px 32px -12px rgba(0, 0, 0, 0.42);
+}
+
+/* 素材本体面向公众号白纸排版，暗色模式下保持干净白纸展面 */
+html.dark .mc-card-preview,
+html[data-color-mode="dark"] .mc-card-preview,
+html.dark .mc-render-stage,
+html[data-color-mode="dark"] .mc-render-stage {
+  background: #FFFFFF;
 }
 
 html.dark .mc-card-footer,
 html[data-color-mode="dark"] .mc-card-footer {
-  background: #161A23;
-  border-top-color: rgba(255, 255, 255, 0.07);
-}
-
-html.dark .mc-card-title,
-html[data-color-mode="dark"] .mc-card-title {
-  color: #F1F5F9;
-}
-
-html.dark .mc-card-kind,
-html[data-color-mode="dark"] .mc-card-kind {
-  color: #94A3B8;
-}
-
-html.dark .mc-card-preview,
-html[data-color-mode="dark"] .mc-card-preview {
-  background: #12151C;
-}
-
-html.dark .mc-render-stage,
-html[data-color-mode="dark"] .mc-render-stage {
-  background: #12151C;
-  padding: 0.75rem;
-}
-
-html.dark .mc-render-paper,
-html[data-color-mode="dark"] .mc-render-paper {
-  background: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 8px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
-}
-
-html.dark .mc-preview-trigger,
-html[data-color-mode="dark"] .mc-preview-trigger {
-  background: rgba(20, 23, 31, 0.94);
-  border-color: rgba(255, 255, 255, 0.2);
-  color: #F1F5F9;
-  backdrop-filter: blur(10px);
-}
-
-html.dark .mc-card-action,
-html[data-color-mode="dark"] .mc-card-action {
-  color: #94A3B8;
+  background: var(--bg-card, #363F50);
+  border-top-color: var(--border-subtle, rgba(255, 255, 255, 0.08));
 }
 
 html.dark .mc-card-action:hover,
-html[data-color-mode="dark"] .mc-card-action:hover {
-  background: rgba(255, 255, 255, 0.09);
+html[data-color-mode="dark"] .mc-card-action:hover,
+html.dark .mc-card-action.is-copied,
+html[data-color-mode="dark"] .mc-card-action.is-copied {
+  background: rgba(255, 255, 255, 0.08);
   border-color: rgba(255, 255, 255, 0.14);
   color: #F1F5F9;
 }
 
 html.dark .mc-preview-modal,
 html[data-color-mode="dark"] .mc-preview-modal {
-  background: var(--glass-modal-bg);
-  border-color: var(--glass-modal-border);
-  box-shadow: var(--glass-modal-shadow);
-  color: #F1F5F9;
+  background: var(--bg-toolbar, #2C3341);
+  border-color: var(--border-color, rgba(255, 255, 255, 0.12));
+  color: var(--text-main, #F1F5F9);
 }
 
 html.dark .mc-preview-modal-header,
 html[data-color-mode="dark"] .mc-preview-modal-header,
 html.dark .mc-preview-modal-footer,
 html[data-color-mode="dark"] .mc-preview-modal-footer {
-  border-color: rgba(255, 255, 255, 0.08);
-  background: transparent;
-}
-
-html.dark .mc-preview-modal-heading h2,
-html[data-color-mode="dark"] .mc-preview-modal-heading h2 {
-  color: #F1F5F9;
-}
-
-html.dark .mc-preview-modal-heading p,
-html[data-color-mode="dark"] .mc-preview-modal-heading p {
-  color: #94A3B8;
+  background: var(--bg-toolbar, #2C3341);
+  border-color: var(--border-subtle, rgba(255, 255, 255, 0.08));
 }
 
 html.dark .mc-preview-modal-content,
 html[data-color-mode="dark"] .mc-preview-modal-content {
-  background: rgba(15, 17, 23, 0.78);
+  background: var(--bg-app, #262C37);
 }
 
 html.dark .mc-preview-modal-render,
 html[data-color-mode="dark"] .mc-preview-modal-render {
-  background: #ffffff;
+  background: #FFFFFF;
   border-color: rgba(255, 255, 255, 0.12);
-  border-radius: 10px;
 }
 
 html.dark .mc-modal-secondary,
 html[data-color-mode="dark"] .mc-modal-secondary {
-  background: rgba(255, 255, 255, 0.07);
-  border-color: rgba(255, 255, 255, 0.12);
-  color: #CBD5E1;
+  background: var(--bg-card, #363F50);
+  border-color: var(--border-color, rgba(255, 255, 255, 0.14));
+  color: var(--text-secondary, #D8E0EC);
 }
 
 html.dark .mc-modal-secondary:hover,
 html[data-color-mode="dark"] .mc-modal-secondary:hover {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.2);
-  color: #F1F5F9;
+  background: var(--bg-capsule-btn-hover, #455066);
+  color: #FFFFFF;
+}
+
+html.dark .mc-modal-primary,
+html[data-color-mode="dark"] .mc-modal-primary {
+  background: #F1F5F9;
+  border-color: #F1F5F9;
+  color: #0F172A;
+}
+
+html.dark .mc-modal-primary:hover,
+html[data-color-mode="dark"] .mc-modal-primary:hover {
+  background: #FFFFFF;
+  border-color: #FFFFFF;
 }
 </style>

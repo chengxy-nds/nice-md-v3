@@ -1,203 +1,169 @@
 <script setup>
-import { ref, computed, watch, nextTick } from 'vue';
+import { ref, computed, watch } from 'vue';
 import {
   Search,
   Check,
   X,
-  Palette,
   ArrowLeft,
   Smartphone,
-  Monitor
+  Monitor,
+  FilePlus2,
+  FileInput,
+  Copy
 } from '@lucide/vue';
-import { themes, getThemeSavedStyles, isBuiltInTheme } from '../utils/themePresets';
+import {
+  ARTICLE_TEMPLATE_CATEGORIES,
+  articleTemplates,
+  filterArticleTemplates,
+  getArticleTemplateCategoryCounts
+} from '../utils/articleTemplates';
+import { themes, getThemeSavedStyles } from '../utils/themePresets';
+import { writeTextToClipboard } from '../utils/clipboard';
 import { soundEngine } from '../utils/synthAudio';
 import ArticlePreview from './ArticlePreview.vue';
-import ThemeCustomizer from './ThemeCustomizer.vue';
 
 const props = defineProps({
   currentTheme: {
     type: String,
     default: 'raw-markdown'
-  }
-});
-
-const emit = defineEmits(['apply-theme', 'back-to-editor', 'save-theme', 'save-custom-theme', 'rename-custom-theme']);
-
-const searchQuery = ref('');
-const selectedTheme = ref(null);
-const showThemePanel = ref(false);
-const selectedCustomStyles = ref({});
-const isWeChatMode = ref(false);
-const themeCustomizerRef = ref(null);
-const themePreviewMarkdown = [
-  '# 好的排版，让内容更好读',
-  '把复杂的信息整理成清晰的层次，让读者更快抓住重点。好的主题会在标题、正文和强调内容之间建立稳定的节奏。',
-  '',
-  '## 先说结论，再展开说明',
-  '使用 **明确的标题** 划分内容，用短段落保持阅读轻松。重要信息可以适度强调，避免整页都在争夺注意力。',
-  '',
-  '> 清楚的结构，让读者把注意力留给内容。',
-  '',
-  '### 用少量层级组织信息',
-  '- 标题说明接下来的内容',
-  '- 引用突出关键观点',
-  '- 代码和表格承载细节',
-  '',
-  '```js',
-  'const readingTime = 5;',
-  'console.log(`约 ${readingTime} 分钟读完`);',
-  '```',
-  '',
-  '| 内容 | 作用 |',
-  '| --- | --- |',
-  '| 标题 | 建立结构 |',
-  '| 强调 | 标记重点 |'
-].join('\n');
-
-// 主题强调色 + 背景色 → 一个渐变圆点,作为列表项色卡。
-function themeDot(theme) {
-  const accent = theme.styles['--accent-color'] || '#2775b6';
-  const bg = theme.styles['--bg-preview'] || '#ffffff';
-  const isDark = theme.dark;
-  return {
-    background: isDark
-      ? `linear-gradient(135deg, ${bg} 0%, ${accent} 130%)`
-      : `linear-gradient(135deg, ${accent} 0%, ${accent}cc 100%)`
-  };
-}
-
-// 主题画廊:把内置主题转成卡片数据,附上描述文案。
-const themeGallery = computed(() => {
-  const descriptions = {
-    'raw-markdown': '纯净原始 Markdown 排版，无额外装饰与主题滤镜，还原最本真的文档结构。',
-    'classic-indigo': '经典山海主题,米白纸面 + 藏蓝强调,适合公众号深度长文。',
-    'mountain-warm': '暖沙米黄纸面 + 暖棕强调,温润耐读,适合随笔与生活分享。',
-    'mountain-forest': '米白纸面 + 墨绿强调,自然清爽,适合生活与自然主题内容。',
-    'typora-github': 'GitHub 阅读风,纯白纸面 + 蓝绿强调,代码与表格排版清晰。',
-    'typora-nord': 'Nord 冷色系,浅灰蓝纸面 + 青蓝强调,冷静克制适合长文档。',
-    'typora-vue': 'Vue 风,纯白纸面 + 清新绿色强调,轻快现代适合技术分享。',
-    'typora-dark': '深色护眼风,暗色纸面 + 柔和高亮,适合夜间长时间写作。'
-  };
-  const tags = {
-    'raw-markdown': '默认 · 原始',
-    'classic-indigo': '山海 · 经典',
-    'mountain-warm': '山海变体 · 暖',
-    'mountain-forest': '山海变体 · 绿',
-    'typora-github': 'Typora · 浅色',
-    'typora-nord': 'Typora · 冷蓝',
-    'typora-vue': 'Typora · 绿',
-    'typora-dark': 'Typora · 深色'
-  };
-  return themes.map(t => ({
-    ...t,
-    description: descriptions[t.id] || t.description || '',
-    tag: tags[t.id] || t.tag || '主题',
-    sample: t.sample || themePreviewMarkdown
-  }));
-});
-
-const filteredThemes = computed(() => {
-  const q = searchQuery.value.trim().toLowerCase();
-  if (!q) return themeGallery.value;
-  return themeGallery.value.filter(t =>
-    (t.name || '').toLowerCase().includes(q) ||
-    (t.description || '').toLowerCase().includes(q) ||
-    (t.tag || '').toLowerCase().includes(q)
-  );
-});
-
-const themeGroups = computed(() => [
-  {
-    id: 'built-in',
-    name: '内置主题',
-    themes: filteredThemes.value.filter(theme => isBuiltInTheme(theme.id))
   },
-  {
-    id: 'custom',
-    name: '我的主题',
-    themes: filteredThemes.value.filter(theme => !isBuiltInTheme(theme.id))
+  currentCustomStyles: {
+    type: Object,
+    default: () => ({})
   }
-].filter(group => group.themes.length));
-
-const isAppliedTheme = computed(() => selectedTheme.value?.id === props.currentTheme);
-
-watch(filteredThemes, (list) => {
-  if (!list.length) { selectedTheme.value = null; return; }
-  const stillThere = list.some(t => selectedTheme.value && t.id === selectedTheme.value.id);
-  if (!selectedTheme.value || !stillThere) {
-    selectedTheme.value = list.find(theme => theme.id === props.currentTheme) || list[0];
-  }
-}, { immediate: true });
-
-watch(() => props.currentTheme, (themeId) => {
-  if (searchQuery.value.trim()) return;
-  const appliedTheme = themeGallery.value.find(theme => theme.id === themeId);
-  if (appliedTheme) selectedTheme.value = appliedTheme;
 });
 
-watch(selectedTheme, (newTheme) => {
-  if (newTheme) {
-    selectedCustomStyles.value = getThemeSavedStyles(newTheme.id);
-  } else {
-    selectedCustomStyles.value = {};
-  }
-}, { immediate: true });
+const emit = defineEmits(['create-from-template', 'fill-from-template', 'back-to-editor']);
 
-function handleSelect(theme) {
+const activeCategory = ref('all');
+const searchQuery = ref('');
+const selectedTemplate = ref(articleTemplates[0] || null);
+const isWeChatMode = ref(false);
+const copiedId = ref('');
+let copyTimer = null;
+
+// Preview theme mode: 'current' (follows editor), 'recommended' (template suggestion), or explicit themeId
+const previewThemeMode = ref('current');
+
+const categoryCounts = computed(() => getArticleTemplateCategoryCounts(articleTemplates));
+
+const filteredTemplates = computed(() =>
+  filterArticleTemplates(articleTemplates, {
+    category: activeCategory.value,
+    query: searchQuery.value
+  })
+);
+
+watch(
+  filteredTemplates,
+  (list) => {
+    if (!list.length) {
+      selectedTemplate.value = null;
+      return;
+    }
+    const stillVisible = list.some((t) => selectedTemplate.value && t.id === selectedTemplate.value.id);
+    if (!selectedTemplate.value || !stillVisible) {
+      selectedTemplate.value = list[0];
+    }
+  },
+  { immediate: true }
+);
+
+const themeNameMap = computed(() => {
+  const map = {};
+  for (const t of themes) {
+    if (t && t.id) map[t.id] = t.name;
+  }
+  return map;
+});
+
+const previewThemeId = computed(() => {
+  if (previewThemeMode.value === 'current') {
+    return props.currentTheme || 'raw-markdown';
+  }
+  if (previewThemeMode.value === 'recommended') {
+    return selectedTemplate.value?.recommendedThemeId || props.currentTheme || 'raw-markdown';
+  }
+  return previewThemeMode.value || props.currentTheme || 'raw-markdown';
+});
+
+const previewCustomStyles = computed(() => {
+  const themeId = previewThemeId.value;
+  if (
+    themeId === props.currentTheme &&
+    props.currentCustomStyles &&
+    Object.keys(props.currentCustomStyles).length > 0
+  ) {
+    return props.currentCustomStyles;
+  }
+  return getThemeSavedStyles(themeId);
+});
+
+const recommendedThemeName = computed(() => {
+  const recId = selectedTemplate.value?.recommendedThemeId;
+  return (recId && themeNameMap.value[recId]) || '默认主题';
+});
+
+const currentThemeName = computed(() => {
+  return themeNameMap.value[props.currentTheme] || '当前主题';
+});
+
+function handleSelectTemplate(tpl) {
   soundEngine.playClick();
-  selectedTheme.value = theme;
+  selectedTemplate.value = tpl;
 }
 
-function handleApply(theme) {
-  if (!theme || theme.id === props.currentTheme) return;
+function handleCreateNew() {
+  if (!selectedTemplate.value) return;
   soundEngine.playChime();
-  const themeToApply = {
-    ...theme,
-    customStyles: JSON.parse(JSON.stringify(selectedCustomStyles.value))
-  };
-  emit('apply-theme', themeToApply);
+  emit('create-from-template', {
+    id: selectedTemplate.value.id,
+    title: selectedTemplate.value.title,
+    content: selectedTemplate.value.content,
+    themeId: previewThemeId.value
+  });
 }
 
-function handleLiveStyleUpdate(val) {
-  selectedCustomStyles.value = val;
-  if (selectedTheme.value) {
-    selectedTheme.value.customStyles = val;
+function handleFillCurrent() {
+  if (!selectedTemplate.value) return;
+  soundEngine.playClick();
+  emit('fill-from-template', {
+    id: selectedTemplate.value.id,
+    title: selectedTemplate.value.title,
+    content: selectedTemplate.value.content
+  });
+}
+
+async function handleCopyMarkdown() {
+  if (!selectedTemplate.value) return;
+  try {
+    await writeTextToClipboard(selectedTemplate.value.content);
+    soundEngine.playChime();
+    copiedId.value = selectedTemplate.value.id;
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => {
+      copiedId.value = '';
+    }, 1600);
+  } catch {
+    // Clipboard errors are silent here; user still has direct create/fill actions
   }
-}
-
-function handleSaveCustomStyles(val) {
-  selectedCustomStyles.value = val;
-  if (selectedTheme.value) {
-    selectedTheme.value.customStyles = val;
-  }
-}
-
-async function handleElementClick(sectionName) {
-  const targetKey = (sectionName === 'pre' || sectionName === 'code') ? 'code' : ((sectionName === 'th' || sectionName === 'td' || sectionName === 'thead' || sectionName === 'tbody' || sectionName === 'tr' || sectionName === 'tables') ? 'table' : sectionName);
-  showThemePanel.value = true;
-  await nextTick();
-  themeCustomizerRef.value?.scrollToSection(targetKey);
 }
 </script>
 
 <template>
   <div class="tc-root">
-    <!-- Ambient backdrop glow -->
-    <div class="tc-glow tc-glow-a"></div>
-    <div class="tc-glow tc-glow-b"></div>
-
-    <!-- Top Header：克制编辑台式顶栏 -->
+    <!-- Top Header: Archival Editorial Desk -->
     <header class="tc-header">
       <div class="tc-header-main">
-        <button class="tc-back-btn" @click="emit('back-to-editor')">
+        <button type="button" class="tc-back-btn" @click="emit('back-to-editor')">
           <ArrowLeft size="14" />
           <span>返回编辑器</span>
         </button>
         <div class="tc-title-group">
-          <h1 class="tc-title">主题画廊</h1>
-          <span class="tc-count">{{ filteredThemes.length }} 套预设</span>
+          <h1 class="tc-title">模板中心</h1>
+          <span class="tc-count">{{ filteredTemplates.length }} 套文章骨架</span>
         </div>
-        <p class="tc-desc">点击预览文章版式，可直接微调样式或一键应用。</p>
+        <p class="tc-desc">按写作场景选用成熟文章结构骨架，一键新建文档或填入当前草稿，与排版主题自由搭配。</p>
       </div>
 
       <div class="tc-search-box">
@@ -205,123 +171,151 @@ async function handleElementClick(sectionName) {
         <input
           v-model="searchQuery"
           type="text"
-          placeholder="搜索主题名或风格..."
+          placeholder="搜索模板、场景或章节..."
         />
-        <button v-if="searchQuery" class="tc-clear-btn" @click="searchQuery = ''">
+        <button v-if="searchQuery" type="button" class="tc-clear-btn" aria-label="清空搜索" @click="searchQuery = ''">
           <X size="13" />
         </button>
       </div>
     </header>
 
-    <!-- Two-pane Workspace: left = theme list, right = live preview & drawer -->
-    <main class="tc-content">
-      <!-- Left: compact theme list -->
-      <aside class="tc-sidebar">
-        <section v-for="group in themeGroups" :key="group.id" class="tc-list-section">
-          <header class="tc-list-section-header">
-            <span>{{ group.name }}</span>
-            <span class="tc-list-section-count">{{ group.themes.length }}</span>
-          </header>
-          <div
-            v-for="(theme, themeIndex) in group.themes"
-            :key="theme.id"
-            class="tc-list-item nx-stagger-item"
-            :style="{ '--nx-i': themeIndex }"
-            :class="{
-              'is-active': selectedTheme && selectedTheme.id === theme.id,
-              'is-applied': props.currentTheme === theme.id
-            }"
-            @click="handleSelect(theme)"
-          >
-            <span class="tc-list-dot" :style="themeDot(theme)"></span>
-            <span class="tc-list-name">{{ theme.name }}</span>
-            <span v-if="props.currentTheme === theme.id" class="tc-list-state is-applied">当前</span>
-          </div>
-        </section>
+    <!-- Category Underline Filter Strip (Zero Pills) -->
+    <nav class="tc-filter-bar" aria-label="文章模板分类">
+      <span class="tc-filter-label">场景</span>
+      <div class="tc-filter-tabs" role="tablist">
+        <button
+          v-for="cat in ARTICLE_TEMPLATE_CATEGORIES"
+          :key="cat.id"
+          type="button"
+          role="tab"
+          :aria-selected="activeCategory === cat.id"
+          class="tc-filter-tab"
+          :class="{ 'is-active': activeCategory === cat.id }"
+          @click="activeCategory = cat.id; soundEngine.playClick()"
+        >
+          <span>{{ cat.name }}</span>
+          <span class="tc-filter-count">{{ categoryCounts[cat.id] || 0 }}</span>
+        </button>
+      </div>
+    </nav>
 
-        <div v-if="filteredThemes.length === 0" class="tc-empty">
-          <Search size="30" class="tc-empty-icon" />
-          <p>暂无匹配的主题</p>
+    <!-- Two-Pane Editorial Workspace -->
+    <main class="tc-content">
+      <!-- Left: Article Skeleton Index -->
+      <aside class="tc-sidebar" aria-label="文章模板列表">
+        <button
+          v-for="tpl in filteredTemplates"
+          :key="tpl.id"
+          type="button"
+          class="tc-tpl-item"
+          :class="{ 'is-active': selectedTemplate && selectedTemplate.id === tpl.id }"
+          @click="handleSelectTemplate(tpl)"
+        >
+          <div class="tc-tpl-meta">
+            <span>{{ tpl.categoryLabel }}</span>
+            <span aria-hidden="true">·</span>
+            <span>{{ tpl.wordHint }}</span>
+          </div>
+          <div class="tc-tpl-title">{{ tpl.title }}</div>
+          <p class="tc-tpl-summary">{{ tpl.summary }}</p>
+        </button>
+
+        <div v-if="filteredTemplates.length === 0" class="tc-empty">
+          <Search size="26" class="tc-empty-icon" />
+          <p>暂无匹配的文章模板</p>
         </div>
       </aside>
 
-      <!-- Right: live preview of the selected theme + customizer drawer -->
+      <!-- Right: Live Structural Document Preview -->
       <section class="tc-preview-pane">
-        <div v-if="selectedTheme" class="tc-preview-header">
-          <div class="tc-preview-title">
-            <span class="tc-title-badge tc-title-badge-sm">
-              <Palette size="13" />
-            </span>
-            <span class="tc-preview-name">{{ selectedTheme.name }}</span>
-            <span class="tc-preview-state" :class="{ 'is-applied': isAppliedTheme }">
-              {{ isAppliedTheme ? '当前使用' : '正在预览' }}
-            </span>
+        <template v-if="selectedTemplate">
+          <div class="tc-preview-header">
+            <div class="tc-preview-title-wrap">
+              <span class="tc-preview-name">{{ selectedTemplate.title }}</span>
+              <span class="tc-preview-sep" aria-hidden="true">/</span>
+              <span class="tc-preview-meta">{{ selectedTemplate.categoryLabel }} · {{ selectedTemplate.wordHint }}</span>
+            </div>
+
+            <div class="tc-header-actions">
+              <!-- Decoupled Preview Theme Selector -->
+              <label class="tc-theme-select-wrap" title="切换预览使用的排版主题（与模板骨架自由组合）">
+                <span class="tc-theme-select-label">预览主题</span>
+                <select v-model="previewThemeMode" class="tc-theme-select" aria-label="切换预览主题">
+                  <option value="current">跟随当前（{{ currentThemeName }}）</option>
+                  <option value="recommended">推荐搭配（{{ recommendedThemeName }}）</option>
+                  <optgroup label="切换其他内置主题试看">
+                    <option v-for="t in themes" :key="t.id" :value="t.id">{{ t.name }}</option>
+                  </optgroup>
+                </select>
+              </label>
+
+              <!-- Desktop / Mobile Width Toggle -->
+              <button
+                type="button"
+                class="tc-btn-icon"
+                :class="{ 'is-active': isWeChatMode }"
+                @click="isWeChatMode = !isWeChatMode"
+                :title="isWeChatMode ? '切换到桌面预览' : '切换到手机预览'"
+                :aria-label="isWeChatMode ? '切换到桌面预览' : '切换到手机预览'"
+              >
+                <Smartphone v-if="!isWeChatMode" size="15" />
+                <Monitor v-else size="15" />
+              </button>
+
+              <!-- Copy Raw Markdown -->
+              <button type="button" class="tc-btn-secondary" @click="handleCopyMarkdown">
+                <Check v-if="copiedId === selectedTemplate.id" size="13" />
+                <Copy v-else size="13" />
+                <span>{{ copiedId === selectedTemplate.id ? '已复制' : '复制源码' }}</span>
+              </button>
+
+              <!-- Fill Active Draft -->
+              <button type="button" class="tc-btn-secondary" @click="handleFillCurrent">
+                <FileInput size="13" />
+                <span>填入当前文档</span>
+              </button>
+
+              <!-- Primary CTA: Create New Document from Skeleton -->
+              <button type="button" class="tc-btn-primary" @click="handleCreateNew">
+                <FilePlus2 size="14" />
+                <span>使用模板新建</span>
+              </button>
+            </div>
           </div>
 
-          <div class="tc-header-actions">
-            <!-- Mode toggle -->
-            <button
-              class="tc-btn-icon"
-              :class="{ 'is-active': isWeChatMode }"
-              @click="isWeChatMode = !isWeChatMode"
-              :title="isWeChatMode ? '切换到桌面预览' : '切换到手机预览'"
-              :aria-label="isWeChatMode ? '切换到桌面预览' : '切换到手机预览'"
-            >
-              <Smartphone v-if="!isWeChatMode" size="15" />
-              <Monitor v-else size="15" />
-            </button>
-
-            <!-- Edit Theme button -->
-            <button
-              class="tc-btn-secondary"
-              :class="{ 'is-active': showThemePanel }"
-              @click="showThemePanel = !showThemePanel"
-            >
-              <Palette size="13" />
-              <span>{{ showThemePanel ? '关闭设置' : '编辑样式' }}</span>
-            </button>
-
-            <!-- Apply Theme button -->
-            <button v-if="!isAppliedTheme" class="tc-btn-primary tc-apply-btn" @click="handleApply(selectedTheme)">
-              <Check size="13" />
-              <span>应用主题</span>
-            </button>
-          </div>
-        </div>
-
-        <div v-if="selectedTheme" class="tc-preview-body-container">
-          <div class="tc-preview-wrap">
-            <ArticlePreview
-              :markdown="selectedTheme.sample || themePreviewMarkdown"
-              docTitle="主题效果预览"
-              :themeId="selectedTheme.id"
-              codeThemeId="atom-one-dark"
-              :customStyles="selectedCustomStyles"
-              :isWeChatMode="isWeChatMode"
-              @element-click="handleElementClick"
-            />
+          <!-- Editorial Skeleton Outline Strip -->
+          <div class="tc-outline-strip">
+            <span class="tc-outline-label">结构大纲</span>
+            <div class="tc-outline-items">
+              <template v-for="(sec, idx) in selectedTemplate.sections" :key="sec">
+                <span class="tc-outline-item">
+                  <span class="tc-outline-num">{{ String(idx + 1).padStart(2, '0') }}</span>
+                  <span>{{ sec }}</span>
+                </span>
+                <span v-if="idx < selectedTemplate.sections.length - 1" class="tc-outline-dot" aria-hidden="true">·</span>
+              </template>
+            </div>
           </div>
 
-          <!-- Theme Customizer Drawer in Template Center -->
-          <div v-if="showThemePanel" class="tc-drawer-wrap">
-            <ThemeCustomizer
-              ref="themeCustomizerRef"
-              :modelValue="selectedCustomStyles"
-              :themeId="selectedTheme.id"
-              :open="true"
-              @update:modelValue="handleLiveStyleUpdate"
-              @save-custom-styles="handleSaveCustomStyles"
-              @save-theme="v => emit('save-theme', v)"
-              @save-custom-theme="v => emit('save-custom-theme', v)"
-              @rename-custom-theme="v => emit('rename-custom-theme', v)"
-              @close="showThemePanel = false"
-            />
+          <!-- Live Rendered Document Preview -->
+          <div class="tc-preview-body-container">
+            <div class="tc-preview-wrap">
+              <ArticlePreview
+                :markdown="selectedTemplate.content"
+                :docTitle="selectedTemplate.title"
+                :themeId="previewThemeId"
+                codeThemeId="atom-one-dark"
+                :customStyles="previewCustomStyles"
+                :isWeChatMode="isWeChatMode"
+                :interactive="false"
+              />
+            </div>
           </div>
-        </div>
+        </template>
 
         <div v-else class="tc-empty">
-          <Palette size="36" class="tc-empty-icon" />
-          <p>请从左侧选择一个主题</p>
+          <FilePlus2 size="32" class="tc-empty-icon" />
+          <p>请从左侧选择一套文章模板</p>
         </div>
       </section>
     </main>
@@ -336,28 +330,17 @@ async function handleElementClick(sectionName) {
   height: 100%;
   width: 100%;
   overflow: hidden;
-  background: var(--bg-app, #f8fafc);
-  color: var(--text-main, #222222);
+  background: var(--bg-app, #F8FAFC);
+  color: var(--text-main, #0F172A);
   font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif);
 }
 
-/* Ambient subtle space light */
-.tc-glow {
-  display: none;
-}
-
-/* ── Header ── */
+/* ── Top Header ── */
 .tc-header {
-  position: relative;
-  z-index: 2;
-  margin: 0;
-  padding: 18px 24px 16px;
-  background: linear-gradient(135deg, rgba(0, 200, 215, 0.06) 0%, rgba(255, 255, 255, 0.96) 58%, #ffffff 100%);
+  padding: 20px 28px 16px;
+  background: var(--bg-toolbar, #FFFFFF);
   border-bottom: 1px solid var(--border-color, rgba(15, 23, 42, 0.08));
-  border-radius: 0;
-  box-shadow: none;
   display: flex;
-  flex-direction: row;
   align-items: flex-end;
   justify-content: space-between;
   gap: 20px;
@@ -378,72 +361,47 @@ async function handleElementClick(sectionName) {
   gap: 0.35rem;
   height: 1.75rem;
   padding: 0 0.5rem 0 0;
-  border-radius: 6px;
-  border: 1px solid transparent;
+  border: none;
   background: transparent;
   color: var(--text-muted, #64748B);
   font-size: 0.75rem;
   font-weight: 500;
   cursor: pointer;
-  transition: color var(--motion-fast) var(--ease-out);
-  user-select: none;
+  transition: color 0.16s ease;
 }
 
 .tc-back-btn:hover {
-  background: transparent;
   color: var(--text-main, #0F172A);
 }
 
 .tc-title-group {
   display: flex;
-  align-items: center;
-  gap: 0.625rem;
-}
-
-.tc-title-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  border-radius: 8px;
-  color: var(--brand-primary, #00B8C9);
-  background: var(--brand-primary-subtle, rgba(0, 184, 201, 0.10));
-  border: 1px solid var(--brand-primary-border, rgba(0, 184, 201, 0.25));
-}
-
-.tc-title-badge-sm {
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: 7px;
+  align-items: baseline;
+  gap: 0.75rem;
 }
 
 .tc-title {
-  font-family: var(--font-heading);
-  font-size: 1.375rem;
+  font-family: "Songti SC", "Noto Serif SC", "STSong", Georgia, serif;
+  font-size: 1.5rem;
   font-weight: 700;
   margin: 0;
   color: var(--text-main, #0F172A);
-  letter-spacing: -0.02em;
+  letter-spacing: 0.02em;
   line-height: 1.25;
+}
+
+.tc-count {
+  font-size: 0.75rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted, #64748B);
 }
 
 .tc-desc {
   margin: 0;
   color: var(--text-muted, #64748B);
   font-size: 0.8125rem;
-  font-weight: 400;
   line-height: 1.45;
-}
-
-.tc-count {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-muted, #64748B);
-  background: transparent;
-  padding: 0;
 }
 
 .tc-search-box {
@@ -458,33 +416,32 @@ async function handleElementClick(sectionName) {
 .tc-search-icon {
   position: absolute;
   left: 0.75rem;
-  color: #94A3B8;
+  color: var(--text-subtle, #94A3B8);
   pointer-events: none;
-  transition: color 0.2s ease;
 }
 
 .tc-search-box input {
   width: 100%;
   height: 100%;
   padding: 0 1.875rem 0 2rem;
-  border-radius: 9px;
-  border: 1px solid rgba(15, 23, 42, 0.09);
-  background: #FFFFFF;
+  border-radius: 7px;
+  border: 1px solid var(--border-color, rgba(15, 23, 42, 0.10));
+  background: var(--bg-app, #F8FAFC);
   color: var(--text-main, #0F172A);
   font-size: 0.78125rem;
   font-weight: 500;
   outline: none;
-  transition: background var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-base) var(--ease-out);
+  transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
 }
 
 .tc-search-box input::placeholder {
-  color: #94A3B8;
+  color: var(--text-subtle, #94A3B8);
 }
 
 .tc-search-box input:focus {
-  border-color: rgba(0, 200, 215, 0.55);
-  background: #ffffff;
-  box-shadow: 0 0 0 3px rgba(0, 200, 215, 0.14);
+  background: var(--bg-card, #FFFFFF);
+  border-color: var(--text-main, #0F172A);
+  box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.06);
 }
 
 .tc-clear-btn {
@@ -493,311 +450,396 @@ async function handleElementClick(sectionName) {
   width: 1.125rem;
   height: 1.125rem;
   border-radius: 50%;
-  background: #F1F5F9;
+  background: var(--bg-capsule, #F1F5F9);
   border: none;
   color: var(--text-muted, #64748B);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: background var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
 }
 
 .tc-clear-btn:hover {
-  background: #E2E8F0;
-  color: #0F172A;
+  background: var(--border-strong, rgba(15, 23, 42, 0.14));
+  color: var(--text-main, #0F172A);
 }
 
-/* ── Workspace / Two-pane ── */
-.tc-content {
+/* ── Category Underline Filter Bar ── */
+.tc-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 0 28px;
+  height: 44px;
+  background: var(--bg-toolbar, #FFFFFF);
+  border-bottom: 1px solid var(--border-color, rgba(15, 23, 42, 0.08));
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+
+.tc-filter-label {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-subtle, #94A3B8);
+  flex-shrink: 0;
+}
+
+.tc-filter-tabs {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  height: 100%;
+}
+
+.tc-filter-tab {
   position: relative;
-  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  padding: 0 2px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted, #64748B);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: color 0.16s ease;
+}
+
+.tc-filter-tab:hover {
+  color: var(--text-main, #0F172A);
+}
+
+.tc-filter-tab.is-active {
+  color: var(--text-main, #0F172A);
+  font-weight: 600;
+}
+
+.tc-filter-tab.is-active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--text-main, #0F172A);
+}
+
+.tc-filter-count {
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-subtle, #94A3B8);
+  font-weight: 400;
+}
+
+.tc-filter-tab.is-active .tc-filter-count {
+  color: var(--text-muted, #64748B);
+}
+
+/* ── Two-Pane Workspace ── */
+.tc-content {
   flex: 1;
   display: flex;
-  gap: 0.875rem;
-  padding: 1rem 1.5rem 1.25rem;
+  gap: 16px;
+  padding: 16px 24px 20px;
   overflow: hidden;
   min-height: 0;
 }
 
 .tc-sidebar {
-  width: 12.75rem;
+  width: 296px;
   flex-shrink: 0;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 0.625rem;
-  padding: 0.5625rem;
-  background: var(--bg-card, #ffffff);
+  gap: 4px;
+  padding: 10px;
+  background: var(--bg-card, #FFFFFF);
   border: 1px solid var(--border-color, rgba(15, 23, 42, 0.08));
-  border-radius: 12px;
+  border-radius: 10px;
 }
 
 .tc-sidebar::-webkit-scrollbar {
-  width: 0.25rem;
+  width: 4px;
 }
 
 .tc-sidebar::-webkit-scrollbar-thumb {
   background: rgba(15, 23, 42, 0.14);
-  border-radius: 0.25rem;
+  border-radius: 4px;
 }
 
-.tc-list-section {
+.tc-tpl-item {
+  position: relative;
+  width: 100%;
+  text-align: left;
+  padding: 12px 13px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 0.125rem;
+  gap: 4px;
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
 
-.tc-list-section-header {
-  min-height: 1.5rem;
-  padding: 0 0.4375rem;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  color: var(--text-muted, #64748B);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.03em;
+.tc-tpl-item:hover {
+  background: var(--sidebar-hover, rgba(15, 23, 42, 0.04));
 }
 
-.tc-list-section-count {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  color: #94A3B8;
-  font-size: 0.6875rem;
-  font-weight: 500;
-  background: transparent;
+.tc-tpl-item.is-active {
+  background: var(--bg-capsule, #F1F5F9);
+  border-color: var(--border-color, rgba(15, 23, 42, 0.10));
 }
 
-/* ── List item ── */
-.tc-list-item {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.4375rem 0.5625rem;
-  border-radius: 8px;
-  cursor: pointer;
-  background: transparent;
-  border: 1px solid transparent;
-  transition: background var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out);
-  user-select: none;
-}
-
-.tc-list-item:hover {
-  background: #F8FAFC;
-}
-
-.tc-list-item:active {
-  transform: scale(0.99);
-}
-
-.tc-list-item.is-active {
-  background: rgba(0, 184, 201, 0.10);
-  border-color: rgba(0, 184, 201, 0.28);
-}
-
-.tc-list-item.is-active::before {
+.tc-tpl-item.is-active::before {
   content: '';
   position: absolute;
   left: 0;
-  top: 22%;
-  bottom: 22%;
-  width: 2.5px;
-  border-radius: 0 3px 3px 0;
-  background: #00C8D7;
+  top: 14px;
+  bottom: 14px;
+  width: 2px;
+  border-radius: 0 2px 2px 0;
+  background: var(--text-main, #0F172A);
 }
 
-/* Theme color dot */
-.tc-list-dot {
-  width: 0.5625rem;
-  height: 0.5625rem;
-  border-radius: 50%;
-  flex-shrink: 0;
-  border: 1px solid rgba(15, 23, 42, 0.14);
+.tc-tpl-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.7rem;
+  color: var(--text-subtle, #94A3B8);
+  font-variant-numeric: tabular-nums;
 }
 
-.tc-list-name {
-  flex: 1;
-  min-width: 0;
-  font-size: 0.78125rem;
-  font-weight: 500;
+.tc-tpl-title {
+  font-size: 0.875rem;
+  font-weight: 600;
   color: var(--text-main, #0F172A);
-  letter-spacing: -0.01em;
-  line-height: 1.3;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.35;
 }
 
-.tc-list-item.is-active .tc-list-name {
-  font-weight: 600;
-}
-
-.tc-list-state {
-  flex-shrink: 0;
-  padding: 0.0625rem 0.375rem;
-  border-radius: 9999px;
-  background: #F1F5F9;
-  color: #64748B;
-  font-size: 0.625rem;
-  font-weight: 500;
-}
-
-.tc-list-state.is-applied {
-  background: rgba(0, 184, 201, 0.12);
-  color: #0098A6;
-  font-weight: 600;
-}
-
-.tc-preview-state {
-  flex-shrink: 0;
-  padding: 0.125rem 0.5rem;
-  border-radius: 9999px;
-  background: #F1F5F9;
-  color: #64748B;
+.tc-tpl-summary {
+  margin: 0;
   font-size: 0.75rem;
-  font-weight: 500;
+  color: var(--text-muted, #64748B);
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
-.tc-preview-state.is-applied {
-  background: rgba(0, 184, 201, 0.12);
-  color: #0098A6;
-  font-weight: 600;
-}
-
-.tc-list-check {
-  color: var(--brand-primary, #00B8C9);
-  flex-shrink: 0;
-}
-
-/* ── Right preview pane ── */
+/* ── Right Preview Pane ── */
 .tc-preview-pane {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  border-radius: 12px;
-  background: #ffffff;
+  border-radius: 10px;
+  background: var(--bg-card, #FFFFFF);
   border: 1px solid var(--border-color, rgba(15, 23, 42, 0.08));
   overflow: hidden;
 }
 
 .tc-preview-header {
-  height: 3rem;
+  min-height: 52px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0 1rem;
-  border-bottom: 1px solid var(--border-subtle, rgba(15, 23, 42, 0.07));
-  background: #ffffff;
+  gap: 12px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border-subtle, rgba(15, 23, 42, 0.06));
+  background: var(--bg-toolbar, #FFFFFF);
   flex-shrink: 0;
-  z-index: 2;
 }
 
-.tc-preview-title {
+.tc-preview-title-wrap {
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  align-items: baseline;
+  gap: 8px;
   min-width: 0;
 }
 
 .tc-preview-name {
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 600;
   color: var(--text-main, #0F172A);
-  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tc-preview-sep {
+  color: var(--text-subtle, #CBD5E1);
+  font-size: 0.75rem;
+}
+
+.tc-preview-meta {
+  font-size: 0.75rem;
+  color: var(--text-muted, #64748B);
+  white-space: nowrap;
 }
 
 .tc-header-actions {
   display: flex;
   align-items: center;
-  gap: 0.4375rem;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.tc-theme-select-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 8px 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color, rgba(15, 23, 42, 0.10));
+  background: var(--bg-app, #F8FAFC);
+  font-size: 0.75rem;
+  color: var(--text-muted, #64748B);
+}
+
+.tc-theme-select-label {
+  white-space: nowrap;
+}
+
+.tc-theme-select {
+  border: none;
+  background: transparent;
+  color: var(--text-main, #0F172A);
+  font-size: 0.75rem;
+  font-weight: 500;
+  outline: none;
+  cursor: pointer;
+  max-width: 188px;
 }
 
 .tc-btn-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2rem;
-  height: 2rem;
+  width: 32px;
+  height: 32px;
   border-radius: 6px;
-  border: 1px solid var(--border-color, #EDEDED);
-  background: var(--bg-card, #ffffff);
-  color: var(--text-muted, #71717A);
+  border: 1px solid var(--border-color, rgba(15, 23, 42, 0.10));
+  background: var(--bg-card, #FFFFFF);
+  color: var(--text-muted, #64748B);
   cursor: pointer;
-  transition: background var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), transform var(--motion-base) var(--ease-out), box-shadow var(--motion-base) var(--ease-out), opacity var(--motion-fast) var(--ease-out);
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .tc-btn-icon:hover {
-  background: #F4F4F5;
-  color: #000000;
+  background: var(--bg-capsule, #F1F5F9);
+  color: var(--text-main, #0F172A);
 }
 
 .tc-btn-icon.is-active {
-  background: var(--btn-primary-bg);
-  color: var(--btn-primary-text);
-  border-color: var(--btn-primary-border);
-  box-shadow: var(--btn-primary-shadow);
+  background: var(--text-main, #0F172A);
+  border-color: var(--text-main, #0F172A);
+  color: #FFFFFF;
 }
 
 .tc-btn-secondary {
   display: inline-flex;
   align-items: center;
-  gap: 0.3125rem;
-  height: 2rem;
-  padding: 0 0.6875rem;
-  border-radius: 7px;
-  border: 1px solid var(--border-color, #EDEDED);
-  background: var(--bg-card, #ffffff);
-  color: var(--text-main, #18181B);
+  gap: 5px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color, rgba(15, 23, 42, 0.10));
+  background: var(--bg-card, #FFFFFF);
+  color: var(--text-secondary, #334155);
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
-  transition: background var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), transform var(--motion-base) var(--ease-out), box-shadow var(--motion-base) var(--ease-out), opacity var(--motion-fast) var(--ease-out);
-  user-select: none;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .tc-btn-secondary:hover {
-  background: #F4F4F5;
+  background: var(--bg-capsule, #F1F5F9);
+  border-color: var(--border-strong, rgba(15, 23, 42, 0.16));
+  color: var(--text-main, #0F172A);
 }
 
-.tc-btn-secondary.is-active {
-  background: var(--brand-primary-subtle);
-  border-color: var(--brand-primary-border);
-  color: var(--brand-primary-hover);
-}
-
-.tc-btn-primary.tc-apply-btn {
+.tc-btn-primary {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 0.3125rem;
-  height: 2rem;
-  padding: 0 0.875rem;
-  border-radius: 7px;
-  border: 1px solid var(--btn-primary-border);
-  background: var(--btn-primary-bg);
-  color: var(--btn-primary-text);
-  box-shadow: var(--btn-primary-shadow);
+  gap: 5px;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 6px;
+  border: 1px solid var(--text-main, #0F172A);
+  background: var(--text-main, #0F172A);
+  color: #FFFFFF;
   font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), transform var(--motion-base) var(--ease-out), box-shadow var(--motion-base) var(--ease-out), opacity var(--motion-fast) var(--ease-out);
-  user-select: none;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
 
-.tc-btn-primary.tc-apply-btn:hover {
-  background: var(--btn-primary-hover);
-  box-shadow: var(--btn-primary-hover-shadow);
+.tc-btn-primary:hover {
+  background: #1E293B;
+  border-color: #1E293B;
 }
 
+/* ── Outline Strip ── */
+.tc-outline-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 16px;
+  background: var(--bg-app, #F8FAFC);
+  border-bottom: 1px solid var(--border-subtle, rgba(15, 23, 42, 0.06));
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+
+.tc-outline-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-subtle, #94A3B8);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.tc-outline-items {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  color: var(--text-secondary, #334155);
+}
+
+.tc-outline-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.tc-outline-num {
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-subtle, #94A3B8);
+  font-weight: 600;
+}
+
+.tc-outline-dot {
+  color: var(--border-strong, #CBD5E1);
+}
+
+/* ── Preview Canvas ── */
 .tc-preview-body-container {
   flex: 1;
   display: flex;
   overflow: hidden;
-  position: relative;
   min-height: 0;
 }
 
@@ -808,125 +850,90 @@ async function handleElementClick(sectionName) {
   height: 100%;
   min-width: 0;
   overflow: hidden;
-  position: relative;
-  background: var(--bg-app, #F8FAFC);
+  background: var(--bg-preview-canvas, #F8FAFC);
 }
 
 .tc-preview-wrap :deep(.preview-body:not(.is-wechat-wrapper)) {
-  background: var(--bg-app, #F8FAFC) !important;
+  background: var(--bg-preview-canvas, #F8FAFC) !important;
 }
 
 .tc-preview-wrap :deep(.standard-screen-scroll) {
-  width: min(calc(100% - 3rem), 880px);
+  width: min(calc(100% - 3rem), 840px);
   margin: 1.5rem auto;
-  background: var(--bg-preview, #ffffff);
+  background: var(--bg-preview, #FFFFFF);
   border: 1px solid var(--border-color, rgba(15, 23, 42, 0.08));
-  border-radius: 10px;
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  border-radius: 8px;
+  box-shadow: var(--shadow-sm, 0 1px 3px rgba(15, 23, 42, 0.04));
   box-sizing: border-box;
 }
 
-.tc-drawer-wrap {
-  width: 20.5rem;
-  flex-shrink: 0;
-  border-left: 1px solid #EDEDED;
-  background: var(--bg-card, #ffffff);
-  height: 100%;
-  overflow: hidden;
-}
-
 .tc-empty {
-  padding: 3.75rem 0;
+  padding: 3.5rem 1rem;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  color: var(--text-muted, #71717A);
+  color: var(--text-muted, #64748B);
   font-size: 0.8125rem;
 }
 
 .tc-empty-icon {
   margin-bottom: 0.625rem;
-  opacity: 0.4;
+  opacity: 0.45;
 }
 
-@media (max-width: 900px) {
+/* ── Responsive ── */
+@media (max-width: 1120px) {
   .tc-sidebar {
-    width: 11.5rem;
+    width: 248px;
   }
-
-  .tc-preview-header {
-    padding: 0 0.75rem;
-  }
-
-  .tc-header-actions {
-    gap: 0.3125rem;
+  .tc-preview-meta,
+  .tc-preview-sep,
+  .tc-theme-select-label {
+    display: none;
   }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 820px) {
   .tc-header {
-    height: auto;
-    min-height: 3.5rem;
-    padding: 0.5rem 0.875rem;
+    padding: 14px 16px;
     flex-wrap: wrap;
-    gap: 0.5rem;
   }
-
   .tc-search-box {
     width: 100%;
   }
-
+  .tc-filter-bar {
+    padding: 0 16px;
+  }
   .tc-content {
     flex-direction: column;
-    gap: 0.625rem;
-    padding: 0.625rem 0.75rem 0.75rem;
+    padding: 12px 16px 16px;
     overflow-y: auto;
   }
-
   .tc-sidebar {
     width: 100%;
-    max-height: 14rem;
+    max-height: 220px;
     flex: 0 0 auto;
-    padding: 0.5rem;
   }
-
   .tc-preview-pane {
     min-height: 60vh;
     flex: 1 0 60vh;
   }
-
   .tc-preview-header {
-    height: auto;
-    min-height: 3rem;
-    padding: 0.5rem 0.625rem;
     flex-wrap: wrap;
   }
-
-  .tc-preview-title {
-    flex: 1 1 auto;
-  }
-
   .tc-header-actions {
     width: 100%;
+    flex-wrap: wrap;
     justify-content: flex-end;
   }
-
   .tc-preview-wrap :deep(.standard-screen-scroll) {
     width: calc(100% - 1.25rem);
-    margin: 0.625rem auto;
-  }
-
-  .tc-drawer-wrap {
-    position: absolute;
-    inset: 0 0 0 auto;
-    z-index: 5;
-    width: min(100%, 22rem);
-    box-shadow: -8px 0 24px rgba(15, 23, 42, 0.12);
+    margin: 0.75rem auto;
   }
 }
 
-/* ── Dark Mode ── */
+/* ── Dark Mode：同步全局石墨板岩主题令牌 ── */
 html.dark .tc-root,
 html[data-color-mode="dark"] .tc-root {
   background: var(--bg-app, #262C37);
@@ -934,327 +941,114 @@ html[data-color-mode="dark"] .tc-root {
 }
 
 html.dark .tc-header,
-html[data-color-mode="dark"] .tc-header {
-  background: linear-gradient(135deg, rgba(31, 209, 224, 0.08) 0%, var(--bg-sidebar, #2A313E) 60%, var(--bg-sidebar, #2A313E) 100%);
-  border-bottom-color: rgba(255, 255, 255, 0.10);
-  box-shadow: none;
-}
-
-html.dark .tc-title,
-html[data-color-mode="dark"] .tc-title {
-  color: #F1F5F9;
-}
-
-html.dark .tc-desc,
-html[data-color-mode="dark"] .tc-desc {
-  color: #A4B1C6;
-}
-
-html.dark .tc-title-badge,
-html[data-color-mode="dark"] .tc-title-badge {
-  background: rgba(31, 209, 224, 0.14);
-  border-color: rgba(31, 209, 224, 0.30);
-  color: #1FD1E0;
-}
-
-html.dark .tc-back-btn,
-html[data-color-mode="dark"] .tc-back-btn {
-  background: transparent;
-  border-color: transparent;
-  color: #A4B1C6;
-}
-
-html.dark .tc-back-btn:hover,
-html[data-color-mode="dark"] .tc-back-btn:hover {
-  background: transparent;
-  color: #F1F5F9;
+html[data-color-mode="dark"] .tc-header,
+html.dark .tc-filter-bar,
+html[data-color-mode="dark"] .tc-filter-bar {
+  background: var(--bg-toolbar, #2C3341);
+  border-bottom-color: var(--border-color, rgba(255, 255, 255, 0.115));
 }
 
 html.dark .tc-search-box input,
 html[data-color-mode="dark"] .tc-search-box input {
-  background: var(--bg-card, #363F50);
-  border-color: rgba(255, 255, 255, 0.12);
-  color: #F1F5F9;
+  background: var(--bg-app, #262C37);
+  border-color: var(--border-color, rgba(255, 255, 255, 0.115));
+  color: var(--text-main, #F1F5F9);
 }
 
 html.dark .tc-search-box input:focus,
 html[data-color-mode="dark"] .tc-search-box input:focus {
-  background: var(--bg-capsule, #3B4456);
-  border-color: rgba(31, 209, 224, 0.52);
-  box-shadow: 0 0 0 3px rgba(31, 209, 224, 0.16);
+  background: var(--bg-card, #363F50);
+  border-color: rgba(241, 245, 249, 0.42);
+  box-shadow: 0 0 0 2px rgba(241, 245, 249, 0.08);
 }
 
 html.dark .tc-sidebar,
 html[data-color-mode="dark"] .tc-sidebar {
   background: var(--bg-sidebar, #2A313E);
-  border-color: rgba(255, 255, 255, 0.10);
-}
-
-html.dark .tc-list-item:hover,
-html[data-color-mode="dark"] .tc-list-item:hover {
-  background: rgba(255, 255, 255, 0.06);
-}
-
-html.dark .tc-list-item.is-active,
-html[data-color-mode="dark"] .tc-list-item.is-active {
-  background: rgba(31, 209, 224, 0.15);
-  border-color: rgba(31, 209, 224, 0.34);
-}
-
-html.dark .tc-list-item.is-active::before,
-html[data-color-mode="dark"] .tc-list-item.is-active::before {
-  background: #1FD1E0;
-}
-
-html.dark .tc-list-section-header,
-html[data-color-mode="dark"] .tc-list-section-header {
-  color: #A4B1C6;
-}
-
-html.dark .tc-list-section-count,
-html[data-color-mode="dark"] .tc-list-section-count {
-  background: transparent;
-  color: #8492A8;
-}
-
-html.dark .tc-list-name,
-html[data-color-mode="dark"] .tc-list-name {
-  color: #F1F5F9;
-}
-
-html.dark .tc-list-state,
-html[data-color-mode="dark"] .tc-list-state {
-  background: rgba(255, 255, 255, 0.08);
-  color: #A4B1C6;
-}
-
-html.dark .tc-list-state.is-applied,
-html[data-color-mode="dark"] .tc-list-state.is-applied,
-html.dark .tc-preview-state.is-applied,
-html[data-color-mode="dark"] .tc-preview-state.is-applied {
-  background: rgba(31, 209, 224, 0.16);
-  color: var(--brand-primary, #1FD1E0);
-}
-
-html.dark .tc-preview-state,
-html[data-color-mode="dark"] .tc-preview-state {
-  background: rgba(255, 255, 255, 0.08);
-  color: #A4B1C6;
-}
-
-html.dark .tc-count,
-html[data-color-mode="dark"] .tc-count {
-  color: #A4B1C6;
+  border-color: var(--border-color, rgba(255, 255, 255, 0.115));
 }
 
 html.dark .tc-preview-pane,
-html[data-color-mode="dark"] .tc-preview-pane {
-  background: var(--bg-editor, #2D3442);
-  border-color: rgba(255, 255, 255, 0.10);
-}
-
+html[data-color-mode="dark"] .tc-preview-pane,
 html.dark .tc-preview-header,
 html[data-color-mode="dark"] .tc-preview-header {
   background: var(--bg-toolbar, #2C3341);
-  border-bottom-color: rgba(255, 255, 255, 0.10);
+  border-color: var(--border-color, rgba(255, 255, 255, 0.115));
 }
 
-html.dark .tc-preview-name,
-html[data-color-mode="dark"] .tc-preview-name {
-  color: #F1F5F9;
+html.dark .tc-tpl-item:hover,
+html[data-color-mode="dark"] .tc-tpl-item:hover {
+  background: var(--sidebar-hover, rgba(255, 255, 255, 0.06));
 }
 
+html.dark .tc-tpl-item.is-active,
+html[data-color-mode="dark"] .tc-tpl-item.is-active {
+  background: var(--bg-card, #363F50);
+  border-color: var(--border-color, rgba(255, 255, 255, 0.14));
+}
+
+html.dark .tc-outline-strip,
+html[data-color-mode="dark"] .tc-outline-strip {
+  background: var(--bg-sidebar, #2A313E);
+  border-bottom-color: var(--border-subtle, rgba(255, 255, 255, 0.08));
+}
+
+html.dark .tc-theme-select-wrap,
+html[data-color-mode="dark"] .tc-theme-select-wrap,
 html.dark .tc-btn-icon,
-html[data-color-mode="dark"] .tc-btn-icon {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.12);
-  color: #A4B1C6;
-}
-
-html.dark .tc-btn-icon:hover,
-html[data-color-mode="dark"] .tc-btn-icon:hover {
-  background: rgba(255, 255, 255, 0.12);
-  color: #F1F5F9;
-}
-
-html.dark .tc-btn-icon.is-active,
-html[data-color-mode="dark"] .tc-btn-icon.is-active {
-  background: var(--btn-primary-bg);
-  color: var(--btn-primary-text);
-  border-color: var(--btn-primary-border);
-  box-shadow: var(--btn-primary-shadow);
-}
-
+html[data-color-mode="dark"] .tc-btn-icon,
 html.dark .tc-btn-secondary,
 html[data-color-mode="dark"] .tc-btn-secondary {
-  background: rgba(255, 255, 255, 0.07);
-  border-color: rgba(255, 255, 255, 0.13);
-  color: #E2E8F0;
+  background: var(--bg-card, #363F50);
+  border-color: var(--border-color, rgba(255, 255, 255, 0.12));
+  color: var(--text-secondary, #D8E0EC);
+}
+
+html.dark .tc-theme-select,
+html[data-color-mode="dark"] .tc-theme-select {
+  color: var(--text-main, #F1F5F9);
+}
+
+html.dark .tc-theme-select option,
+html[data-color-mode="dark"] .tc-theme-select option,
+html.dark .tc-theme-select optgroup,
+html[data-color-mode="dark"] .tc-theme-select optgroup {
+  background: var(--bg-toolbar, #2C3341);
+  color: var(--text-main, #F1F5F9);
 }
 
 html.dark .tc-btn-secondary:hover,
-html[data-color-mode="dark"] .tc-btn-secondary:hover {
-  background: rgba(255, 255, 255, 0.12);
+html[data-color-mode="dark"] .tc-btn-secondary:hover,
+html.dark .tc-btn-icon:hover,
+html[data-color-mode="dark"] .tc-btn-icon:hover {
+  background: var(--bg-capsule-btn-hover, #455066);
+  color: #FFFFFF;
 }
 
-html.dark .tc-btn-secondary.is-active,
-html[data-color-mode="dark"] .tc-btn-secondary.is-active {
-  background: var(--brand-primary-subtle);
-  border-color: var(--brand-primary-border);
-  color: var(--brand-primary);
+html.dark .tc-btn-icon.is-active,
+html[data-color-mode="dark"] .tc-btn-icon.is-active,
+html.dark .tc-btn-primary,
+html[data-color-mode="dark"] .tc-btn-primary {
+  background: #F1F5F9;
+  border-color: #F1F5F9;
+  color: #0F172A;
 }
 
-html.dark .tc-btn-primary.tc-apply-btn,
-html[data-color-mode="dark"] .tc-btn-primary.tc-apply-btn {
-  background: var(--btn-primary-bg);
-  border-color: var(--btn-primary-border);
-  color: var(--btn-primary-text);
-  box-shadow: var(--btn-primary-shadow);
-}
-
-html.dark .tc-btn-primary.tc-apply-btn:hover,
-html[data-color-mode="dark"] .tc-btn-primary.tc-apply-btn:hover {
-  background: var(--btn-primary-hover);
-  box-shadow: var(--btn-primary-hover-shadow);
-}
-
-html.dark .tc-list-check,
-html[data-color-mode="dark"] .tc-list-check {
-  color: var(--brand-primary, #1FD1E0);
-}
-
-html.dark .tc-drawer-wrap,
-html[data-color-mode="dark"] .tc-drawer-wrap {
-  background: var(--bg-sidebar, #2A313E);
-  border-left-color: rgba(255, 255, 255, 0.10);
+html.dark .tc-btn-primary:hover,
+html[data-color-mode="dark"] .tc-btn-primary:hover {
+  background: #FFFFFF;
+  border-color: #FFFFFF;
 }
 
 html.dark .tc-preview-wrap,
-html[data-color-mode="dark"] .tc-preview-wrap {
-  background: var(--bg-preview-canvas, #272D38);
-}
-
+html[data-color-mode="dark"] .tc-preview-wrap,
 html.dark .tc-preview-wrap :deep(.preview-body:not(.is-wechat-wrapper)),
 html[data-color-mode="dark"] .tc-preview-wrap :deep(.preview-body:not(.is-wechat-wrapper)) {
   background: var(--bg-preview-canvas, #272D38) !important;
 }
 
-/* ── Rendered document (Typora-like, CSS var driven) ── */
-.tc-rendered-paper {
-  padding: 32px 38px;
-  background: var(--bg-preview, #ffffff);
-  border-radius: 11px;
-  font-size: 14.5px;
-  line-height: 1.8;
-  color: var(--text-main, #2b2b2b);
-}
-
-.tc-rendered-paper :deep(h1) {
-  font-size: 1.55em;
-  font-weight: 800;
-  color: var(--accent-color, var(--text-main, #2b2b2b));
-  border-bottom: 1px solid var(--border-color, #e1e4e8);
-  padding-bottom: 0.3em;
-  margin-top: 0.3em;
-  margin-bottom: 0.7em;
-  letter-spacing: -0.3px;
-}
-
-.tc-rendered-paper :deep(h2) {
-  font-size: 1.32em;
-  font-weight: 700;
-  color: var(--accent-color, var(--text-main, #2b2b2b));
-  margin-top: 1em;
-  margin-bottom: 0.55em;
-  letter-spacing: -0.2px;
-}
-
-.tc-rendered-paper :deep(h3) {
-  font-size: 1.15em;
-  font-weight: 700;
-  color: var(--text-main, #2b2b2b);
-  margin-top: 0.9em;
-  margin-bottom: 0.5em;
-}
-
-.tc-rendered-paper :deep(p) {
-  margin: 0 0 0.75em 0;
-}
-
-.tc-rendered-paper :deep(strong) {
-  color: var(--accent-color, var(--text-main, #2b2b2b));
-  font-weight: 700;
-}
-
-.tc-rendered-paper :deep(blockquote) {
-  margin: 0 0 0.9em 0;
-  padding: 0.55em 1em;
-  border-left: 3px solid var(--accent-color, #2775b6);
-  background: var(--accent-bg, rgba(39,117,182,0.06));
-  color: var(--text-muted, #595959);
-  border-radius: 0 6px 6px 0;
-}
-
-.tc-rendered-paper :deep(blockquote p) {
-  margin: 0;
-}
-
-.tc-rendered-paper :deep(ul), .tc-rendered-paper :deep(ol) {
-  margin: 0 0 0.8em 0;
-  padding-left: 1.5em;
-}
-
-.tc-rendered-paper :deep(li) {
-  margin-bottom: 0.3em;
-}
-
-.tc-rendered-paper :deep(code) {
-  font-family: "SF Mono", Consolas, Monaco, monospace;
-  font-size: 0.85em;
-  background: var(--code-bg, rgba(27,31,35,0.06));
-  color: var(--code-text, #bb2243);
-  padding: 2px 6px;
-  border-radius: 4px;
-}
-
-.tc-rendered-paper :deep(pre) {
-  background: var(--code-bg, #f6f8fa);
-  padding: 14px 16px;
-  border-radius: 8px;
-  overflow-x: auto;
-  margin: 0 0 0.9em 0;
-}
-
-.tc-rendered-paper :deep(pre code) {
-  background: transparent;
-  color: var(--text-main, #333);
-  padding: 0;
-}
-
-.tc-rendered-paper :deep(table) {
-  border-collapse: collapse;
-  width: 100%;
-  margin-bottom: 0.9em;
-}
-
-.tc-rendered-paper :deep(th), .tc-rendered-paper :deep(td) {
-  border: 1px solid var(--border-color, #e1e4e8);
-  padding: 7px 12px;
-}
-
-.tc-rendered-paper :deep(th) {
-  background: var(--accent-bg, rgba(39,117,182,0.06));
-  font-weight: 600;
-}
-
-.tc-rendered-paper :deep(img) {
-  max-width: 100%;
-  border-radius: 8px;
-}
-
-.tc-rendered-paper :deep(hr) {
-  border: none;
-  border-top: 1px solid var(--border-color, #e1e4e8);
-  margin: 1.3em 0;
+html.dark .tc-preview-wrap :deep(.standard-screen-scroll),
+html[data-color-mode="dark"] .tc-preview-wrap :deep(.standard-screen-scroll) {
+  border-color: var(--border-color, rgba(255, 255, 255, 0.115));
 }
 </style>

@@ -89,6 +89,10 @@ const props = defineProps({
   activePane: {
     type: String,
     default: ''
+  },
+  interactive: {
+    type: Boolean,
+    default: true
   }
 });
 
@@ -1138,6 +1142,10 @@ function handlePreviewElementClick(e) {
     e.preventDefault();
     e.stopPropagation();
     openMermaidLightboxFromEl(mermaidEl);
+    return;
+  }
+
+  if (!props.interactive) {
     return;
   }
 

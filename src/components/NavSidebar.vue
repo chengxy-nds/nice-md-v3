@@ -65,7 +65,7 @@
         @click="handleNavClick($event, 'open-templates')"
         @mouseenter="onButtonHover" @focus="onButtonHover"
       >
-        <span class="nav-btn-icon ic-templates"><Palette size="18" stroke-width="1.7" /></span>
+        <span class="nav-btn-icon ic-templates"><LayoutTemplate size="18" stroke-width="1.7" /></span>
         <div class="nav-tooltip" role="tooltip"><span class="nav-tooltip-label">模板中心</span></div>
       </button>
       <button
@@ -189,7 +189,7 @@ import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import {
   House,
   FileText,
-  Palette,
+  LayoutTemplate,
   Boxes,
   Settings,
   RefreshCw,

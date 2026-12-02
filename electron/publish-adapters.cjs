@@ -1267,14 +1267,47 @@ class BilibiliAdapter extends CodeAdapter {
     super('bilibili');
   }
 
+  async uploadImage(blob, src, csrf) {
+    const mime = (blob && blob.type) || 'image/jpeg';
+    const ext = mime.includes('png') ? 'png' : (mime.includes('gif') ? 'gif' : (mime.includes('webp') ? 'webp' : 'jpg'));
+    const formData = new FormData();
+    formData.append('binary', blob, `image.${ext}`);
+    formData.append('csrf', csrf);
+
+    const response = await this.fetch('https://api.bilibili.com/x/article/creative/article/upcover', {
+      method: 'POST',
+      body: formData
+    });
+    const res = await response.json();
+    if (res.code !== 0 || !res.data?.url) {
+      throw new Error(`B站图片上传失败 (code=${res.code}): ${res.message || ''}`);
+    }
+    return { url: res.data.url, size: res.data.size };
+  }
+
   async publish(article) {
-    const csrf = await this.getCookieValue('https://api.bilibili.com', 'bili_jct');
+    const csrf = await this.getCookieValue('https://api.bilibili.com', 'bili_jct')
+      || await this.getCookieValue('https://member.bilibili.com', 'bili_jct');
     if (!csrf) {
       throw new Error('未检测到 B站 Cookie bili_jct，请检查登录');
     }
 
+    let content = article.html || '';
+    // Upload external images to Bilibili CDN (required by Bilibili article API)
+    content = await this.processImages(
+      content,
+      (blob, src) => this.uploadImage(blob, src, csrf),
+      { skipPatterns: ['hdslb.com', 'bilibili.com', 'biliimg.com'] }
+    );
+
+    // Strip any un-uploaded non-Bilibili images so Bilibili doesn't reject the draft
+    content = content.replace(/<img[^>]+src=(?:"([^"]*)"|'([^']*)'|((?:https?:)?\/\/[^\s>"']+|data:[^\s>"']+))[^>]*>/gi, (tag, s1, s2, s3) => {
+      const src = s1 || s2 || s3 || '';
+      return (src.includes('hdslb.com') || src.includes('bilibili.com') || src.includes('biliimg.com')) ? tag : '';
+    });
+
     // Strip external links as requested by B站 flow rules
-    const cleanHtml = article.html.replace(/href="([^"]+)"/gi, (match, url) => {
+    const cleanHtml = content.replace(/href="([^"]+)"/gi, (match, url) => {
       if (url.includes('bilibili.com') || url.includes('hdslb.com')) return match;
       return 'href="javascript:void(0)"';
     });
@@ -1314,6 +1347,26 @@ class OschinaAdapter extends CodeAdapter {
     super('oschina');
   }
 
+  async uploadImage(blob, src) {
+    let filename = 'image.png';
+    try {
+      const name = new URL(src).pathname.split('/').pop();
+      if (name && name.trim()) filename = name.trim();
+    } catch (e) {}
+    const formData = new FormData();
+    formData.append('file', blob, filename);
+
+    const response = await this.fetch('https://apiv1.oschina.net/oschinapi/ai/creation/project/uploadDetail', {
+      method: 'POST',
+      body: formData
+    });
+    const res = await response.json();
+    if (!res.success || !res.result) {
+      throw new Error(res.message || '开源中国图片上传失败');
+    }
+    return { url: res.result };
+  }
+
   async publish(article) {
     const detailsRes = await this.fetch('https://apiv1.oschina.net/oschinapi/user/myDetails');
     const details = await detailsRes.json();
@@ -1321,12 +1374,26 @@ class OschinaAdapter extends CodeAdapter {
       throw new Error('开源中国未登录');
     }
     const userId = details.result.userId;
+    const rawMarkdown = article.markdown || '';
+    const rawHtml = article.html || '';
+    const useMarkdown = rawMarkdown.trim().length > 0;
+    let content = useMarkdown ? rawMarkdown : rawHtml;
+
+    try {
+      content = await this.processImages(
+        content,
+        (blob, src) => this.uploadImage(blob, src),
+        { skipPatterns: ['oschina.net', 'oscimg.oschina.net'] }
+      );
+    } catch (err) {
+      console.warn('[NiceMD Oschina] Image upload warning:', err.message);
+    }
 
     const body = {
       title: article.title,
-      user: userId,
-      content: article.markdown,
-      contentType: 1, // 1 for Markdown
+      user: Number(userId),
+      content,
+      contentType: useMarkdown ? 1 : 2, // 1=markdown, 2=html
       catalog: 0,
       originUrl: '',
       privacy: true,
@@ -1350,7 +1417,7 @@ class OschinaAdapter extends CodeAdapter {
       });
     }
 
-    throw new Error('开源中国草稿 API 保存失败');
+    throw new Error(json.message || '开源中国草稿 API 保存失败');
   }
 }
 
@@ -2009,10 +2076,21 @@ class ZhihuAdapter extends CodeAdapter {
   }
 }
 
-// 10. Weibo Adapter
+// 10. Weibo Adapter (upgraded to Wechatsync v5 direct API + asyncimginfo / picupload)
 class WeiboAdapter extends CodeAdapter {
   constructor() {
     super('weibo');
+  }
+
+  generateReqId(uid) {
+    const input = `${uid || ''}&${Date.now()}`;
+    const base64 = btoa(input).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    let result = base64;
+    while (result.length < 43) {
+      result += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return result.slice(0, 43);
   }
 
   async getUserConfig() {
@@ -2029,22 +2107,128 @@ class WeiboAdapter extends CodeAdapter {
     }
   }
 
-  async uploadImage(blob, src) {
-    const formData = new FormData();
-    formData.append('pic', blob, 'image.jpg');
-    const res = await this.fetch('https://card.weibo.com/article/v5/aj/editor/draft/uploadimage', {
+  async uploadImageBlobDirect(blob, uid) {
+    const reqId = this.generateReqId(uid);
+    const uploadUrl = `https://picupload.weibo.com/interface/pic_upload.php?app=miniblog&s=json&p=1&data=1&url=&markpos=1&logo=0&nick=&file_source=4&_rid=${reqId}`;
+    const response = await this.fetch(uploadUrl, {
       method: 'POST',
-      body: formData
+      body: blob
     });
-    const json = await res.json();
-    if (json.code === '100000' && json.data && (json.data.url || json.data.pic)) {
-      return { url: json.data.url || json.data.pic };
+    const result = await response.json();
+    const pid = result?.data?.pics?.pic_1?.pid;
+    if (!pid) {
+      throw new Error('微博图片直传失败');
     }
-    return { url: '' };
+    return {
+      url: `https://wx3.sinaimg.cn/large/${pid}.jpg`,
+      pid
+    };
+  }
+
+  async waitForImageDone(src, uid) {
+    const maxAttempts = 20;
+    for (let i = 0; i < maxAttempts; i++) {
+      const reqId = this.generateReqId(uid);
+      const response = await this.fetch(
+        `https://card.weibo.com/article/v5/aj/editor/plugins/asyncimginfo?uid=${uid}&_rid=${reqId}`,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/x-www-form-urlencoded',
+            'accept': 'application/json, text/plain, */*',
+            'SN-REQID': reqId
+          },
+          body: new URLSearchParams({ 'urls[0]': src }).toString()
+        }
+      );
+      const res = await response.json().catch(() => null);
+      const item = res?.data?.[0];
+      if (item?.task_status_code === 1 && item.pid) {
+        return item;
+      }
+      if (item?.task_status_code === 2) {
+        throw new Error('微博异步转存图片失败');
+      }
+      await new Promise(r => setTimeout(r, 800));
+    }
+    throw new Error('微博异步转存图片超时');
+  }
+
+  async uploadImageForWeibo(src, uid) {
+    if (src.startsWith('data:')) {
+      const blob = await this.downloadImage(src);
+      return this.uploadImageBlobDirect(blob, uid);
+    }
+    // Try Weibo's async remote fetch first; fall back to direct binary upload
+    try {
+      const reqId = this.generateReqId(uid);
+      await this.fetch(
+        `https://card.weibo.com/article/v5/aj/editor/plugins/asyncuploadimg?uid=${uid}&_rid=${reqId}`,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/x-www-form-urlencoded',
+            'accept': 'application/json, text/plain, */*',
+            'SN-REQID': reqId
+          },
+          body: new URLSearchParams({ 'urls[0]': src }).toString()
+        }
+      );
+      const detail = await this.waitForImageDone(src, uid);
+      return {
+        url: `https://wx3.sinaimg.cn/large/${detail.pid}.jpg`,
+        pid: detail.pid
+      };
+    } catch (asyncErr) {
+      const blob = await this.downloadImage(src);
+      return this.uploadImageBlobDirect(blob, uid);
+    }
+  }
+
+  async processWeiboImages(htmlContent, uid) {
+    const figureImgRegex = /<figure[^>]*>[\s\S]*?<img[^>]+src="([^"]+)"[^>]*>[\s\S]*?<\/figure>/gi;
+    const imgRegex = /<img[^>]+src="([^"]+)"[^>]*>/gi;
+    const matches = [];
+    const figureSrcs = new Set();
+    let m;
+    while ((m = figureImgRegex.exec(htmlContent)) !== null) {
+      matches.push({ full: m[0], src: m[1], hasFigure: true });
+      figureSrcs.add(m[1]);
+    }
+    while ((m = imgRegex.exec(htmlContent)) !== null) {
+      if (!figureSrcs.has(m[1])) {
+        matches.push({ full: m[0], src: m[1], hasFigure: false });
+      }
+    }
+    if (matches.length === 0) return htmlContent;
+
+    let result = htmlContent;
+    const uploadedMap = new Map();
+    for (const { full, src, hasFigure } of matches) {
+      if (!src || src.includes('sinaimg.cn') || src.includes('weibo.com')) continue;
+      try {
+        let info = uploadedMap.get(src);
+        if (!info) {
+          info = await this.uploadImageForWeibo(src, uid);
+          uploadedMap.set(src, info);
+        }
+        if (info && info.url) {
+          const imgTag = `<img src="${info.url}" data-pid="${info.pid || ''}" />`;
+          const replacement = hasFigure
+            ? full.replace(/<img[^>]+src="[^"]+"[^>]*>/i, imgTag)
+            : `<figure class="image">${imgTag}</figure>`;
+          result = result.replace(full, replacement);
+        }
+      } catch (err) {
+        console.warn('[Weibo Publish] Image upload skipped:', src.slice(0, 80), err?.message);
+      }
+      await new Promise(r => setTimeout(r, 250));
+    }
+    return result;
   }
 
   async publish(article) {
-    const content = article.html || article.markdown || '';
+    let content = article.html || article.markdown || '';
     const rawTitle = (article.title || '').trim();
     const weiboTitle = rawTitle.length > 32 ? rawTitle.slice(0, 32) : rawTitle;
     let weiboCoverUrl = '';
@@ -2053,55 +2237,79 @@ class WeiboAdapter extends CodeAdapter {
     try {
       const config = await this.getUserConfig();
       if (config && config.uid) {
+        content = content.replace(/>\s+</g, '><');
+        content = await this.processWeiboImages(content, config.uid);
+
         if (article.cover) {
-          weiboCoverUrl = await this.uploadCover(article.cover, (blob, src) => this.uploadImage(blob, src));
+          try {
+            const coverRes = await this.uploadImageForWeibo(article.cover, config.uid);
+            weiboCoverUrl = coverRes?.url || '';
+          } catch (e) {
+            console.warn('[Weibo Publish] Cover upload skipped:', e?.message);
+          }
         }
 
-        const reqId = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
-        const createRes = await this.fetch(`https://card.weibo.com/article/v5/aj/editor/draft/create?uid=${config.uid}&_rid=${reqId}`, {
-          method: 'POST',
-          headers: {
-            'content-type': 'application/x-www-form-urlencoded',
-            'accept': 'application/json, text/plain, */*',
-            'SN-REQID': reqId
-          },
-          body: new URLSearchParams({
-            title: weiboTitle,
-            content,
-            cover: weiboCoverUrl || '',
-            summary: ''
-          }).toString()
-        });
-
-        const createJson = await createRes.json().catch(() => null);
-        if (createJson && createJson.code === '100000' && createJson.data && createJson.data.id) {
-          draftId = String(createJson.data.id);
-          const saveReqId = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
-          const saveRes = await this.fetch(`https://card.weibo.com/article/v5/aj/editor/draft/save?uid=${config.uid}&_rid=${saveReqId}`, {
+        const createReqId = this.generateReqId(config.uid);
+        const createRes = await this.fetch(
+          `https://card.weibo.com/article/v5/aj/editor/draft/create?uid=${config.uid}&_rid=${createReqId}`,
+          {
             method: 'POST',
             headers: {
               'content-type': 'application/x-www-form-urlencoded',
               'accept': 'application/json, text/plain, */*',
-              'SN-REQID': saveReqId
+              'SN-REQID': createReqId
             },
-            body: new URLSearchParams({
-              id: draftId,
-              title: weiboTitle,
-              content,
-              cover: weiboCoverUrl || '',
-              summary: '',
-              save_type: '1'
-            }).toString()
-          });
+            body: new URLSearchParams({}).toString()
+          }
+        );
+
+        const createJson = await createRes.json().catch(() => null);
+        if (createJson && String(createJson.code) === '100000' && createJson.data && createJson.data.id) {
+          draftId = String(createJson.data.id);
+          const saveReqId = this.generateReqId(config.uid);
+          const saveRes = await this.fetch(
+            `https://card.weibo.com/article/v5/aj/editor/draft/save?uid=${config.uid}&id=${draftId}&_rid=${saveReqId}`,
+            {
+              method: 'POST',
+              headers: {
+                'content-type': 'application/x-www-form-urlencoded',
+                'accept': 'application/json, text/plain, */*',
+                'SN-REQID': saveReqId
+              },
+              body: new URLSearchParams({
+                id: draftId,
+                title: weiboTitle,
+                subtitle: '',
+                type: '',
+                status: '0',
+                publish_at: '',
+                error_msg: '',
+                error_code: '0',
+                collection: '[]',
+                free_content: '',
+                content,
+                cover: weiboCoverUrl || '',
+                summary: '',
+                writer: '',
+                extra: '',
+                is_word: '0',
+                article_recommend: '[]',
+                follow_to_read: '1',
+                isreward: '1',
+                pay_setting: '{"ispay":0,"isvclub":0}',
+                source: '0',
+                action: '1',
+                content_type: '0',
+                save: '1'
+              }).toString()
+            }
+          );
           const saveJson = await saveRes.json().catch(() => null);
-          // Even when server draft save succeeds, keep requiresTabFill: true so content-automation.js
-          // verifies title & cover actually rendered in the v5 editor (skipping fields already present)
-          if (saveJson && saveJson.code === '100000') {
+          if (saveJson && String(saveJson.code) === '100000') {
             return this.createResult(true, {
               postId: draftId,
-              postUrl: `https://card.weibo.com/article/v5/editor?id=${draftId}`,
+              postUrl: `https://card.weibo.com/article/v5/editor#/draft/${draftId}`,
               draftOnly: true,
-              requiresTabFill: true,
               title: weiboTitle,
               markdown: article.markdown || '',
               html: content,
@@ -2117,7 +2325,7 @@ class WeiboAdapter extends CodeAdapter {
     return this.createResult(true, {
       postId: draftId || undefined,
       postUrl: draftId
-        ? `https://card.weibo.com/article/v5/editor?id=${draftId}`
+        ? `https://card.weibo.com/article/v5/editor#/draft/${draftId}`
         : 'https://card.weibo.com/article/v5/editor',
       draftOnly: true,
       requiresTabFill: true,
@@ -2129,7 +2337,7 @@ class WeiboAdapter extends CodeAdapter {
   }
 }
 
-// 11. Baijiahao Adapter
+// 11. Baijiahao Adapter (upgraded with uploadproxy + fixed ret.article_id parsing)
 class BaijiahaoAdapter extends CodeAdapter {
   constructor() {
     super('baijiahao');
@@ -2143,11 +2351,41 @@ class BaijiahaoAdapter extends CodeAdapter {
     return match[1];
   }
 
+  async uploadImage(blob, src) {
+    const mime = (blob && blob.type) || 'image/jpeg';
+    const ext = mime.includes('png') ? 'png' : (mime.includes('gif') ? 'gif' : (mime.includes('webp') ? 'webp' : 'jpg'));
+    const formData = new FormData();
+    formData.append('media', blob, `image.${ext}`);
+    formData.append('type', 'image');
+    formData.append('app_id', '1589639493090963');
+    formData.append('is_waterlog', '1');
+    formData.append('save_material', '1');
+    formData.append('no_compress', '0');
+    formData.append('is_events', '');
+    formData.append('article_type', 'news');
+
+    const res = await this.fetch('https://baijiahao.baidu.com/pcui/picture/uploadproxy', {
+      method: 'POST',
+      body: formData
+    });
+    const json = await res.json();
+    if ((json.errmsg === 'success' || json.errno === 0) && json.ret?.https_url) {
+      return { url: json.ret.https_url };
+    }
+    throw new Error(json.errmsg || '百家号图片上传失败');
+  }
+
   async publish(article) {
-    const content = article.html || article.markdown || '';
+    let content = article.html || article.markdown || '';
 
     try {
       const token = await this.fetchAuthToken();
+      content = await this.processImages(
+        content,
+        (blob, src) => this.uploadImage(blob, src),
+        { skipPatterns: ['baijiahao.baidu.com', 'bdstatic.com', 'bcebos.com'] }
+      );
+
       const res = await this.fetch('https://baijiahao.baidu.com/pcui/article/save?callback=bjhdraft', {
         method: 'POST',
         headers: {
@@ -2172,19 +2410,18 @@ class BaijiahaoAdapter extends CodeAdapter {
       });
 
       const text = await res.text();
-      const jsonMatch = text.match(/bjhdraft\((.*)\)/);
-      if (jsonMatch) {
-        try {
-          const json = JSON.parse(jsonMatch[1]);
-          if (json.errno === 0 && json.data && json.data.article_id) {
-            return this.createResult(true, {
-              postId: String(json.data.article_id),
-              postUrl: `https://baijiahao.baidu.com/builder/rc/edit?type=news&article_id=${json.data.article_id}`,
-              draftOnly: true
-            });
-          }
-        } catch (e) {}
-      }
+      const jsonStr = text.replace(/^bjhdraft\(/, '').replace(/\);?\s*$/, '');
+      try {
+        const json = JSON.parse(jsonStr);
+        const articleId = json?.ret?.article_id || json?.data?.article_id;
+        if ((json.errmsg === 'success' || json.errno === 0) && articleId) {
+          return this.createResult(true, {
+            postId: String(articleId),
+            postUrl: `https://baijiahao.baidu.com/builder/rc/edit?type=news&article_id=${articleId}`,
+            draftOnly: true
+          });
+        }
+      } catch (e) {}
     } catch (e) {
       console.warn('[Baijiahao Publish] Direct draft save skipped/failed, falling back to tab automation:', e.message);
     }
@@ -2426,10 +2663,75 @@ class SegmentfaultAdapter extends CodeAdapter {
   }
 }
 
-// 13. 51CTO Adapter
+// 13. 51CTO Adapter (upgraded to Wechatsync /blogger/draft + COS 3-step image upload)
 class Cto51Adapter extends CodeAdapter {
   constructor() {
     super('51cto');
+  }
+
+  async getUploadSign() {
+    const response = await this.fetch('https://blog.51cto.com/getUploadSign', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/x-www-form-urlencoded; charset=UTF-8',
+        'x-requested-with': 'XMLHttpRequest'
+      },
+      body: 'upload_type=image'
+    });
+    const res = await response.json();
+    if (res.code !== 0 || !res.data?.sign) {
+      throw new Error(res.msg || '获取 51CTO 上传签名失败');
+    }
+    return res.data;
+  }
+
+  async getUploadConfig(sign, ext, filename) {
+    const response = await this.fetch('https://blog.51cto.com/getUploadConfig', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/x-www-form-urlencoded; charset=UTF-8',
+        'x-requested-with': 'XMLHttpRequest'
+      },
+      body: new URLSearchParams({
+        upload_type: 'image',
+        sign,
+        ext,
+        name: filename
+      }).toString()
+    });
+    const res = await response.json();
+    if (res.code !== 0 || !res.data?.url || !res.data?.fields) {
+      throw new Error(res.msg || '获取 51CTO 上传配置失败');
+    }
+    return res.data;
+  }
+
+  async uploadImage(blob) {
+    const mimeType = (blob && blob.type) || 'image/jpeg';
+    const ext = mimeType.split('/')[1] || 'jpeg';
+    const filename = `${Date.now()}.${ext}`;
+    const signData = await this.getUploadSign();
+    const configData = await this.getUploadConfig(signData.sign, mimeType, filename);
+
+    const fields = configData.fields;
+    const formData = new FormData();
+    formData.append('key', fields.key);
+    formData.append('policy', fields.policy);
+    formData.append('x-amz-algorithm', fields['x-amz-algorithm']);
+    formData.append('x-amz-signature', fields['x-amz-signature']);
+    formData.append('x-amz-credential', fields['x-amz-credential']);
+    formData.append('X-Amz-Date', fields['X-Amz-Date']);
+    formData.append('Content-Type', mimeType);
+    formData.append('file', blob, filename);
+
+    const cosRes = await fetch(configData.url, {
+      method: 'POST',
+      body: formData
+    });
+    if (!cosRes.ok) {
+      throw new Error(`51CTO 上传 COS 失败: ${cosRes.status}`);
+    }
+    return { url: `https://s2.51cto.com/${fields.key}` };
   }
 
   async publish(article) {
@@ -2438,26 +2740,62 @@ class Cto51Adapter extends CodeAdapter {
     const csrfMatch = html.match(/<meta\s+name="csrf-token"\s+content="([^"]+)"/);
     const csrf = csrfMatch ? csrfMatch[1] : '';
 
-    const res = await this.fetch('https://blog.51cto.com/save/draft', {
+    const hasMarkdown = Boolean(article.markdown && article.markdown.trim());
+    let content = hasMarkdown ? article.markdown : (article.html || '');
+    try {
+      content = await this.processImages(
+        content,
+        (blob) => this.uploadImage(blob),
+        { skipPatterns: ['s2.51cto.com', '51cto.com'] }
+      );
+    } catch (err) {
+      console.warn('[NiceMD 51CTO] Image upload warning:', err.message);
+    }
+
+    const postData = {
+      title: article.title,
+      content,
+      pid: '',
+      cate_id: '',
+      custom_id: '0',
+      tag: '',
+      abstract: '',
+      banner_type: '0',
+      blog_type: '1',
+      copy_code: '1',
+      is_hide: '0',
+      top_time: '0',
+      is_comment: '0',
+      is_old: hasMarkdown ? '0' : '2',
+      blog_id: '',
+      did: '',
+      work_id: '',
+      class_id: '',
+      subjectId: '',
+      import_type: '-1',
+      invite_code: '',
+      raffle: '',
+      orig: '',
+      _csrf: csrf
+    };
+
+    const res = await this.fetch('https://blog.51cto.com/blogger/draft', {
       method: 'POST',
       headers: {
         'content-type': 'application/x-www-form-urlencoded; charset=UTF-8',
         'x-csrf-token': csrf,
-        'x-requested-with': 'XMLHttpRequest'
+        'x-requested-with': 'XMLHttpRequest',
+        'accept': 'application/json, text/javascript, */*; q=0.01'
       },
-      body: new URLSearchParams({
-        title: article.title,
-        content: article.markdown,
-        is_original: '1',
-        pid: ''
-      }).toString()
+      body: new URLSearchParams(postData).toString()
     });
 
     const json = await res.json();
-    if (json.code === 0 && json.data && json.data.blog_id) {
+    const draftId = json?.data?.did || json?.data?.blog_id;
+    if ((json.status === 1 || json.code === 0) && draftId) {
       return this.createResult(true, {
-        postId: String(json.data.blog_id),
-        postUrl: `https://blog.51cto.com/blogger/publish?blog_id=${json.data.blog_id}`,
+        postId: String(draftId),
+        postUrl: `https://blog.51cto.com/blogger/draft/${draftId}`,
         draftOnly: true
       });
     }
@@ -2513,7 +2851,7 @@ class ImoocAdapter extends CodeAdapter {
         'x-requested-with': 'XMLHttpRequest'
       },
       body: new URLSearchParams({
-        editor: '0',       // 0: 强制指定 Markdown 模式，标题与正文完全统一在 Markdown 编辑器中
+        editor: '0',
         draft_id: '0',
         title: article.title,
         content: content
@@ -2525,7 +2863,7 @@ class ImoocAdapter extends CodeAdapter {
     if (draftId) {
       return this.createResult(true, {
         postId: String(draftId),
-        postUrl: `https://www.imooc.com/article/publish?id=${draftId}`,
+        postUrl: `https://www.imooc.com/article/draft/id/${draftId}`,
         draftOnly: true
       });
     }
@@ -2769,64 +3107,45 @@ class DoubanAdapter extends CodeAdapter {
     return { blocks, entityMap };
   }
 
-  static extractCreatePageTokens(pageHtml, pageUrl = '') {
+  static extractTopicCreateTokens(pageHtml) {
     const html = String(pageHtml || '');
-    const urlStr = String(pageUrl || '');
-    const noteIdMatch =
-      html.match(/<input[^>]+name=["']note_id["'][^>]+value=["'](\d+)["']/i) ||
-      html.match(/<input[^>]+value=["'](\d+)["'][^>]+name=["']note_id["']/i) ||
-      html.match(/_NOTE_ID\s*=\s*['"]?(\d+)['"]?/i) ||
-      html.match(/["']?note_id["']?\s*:\s*['"]?(\d+)['"]?/i) ||
-      urlStr.match(/\/note\/(\d+)\/edit/i);
-
+    const userIdMatch = html.match(/user:\s*\{\s*"id":\s*"(\d+)"/) || html.match(/"user"\s*:\s*\{[^}]*"id"\s*:\s*"?(\d+)"?/);
+    const uploadTokenMatch =
+      html.match(/upload_auth_token:\s*['"]([^'"]+)['"]/) ||
+      html.match(/["']upload_auth_token["']\s*:\s*["']([^"']+)["']/) ||
+      html.match(/["']?siteCookie["']?\s*:\s*\{[^}]*["']?value["']?\s*:\s*["']([^"']+)["']/i);
     const ckMatch =
       html.match(/<input[^>]+name=["']ck["'][^>]+value=["']([^"']+)["']/i) ||
-      html.match(/<input[^>]+value=["']([^"']+)["'][^>]+name=["']ck["']/i) ||
       html.match(/["']?ck["']?\s*:\s*["']([^"']+)["']/i) ||
       html.match(/\bck\s*=\s*["']([A-Za-z0-9_-]{3,32})["']/i);
-
-    const authTokenMatch =
-      html.match(/["']?siteCookie["']?\s*:\s*\{[^}]*["']?value["']?\s*:\s*["']([^"']+)["']/i) ||
-      html.match(/siteCookie[^}]*value\s*:\s*["']([^"']+)["']/i) ||
-      html.match(/["']?upload_auth_token["']?\s*:\s*["']([^"']+)["']/i) ||
-      html.match(/upload_auth_token\s*[:=]\s*["']([^"']+)["']/i);
-
     return {
-      noteId: noteIdMatch ? noteIdMatch[1] : '',
+      userId: userIdMatch ? userIdMatch[1] : '',
       ck: ckMatch ? ckMatch[1] : '',
-      uploadAuthToken: authTokenMatch ? authTokenMatch[1] : ''
+      uploadAuthToken: uploadTokenMatch ? uploadTokenMatch[1] : ''
     };
   }
 
   async getDoubanCkFallback() {
-    try {
-      if (typeof chrome !== 'undefined' && chrome.cookies && chrome.cookies.get) {
-        const cookie = await chrome.cookies.get({ url: 'https://www.douban.com', name: 'ck' });
-        if (cookie && cookie.value) {
-          return String(cookie.value).replace(/^"|"$/g, '');
-        }
-      }
-    } catch (e) {}
-    return '';
+    const raw =
+      await this.getCookieValue('https://www.douban.com', 'ck') ||
+      await this.getCookieValue('https://m.douban.com', 'ck');
+    return raw ? String(raw).replace(/^"|"$/g, '') : '';
   }
 
-  async uploadDoubanPhoto(blob, noteId, ck, uploadAuthToken) {
+  async uploadDoubanTopicPhoto(blob, ck, uploadAuthToken) {
     const mime = (blob && blob.type) || 'image/jpeg';
     const ext = mime.includes('png') ? 'png' : (mime.includes('gif') ? 'gif' : (mime.includes('webp') ? 'webp' : 'jpg'));
     const formData = new FormData();
-    formData.append('note_id', String(noteId));
     formData.append('ck', String(ck));
-    formData.append('upload_auth_token', String(uploadAuthToken));
     formData.append('image_file', blob, `easymd_${Date.now()}.${ext}`);
+    formData.append('primary_color', '');
+    formData.append('upload_auth_token', String(uploadAuthToken));
 
-    const res = await this.fetch('https://www.douban.com/j/note/add_photo', {
+    const res = await this.fetch('https://upload.douban.com/j/group/topic/add_photo', {
       method: 'POST',
-      headers: {
-        'x-requested-with': 'XMLHttpRequest'
-      },
       body: formData
     });
-    if (!res.ok) throw new Error(`Douban photo upload HTTP ${res.status}`);
+    if (!res.ok) throw new Error(`Douban topic photo upload HTTP ${res.status}`);
     const json = await res.json();
     const photo = json && (json.photo || json);
     if (photo && photo.url) {
@@ -2848,9 +3167,11 @@ class DoubanAdapter extends CodeAdapter {
     const markdown = String(article?.markdown || '');
     const html = String(article?.html || '');
     const cover = String(article?.cover || '');
+    const editorUrl = 'https://www.douban.com/topic/create?subtype=note';
 
     try {
-      const createRes = await this.fetch('https://www.douban.com/note/create', {
+      // 豆瓣已改版：旧 /note/create 与 /j/note/autosave 已下线，新日记编辑器在 /topic/create?subtype=note
+      const createRes = await this.fetch(editorUrl, {
         method: 'GET',
         headers: {
           accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
@@ -2862,24 +3183,27 @@ class DoubanAdapter extends CodeAdapter {
 
       if (createRes.ok && !isLoginRedirect) {
         const createHtml = await createRes.text();
-        const tokens = DoubanAdapter.extractCreatePageTokens(createHtml, finalCreateUrl);
-        const noteId = tokens.noteId;
-        const ck = tokens.ck || (await this.getDoubanCkFallback());
+        const tokens = DoubanAdapter.extractTopicCreateTokens(createHtml);
+        const ck = (await this.getDoubanCkFallback()) || tokens.ck;
         const uploadAuthToken = tokens.uploadAuthToken;
 
-        if (noteId && ck) {
+        if (ck && (tokens.userId || uploadAuthToken)) {
           const imageMetaMap = new Map();
-          if (uploadAuthToken) {
+          const uploadedList = [];
+          if (uploadAuthToken && markdown) {
             const mdImages = this.parseMarkdownImages(markdown);
             const seenUrls = new Set();
             for (const item of mdImages) {
               const src = item && item.src ? item.src.trim() : '';
               if (!src || seenUrls.has(src)) continue;
               seenUrls.add(src);
+              if (src.includes('doubanio.com') || src.includes('douban.com')) continue;
               try {
                 const blob = await this.downloadImage(src);
-                const uploaded = await this.uploadDoubanPhoto(blob, noteId, ck, uploadAuthToken);
+                const uploaded = await this.uploadDoubanTopicPhoto(blob, ck, uploadAuthToken);
                 imageMetaMap.set(src, uploaded);
+                imageMetaMap.set(uploaded.url, uploaded);
+                if (uploaded.id) uploadedList.push(uploaded);
               } catch (imgErr) {
                 console.warn('[NiceMD douban] Image upload skipped:', src.slice(0, 80), imgErr?.message);
               }
@@ -2887,73 +3211,51 @@ class DoubanAdapter extends CodeAdapter {
           }
 
           const draftState = DoubanAdapter.buildDraftState(markdown, html, imageMetaMap);
-          const form = new URLSearchParams();
-          form.set('is_rich', '1');
-          form.set('note_id', String(noteId));
-          form.set('note_title', title);
-          form.set('note_text', JSON.stringify(draftState));
-          form.set('introduction', '');
-          form.set('note_privacy', 'P');
-          form.set('cannot_reply', '');
-          form.set('author_tags', '');
-          form.set('accept_donation', '');
-          form.set('donation_notice', '');
-          form.set('is_original', '');
-          form.set('ck', ck);
+          const imageIds = uploadedList.map((img, i) => `${i + 1}_${img.id}`).join(',');
 
-          const saveRes = await this.fetch('https://www.douban.com/j/note/autosave', {
+          // 新编辑器将日记作为私密 topic 发布（仅自己可见，代替旧版草稿），返回编辑页让用户确认公开
+          const postRes = await this.fetch('https://m.douban.com/rexxar/api/v2/topic/post', {
             method: 'POST',
             headers: {
-              'content-type': 'application/x-www-form-urlencoded; charset=UTF-8',
-              'x-requested-with': 'XMLHttpRequest'
+              'content-type': 'application/json',
+              'X-CSRF-TOKEN': ck
             },
-            body: form.toString()
+            body: JSON.stringify({
+              title,
+              content: JSON.stringify(draftState),
+              image_ids: imageIds,
+              topic_tag_ids: '',
+              interest_tags: '',
+              is_event: false,
+              subtype: 'note',
+              accessible: 'private',
+              explanation_types: '',
+              send_status: true,
+              original: false,
+              is_activity_rule: false,
+              enable_item_tag: false
+            })
           });
 
-          if (saveRes.ok) {
-            const saveText = await saveRes.text();
-            let saveJson = null;
-            try { saveJson = JSON.parse(saveText); } catch (e) {}
-            const isExplicitError = Boolean(
-              !saveJson ||
-              typeof saveJson !== 'object' ||
-              (saveJson.r !== undefined && Number(saveJson.r) !== 0) ||
-              saveJson.error ||
-              (typeof saveJson.msg === 'string' && /fail|error|登录|权限|非法/i.test(saveJson.msg))
-            );
-            const isConfirmedSuccess = Boolean(
-              !isExplicitError && (
-                saveJson.r === 0 ||
-                saveJson.r === '0' ||
-                Boolean(saveJson.url) ||
-                Boolean(saveJson.note_id)
-              )
-            );
-            if (isConfirmedSuccess) {
-              // 豆瓣 /j/note/autosave 会将草稿存入「草稿箱」，但直接打开 /note/create 仍会分配空白新草稿；
-              // 因此返回 requiresTabFill: true，由扩展直接打开 /note/create 并自动填充可视编辑区（若已回填则自动跳过不重复）
-              return this.createResult(true, {
-                postId: String(noteId),
-                postUrl: 'https://www.douban.com/note/create',
-                draftOnly: true,
-                requiresTabFill: true,
-                title,
-                markdown,
-                html,
-                cover
-              });
-            }
-            console.warn('[NiceMD douban] Autosave rejected response:', saveText.slice(0, 200));
+          const postJson = await postRes.json().catch(() => null);
+          if (postRes.ok && postJson && postJson.id) {
+            return this.createResult(true, {
+              postId: String(postJson.id),
+              postUrl: `https://www.douban.com/topic/${postJson.id}/edit`,
+              draftOnly: true,
+              message: '【默认私密】'
+            });
           }
+          console.warn('[NiceMD douban] Rexxar topic/post rejected:', postRes.status, postJson);
         }
       }
     } catch (err) {
-      console.warn('[NiceMD douban] Server draft autosave failed, falling back to tab fill:', err?.message || err);
+      console.warn('[NiceMD douban] Direct topic/post API failed, falling back to tab fill:', err?.message || err);
     }
 
-    // Fallback: open /note/create with requiresTabFill so content-automation.js fills Draft.js editor
+    // Fallback: open new Douban topic note editor with requiresTabFill
     return this.createResult(true, {
-      postUrl: 'https://www.douban.com/note/create',
+      postUrl: editorUrl,
       draftOnly: true,
       requiresTabFill: true,
       title,
@@ -3170,75 +3472,371 @@ class SohuAdapter extends CodeAdapter {
   }
 }
 
-// 17. Xueqiu Adapter
+// Helper: Convert Markdown to Xueqiu simplified HTML (h4 / b / i / ke_img)
+function markdownToXueqiuHtml(markdown) {
+  const esc = (s) => String(s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+  const formatInline = (text) => {
+    let out = esc(text);
+    // Inline images
+    out = out.replace(/!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)/g, (_, alt, src) => `<img src="${src}" alt="${alt}" class="ke_img">`);
+    // Inline links
+    out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2">$1</a>');
+    // Inline code
+    out = out.replace(/`([^`]+)`/g, '<code>$1</code>');
+    // Bold
+    out = out.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/__([^_]+)__/g, '<b>$1</b>');
+    // Italic
+    out = out.replace(/(^|[^*])\*([^*\s][^*]*?)\*(?!\*)/g, '$1<i>$2</i>');
+    return out;
+  };
+
+  const lines = String(markdown || '').replace(/\r\n/g, '\n').split('\n');
+  const blocks = [];
+  let inCode = false;
+  let codeLines = [];
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (/^```/.test(trimmed)) {
+      if (!inCode) {
+        inCode = true;
+        codeLines = [];
+      } else {
+        inCode = false;
+        blocks.push(`<pre><code>${esc(codeLines.join('\n'))}</code></pre>`);
+        codeLines = [];
+      }
+      continue;
+    }
+    if (inCode) {
+      codeLines.push(rawLine);
+      continue;
+    }
+    if (!trimmed) continue;
+    if (/^(?:-{3,}|\*{3,}|_{3,})$/.test(trimmed)) continue;
+
+    const hMatch = trimmed.match(/^#{1,6}\s+(.+)$/);
+    if (hMatch) {
+      blocks.push(`<h4>${formatInline(hMatch[1].trim())}</h4>`);
+      continue;
+    }
+    const imgMatch = trimmed.match(/^!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)$/);
+    if (imgMatch) {
+      blocks.push(`<p><img src="${imgMatch[2]}" alt="${esc(imgMatch[1])}" class="ke_img"></p>`);
+      continue;
+    }
+    const quoteMatch = trimmed.match(/^>\s?(.*)$/);
+    if (quoteMatch) {
+      blocks.push(`<blockquote><p>${formatInline(quoteMatch[1].trim())}</p></blockquote>`);
+      continue;
+    }
+    const listMatch = trimmed.match(/^(?:[-*+]|\d+\.)\s+(.+)$/);
+    if (listMatch) {
+      blocks.push(`<p>${formatInline(listMatch[1].trim())}</p>`);
+      continue;
+    }
+    blocks.push(`<p>${formatInline(trimmed)}</p>`);
+  }
+  if (inCode && codeLines.length > 0) {
+    blocks.push(`<pre><code>${esc(codeLines.join('\n'))}</code></pre>`);
+  }
+  return blocks.join('\n').replace(/<p>\s*<\/p>/g, '').trim();
+}
+
+// 17. Xueqiu Adapter (upgraded to Wechatsync /xq/photo/upload.json + /xq/statuses/draft/save.json)
 class XueqiuAdapter extends CodeAdapter {
   constructor() {
     super('xueqiu');
   }
 
+  async uploadImage(blob) {
+    const mime = (blob && blob.type) || 'image/jpeg';
+    const ext = mime.includes('png') ? 'png' : (mime.includes('gif') ? 'gif' : (mime.includes('webp') ? 'webp' : 'jpg'));
+    const formData = new FormData();
+    formData.append('file', blob, `image.${ext}`);
+
+    const res = await this.fetch('https://mp.xueqiu.com/xq/photo/upload.json', {
+      method: 'POST',
+      body: formData
+    });
+    const json = await res.json();
+    if (!json.url || !json.filename) {
+      throw new Error(json.error_description || '雪球图片上传失败');
+    }
+    const fullUrl = json.url.startsWith('//') ? `https:${json.url}/${json.filename}` : `${json.url}/${json.filename}`;
+    return { url: fullUrl };
+  }
+
   async publish(article) {
-    const res = await this.fetch('https://mp.xueqiu.com/v2/articles/draft', {
+    let markdown = article.markdown || '';
+    if (markdown) {
+      try {
+        markdown = await this.processImages(
+          markdown,
+          (blob) => this.uploadImage(blob),
+          { skipPatterns: ['xueqiu.com', 'imedao.com'] }
+        );
+      } catch (err) {
+        console.warn('[NiceMD Xueqiu] Image upload warning:', err.message);
+      }
+    }
+
+    const content = markdown ? markdownToXueqiuHtml(markdown) : (article.html || '');
+    const formData = new URLSearchParams({
+      text: content,
+      title: article.title || '',
+      cover_pic: '',
+      flags: 'false',
+      original_event: '',
+      status_id: '',
+      legal_user_visible: 'false',
+      is_private: 'false'
+    });
+
+    const res = await this.fetch('https://mp.xueqiu.com/xq/statuses/draft/save.json', {
       method: 'POST',
       headers: {
-        'content-type': 'application/json'
+        'content-type': 'application/x-www-form-urlencoded'
       },
-      body: JSON.stringify({
-        title: article.title,
-        text: article.markdown,
-        anonymous: 0
-      })
+      body: formData.toString()
     });
 
     const json = await res.json();
-    if (json && (json.id || json.draft_id)) {
-      const draftId = json.draft_id || json.id;
+    if (json && json.id) {
+      const postId = String(json.id);
       return this.createResult(true, {
-        postId: String(draftId),
-        postUrl: `https://mp.xueqiu.com/writeV2?draft_id=${draftId}`,
+        postId,
+        postUrl: `https://mp.xueqiu.com/write/draft/${postId}`,
         draftOnly: true
       });
     }
 
-    throw new Error(json.error_description || '雪球草稿创建失败');
+    throw new Error(json?.error_description || '雪球草稿创建失败');
   }
 }
 
-// 18. Woshipm Adapter
+// 18. Woshipm Adapter (upgraded to Wechatsync wp-admin/admin-ajax.php + upyun upload)
 class WoshipmAdapter extends CodeAdapter {
   constructor() {
     super('woshipm');
   }
 
+  async fetchJlToken() {
+    try {
+      const pageRes = await this.fetch('https://www.woshipm.com/writing', { method: 'GET' });
+      const html = await pageRes.text();
+      const match = html.match(/"jltoken"\s*:\s*"([^"]+)"/);
+      return match ? match[1] : '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  async uploadImage(blob, src, jltoken) {
+    let filename = 'image.png';
+    try {
+      const last = new URL(src).pathname.split('/').pop();
+      if (last && last.trim()) filename = last.trim();
+    } catch (e) {}
+
+    const formData = new FormData();
+    formData.append('action', 'wpuf_insert_image');
+    formData.append('name', filename);
+    formData.append('files', blob, filename);
+
+    const headers = {
+      'x-requested-with': 'XMLHttpRequest'
+    };
+    if (jltoken) {
+      headers['jlstar'] = `Bearer ${jltoken}`;
+    }
+
+    const res = await this.fetch('https://www.woshipm.com/tensorflow/upyun/upload', {
+      method: 'POST',
+      headers,
+      body: formData
+    });
+    const data = await res.json();
+    if (data?.data?.length > 0 && data.data[0].url) {
+      return { url: data.data[0].url };
+    }
+    throw new Error(data?.error || '人人都是产品经理图片上传失败');
+  }
+
   async publish(article) {
-    const res = await this.fetch('https://www.woshipm.com/api/content/article/draft', {
+    const jltoken = await this.fetchJlToken();
+    let content = article.html || article.markdown || '';
+    try {
+      content = await this.processImages(
+        content,
+        (blob, src) => this.uploadImage(blob, src, jltoken),
+        { skipPatterns: ['woshipm.com', 'image.woshipm.com'] }
+      );
+    } catch (err) {
+      console.warn('[NiceMD Woshipm] Image upload warning:', err.message);
+    }
+
+    const res = await this.fetch('https://www.woshipm.com/wp-admin/admin-ajax.php', {
       method: 'POST',
       headers: {
-        'content-type': 'application/json'
+        'content-type': 'application/x-www-form-urlencoded',
+        'x-requested-with': 'XMLHttpRequest'
       },
-      body: JSON.stringify({
-        title: article.title,
-        content: article.html || article.markdown,
-        type: 'article'
-      })
+      body: new URLSearchParams({
+        action: 'add_draft',
+        post_title: article.title || '',
+        post_content: content
+      }).toString()
     });
 
-    const json = await res.json();
-    if (json.code === 200 && json.data && json.data.id) {
+    const responseText = await res.text();
+    if (!res.ok) {
+      throw new Error(`人人都是产品经理创建草稿失败: HTTP ${res.status}`);
+    }
+    let createData;
+    try {
+      createData = JSON.parse(responseText);
+    } catch (e) {
+      throw new Error('人人都是产品经理返回非 JSON 响应，请检查登录状态');
+    }
+    if (createData && createData.post_id) {
+      const draftId = String(createData.post_id);
       return this.createResult(true, {
-        postId: String(json.data.id),
-        postUrl: `https://www.woshipm.com/writing?id=${json.data.id}`,
+        postId: draftId,
+        postUrl: createData.url || `https://www.woshipm.com/writing?pid=${draftId}`,
         draftOnly: true
       });
     }
 
-    throw new Error(json.message || '人人都是产品经理草稿保存失败');
+    throw new Error(createData?.error || '人人都是产品经理草稿保存失败');
   }
 }
 
-// 19. Eastmoney Adapter
+// 19. Eastmoney Adapter (upgraded to Wechatsync emfront SaveDraft + gbapi image upload)
 class EastmoneyAdapter extends CodeAdapter {
   constructor() {
     super('eastmoney');
+    this.deviceId = '';
+  }
+
+  generateDeviceId() {
+    if (this.deviceId) return this.deviceId;
+    const bytes = new Uint8Array(16);
+    if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+      crypto.getRandomValues(bytes);
+    } else {
+      for (let i = 0; i < 16; i++) bytes[i] = Math.floor(Math.random() * 256);
+    }
+    this.deviceId = Array.from(bytes).map(b => b.toString(16).padStart(2, '0').toUpperCase()).join('');
+    return this.deviceId;
+  }
+
+  async fetchEastmoneyTokens() {
+    const ctoken =
+      await this.getCookieValue('https://mp.eastmoney.com', 'ct') ||
+      await this.getCookieValue('https://www.eastmoney.com', 'ct');
+    const utoken =
+      await this.getCookieValue('https://mp.eastmoney.com', 'ut') ||
+      await this.getCookieValue('https://www.eastmoney.com', 'ut');
+    return { ctoken: ctoken || '', utoken: utoken || '' };
+  }
+
+  buildParm({ draftid = '', title, text, ctoken, utoken }) {
+    const deviceid = this.generateDeviceId();
+    return [
+      { ip: '$IP$' },
+      { deviceid },
+      { version: '100' },
+      { plat: 'web' },
+      { product: 'CFH' },
+      { ctoken },
+      { utoken },
+      { draftid },
+      { drafttype: '0' },
+      { type: '0' },
+      { title: encodeURIComponent(title) },
+      { text: encodeURIComponent(text) },
+      { columns: '2' },
+      { cover: '' },
+      { issimplevideo: '0' },
+      { videos: '' },
+      { vods: '' },
+      { isoriginal: '0' },
+      { tgProduct: '' },
+      { spcolumns: '' },
+      { textsource: '0' },
+      { replyauthority: '' },
+      { modules: encodeURIComponent('[]') }
+    ];
+  }
+
+  async callDraftApi(parm, draftId = '') {
+    const pageUrl = draftId
+      ? `https://mp.eastmoney.com/collect/pc_article/index.html#/?id=${draftId}`
+      : 'https://mp.eastmoney.com/collect/pc_article/index.html#/';
+    const response = await this.fetch('https://emfront.eastmoney.com/apifront/Tran/GetData?platform=', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        pageUrl,
+        path: 'draft/api/Article/SaveDraft',
+        parm: JSON.stringify(parm)
+      })
+    });
+    if (!response.ok) throw new Error(`东方财富草稿 API HTTP ${response.status}`);
+    const rawData = await response.json();
+    if (!rawData.RRquestSuccess || rawData.RCode !== 200) {
+      throw new Error(`东方财富草稿 API 错误: ${rawData.RMsg || '未知错误'}`);
+    }
+    const innerData = JSON.parse(rawData.RData);
+    if (innerData.error_code !== 0) {
+      throw new Error(`东方财富草稿业务错误: ${innerData.me || '未知错误'}`);
+    }
+    return innerData;
+  }
+
+  async uploadImageBlob(blob, ctoken, utoken) {
+    const ext = ((blob && blob.type) || 'image/png').split('/')[1] || 'png';
+    const formData = new FormData();
+    formData.append('file', blob, `${Date.now()}.${ext}`);
+    formData.append('noinlist', '1');
+    formData.append('utoken', utoken);
+    formData.append('ctoken', ctoken);
+    const res = await this.fetch('https://gbapi.eastmoney.com/iimage/image?platform=', {
+      method: 'POST',
+      body: formData
+    });
+    const json = await res.json();
+    if (json.code === 200 && json.data?.url) {
+      return { url: json.data.url };
+    }
+    throw new Error(`东方财富图片上传失败: ${json.message || json.code}`);
+  }
+
+  async uploadImageForEastmoney(blob, src, ctoken, utoken) {
+    if (!src || src.startsWith('data:')) {
+      return this.uploadImageBlob(blob, ctoken, utoken);
+    }
+    try {
+      const res = await this.fetch('https://gbapi.eastmoney.com/iimage/image/byLink?platform=', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          noinlist: '1',
+          linkUrl: src,
+          ctoken,
+          utoken
+        }).toString()
+      });
+      const json = await res.json();
+      if (json.code === 200 && json.data?.url) {
+        return { url: json.data.url };
+      }
+    } catch (e) {}
+    return this.uploadImageBlob(blob, ctoken, utoken);
   }
 
   async publish(article) {
@@ -3247,7 +3845,43 @@ class EastmoneyAdapter extends CodeAdapter {
     const markdown = article.markdown || '';
     const cover = article.cover || '';
 
-    // 东方财富新版长文编辑器地址（旧 /NewWrite/Article 已 404）
+    try {
+      const { ctoken, utoken } = await this.fetchEastmoneyTokens();
+      if (ctoken && utoken) {
+        const initParm = this.buildParm({
+          title,
+          text: '<div class="xeditor_content cfh_web"></div>',
+          ctoken,
+          utoken
+        });
+        const created = await this.callDraftApi(initParm);
+        if (created && created.draft_id) {
+          const draftId = String(created.draft_id);
+          const processedHtml = await this.processImages(
+            html,
+            (blob, src) => this.uploadImageForEastmoney(blob, src, ctoken, utoken),
+            { skipPatterns: ['gbres.dfcfw.com'] }
+          );
+          const updateParm = this.buildParm({
+            draftid: draftId,
+            title,
+            text: `<div class="xeditor_content cfh_web">${processedHtml}</div>`,
+            ctoken,
+            utoken
+          });
+          await this.callDraftApi(updateParm, draftId);
+          return this.createResult(true, {
+            postId: draftId,
+            postUrl: `https://mp.eastmoney.com/collect/pc_article/index.html#/?id=${draftId}`,
+            draftOnly: true
+          });
+        }
+      }
+    } catch (err) {
+      console.warn('[NiceMD Eastmoney] Direct SaveDraft API failed, falling back to tab fill:', err?.message || err);
+    }
+
+    // Fallback: open Eastmoney article editor with tab fill
     return this.createResult(true, {
       postUrl: 'https://mp.eastmoney.com/collect/pc_article/index.html#/',
       draftOnly: true,
@@ -4046,39 +4680,55 @@ class AliyunAdapter extends CodeAdapter {
     super('aliyun');
   }
 
-  async getCsrfToken() {
-    try {
-      const c1 = await this.getCookieValue('https://developer.aliyun.com/article/new', 'c_csrf');
-      if (c1) return c1;
-      const c2 = await this.getCookieValue('https://developer.aliyun.com/', 'c_csrf');
-      if (c2) return c2;
-      const c3 = await this.getCookieValue('https://aliyun.com/', 'c_csrf');
-      if (c3) return c3;
-      const cookies = await chrome.cookies.getAll({ domain: 'aliyun.com' });
-      const cCsrf = cookies.find(c => c.name === 'c_csrf' && c.value);
-      if (cCsrf) return cCsrf.value;
-      const tkCookie = cookies.find(c => c.name === 'login_aliyunid_csrf' && c.value);
-      if (tkCookie) return tkCookie.value;
-    } catch (e) {}
-    try {
-      const pageRes = await this.fetch('https://developer.aliyun.com/article/new', { method: 'GET' });
-      const html = await pageRes.text();
-      const m = html.match(/c_csrf\s*[:=]\s*["']([^"']+)["']/i) || html.match(/"csrfToken":\s*"([^"]+)"/i) || html.match(/p_csrf=([^"'\s&]+)/i);
-      if (m) return m[1];
-    } catch (e) {}
-    return '';
+  toSafeHttpsUrl(raw) {
+    const parsed = new URL(String(raw || '').startsWith('//') ? `https:${raw}` : String(raw || ''));
+    if (!['https:', 'http:'].includes(parsed.protocol) || parsed.username || parsed.password) {
+      throw new Error('阿里云返回无效的图片地址');
+    }
+    parsed.protocol = 'https:';
+    return parsed.href;
   }
 
-  async uploadImage(blob, src = 'image.png') {
-    const csrfToken = await this.getCsrfToken();
-    
-    // 提取合法纯文件名（过滤 URL 路径、特殊符号）
+  async getCsrfConfig() {
+    // 1. Primary (Wechatsync): extract csrf_key & csrf_val from window.GLOBAL_CONFIG on /article/new
+    try {
+      const pageRes = await this.fetch('https://developer.aliyun.com/article/new', { method: 'GET' });
+      if (pageRes.ok) {
+        const html = await pageRes.text();
+        const configBlock = html.match(/\b(?:window\.)?GLOBAL_CONFIG\s*=\s*\{([\s\S]*?)\}\s*;/)?.[1];
+        const key = configBlock?.match(/["']csrf_key["']\s*:\s*["']([^"']+)["']/)?.[1];
+        const value = configBlock?.match(/["']csrf_val["']\s*:\s*["']([^"']+)["']/)?.[1];
+        if (key && value) {
+          return { key, value };
+        }
+        const m = html.match(/c_csrf\s*[:=]\s*["']([^"']+)["']/i) || html.match(/"csrfToken":\s*"([^"]+)"/i) || html.match(/p_csrf=([^"'\s&]+)/i);
+        if (m) return { key: 'p_csrf', value: m[1] };
+      }
+    } catch (e) {}
+
+    // 2. Fallback: read c_csrf cookie
+    try {
+      const c1 = await this.getCookieValue('https://developer.aliyun.com/article/new', 'c_csrf')
+        || await this.getCookieValue('https://developer.aliyun.com/', 'c_csrf')
+        || await this.getCookieValue('https://aliyun.com/', 'c_csrf');
+      if (c1) return { key: 'p_csrf', value: c1 };
+      if (typeof chrome !== 'undefined' && chrome.cookies && chrome.cookies.getAll) {
+        const cookies = await chrome.cookies.getAll({ domain: 'aliyun.com' });
+        const cCsrf = cookies.find(c => (c.name === 'c_csrf' || c.name === 'login_aliyunid_csrf') && c.value);
+        if (cCsrf) return { key: 'p_csrf', value: cCsrf.value };
+      }
+    } catch (e) {}
+
+    return null;
+  }
+
+  async uploadImage(blob, src = 'image.png', csrfConfig = null) {
+    const csrf = csrfConfig || await this.getCsrfConfig();
     let cleanName = 'image.png';
     if (typeof src === 'string') {
       try {
         const urlClean = src.split(/[?#]/)[0];
-        const segs = urlClean.split('/').filter(Boolean);
-        const lastSeg = segs.pop();
+        const lastSeg = urlClean.split('/').filter(Boolean).pop();
         if (lastSeg && lastSeg.length < 80) {
           cleanName = decodeURIComponent(lastSeg).replace(/[^\w\d\-_.]/g, '_');
         }
@@ -4089,17 +4739,15 @@ class AliyunAdapter extends CodeAdapter {
     const finalFilename = cleanName.match(/\.(png|jpe?g|gif|webp|bmp|svg)$/i) ? cleanName : `${cleanName}.png`;
     const imageSize = blob && blob.size ? blob.size : 102400;
 
-    const url = `https://developer.aliyun.com/developer/api/image/getImageUploadUrl${csrfToken ? `?p_csrf=${csrfToken}` : ''}`;
-    
-    // 1. 获取预签名 OSS 上传地址及目标 CDN URL
+    const queryStr = csrf ? `?${new URLSearchParams({ [csrf.key]: csrf.value }).toString()}` : '';
+    const url = `https://developer.aliyun.com/developer/api/image/getImageUploadUrl${queryStr}`;
+
     const presignRes = await this.fetch(url, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
         'accept': '*/*',
-        'x-requested-with': 'XMLHttpRequest',
-        'origin': 'https://developer.aliyun.com',
-        'referer': 'https://developer.aliyun.com/article/new'
+        'x-requested-with': 'XMLHttpRequest'
       },
       body: JSON.stringify({
         imageName: finalFilename,
@@ -4112,13 +4760,14 @@ class AliyunAdapter extends CodeAdapter {
     }
 
     const presignData = await presignRes.json();
-    if (!presignData.success || !presignData.data?.uploadUrl) {
+    if (!presignData.success || !presignData.data?.uploadUrl || !presignData.data?.imageUrl) {
       throw new Error(presignData.message || '获取阿里云图片上传地址失败');
     }
 
     const { uploadUrl, imageUrl, header = {} } = presignData.data;
+    const safeUploadUrl = this.toSafeHttpsUrl(uploadUrl);
+    const safeImageUrl = this.toSafeHttpsUrl(imageUrl);
 
-    // 2. 直传 OSS
     const putHeaders = {
       'content-type': header['content-type'] || blob.type || 'image/png'
     };
@@ -4126,7 +4775,7 @@ class AliyunAdapter extends CodeAdapter {
       putHeaders['x-oss-meta-author'] = header['x-oss-meta-author'];
     }
 
-    const uploadRes = await fetch(uploadUrl, {
+    const uploadRes = await fetch(safeUploadUrl, {
       method: 'PUT',
       headers: putHeaders,
       body: blob
@@ -4136,52 +4785,51 @@ class AliyunAdapter extends CodeAdapter {
       throw new Error(`阿里云 OSS 上传失败: ${uploadRes.status}`);
     }
 
-    return { url: imageUrl, imageUrl: imageUrl };
+    return { url: safeImageUrl, imageUrl: safeImageUrl };
   }
 
   async publish(article) {
     let markdown = article.markdown || '';
     let coverUrl = article.cover || '';
 
-    // 1. 转存 Markdown 中的所有外部图片至阿里云 CDN（仅排除已是阿里云开发者社区官方 CDN ucc.alicdn.com 的图片）
-    if (markdown) {
-      try {
-        markdown = await this.processImages(
-          markdown,
-          (blob, src) => this.uploadImage(blob, src),
-          { skipPatterns: ['ucc.alicdn.com'] }
-        );
-      } catch (e) {
-        console.warn('[Aliyun Publish] Image conversion warning:', e.message);
-      }
-    }
-
-    // 2. 转存并设置封面图（若未指定则自动从 Markdown 第一张图片提取）
-    if (!coverUrl && markdown) {
-      const mdMatch = markdown.match(/!\[.*?\]\((https?:\/\/[^\s\)]+)\)/);
-      if (mdMatch) {
-        coverUrl = mdMatch[1];
-      }
-    }
-
-    if (coverUrl && !coverUrl.includes('ucc.alicdn.com')) {
-      try {
-        coverUrl = await this.uploadCover(coverUrl, (blob, src) => this.uploadImage(blob, 'article-cover.png'));
-      } catch (e) {
-        console.warn('[Aliyun Publish] Cover upload warning:', e.message);
-      }
-    }
-
-    // 3. 调用阿里云官方草稿保存接口
     try {
-      const csrfToken = await this.getCsrfToken();
-      const draftUrl = `https://developer.aliyun.com/developer/api/articleDraft/putDraft${csrfToken ? `?p_csrf=${csrfToken}` : ''}`;
-      
+      const csrf = await this.getCsrfConfig();
+
+      if (markdown && csrf) {
+        try {
+          markdown = await this.processImages(
+            markdown,
+            (blob, src) => this.uploadImage(blob, src, csrf),
+            { skipPatterns: ['ucc.alicdn.com'] }
+          );
+        } catch (e) {
+          console.warn('[Aliyun Publish] Image conversion warning:', e.message);
+        }
+      }
+
+      if (!coverUrl && markdown) {
+        const mdMatch = markdown.match(/!\[.*?\]\((https?:\/\/[^\s\)]+)\)/);
+        if (mdMatch) coverUrl = mdMatch[1];
+      }
+
+      if (coverUrl && csrf && !coverUrl.includes('ucc.alicdn.com')) {
+        try {
+          coverUrl = await this.uploadCover(coverUrl, (blob) => this.uploadImage(blob, 'article-cover.png', csrf));
+        } catch (e) {
+          console.warn('[Aliyun Publish] Cover upload warning:', e.message);
+        }
+      }
+
+      const queryStr = csrf ? `?${new URLSearchParams({ [csrf.key]: csrf.value }).toString()}` : '';
+      const draftUrl = `https://developer.aliyun.com/developer/api/articleDraft/putDraft${queryStr}`;
+
       const payload = {
         title: article.title || '未命名文档',
+        abstractContent: '',
         content: markdown,
-        contentRender: article.html || '',
-        format: 'markdown',
+        contentRender: '',
+        // format:4 是语雀 lake；Markdown 编辑器使用 null
+        format: null,
         aid: null,
         productTags: [],
         freeTierVOS: []
@@ -4189,11 +4837,6 @@ class AliyunAdapter extends CodeAdapter {
       if (coverUrl) {
         payload.cover = coverUrl;
         payload.coverUrl = coverUrl;
-        payload.coverImage = coverUrl;
-        payload.coverPic = coverUrl;
-        payload.coverImg = coverUrl;
-        payload.headPic = coverUrl;
-        payload.articleCover = coverUrl;
       }
 
       const draftRes = await this.fetch(draftUrl, {
@@ -4201,9 +4844,7 @@ class AliyunAdapter extends CodeAdapter {
         headers: {
           'content-type': 'application/json',
           'accept': '*/*',
-          'x-requested-with': 'XMLHttpRequest',
-          'origin': 'https://developer.aliyun.com',
-          'referer': 'https://developer.aliyun.com/article/new'
+          'x-requested-with': 'XMLHttpRequest'
         },
         body: JSON.stringify(payload)
       });
@@ -4211,20 +4852,17 @@ class AliyunAdapter extends CodeAdapter {
       if (draftRes.ok) {
         const draftData = await draftRes.json().catch(() => null);
         const aid = draftData?.data?.aid || draftData?.data?.id || draftData?.aid || draftData?.id;
-        if (draftData && draftData.success !== false && aid) {
-          console.log('[Aliyun Publish] Direct draft save success, aid:', aid);
+        if (draftData && draftData.success !== false && aid && /^[1-9]\d*$/.test(String(aid))) {
           return this.createResult(true, {
-            postUrl: `https://developer.aliyun.com/article/new?aid=${aid}`,
+            postUrl: `https://developer.aliyun.com/article/new?edit=${aid}`,
             postId: String(aid),
             draftOnly: true,
-            requiresTabFill: true,
             title: article.title || '',
             markdown: markdown,
             html: article.html || '',
             cover: coverUrl
           });
         }
-        console.warn('[Aliyun Publish] Direct draft API did not return valid aid, falling back to tab automation:', draftData);
       }
     } catch (draftErr) {
       console.warn('[Aliyun Publish] Direct draft save error, falling back to tab automation:', draftErr);
@@ -4346,20 +4984,168 @@ class OmAdapter extends CodeAdapter {
   }
 }
 
-// 34. SSPAI (少数派) Adapter
+// Helper: Simple Markdown to clean semantic HTML for SSPAI/CMS fallback when no HTML provided
+function markdownToSimpleHtml(markdown) {
+  if (typeof marked !== 'undefined' && typeof marked.parse === 'function') {
+    try {
+      return marked.parse(String(markdown || ''));
+    } catch (e) {}
+  }
+  const esc = (s) => String(s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+  const formatInline = (text) => esc(text)
+    .replace(/!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)/g, '<img src="$2" alt="$1" />')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2">$1</a>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[^*])\*([^*\s][^*]*?)\*(?!\*)/g, '$1<em>$2</em>');
+  const lines = String(markdown || '').replace(/\r\n/g, '\n').split('\n');
+  const out = [];
+  let inCode = false;
+  let codeLines = [];
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (/^```/.test(trimmed)) {
+      if (!inCode) { inCode = true; codeLines = []; }
+      else { inCode = false; out.push(`<pre><code>${esc(codeLines.join('\n'))}</code></pre>`); codeLines = []; }
+      continue;
+    }
+    if (inCode) { codeLines.push(line); continue; }
+    if (!trimmed) continue;
+    const h = trimmed.match(/^(#{1,6})\s+(.+)$/);
+    if (h) { out.push(`<h${h[1].length}>${formatInline(h[2])}</h${h[1].length}>`); continue; }
+    const q = trimmed.match(/^>\s?(.*)$/);
+    if (q) { out.push(`<blockquote><p>${formatInline(q[1])}</p></blockquote>`); continue; }
+    out.push(`<p>${formatInline(trimmed)}</p>`);
+  }
+  if (inCode && codeLines.length > 0) out.push(`<pre><code>${esc(codeLines.join('\n'))}</code></pre>`);
+  return out.join('\n');
+}
+
+// 34. SSPAI (少数派) Adapter (upgraded to Wechatsync /api/v1/matrix/editor/article/add + Qiniu image upload)
 class SspaiAdapter extends CodeAdapter {
   constructor() {
     super('sspai');
   }
 
+  async getJwtToken() {
+    const raw =
+      await this.getCookieValue('https://sspai.com', 'sspai_jwt_token') ||
+      await this.getCookieValue('https://sspai.com', 'sspai_cross_token');
+    if (!raw) return '';
+    let token = String(raw);
+    try { token = decodeURIComponent(token); } catch (e) {}
+    return /^[a-zA-Z0-9._~-]+$/.test(token) ? token : '';
+  }
+
+  async sspaiRequest(path, token, options = {}) {
+    const res = await this.fetch(`https://sspai.com/api/v1${path}`, {
+      ...options,
+      headers: {
+        accept: 'application/json',
+        'x-requested-with': 'XMLHttpRequest',
+        authorization: `Bearer ${token}`,
+        ...(options.headers || {})
+      }
+    });
+    if (!res.ok) throw new Error(`少数派请求失败: HTTP ${res.status}`);
+    const json = await res.json();
+    if (json?.error === 3004) throw new Error('少数派登录已失效，请重新登录');
+    if (json?.error !== 0 || !json.data) {
+      throw new Error(`少数派请求失败: error=${json?.error}`);
+    }
+    return json.data;
+  }
+
+  async uploadImage(blob, src, token) {
+    const MAX_SIZE = 5 * 1024 * 1024;
+    if (!blob || !blob.size || blob.size > MAX_SIZE) {
+      throw new Error('少数派仅支持不超过 5 MB 的图片');
+    }
+    const mime = blob.type || 'image/jpeg';
+    const ext = mime.includes('png') ? 'png' : (mime.includes('gif') ? 'gif' : (mime.includes('webp') ? 'webp' : 'jpg'));
+    const name = `easymd-${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+    const credential = await this.sspaiRequest(`/matrix/editor/attachment/upload/token/get?${new URLSearchParams({ cname: name })}`, token);
+    if (!credential.token || !credential.key || !/^[a-zA-Z0-9._/-]+$/.test(credential.key)) {
+      throw new Error('少数派未返回有效上传凭据');
+    }
+    const form = new FormData();
+    form.append('file', blob, name);
+    form.append('token', credential.token);
+    form.append('key', credential.key);
+    const upRes = await fetch('https://upload.qiniup.com/', { method: 'POST', body: form });
+    if (!upRes.ok) throw new Error(`少数派图片上传七牛失败: HTTP ${upRes.status}`);
+    const upJson = await upRes.json();
+    if (upJson?.key !== credential.key) {
+      throw new Error('少数派图片上传校验不一致');
+    }
+    return { url: new URL(credential.key, 'https://cdnfile.sspai.com/').href };
+  }
+
   async publish(article) {
+    const title = String(article?.title || '').trim();
+    const markdown = String(article?.markdown || '');
+    const html = String(article?.html || '');
+    const cover = String(article?.cover || '');
+
+    try {
+      const token = await this.getJwtToken();
+      if (token && title && (markdown.trim() || html.trim())) {
+        let bodyHtml = '';
+        if (markdown.trim()) {
+          const processedMd = await this.processImages(
+            markdown,
+            (blob, src) => this.uploadImage(blob, src, token),
+            { skipPatterns: ['cdnfile.sspai.com'] }
+          );
+          bodyHtml = markdownToSimpleHtml(processedMd);
+        } else {
+          bodyHtml = await this.processImages(
+            html,
+            (blob, src) => this.uploadImage(blob, src, token),
+            { skipPatterns: ['cdnfile.sspai.com'] }
+          );
+        }
+
+        const data = await this.sspaiRequest('/matrix/editor/article/add', token, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            type: 4,
+            banner: '',
+            banner_id: 0,
+            title,
+            title_last: title,
+            body: bodyHtml,
+            body_last: bodyHtml,
+            allow_comment: true,
+            tags: [],
+            custom_tags: [],
+            delete_status: false
+          })
+        });
+        const id = String(data?.id || '');
+        if (/^[1-9]\d*$/.test(id)) {
+          return this.createResult(true, {
+            postId: id,
+            postUrl: `https://sspai.com/write#${id}`,
+            draftOnly: true
+          });
+        }
+      }
+    } catch (err) {
+      console.warn('[NiceMD SSPAI] Direct API draft save failed, falling back to tab fill:', err?.message || err);
+    }
+
     return this.createResult(true, {
       postUrl: 'https://sspai.com/write',
       draftOnly: true,
       requiresTabFill: true,
-      markdown: article?.markdown,
-      html: article?.html,
-      cover: article?.cover
+      markdown,
+      html,
+      cover
     });
   }
 }
@@ -4524,6 +5310,474 @@ class SubstackAdapter extends CodeAdapter {
   }
 }
 
+// 41. Dayu (大鱼号) Adapter
+class DayuAdapter extends CodeAdapter {
+  constructor() {
+    super('dayu');
+  }
+
+  async publish(article) {
+    return this.createResult(true, {
+      postUrl: 'https://mp.dayu.com/dashboard/article/write',
+      draftOnly: true,
+      requiresTabFill: true,
+      title: article?.title || '',
+      markdown: article?.markdown || '',
+      html: article?.html || '',
+      cover: article?.cover || ''
+    });
+  }
+}
+
+// 42. Yidian (一点号) Adapter
+class YidianAdapter extends CodeAdapter {
+  constructor() {
+    super('yidian');
+  }
+
+  async publish(article) {
+    return this.createResult(true, {
+      postUrl: 'https://mp.yidianzixun.com/#/Writing/articleEditor',
+      draftOnly: true,
+      requiresTabFill: true,
+      title: article?.title || '',
+      markdown: article?.markdown || '',
+      html: article?.html || '',
+      cover: article?.cover || ''
+    });
+  }
+}
+
+// 43. SohuFocus (搜狐焦点) Adapter
+class SohuFocusAdapter extends CodeAdapter {
+  constructor() {
+    super('sohufocus');
+  }
+
+  async publish(article) {
+    return this.createResult(true, {
+      postUrl: 'https://mp.focus.cn/fe/index.html#/info/publish',
+      draftOnly: true,
+      requiresTabFill: true,
+      title: article?.title || '',
+      markdown: article?.markdown || '',
+      html: article?.html || '',
+      cover: article?.cover || ''
+    });
+  }
+}
+
+// ── Shared XML-RPC Utilities (ported from Wechatsync CMS adapters: WordPress / Typecho / MetaWeblog) ──
+function escapeXml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function uint8ArrayToBase64(bytes) {
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.byteLength; i += chunkSize) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+function validateCmsUrl(rawUrl) {
+  const trimmed = String(rawUrl || '').trim();
+  if (!trimmed) throw new Error('站点地址不能为空');
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch (e) {
+    throw new Error('站点地址格式无效，请输入以 http:// 或 https:// 开头的完整地址');
+  }
+  if (!['http:', 'https:'].includes(parsed.protocol)) {
+    throw new Error('仅支持 http:// 或 https:// 协议的站点地址');
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error('站点地址不能包含内嵌账号密码');
+  }
+  return parsed.href.replace(/\/+$/, '');
+}
+
+function objectToXmlRpcStruct(obj, useI4 = false) {
+  const intTag = useI4 ? 'i4' : 'int';
+  return Object.entries(obj).map(([key, value]) => {
+    let valueXml;
+    if (typeof value === 'string') {
+      valueXml = `<string>${escapeXml(value)}</string>`;
+    } else if (typeof value === 'number') {
+      valueXml = `<${intTag}>${value}</${intTag}>`;
+    } else if (typeof value === 'boolean') {
+      valueXml = `<boolean>${value ? 1 : 0}</boolean>`;
+    } else if (value instanceof Uint8Array) {
+      valueXml = `<base64>${uint8ArrayToBase64(value)}</base64>`;
+    } else if (Array.isArray(value)) {
+      const items = value.map(item => `<value><string>${escapeXml(String(item))}</string></value>`).join('');
+      valueXml = `<array><data>${items}</data></array>`;
+    } else {
+      valueXml = `<string>${escapeXml(String(value ?? ''))}</string>`;
+    }
+    return `<member><name>${escapeXml(key)}</name><value>${valueXml}</value></member>`;
+  }).join('');
+}
+
+function buildXmlRpcRequest(method, params, options = {}) {
+  const useI4 = Boolean(options.useI4);
+  const intTag = useI4 ? 'i4' : 'int';
+  const paramXml = (params || []).map(param => {
+    if (typeof param === 'string') {
+      return `<param><value><string>${escapeXml(param)}</string></value></param>`;
+    }
+    if (typeof param === 'number') {
+      return `<param><value><${intTag}>${param}</${intTag}></value></param>`;
+    }
+    if (typeof param === 'boolean') {
+      return `<param><value><boolean>${param ? 1 : 0}</boolean></value></param>`;
+    }
+    if (typeof param === 'object' && param !== null) {
+      return `<param><value><struct>${objectToXmlRpcStruct(param, useI4)}</struct></value></param>`;
+    }
+    return `<param><value><string>${escapeXml(String(param ?? ''))}</string></value></param>`;
+  }).join('');
+  return `<?xml version="1.0" encoding="UTF-8"?><methodCall><methodName>${escapeXml(method)}</methodName><params>${paramXml}</params></methodCall>`;
+}
+
+function parseXmlRpcResponse(xml) {
+  const text = String(xml || '');
+  if (text.includes('<fault>')) {
+    const faultMatch = text.match(/<name>faultString<\/name>\s*<value>\s*(?:<string>)?([^<]+)(?:<\/string>)?\s*<\/value>/i)
+      || text.match(/<string>([^<]+)<\/string>/);
+    return { success: false, error: faultMatch ? faultMatch[1] : 'XML-RPC 错误' };
+  }
+  const strMatch = text.match(/<value>\s*<string>([^<]*)<\/string>\s*<\/value>/);
+  if (strMatch) return { success: true, value: strMatch[1] };
+  const intMatch = text.match(/<value>\s*<(?:int|i4)>([^<]*)<\/(?:int|i4)>\s*<\/value>/);
+  if (intMatch) return { success: true, value: intMatch[1] };
+  const boolMatch = text.match(/<value>\s*<boolean>([^<]*)<\/boolean>\s*<\/value>/);
+  if (boolMatch) return { success: true, value: boolMatch[1] };
+  if (text.includes('<array>') || text.includes('<struct>')) {
+    return { success: true, value: {} };
+  }
+  return { success: true, value: '' };
+}
+
+function parseXmlRpcUploadUrl(xml) {
+  const text = String(xml || '');
+  const urlMatch = text.match(/<name>url<\/name>\s*<value>\s*(?:<string>)?([^<]+)(?:<\/string>)?\s*<\/value>/i);
+  if (urlMatch && urlMatch[1]) {
+    return { success: true, url: urlMatch[1].trim() };
+  }
+  if (text.includes('<fault>')) {
+    const faultMatch = text.match(/<string>([^<]+)<\/string>/);
+    return { success: false, error: faultMatch ? faultMatch[1] : 'XML-RPC 上传失败' };
+  }
+  return { success: false, error: '无法解析 XML-RPC 上传结果' };
+}
+
+class BaseXmlRpcCmsAdapter extends CodeAdapter {
+  constructor(platformId) {
+    super(platformId);
+  }
+
+  async resolveCredentials(articleCredentials) {
+    if (articleCredentials && articleCredentials.url && articleCredentials.username && articleCredentials.password) {
+      return articleCredentials;
+    }
+    if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+      const storage = await new Promise((resolve) => {
+        chrome.storage.local.get(['nicemd_cms_configs_v1'], (res) => resolve(res || {}));
+      });
+      const cfg = storage?.nicemd_cms_configs_v1?.[this.platformId];
+      if (cfg && cfg.url && cfg.username && cfg.password) {
+        return cfg;
+      }
+    }
+    throw new Error(`请先配置 ${this.platformId} 站点地址、用户名和密码`);
+  }
+
+  async uploadCmsImages(content, credentials, uploadFn) {
+    const siteHost = new URL(validateCmsUrl(credentials.url)).hostname;
+    return this.processImages(
+      content,
+      async (blob, src) => {
+        const mime = (blob && blob.type) || 'image/jpeg';
+        const ext = mime.includes('png') ? 'png' : (mime.includes('gif') ? 'gif' : (mime.includes('webp') ? 'webp' : 'jpg'));
+        const filename = `easymd_${Date.now()}.${ext}`;
+        const buf = new Uint8Array(await blob.arrayBuffer());
+        const res = await uploadFn(credentials, buf, filename, mime);
+        if (!res.success || !res.url) {
+          throw new Error(res.error || 'CMS 图片上传失败');
+        }
+        return { url: res.url };
+      },
+      { skipPatterns: [siteHost] }
+    );
+  }
+}
+
+// 44. WordPress XML-RPC Adapter
+class WordPressAdapter extends BaseXmlRpcCmsAdapter {
+  constructor() {
+    super('wordpress');
+  }
+
+  getEndpoint(credentials) {
+    const base = validateCmsUrl(credentials.url);
+    return base.endsWith('/xmlrpc.php') ? base : `${base}/xmlrpc.php`;
+  }
+
+  async testConnection(credentials) {
+    try {
+      const endpoint = this.getEndpoint(credentials);
+      const body = buildXmlRpcRequest('wp.getUsersBlogs', [credentials.username, credentials.password]);
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'content-type': 'text/xml; charset=utf-8' },
+        body
+      });
+      if (!res.ok) return { success: false, error: `HTTP ${res.status}` };
+      const parsed = parseXmlRpcResponse(await res.text());
+      return parsed.success ? { success: true } : { success: false, error: parsed.error };
+    } catch (err) {
+      return { success: false, error: err?.message || '连接失败' };
+    }
+  }
+
+  async uploadImage(credentials, imageData, filename, mimeType) {
+    const endpoint = this.getEndpoint(credentials);
+    const body = buildXmlRpcRequest('wp.uploadFile', [
+      0,
+      credentials.username,
+      credentials.password,
+      { name: filename, type: mimeType, bits: imageData, overwrite: true }
+    ]);
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'content-type': 'text/xml; charset=utf-8' },
+      body
+    });
+    if (!res.ok) return { success: false, error: `HTTP ${res.status}` };
+    return parseXmlRpcUploadUrl(await res.text());
+  }
+
+  async publish(article) {
+    const credentials = await this.resolveCredentials(article?.cmsCredentials);
+    const endpoint = this.getEndpoint(credentials);
+    const baseUrl = validateCmsUrl(credentials.url).replace(/\/xmlrpc\.php$/, '');
+    let content = article?.html || markdownToSimpleHtml(article?.markdown || '');
+    content = await this.uploadCmsImages(content, credentials, (c, buf, name, mime) => this.uploadImage(c, buf, name, mime));
+
+    const body = buildXmlRpcRequest('wp.newPost', [
+      0,
+      credentials.username,
+      credentials.password,
+      {
+        post_title: article?.title || '未命名文章',
+        post_content: content,
+        post_status: 'draft',
+        post_type: 'post'
+      }
+    ]);
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'content-type': 'text/xml; charset=utf-8' },
+      body
+    });
+    if (!res.ok) throw new Error(`WordPress 发布失败: HTTP ${res.status}`);
+    const parsed = parseXmlRpcResponse(await res.text());
+    if (!parsed.success) throw new Error(parsed.error || 'WordPress XML-RPC 发布失败');
+    const postId = String(parsed.value || '');
+    return this.createResult(true, {
+      postId,
+      postUrl: postId ? `${baseUrl}/wp-admin/post.php?post=${encodeURIComponent(postId)}&action=edit` : `${baseUrl}/wp-admin/edit.php`,
+      draftOnly: true
+    });
+  }
+}
+
+// 45. Typecho XML-RPC Adapter
+class TypechoAdapter extends BaseXmlRpcCmsAdapter {
+  constructor() {
+    super('typecho');
+  }
+
+  getEndpoint(credentials) {
+    const base = validateCmsUrl(credentials.url);
+    return base.endsWith('/action/xmlrpc') ? base : `${base}/action/xmlrpc`;
+  }
+
+  async testConnection(credentials) {
+    try {
+      const endpoint = this.getEndpoint(credentials);
+      const body = buildXmlRpcRequest('metaWeblog.getUsersBlogs', ['', credentials.username, credentials.password], { useI4: true });
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'content-type': 'text/xml; charset=utf-8' },
+        body
+      });
+      if (!res.ok) return { success: false, error: `HTTP ${res.status}` };
+      const parsed = parseXmlRpcResponse(await res.text());
+      return parsed.success ? { success: true } : { success: false, error: parsed.error };
+    } catch (err) {
+      return { success: false, error: err?.message || '连接失败' };
+    }
+  }
+
+  async uploadImage(credentials, imageData, filename, mimeType) {
+    const endpoint = this.getEndpoint(credentials);
+    const body = buildXmlRpcRequest('metaWeblog.newMediaObject', [
+      0,
+      credentials.username,
+      credentials.password,
+      { name: filename, type: mimeType, bits: imageData, bytes: imageData }
+    ], { useI4: true });
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'content-type': 'text/xml; charset=utf-8' },
+      body
+    });
+    if (!res.ok) return { success: false, error: `HTTP ${res.status}` };
+    return parseXmlRpcUploadUrl(await res.text());
+  }
+
+  async getLatestPostId(credentials, endpoint) {
+    try {
+      const body = buildXmlRpcRequest('metaWeblog.getRecentPosts', [0, credentials.username, credentials.password, 1], { useI4: true });
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'content-type': 'text/xml; charset=utf-8' },
+        body
+      });
+      if (!res.ok) return '';
+      const xml = await res.text();
+      const m = xml.match(/<name>postid<\/name>\s*<value>\s*(?:<string>|<int>|<i4>)?([^<]+)(?:<\/string>|<\/int>|<\/i4>)?\s*<\/value>/i);
+      return m ? m[1].trim() : '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  async publish(article) {
+    const credentials = await this.resolveCredentials(article?.cmsCredentials);
+    const endpoint = this.getEndpoint(credentials);
+    const baseUrl = validateCmsUrl(credentials.url).replace(/\/action\/xmlrpc$/, '');
+    let content = article?.markdown || article?.html || '';
+    content = await this.uploadCmsImages(content, credentials, (c, buf, name, mime) => this.uploadImage(c, buf, name, mime));
+
+    const body = buildXmlRpcRequest('metaWeblog.newPost', [
+      0,
+      credentials.username,
+      credentials.password,
+      { title: article?.title || '未命名文章', description: content.trim() },
+      false
+    ], { useI4: true });
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'content-type': 'text/xml; charset=utf-8' },
+      body
+    });
+    if (!res.ok) throw new Error(`Typecho 发布失败: HTTP ${res.status}`);
+    const parsed = parseXmlRpcResponse(await res.text());
+    if (!parsed.success) throw new Error(parsed.error || 'Typecho XML-RPC 发布失败');
+    let postId = String(parsed.value || '');
+    if (!postId || postId === '0') {
+      const latestId = await this.getLatestPostId(credentials, endpoint);
+      if (latestId) postId = latestId;
+    }
+    return this.createResult(true, {
+      postId,
+      postUrl: (postId && postId !== '0')
+        ? `${baseUrl}/admin/write-post.php?cid=${encodeURIComponent(postId)}`
+        : `${baseUrl}/admin/manage-posts.php`,
+      draftOnly: true
+    });
+  }
+}
+
+// 46. MetaWeblog Generic XML-RPC Adapter
+class MetaWeblogAdapter extends BaseXmlRpcCmsAdapter {
+  constructor() {
+    super('metaweblog');
+  }
+
+  getEndpoint(credentials) {
+    if (credentials.endpoint && String(credentials.endpoint).trim()) {
+      return validateCmsUrl(credentials.endpoint);
+    }
+    const base = validateCmsUrl(credentials.url);
+    return base.includes('xmlrpc') ? base : `${base}/xmlrpc.php`;
+  }
+
+  async testConnection(credentials) {
+    try {
+      const endpoint = this.getEndpoint(credentials);
+      const body = buildXmlRpcRequest('metaWeblog.getUsersBlogs', ['', credentials.username, credentials.password], { useI4: true });
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'content-type': 'text/xml; charset=utf-8' },
+        body
+      });
+      if (!res.ok) return { success: false, error: `HTTP ${res.status}` };
+      const parsed = parseXmlRpcResponse(await res.text());
+      return parsed.success ? { success: true } : { success: false, error: parsed.error };
+    } catch (err) {
+      return { success: false, error: err?.message || '连接失败' };
+    }
+  }
+
+  async uploadImage(credentials, imageData, filename, mimeType) {
+    const endpoint = this.getEndpoint(credentials);
+    const body = buildXmlRpcRequest('metaWeblog.newMediaObject', [
+      0,
+      credentials.username,
+      credentials.password,
+      { name: filename, type: mimeType, bits: imageData, bytes: imageData }
+    ], { useI4: true });
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'content-type': 'text/xml; charset=utf-8' },
+      body
+    });
+    if (!res.ok) return { success: false, error: `HTTP ${res.status}` };
+    return parseXmlRpcUploadUrl(await res.text());
+  }
+
+  async publish(article) {
+    const credentials = await this.resolveCredentials(article?.cmsCredentials);
+    const endpoint = this.getEndpoint(credentials);
+    const baseUrl = validateCmsUrl(credentials.url);
+    let content = article?.html || markdownToSimpleHtml(article?.markdown || '');
+    content = await this.uploadCmsImages(content, credentials, (c, buf, name, mime) => this.uploadImage(c, buf, name, mime));
+
+    const body = buildXmlRpcRequest('metaWeblog.newPost', [
+      '0',
+      credentials.username,
+      credentials.password,
+      { title: article?.title || '未命名文章', description: content, categories: [] },
+      false
+    ], { useI4: true });
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'content-type': 'text/xml; charset=utf-8' },
+      body
+    });
+    if (!res.ok) throw new Error(`MetaWeblog 发布失败: HTTP ${res.status}`);
+    const parsed = parseXmlRpcResponse(await res.text());
+    if (!parsed.success) throw new Error(parsed.error || 'MetaWeblog XML-RPC 发布失败');
+    const postId = String(parsed.value || '');
+    return this.createResult(true, {
+      postId,
+      postUrl: postId ? `${baseUrl}/?p=${encodeURIComponent(postId)}` : baseUrl,
+      draftOnly: true
+    });
+  }
+}
+
 const publishAdapters = {
   csdn: new CsdnAdapter(),
   juejin: new JuejinAdapter(),
@@ -4560,6 +5814,12 @@ const publishAdapters = {
   nowcoder: new NowcoderAdapter(),
   aliyun: new AliyunAdapter(),
   leetcode: new LeetcodeAdapter(),
+  dayu: new DayuAdapter(),
+  yidian: new YidianAdapter(),
+  sohufocus: new SohuFocusAdapter(),
+  wordpress: new WordPressAdapter(),
+  typecho: new TypechoAdapter(),
+  metaweblog: new MetaWeblogAdapter(),
   twitter: new TwitterAdapter(),
   facebook: new FacebookAdapter(),
   instagram: new InstagramAdapter(),
@@ -4579,6 +5839,20 @@ if (typeof globalThis !== 'undefined') {
   globalThis.publishAdapters = globalThis.publishAdapters || publishAdapters;
 }
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { publishAdapters };
+  module.exports = {
+    publishAdapters,
+    DoubanAdapter,
+    XueqiuAdapter,
+    WordPressAdapter,
+    TypechoAdapter,
+    MetaWeblogAdapter,
+    escapeXml,
+    validateCmsUrl,
+    buildXmlRpcRequest,
+    parseXmlRpcResponse,
+    parseXmlRpcUploadUrl,
+    markdownToXueqiuHtml,
+    markdownToSimpleHtml
+  };
 }
-console.log('[NiceMD Adapters] Registry initialized with 38 platforms.');
+console.log('[NiceMD Adapters] Registry initialized with 44 platforms.');

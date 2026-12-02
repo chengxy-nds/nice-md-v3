@@ -961,6 +961,66 @@ async function handleFillSample() {
   soundEngine.playChime();
 }
 
+function handleCreateFromTemplate({ title, content, themeId } = {}) {
+  if (!content) return;
+  soundEngine.playChime();
+  const id = generateId();
+  const now = Date.now();
+  const targetThemeId = themeId || currentTheme.value || 'raw-markdown';
+  const targetCustomStyles =
+    targetThemeId === currentTheme.value && customStyles.value && Object.keys(customStyles.value).length > 0
+      ? JSON.parse(JSON.stringify(customStyles.value))
+      : {};
+  const newDoc = {
+    id,
+    title: title || '未命名文档',
+    content,
+    groupId: null,
+    themeId: targetThemeId,
+    codeThemeId: currentCodeTheme.value || 'mdnice-classic',
+    createdAt: now,
+    updatedAt: now,
+    customStyles: targetCustomStyles
+  };
+  documents.value.unshift(newDoc);
+  currentTheme.value = targetThemeId;
+  applyTheme(targetThemeId);
+  activeDocId.value = id;
+  saveDocuments(documents.value);
+  saveActiveDocId(id);
+  realtimeSyncDoc(newDoc);
+  currentView.value = 'editor';
+  triggerAppToast(`已基于「${newDoc.title}」新建文档`, 'success');
+  nextTick(() => {
+    sidebarRef.value?.expandActiveGroup?.();
+  });
+}
+
+async function handleFillFromTemplate({ title, content } = {}) {
+  if (!content) return;
+  if (!activeDocument.value) {
+    handleCreateFromTemplate({ title, content, themeId: currentTheme.value });
+    return;
+  }
+  const hasContent = Boolean((markdownContent.value || '').trim());
+  if (hasContent) {
+    const ok = await showConfirm({
+      title: '填入文章模板',
+      message: `当前文档已有内容，填入「${title || '所选模板'}」将覆盖当前内容，确定继续吗？`,
+      confirmText: '确认覆盖',
+      danger: true
+    });
+    if (!ok) return;
+  }
+  markdownContent.value = content;
+  if (activeDocument.value && (!activeDocument.value.title || activeDocument.value.title === '未命名文档')) {
+    activeDocument.value.title = title || activeDocument.value.title;
+  }
+  currentView.value = 'editor';
+  soundEngine.playChime();
+  triggerAppToast(`已填入「${title || '所选模板'}」骨架`, 'success');
+}
+
 const toolbarDocCopied = ref(false);
 let toolbarCopyTimer = null;
 
@@ -3876,10 +3936,9 @@ watch(customStyles, () => {
           <TemplateCenter
             v-if="currentView === 'templates'"
             :current-theme="currentTheme"
-            @apply-theme="handleApplyTheme"
-            @save-theme="handleSaveTheme"
-            @save-custom-theme="handleSaveCustomTheme"
-            @rename-custom-theme="handleRenameCustomTheme"
+            :current-custom-styles="customStyles"
+            @create-from-template="handleCreateFromTemplate"
+            @fill-from-template="handleFillFromTemplate"
             @back-to-editor="currentView = 'editor'"
           />
 
