@@ -366,14 +366,23 @@ export function ensureMarkdownExtensions() {
       {
         name: 'plusUnderline',
         level: 'inline',
-        start(src) { return src.indexOf('++'); },
+        start(src) {
+          let idx = src.indexOf('++');
+          while (idx !== -1) {
+            if (idx === 0 || !/[A-Za-z0-9]/.test(src[idx - 1])) return idx;
+            idx = src.indexOf('++', idx + 2);
+          }
+          return -1;
+        },
         tokenizer(src) {
-          const match = src.match(/^\+\+([^\s+][^\n]*?[^\s+]|[^\s+])\+\+/);
+          const match = src.match(/^\+\+([^\s+][^\n]*?)\+\+/);
           if (!match) return;
+          const inner = match[1].trimEnd();
+          if (!inner || inner.endsWith('+')) return;
           return {
             type: 'plusUnderline',
             raw: match[0],
-            tokens: this.lexer.inlineTokens(match[1])
+            tokens: this.lexer.inlineTokens(inner)
           };
         },
         renderer(token) {

@@ -2370,29 +2370,66 @@ class BaijiahaoAdapter extends CodeAdapter {
     });
     const json = await res.json();
     if ((json.errmsg === 'success' || json.errno === 0) && json.ret?.https_url) {
-      return { url: json.ret.https_url };
+      return {
+        url: json.ret.https_url,
+        orgUrl: json.ret.org_url || json.ret.https_url,
+        width: Number(json.ret.width || 0),
+        height: Number(json.ret.height || 0)
+      };
     }
     throw new Error(json.errmsg || '百家号图片上传失败');
   }
 
+  static isBaijiahaoCdnUrl(url) {
+    return typeof url === 'string' && /(?:baijiahao\.baidu\.com|bdstatic\.com|bcebos\.com|pics\d*\.baidu\.com)/i.test(url);
+  }
+
+  static extractFirstImageUrl(html) {
+    const m = String(html || '').match(/<img[^>]+src=["'](https?:\/\/[^"']+)["']/i);
+    return m ? m[1] : '';
+  }
+
   async publish(article) {
     let content = article.html || article.markdown || '';
+    let firstUploadedBodyUrl = '';
+    let resolvedCoverUrl = '';
 
     try {
       const token = await this.fetchAuthToken();
       content = await this.processImages(
         content,
-        (blob, src) => this.uploadImage(blob, src),
+        async (blob, src) => {
+          const uploaded = await this.uploadImage(blob, src);
+          if (!firstUploadedBodyUrl && uploaded?.url) {
+            firstUploadedBodyUrl = uploaded.url;
+          }
+          return uploaded;
+        },
         { skipPatterns: ['baijiahao.baidu.com', 'bdstatic.com', 'bcebos.com'] }
       );
 
-      const res = await this.fetch('https://baijiahao.baidu.com/pcui/article/save?callback=bjhdraft', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/x-www-form-urlencoded',
-          'token': token
-        },
-        body: new URLSearchParams({
+      // Resolve cover image: prefer explicit article.cover, otherwise fall back to first body image
+      const rawCover = String(article.cover || '').trim();
+      if (rawCover) {
+        if (BaijiahaoAdapter.isBaijiahaoCdnUrl(rawCover)) {
+          resolvedCoverUrl = rawCover;
+        } else {
+          resolvedCoverUrl = await this.uploadCover(rawCover, (blob, src) => this.uploadImage(blob, src));
+        }
+      }
+      if (!resolvedCoverUrl) {
+        const candidateBodyImg = firstUploadedBodyUrl || BaijiahaoAdapter.extractFirstImageUrl(content);
+        if (candidateBodyImg) {
+          if (BaijiahaoAdapter.isBaijiahaoCdnUrl(candidateBodyImg)) {
+            resolvedCoverUrl = candidateBodyImg;
+          } else {
+            resolvedCoverUrl = await this.uploadCover(candidateBodyImg, (blob, src) => this.uploadImage(blob, src));
+          }
+        }
+      }
+
+      const saveDraft = async (includeCover) => {
+        const params = {
           title: article.title,
           content: content,
           feed_cat: '1',
@@ -2406,22 +2443,46 @@ class BaijiahaoAdapter extends CodeAdapter {
           bjhtopic_id: '',
           bjhtopic_info: '',
           type: 'news'
-        }).toString()
-      });
-
-      const text = await res.text();
-      const jsonStr = text.replace(/^bjhdraft\(/, '').replace(/\);?\s*$/, '');
-      try {
-        const json = JSON.parse(jsonStr);
-        const articleId = json?.ret?.article_id || json?.data?.article_id;
-        if ((json.errmsg === 'success' || json.errno === 0) && articleId) {
-          return this.createResult(true, {
-            postId: String(articleId),
-            postUrl: `https://baijiahao.baidu.com/builder/rc/edit?type=news&article_id=${articleId}`,
-            draftOnly: true
-          });
+        };
+        if (includeCover && resolvedCoverUrl) {
+          params.cover_images = JSON.stringify([{ src: resolvedCoverUrl, is_legal: 1 }]);
+          params.cover_images_map = JSON.stringify([{ src: resolvedCoverUrl }]);
+          params.cover_layout = 'one';
         }
+        const res = await this.fetch('https://baijiahao.baidu.com/pcui/article/save?callback=bjhdraft', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/x-www-form-urlencoded',
+            'token': token
+          },
+          body: new URLSearchParams(params).toString()
+        });
+        const text = await res.text();
+        const jsonStr = text.replace(/^bjhdraft\(/, '').replace(/\);?\s*$/, '');
+        return JSON.parse(jsonStr);
+      };
+
+      let json = null;
+      try {
+        json = await saveDraft(Boolean(resolvedCoverUrl));
       } catch (e) {}
+
+      // If Baijiahao rejects cover (e.g. image dimensions below 218x146), retry once without cover_images so draft still saves
+      let articleId = json?.ret?.article_id || json?.data?.article_id;
+      if (resolvedCoverUrl && (!(json?.errmsg === 'success' || json?.errno === 0) || !articleId)) {
+        try {
+          json = await saveDraft(false);
+          articleId = json?.ret?.article_id || json?.data?.article_id;
+        } catch (e) {}
+      }
+
+      if ((json?.errmsg === 'success' || json?.errno === 0) && articleId) {
+        return this.createResult(true, {
+          postId: String(articleId),
+          postUrl: `https://baijiahao.baidu.com/builder/rc/edit?type=news&article_id=${articleId}`,
+          draftOnly: true
+        });
+      }
     } catch (e) {
       console.warn('[Baijiahao Publish] Direct draft save skipped/failed, falling back to tab automation:', e.message);
     }
@@ -2433,7 +2494,7 @@ class BaijiahaoAdapter extends CodeAdapter {
       title: article.title || '',
       markdown: article.markdown || '',
       html: content,
-      cover: article.cover || ''
+      cover: resolvedCoverUrl || article.cover || firstUploadedBodyUrl || ''
     });
   }
 }
@@ -2882,32 +2943,135 @@ class DoubanAdapter extends CodeAdapter {
     return `em${(index + 1).toString(36).padStart(3, '0')}`;
   }
 
-  static parseInlineFormatting(rawLine, entityMap, nextEntityKeyRef) {
+  static decodeHtmlEntities(str) {
+    return String(str || '')
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&amp;/gi, '&')
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>')
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;|&apos;/gi, "'");
+  }
+
+  static parseInlineFormatting(rawLine, entityMap, nextEntityKeyRef, depth = 0) {
     const inlineStyleRanges = [];
     const entityRanges = [];
     let out = '';
+    const line = String(rawLine || '');
     let i = 0;
-    const len = rawLine.length;
+    const len = line.length;
+
+    const appendParsed = (subText, wrapStyle = null) => {
+      if (!subText) return { offset: out.length, length: 0 };
+      const startOffset = out.length;
+      if (depth >= 4) {
+        const plain = DoubanAdapter.decodeHtmlEntities(subText);
+        out += plain;
+        if (wrapStyle && plain.length > 0) {
+          inlineStyleRanges.push({ offset: startOffset, length: plain.length, style: wrapStyle });
+        }
+        return { offset: startOffset, length: plain.length };
+      }
+      const nested = DoubanAdapter.parseInlineFormatting(subText, entityMap, nextEntityKeyRef, depth + 1);
+      out += nested.text;
+      for (const sr of nested.inlineStyleRanges) {
+        inlineStyleRanges.push({ offset: startOffset + sr.offset, length: sr.length, style: sr.style });
+      }
+      for (const er of nested.entityRanges) {
+        entityRanges.push({ offset: startOffset + er.offset, length: er.length, key: er.key });
+      }
+      if (wrapStyle && nested.text.length > 0) {
+        inlineStyleRanges.push({ offset: startOffset, length: nested.text.length, style: wrapStyle });
+      }
+      return { offset: startOffset, length: nested.text.length };
+    };
 
     while (i < len) {
+      // Escaped markdown punctuation (\*, \+, \=, \~, \_, \`, \[, \], \\)
+      if (line[i] === '\\' && i + 1 < len && /[*+=~_`[\]\\#>-]/.test(line[i + 1])) {
+        out += line[i + 1];
+        i += 2;
+        continue;
+      }
+
+      // Inline HTML tags (e.g. <u>, <mark>, <strong>, <em>, <del>, <code>, <a href>, <span>, <br>)
+      if (line[i] === '<') {
+        const slice = line.slice(i);
+        const brMatch = slice.match(/^<br\s*\/?>/i);
+        if (brMatch) {
+          out += ' ';
+          i += brMatch[0].length;
+          continue;
+        }
+        const aMatch = slice.match(/^<a\b[^>]*href=["'](https?:\/\/[^"']+)["'][^>]*>([\s\S]*?)<\/a>/i);
+        if (aMatch) {
+          const href = aMatch[1].trim();
+          const { offset, length } = appendParsed(aMatch[2]);
+          if (length > 0) {
+            const key = nextEntityKeyRef.value++;
+            entityMap[String(key)] = {
+              type: 'LINK',
+              mutability: 'MUTABLE',
+              data: { url: href, href }
+            };
+            entityRanges.push({ offset, length, key });
+          }
+          i += aMatch[0].length;
+          continue;
+        }
+        const styledTagMatch = slice.match(/^<(strong|b|em|i|u|mark|del|s|strike|code)\b[^>]*>([\s\S]*?)<\/\1>/i);
+        if (styledTagMatch) {
+          const tag = styledTagMatch[1].toLowerCase();
+          const styleMap = {
+            strong: 'BOLD',
+            b: 'BOLD',
+            mark: 'BOLD',
+            em: 'ITALIC',
+            i: 'ITALIC',
+            u: 'UNDERLINE',
+            del: 'STRIKETHROUGH',
+            s: 'STRIKETHROUGH',
+            strike: 'STRIKETHROUGH',
+            code: 'CODE'
+          };
+          const inner = styledTagMatch[2];
+          if (tag === 'code') {
+            const plain = DoubanAdapter.decodeHtmlEntities(inner);
+            const offset = out.length;
+            out += plain;
+            if (plain.length > 0) inlineStyleRanges.push({ offset, length: plain.length, style: 'CODE' });
+          } else {
+            appendParsed(inner, styleMap[tag]);
+          }
+          i += styledTagMatch[0].length;
+          continue;
+        }
+        const genericTagMatch = slice.match(/^<\/?(?:span|font|sup|sub|small|big|kbd|abbr|cite|q|ins)\b[^>]*>/i);
+        if (genericTagMatch) {
+          i += genericTagMatch[0].length;
+          continue;
+        }
+      }
+
       // Inline link: [label](url)
-      if (rawLine[i] === '[') {
-        const closeBracket = rawLine.indexOf(']', i + 1);
-        if (closeBracket > i + 1 && rawLine[closeBracket + 1] === '(') {
-          const closeParen = rawLine.indexOf(')', closeBracket + 2);
+      if (line[i] === '[') {
+        const closeBracket = line.indexOf(']', i + 1);
+        if (closeBracket > i + 1 && line[closeBracket + 1] === '(') {
+          const closeParen = line.indexOf(')', closeBracket + 2);
           if (closeParen > closeBracket + 2) {
-            const label = rawLine.slice(i + 1, closeBracket);
-            const href = rawLine.slice(closeBracket + 2, closeParen).trim();
+            const label = line.slice(i + 1, closeBracket);
+            const href = line.slice(closeBracket + 2, closeParen).trim();
             if (/^https?:\/\//i.test(href)) {
-              const offset = out.length;
-              out += label;
-              const key = nextEntityKeyRef.value++;
-              entityMap[String(key)] = {
-                type: 'LINK',
-                mutability: 'MUTABLE',
-                data: { url: href, href }
-              };
-              entityRanges.push({ offset, length: label.length, key });
+              const { offset, length } = appendParsed(label);
+              if (length > 0) {
+                const key = nextEntityKeyRef.value++;
+                entityMap[String(key)] = {
+                  type: 'LINK',
+                  mutability: 'MUTABLE',
+                  data: { url: href, href }
+                };
+                entityRanges.push({ offset, length, key });
+              }
               i = closeParen + 1;
               continue;
             }
@@ -2915,25 +3079,11 @@ class DoubanAdapter extends CodeAdapter {
         }
       }
 
-      // Bold: **text** or __text__
-      if ((rawLine[i] === '*' && rawLine[i + 1] === '*') || (rawLine[i] === '_' && rawLine[i + 1] === '_')) {
-        const marker = rawLine.slice(i, i + 2);
-        const end = rawLine.indexOf(marker, i + 2);
-        if (end > i + 2) {
-          const inner = rawLine.slice(i + 2, end);
-          const offset = out.length;
-          out += inner;
-          inlineStyleRanges.push({ offset, length: inner.length, style: 'BOLD' });
-          i = end + 2;
-          continue;
-        }
-      }
-
       // Inline code: `code`
-      if (rawLine[i] === '`') {
-        const end = rawLine.indexOf('`', i + 1);
+      if (line[i] === '`') {
+        const end = line.indexOf('`', i + 1);
         if (end > i + 1) {
-          const inner = rawLine.slice(i + 1, end);
+          const inner = line.slice(i + 1, end);
           const offset = out.length;
           out += inner;
           inlineStyleRanges.push({ offset, length: inner.length, style: 'CODE' });
@@ -2942,20 +3092,113 @@ class DoubanAdapter extends CodeAdapter {
         }
       }
 
+      // Bold: **text** or __text__ (protect snake_case for __)
+      if ((line[i] === '*' && line[i + 1] === '*') || (line[i] === '_' && line[i + 1] === '_' && (i === 0 || !/[A-Za-z0-9]/.test(line[i - 1])))) {
+        const marker = line.slice(i, i + 2);
+        const end = line.indexOf(marker, i + 2);
+        if (end > i + 2) {
+          const inner = line.slice(i + 2, end);
+          if (inner.trim().length > 0) {
+            appendParsed(inner, 'BOLD');
+            i = end + 2;
+            continue;
+          }
+        }
+      }
+
+      // NiceMD Underline: ++text++ (supports accidental inner spaces like "++文本 ++", guards against C++ / i++)
+      if (line[i] === '+' && line[i + 1] === '+' && (i === 0 || !/[A-Za-z0-9]/.test(line[i - 1]))) {
+        const end = line.indexOf('++', i + 2);
+        if (end > i + 2) {
+          const rawInner = line.slice(i + 2, end);
+          const trimmedInner = rawInner.trim();
+          if (trimmedInner.length > 0 && !/^\s+\S*\s*$/.test(rawInner.slice(0, 1)) && !/[A-Za-z0-9]$/.test(rawInner.trimEnd()) || (trimmedInner.length > 0 && !/^[A-Za-z0-9]/.test(line[i - 1] || '') && !/^\s/.test(rawInner))) {
+            appendParsed(trimmedInner, 'UNDERLINE');
+            i = end + 2;
+            continue;
+          }
+          // Also handle symmetric spaces like "++ 文本 ++" when clearly paired and not arithmetic
+          if (trimmedInner.length > 0 && !/^\s*[-+/*=0-9]/.test(trimmedInner)) {
+            appendParsed(trimmedInner, 'UNDERLINE');
+            i = end + 2;
+            continue;
+          }
+        }
+      }
+
+      // NiceMD Highlight: ==text== -> BOLD (Draft.js universal emphasis)
+      if (line[i] === '=' && line[i + 1] === '=' && line[i + 2] !== '=') {
+        const end = line.indexOf('==', i + 2);
+        if (end > i + 2) {
+          const trimmedInner = line.slice(i + 2, end).trim();
+          if (trimmedInner.length > 0) {
+            appendParsed(trimmedInner, 'BOLD');
+            i = end + 2;
+            continue;
+          }
+        }
+      }
+
+      // Strikethrough: ~~text~~
+      if (line[i] === '~' && line[i + 1] === '~') {
+        const end = line.indexOf('~~', i + 2);
+        if (end > i + 2) {
+          const trimmedInner = line.slice(i + 2, end).trim();
+          if (trimmedInner.length > 0) {
+            appendParsed(trimmedInner, 'STRIKETHROUGH');
+            i = end + 2;
+            continue;
+          }
+        }
+      }
+
       // Italic: *text* (avoid matching list bullets or stray spaces)
-      if (rawLine[i] === '*' && rawLine[i + 1] !== '*' && rawLine[i + 1] !== ' ') {
-        const end = rawLine.indexOf('*', i + 1);
-        if (end > i + 1 && rawLine[end - 1] !== ' ') {
-          const inner = rawLine.slice(i + 1, end);
-          const offset = out.length;
-          out += inner;
-          inlineStyleRanges.push({ offset, length: inner.length, style: 'ITALIC' });
+      if (line[i] === '*' && line[i + 1] !== '*' && line[i + 1] !== ' ') {
+        const end = line.indexOf('*', i + 1);
+        if (end > i + 1 && line[end - 1] !== ' ') {
+          const inner = line.slice(i + 1, end);
+          appendParsed(inner, 'ITALIC');
           i = end + 1;
           continue;
         }
       }
 
-      out += rawLine[i];
+      // Italic: _text_ (avoid matching snake_case identifiers)
+      if (line[i] === '_' && line[i + 1] !== '_' && line[i + 1] !== ' ' && (i === 0 || !/[A-Za-z0-9]/.test(line[i - 1]))) {
+        const end = line.indexOf('_', i + 1);
+        if (end > i + 1 && line[end - 1] !== ' ' && (end + 1 >= len || !/[A-Za-z0-9]/.test(line[end + 1]))) {
+          const inner = line.slice(i + 1, end);
+          appendParsed(inner, 'ITALIC');
+          i = end + 1;
+          continue;
+        }
+      }
+
+      // NiceMD superscript ^text^ or subscript ~text~ (short non-space tokens only)
+      if ((line[i] === '^' || line[i] === '~') && line[i + 1] !== line[i] && line[i + 1] !== '(') {
+        const marker = line[i];
+        const end = line.indexOf(marker, i + 1);
+        if (end > i + 1 && end - i <= 24) {
+          const inner = line.slice(i + 1, end);
+          if (inner && !/\s/.test(inner) && !inner.includes('[') && !inner.includes(']')) {
+            out += inner;
+            i = end + 1;
+            continue;
+          }
+        }
+      }
+
+      // HTML entities
+      if (line[i] === '&') {
+        const entMatch = line.slice(i).match(/^&(nbsp|amp|lt|gt|quot|#39|apos);/i);
+        if (entMatch) {
+          out += DoubanAdapter.decodeHtmlEntities(entMatch[0]);
+          i += entMatch[0].length;
+          continue;
+        }
+      }
+
+      out += line[i];
       i++;
     }
 
@@ -2979,17 +3222,40 @@ class DoubanAdapter extends CodeAdapter {
       });
     };
 
+    const pushImageBlock = (alt, src) => {
+      const uploaded = imageMetaMap.get(src);
+      if (uploaded && uploaded.url) {
+        const entityKey = nextEntityKeyRef.value++;
+        entityMap[String(entityKey)] = {
+          type: 'IMAGE',
+          mutability: 'IMMUTABLE',
+          data: {
+            src: uploaded.url,
+            url: uploaded.url,
+            thumb: uploaded.thumb || uploaded.url,
+            rawsrc: uploaded.url,
+            id: String(uploaded.id || ''),
+            width: uploaded.width || 0,
+            height: uploaded.height || 0,
+            file_name: uploaded.file_name || '',
+            file_size: uploaded.file_size || 0,
+            caption: alt
+          }
+        };
+        pushBlock('atomic', ' ', [], [{ offset: 0, length: 1, key: entityKey }]);
+      } else if (alt) {
+        pushBlock('unstyled', alt);
+      }
+    };
+
     let sourceMd = String(markdown || '').replace(/\r\n/g, '\n').trim();
+    // Strip YAML front matter if present
+    sourceMd = sourceMd.replace(/^---\n[\s\S]*?\n---(?:\n|$)/, '').trim();
     if (!sourceMd && html) {
       sourceMd = String(html)
         .replace(/<br\s*\/?>/gi, '\n')
         .replace(/<\/(p|div|h[1-6]|li|blockquote|pre)>/gi, '\n\n')
-        .replace(/<[^>]+>/g, '')
-        .replace(/&nbsp;/g, ' ')
-        .replace(/&amp;/g, '&')
-        .replace(/&lt;/g, '<')
-        .replace(/&gt;/g, '>')
-        .replace(/&quot;/g, '"')
+        .replace(/<(?!\/?(?:strong|b|em|i|u|mark|del|s|strike|code|a)\b)[^>]+>/gi, '')
         .trim();
     }
 
@@ -3023,31 +3289,7 @@ class DoubanAdapter extends CodeAdapter {
       // Standalone markdown image ![alt](src)
       const imgMatch = trimmed.match(/^!\[([^\]]*)\]\(([^)\s]+)(?:\s+["'][^"']*["'])?\)$/);
       if (imgMatch) {
-        const alt = (imgMatch[1] || '').trim();
-        const src = imgMatch[2].trim();
-        const uploaded = imageMetaMap.get(src);
-        if (uploaded && uploaded.url) {
-          const entityKey = nextEntityKeyRef.value++;
-          entityMap[String(entityKey)] = {
-            type: 'IMAGE',
-            mutability: 'IMMUTABLE',
-            data: {
-              src: uploaded.url,
-              url: uploaded.url,
-              thumb: uploaded.thumb || uploaded.url,
-              rawsrc: uploaded.url,
-              id: String(uploaded.id || ''),
-              width: uploaded.width || 0,
-              height: uploaded.height || 0,
-              file_name: uploaded.file_name || '',
-              file_size: uploaded.file_size || 0,
-              caption: alt
-            }
-          };
-          pushBlock('atomic', ' ', [], [{ offset: 0, length: 1, key: entityKey }]);
-        } else if (alt) {
-          pushBlock('unstyled', alt);
-        }
+        pushImageBlock((imgMatch[1] || '').trim(), imgMatch[2].trim());
         continue;
       }
 
@@ -3075,10 +3317,12 @@ class DoubanAdapter extends CodeAdapter {
         continue;
       }
 
-      // Unordered list
+      // Unordered list (including GFM task list - [x] / - [ ])
       const ulMatch = trimmed.match(/^[-*+]\s+(.+)$/);
       if (ulMatch) {
-        const parsed = DoubanAdapter.parseInlineFormatting(ulMatch[1].trim(), entityMap, nextEntityKeyRef);
+        let itemText = ulMatch[1].trim();
+        itemText = itemText.replace(/^\[[xX]\]\s+/, '☑ ').replace(/^\[\s\]\s+/, '☐ ');
+        const parsed = DoubanAdapter.parseInlineFormatting(itemText, entityMap, nextEntityKeyRef);
         pushBlock('unordered-list-item', parsed.text, parsed.inlineStyleRanges, parsed.entityRanges);
         continue;
       }
@@ -3088,6 +3332,28 @@ class DoubanAdapter extends CodeAdapter {
       if (olMatch) {
         const parsed = DoubanAdapter.parseInlineFormatting(olMatch[1].trim(), entityMap, nextEntityKeyRef);
         pushBlock('ordered-list-item', parsed.text, parsed.inlineStyleRanges, parsed.entityRanges);
+        continue;
+      }
+
+      // Paragraph containing inline markdown images: split text and image blocks cleanly
+      if (/!\[[^\]]*\]\([^)\s]+(?:\s+["'][^"']*["'])?\)/.test(trimmed)) {
+        const imgTokenRegex = /!\[([^\]]*)\]\(([^)\s]+)(?:\s+["'][^"']*["'])?\)/g;
+        let lastIdx = 0;
+        let m;
+        while ((m = imgTokenRegex.exec(trimmed)) !== null) {
+          const before = trimmed.slice(lastIdx, m.index).trim();
+          if (before) {
+            const parsed = DoubanAdapter.parseInlineFormatting(before, entityMap, nextEntityKeyRef);
+            pushBlock('unstyled', parsed.text, parsed.inlineStyleRanges, parsed.entityRanges);
+          }
+          pushImageBlock((m[1] || '').trim(), m[2].trim());
+          lastIdx = m.index + m[0].length;
+        }
+        const after = trimmed.slice(lastIdx).trim();
+        if (after) {
+          const parsed = DoubanAdapter.parseInlineFormatting(after, entityMap, nextEntityKeyRef);
+          pushBlock('unstyled', parsed.text, parsed.inlineStyleRanges, parsed.entityRanges);
+        }
         continue;
       }
 
@@ -3284,17 +3550,15 @@ class SohuAdapter extends CodeAdapter {
   async getSohuAuthHeaders() {
     const headers = {};
     try {
-      if (typeof chrome !== 'undefined' && chrome.cookies && chrome.cookies.get) {
-        const [tokenCookie, cvCookie] = await Promise.all([
-          chrome.cookies.get({ url: 'https://mp.sohu.com', name: 'mpToken' }).catch(() => null),
-          chrome.cookies.get({ url: 'https://mp.sohu.com', name: 'mp-cv' }).catch(() => null)
-        ]);
-        if (tokenCookie && tokenCookie.value) {
-          headers['mpToken'] = String(tokenCookie.value).replace(/^"|"$/g, '');
-        }
-        if (cvCookie && cvCookie.value) {
-          headers['mp-cv'] = String(cvCookie.value).replace(/^"|"$/g, '');
-        }
+      const [tokenVal, cvVal] = await Promise.all([
+        this.getCookieValue('https://mp.sohu.com', 'mpToken').catch(() => ''),
+        this.getCookieValue('https://mp.sohu.com', 'mp-cv').catch(() => '')
+      ]);
+      if (tokenVal) {
+        headers['mpToken'] = String(tokenVal).replace(/^"|"$/g, '');
+      }
+      if (cvVal) {
+        headers['mp-cv'] = String(cvVal).replace(/^"|"$/g, '');
       }
     } catch (e) {}
     return headers;
@@ -3302,11 +3566,9 @@ class SohuAdapter extends CodeAdapter {
 
   async getSohuSpCm(deviceId) {
     try {
-      if (typeof chrome !== 'undefined' && chrome.cookies && chrome.cookies.get) {
-        const cookie = await chrome.cookies.get({ url: 'https://mp.sohu.com', name: 'mp-cv' });
-        if (cookie && cookie.value) {
-          return String(cookie.value).replace(/^"|"$/g, '');
-        }
+      const cvVal = await this.getCookieValue('https://mp.sohu.com', 'mp-cv').catch(() => '');
+      if (cvVal) {
+        return String(cvVal).replace(/^"|"$/g, '');
       }
     } catch (e) {}
     return `100-${Date.now()}-${deviceId}`;
@@ -3337,13 +3599,17 @@ class SohuAdapter extends CodeAdapter {
     const markdown = String(article?.markdown || '');
     const html = String(article?.html || '');
     const cover = String(article?.cover || '');
+    const addArticleUrl = 'https://mp.sohu.com/mpfe/v4/contentManagement/news/addarticle?contentStatus=1';
+    let firstBodyImg = '';
+    let uploadedCover = '';
 
     try {
       const authHeaders = await this.getSohuAuthHeaders();
       let account = null;
       const accountUrls = [
         `https://mp.sohu.com/mpbp/bp/account/list?_=${Date.now()}`,
-        `https://mp.sohu.com/mpbp/bp/account/listV2?_=${Date.now()}`
+        `https://mp.sohu.com/mpbp/bp/account/listV2?_=${Date.now()}`,
+        `https://mp.sohu.com/mpbp/bp/account/info?_=${Date.now()}`
       ];
       for (const accUrl of accountUrls) {
         try {
@@ -3355,12 +3621,14 @@ class SohuAdapter extends CodeAdapter {
           });
           if (!listRes.ok) continue;
           const listJson = await listRes.json().catch(() => null);
-          const groups = listJson?.data?.data || (Array.isArray(listJson?.data) ? listJson.data : []);
+          const rawData = listJson?.data;
+          const groups = rawData?.data || (Array.isArray(rawData) ? rawData : (rawData && typeof rawData === 'object' ? [rawData] : []));
           if (Array.isArray(groups)) {
             for (const g of groups) {
-              const firstAcc = g?.accounts?.[0] || (g && g.id ? g : null);
-              if (firstAcc && firstAcc.id) {
-                account = firstAcc;
+              const firstAcc = g?.accounts?.[0] || (g && (g.id || g.accountId || g.userId) ? g : null);
+              const accId = firstAcc && (firstAcc.id || firstAcc.accountId || firstAcc.userId);
+              if (accId) {
+                account = { ...firstAcc, id: accId };
                 break;
               }
             }
@@ -3372,18 +3640,23 @@ class SohuAdapter extends CodeAdapter {
       if (account && account.id) {
         let contentHtml = html || (markdown ? `<p>${markdown.replace(/\n\n+/g, '</p><p>').replace(/\n/g, '<br>')}</p>` : '');
         // Upload external images to Sohu CDN (skip already-hosted Sohu images)
-        const imgUrls = Array.from(new Set(
+        const allImgUrls = Array.from(new Set(
           (contentHtml.match(/<img[^>]+src=["'](https?:\/\/[^"']+)["']/gi) || [])
             .map((tag) => {
               const m = tag.match(/src=["'](https?:\/\/[^"']+)["']/i);
               return m ? m[1] : '';
             })
-            .filter((u) => u && !/(?:sohu\.com|itc\.cn)/i.test(u))
+            .filter(Boolean)
         ));
-        for (const src of imgUrls) {
+        for (const src of allImgUrls) {
+          if (/(?:sohu\.com|itc\.cn)/i.test(src)) {
+            if (!firstBodyImg) firstBodyImg = src;
+            continue;
+          }
           try {
             const uploadedUrl = await this.uploadSohuImage(src, account.id);
             if (uploadedUrl) {
+              if (!firstBodyImg) firstBodyImg = uploadedUrl;
               contentHtml = contentHtml.split(src).join(uploadedUrl);
             }
           } catch (imgErr) {
@@ -3391,7 +3664,6 @@ class SohuAdapter extends CodeAdapter {
           }
         }
 
-        let uploadedCover = '';
         if (cover) {
           if (/(?:sohu\.com|itc\.cn)/i.test(cover)) {
             uploadedCover = cover;
@@ -3402,6 +3674,9 @@ class SohuAdapter extends CodeAdapter {
               console.warn('[NiceMD sohu] Cover upload skipped:', coverErr?.message);
             }
           }
+        }
+        if (!uploadedCover && firstBodyImg) {
+          uploadedCover = firstBodyImg;
         }
 
         const deviceId = SohuAdapter.generateDeviceId();
@@ -3445,8 +3720,10 @@ class SohuAdapter extends CodeAdapter {
 
         if (res.ok) {
           const json = await res.json().catch(() => null);
-          if (json && json.success && json.data) {
-            const postId = String(json.data);
+          const isOk = Boolean(json && (json.success === true || json.code === 2000000 || json.code === 0));
+          const rawPostId = json && (json.data?.id ?? json.data);
+          if (isOk && rawPostId) {
+            const postId = String(rawPostId);
             return this.createResult(true, {
               postId,
               postUrl: `https://mp.sohu.com/mpfe/v4/contentManagement/news/addarticle?spm=smmp.articlelist.0.0&contentStatus=2&id=${encodeURIComponent(postId)}`,
@@ -3457,17 +3734,17 @@ class SohuAdapter extends CodeAdapter {
         }
       }
     } catch (err) {
-      console.warn('[NiceMD sohu] Direct v4 API save failed, falling back to v4 addmoment editor:', err?.message || err);
+      console.warn('[NiceMD sohu] Direct v4 API save failed, falling back to v4 addarticle editor:', err?.message || err);
     }
 
     return this.createResult(true, {
-      postUrl: 'https://mp.sohu.com/mpfe/v4/contentManagement/news/addmoment',
+      postUrl: addArticleUrl,
       draftOnly: true,
       requiresTabFill: true,
       title,
       markdown,
       html,
-      cover
+      cover: uploadedCover || cover || firstBodyImg || ''
     });
   }
 }
@@ -4977,6 +5254,7 @@ class OmAdapter extends CodeAdapter {
       postUrl: 'https://om.qq.com/article/articlePublish',
       draftOnly: true,
       requiresTabFill: true,
+      title: article?.title || '',
       markdown: article?.markdown,
       html: article?.html,
       cover: article?.cover

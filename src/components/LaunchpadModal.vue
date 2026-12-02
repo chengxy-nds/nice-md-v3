@@ -627,7 +627,7 @@ const platforms = ref([
     category: 'media',
     iconUrl: './svg/搜狐.svg',
     color: '#e11d48',
-    writeUrl: 'https://mp.sohu.com/mpfe/v4/contentManagement/news/addmoment',
+    writeUrl: 'https://mp.sohu.com/mpfe/v4/contentManagement/news/addarticle?contentStatus=1',
     status: 'idle',
     progress: 0,
     actionLabel: '复制并前往创作',

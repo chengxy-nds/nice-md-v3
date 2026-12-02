@@ -83,6 +83,7 @@ const DEFAULT_PLATFORMS_CONFIG = [
     selectors: {
       title: '.editor-title input, .editor-title textarea, textarea[placeholder*="标题"], input[placeholder*="标题"], [contenteditable="true"][placeholder*="标题"], #title-input',
       editor: '.ProseMirror[contenteditable="true"], #ueditor_0, .edui-editor-iframeholder iframe, .ueditor-content, [contenteditable="true"]',
+      cover: '.client_pages_edit_components_coverImages input[type="file"], [class*="coverImages"] input[type="file"], [class*="cover"] input[type="file"], input[type="file"][accept*="image"]',
       format: 'text/html'
     }
   },
@@ -143,7 +144,7 @@ const DEFAULT_PLATFORMS_CONFIG = [
     id: 'sohu',
     name: '搜狐号',
     color: '#e11d48',
-    writeUrl: 'https://mp.sohu.com/mpfe/v4/contentManagement/news/addmoment',
+    writeUrl: 'https://mp.sohu.com/mpfe/v4/contentManagement/news/addarticle?contentStatus=1',
     matchHosts: ['mp.sohu.com'],
     silentEnabled: true,
     selectors: {
@@ -385,8 +386,9 @@ const DEFAULT_PLATFORMS_CONFIG = [
     matchHosts: ['om.qq.com'],
     silentEnabled: true,
     selectors: {
-      title: 'input[placeholder*="请输入标题"], textarea[placeholder*="请输入标题"], .article-title input',
-      editor: '.ProseMirror, .ql-editor, .edui-body-container, [contenteditable="true"], textarea',
+      title: '[contenteditable="true"][data-placeholder*="请输入标题"], [contenteditable="true"][placeholder*="请输入标题"], [contenteditable="plaintext-only"][data-placeholder*="请输入标题"], .article-title [contenteditable="true"], [class*="title" i] [contenteditable="true"], textarea[placeholder*="请输入标题"], input[placeholder*="请输入标题"], textarea[placeholder*="标题"], input[placeholder*="标题"], .article-title textarea, .article-title input, .title-input textarea, .title-input input',
+      editor: '.ProseMirror[contenteditable="true"], .ql-editor[contenteditable="true"], .edui-body-container[contenteditable="true"], [data-slate-editor="true"], [contenteditable="true"]',
+      cover: '[class*="cover" i] input[type="file"], .omui-upload input[type="file"], input[type="file"][accept*="image"]',
       format: 'text/html'
     }
   },
@@ -650,13 +652,13 @@ function normalizePlatformsConfig(rawList) {
           modified = true;
         }
       }
-      // Migrate Baijiahao writeUrl & UEditor/title selectors
+      // Migrate Baijiahao writeUrl & UEditor/title/cover selectors
       if (defaultPlat.id === 'baijiahao') {
         if ((match.writeUrl || '').includes('/builder/rc/write/article')) {
           match.writeUrl = defaultPlat.writeUrl;
           modified = true;
         }
-        if (!match.selectors || !String(match.selectors.editor || '').includes('ueditor_0')) {
+        if (!match.selectors || !String(match.selectors.editor || '').includes('ueditor_0') || !match.selectors.cover) {
           match.selectors = { ...defaultPlat.selectors };
           modified = true;
         }
@@ -718,6 +720,12 @@ function normalizePlatformsConfig(rawList) {
           !String(match.selectors.editor || '').includes('textarea') ||
           !match.selectors.cover
         ) {
+          match.selectors = { ...defaultPlat.selectors };
+          modified = true;
+        }
+      }
+      if (defaultPlat.id === 'om') {
+        if (!match.selectors || !String(match.selectors.title || '').includes('contenteditable') || !match.selectors.cover) {
           match.selectors = { ...defaultPlat.selectors };
           modified = true;
         }
@@ -5442,16 +5450,16 @@ function fallbackToTabPublish(platform, title, markdown, html, cover, sendRespon
     const targetPlatform = configList.find(p => p.id === platform);
     const defaultPlatform = DEFAULT_PLATFORMS_CONFIG.find(p => p.id === platform);
     let url = targetPlatform ? targetPlatform.writeUrl : (defaultPlatform ? defaultPlatform.writeUrl : null);
-    if (platform === 'sohu' && (!url || /\/mpbp\/bp\/article\/write/i.test(url))) {
-      url = 'https://mp.sohu.com/mpfe/v4/contentManagement/news/addmoment';
+    if (platform === 'sohu' && (!url || /\/mpbp\/bp\/article\/write|\/addmoment\b/i.test(url))) {
+      url = 'https://mp.sohu.com/mpfe/v4/contentManagement/news/addarticle?contentStatus=1';
     }
     fallbackToTabPublishWithUrl(url, platform, title, markdown, html, cover, sendResponse);
   });
 }
 
 function fallbackToTabPublishWithUrl(url, platform, title, markdown, html, cover, sendResponse) {
-  if (platform === 'sohu' && url && /\/mpbp\/bp\/article\/write/i.test(url)) {
-    url = 'https://mp.sohu.com/mpfe/v4/contentManagement/news/addmoment';
+  if (platform === 'sohu' && url && /\/mpbp\/bp\/article\/write|\/addmoment\b/i.test(url)) {
+    url = 'https://mp.sohu.com/mpfe/v4/contentManagement/news/addarticle?contentStatus=1';
   }
   if (!url) {
     sendResponse({ success: true, localOnly: true });

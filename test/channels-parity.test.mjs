@@ -824,7 +824,7 @@ test('Extension icons, Eastmoney unconditional migration, EasyMD URL, and popup 
   assert.match(popupJs, /chrome\.runtime\.getManifest/);
 });
 
-test('Sohu uses v4 draft API and addmoment fallback without deprecated /mpbp/bp/article/write, and InfoQ preserves title cleanly', async () => {
+test('Sohu uses v4 draft API and addarticle?contentStatus=1 fallback without addmoment or deprecated /mpbp/bp/article/write, and InfoQ preserves title cleanly', async () => {
   const settingsSrc = fs.readFileSync(path.join(ROOT, 'src/components/SettingsModal.vue'), 'utf8');
   const manifestJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'extension/manifest.json'), 'utf8'));
 
@@ -832,9 +832,10 @@ test('Sohu uses v4 draft API and addmoment fallback without deprecated /mpbp/bp/
   assert.doesNotMatch(settingsSrc, /mp\.sohu\.com\/mpbp\/bp\/article\/write/);
   assert.doesNotMatch(extAdaptersSrc, /mp\.sohu\.com\/mpbp\/bp\/article\/save/);
   assert.doesNotMatch(extAdaptersSrc, /mp\.sohu\.com\/mpfe\/v3\/main\/news\/edit/);
-  assert.match(launchpadSrc, /https:\/\/mp\.sohu\.com\/mpfe\/v4\/contentManagement\/news\/addmoment/);
-  assert.match(settingsSrc, /https:\/\/mp\.sohu\.com\/mpfe\/v4\/contentManagement\/news\/addmoment/);
-  assert.match(backgroundSrc, /https:\/\/mp\.sohu\.com\/mpfe\/v4\/contentManagement\/news\/addmoment/);
+  assert.doesNotMatch(extAdaptersSrc, /mp\.sohu\.com\/mpfe\/v4\/contentManagement\/news\/addmoment/);
+  assert.match(launchpadSrc, /https:\/\/mp\.sohu\.com\/mpfe\/v4\/contentManagement\/news\/addarticle\?contentStatus=1/);
+  assert.match(settingsSrc, /https:\/\/mp\.sohu\.com\/mpfe\/v4\/contentManagement\/news\/addarticle\?contentStatus=1/);
+  assert.match(backgroundSrc, /https:\/\/mp\.sohu\.com\/mpfe\/v4\/contentManagement\/news\/addarticle\?contentStatus=1/);
   assert.match(backgroundSrc, /if \(defaultPlat\.id === 'sohu'\)\s*\{\s*if \(match\.writeUrl !== defaultPlat\.writeUrl\)/);
   assert.match(backgroundSrc, /function normalizePlatformsConfig\(/);
   assert.match(backgroundSrc, /getNormalizedPlatformsConfig\(/);
@@ -870,7 +871,7 @@ test('Sohu uses v4 draft API and addmoment fallback without deprecated /mpbp/bp/
     assert.equal(v4Body.title, '搜狐号v4直存测试');
     assert.equal(v4Body.accountId, 123456);
 
-    // 2. Sohu fallback to v4 addmoment when API fails
+    // 2. Sohu fallback to v4 addarticle?contentStatus=1 when API fails
     globalThis.fetch = async () => new Response('{}', { status: 404 });
     const res = await publishAdapters.sohu.publish({
       title: '搜狐号测试',
@@ -878,7 +879,7 @@ test('Sohu uses v4 draft API and addmoment fallback without deprecated /mpbp/bp/
       html: '<p>正文</p>'
     });
     assert.equal(res.requiresTabFill, true);
-    assert.equal(res.postUrl, 'https://mp.sohu.com/mpfe/v4/contentManagement/news/addmoment');
+    assert.equal(res.postUrl, 'https://mp.sohu.com/mpfe/v4/contentManagement/news/addarticle?contentStatus=1');
     assert.equal(res.title, '搜狐号测试');
 
     // 3. InfoQ adapter returns title & automation uses dedicated title finder without bare input[type="text"]
@@ -1397,6 +1398,138 @@ test('CMS XML-RPC rejects non-XML 200 HTML, respects custom endpoints, extracts 
   assert.match(launchpadSrc, /loginUrl:\s*'https:\/\/mp\.yidianzixun\.com\/'/);
   assert.match(backgroundSrc, /json\.status !== 'failed'/);
   assert.match(desktopBridgeSrc, /json\.status !== 'failed'/);
+});
+
+test('Douban extended Markdown rendering, Baijiahao cover_images upload/auto-fallback, and QiE (om) title filling', async () => {
+  const { publishAdapters, DoubanAdapter } = require(path.join(ROOT, 'electron/publish-adapters.cjs'));
+
+  // 1. DoubanAdapter.buildDraftState renders ++underline ++, ==highlight==, ~~del~~, nested styles, HTML tags, and preserves C++
+  const sampleMd = [
+    '---',
+    'title: 测试',
+    '---',
+    '',
+    '++往后余生，谁多体谅谁一分，谁多念着谁一点好，这个家就能越过越顺，越过越有盼头。 ++',
+    '',
+    '包含 ==重点高亮==、~~过期内容~~、++**嵌套加粗下划线**++ 与 <u>HTML下划线</u>。',
+    '',
+    '写 C++ 和 i++ 时不能被误伤。',
+    '',
+    '- [x] 已完成任务'
+  ].join('\n');
+
+  const draft = DoubanAdapter.buildDraftState(sampleMd, '');
+  assert.equal(draft.blocks.length, 4);
+
+  // Block 0: ++... ++ rendered cleanly with UNDERLINE and zero literal ++
+  assert.equal(draft.blocks[0].text, '往后余生，谁多体谅谁一分，谁多念着谁一点好，这个家就能越过越顺，越过越有盼头。');
+  assert.ok(!draft.blocks[0].text.includes('++'));
+  assert.ok(draft.blocks[0].inlineStyleRanges.some(r => r.style === 'UNDERLINE' && r.offset === 0 && r.length === draft.blocks[0].text.length));
+
+  // Block 1: ==, ~~, nested ++**...**++, and <u>...</u> all rendered cleanly
+  assert.equal(draft.blocks[1].text, '包含 重点高亮、过期内容、嵌套加粗下划线 与 HTML下划线。');
+  assert.ok(!/[=~+<>]/.test(draft.blocks[1].text));
+  assert.ok(draft.blocks[1].inlineStyleRanges.some(r => r.style === 'BOLD'));
+  assert.ok(draft.blocks[1].inlineStyleRanges.some(r => r.style === 'STRIKETHROUGH'));
+  assert.ok(draft.blocks[1].inlineStyleRanges.some(r => r.style === 'UNDERLINE'));
+
+  // Block 2: C++ and i++ remain untouched
+  assert.equal(draft.blocks[2].text, '写 C++ 和 i++ 时不能被误伤。');
+
+  // Block 3: Task list converted cleanly
+  assert.equal(draft.blocks[3].type, 'unordered-list-item');
+  assert.equal(draft.blocks[3].text, '☑ 已完成任务');
+
+  // 2. BaijiahaoAdapter.publish uploads explicit cover, falls back to first body image, and retries without cover if rejected
+  const origFetch = globalThis.fetch;
+  try {
+    const savedBodies = [];
+    let rejectFirstSaveWithCover = false;
+
+    globalThis.fetch = async (url, opts = {}) => {
+      const u = String(url);
+      if (u.includes('baijiahao.baidu.com/builder/rc/edit')) {
+        return new Response('<script>window.__BJH__INIT__AUTH__="bjh_tok_123";</script>', { status: 200 });
+      }
+      if (u.startsWith('https://img.example.com/')) {
+        return new Response(new Uint8Array([137, 80, 78, 71]), {
+          status: 200,
+          headers: { 'content-type': 'image/png' }
+        });
+      }
+      if (u.includes('baijiahao.baidu.com/pcui/picture/uploadproxy')) {
+        return new Response(JSON.stringify({
+          errno: 0,
+          errmsg: 'success',
+          ret: { https_url: 'https://pics0.baidu.com/feed/uploaded_cover.png', width: 900, height: 600 }
+        }), { status: 200 });
+      }
+      if (u.includes('baijiahao.baidu.com/pcui/article/save')) {
+        const params = new URLSearchParams(String(opts.body || ''));
+        savedBodies.push(params);
+        if (rejectFirstSaveWithCover && params.get('cover_images')) {
+          rejectFirstSaveWithCover = false;
+          return new Response('bjhdraft({"errno":20010,"errmsg":"封面尺寸不符合要求"})', { status: 200 });
+        }
+        return new Response('bjhdraft({"errno":0,"errmsg":"success","ret":{"article_id":"99887766"}})', { status: 200 });
+      }
+      return new Response('{}', { status: 404 });
+    };
+
+    // 2a. Explicit article.cover
+    const bjhRes1 = await publishAdapters.baijiahao.publish({
+      title: '百家号封面测试',
+      html: '<p>正文内容</p>',
+      cover: 'https://img.example.com/cover.png'
+    });
+    assert.equal(bjhRes1.success, true);
+    assert.equal(bjhRes1.postId, '99887766');
+    const coverJson1 = JSON.parse(savedBodies[0].get('cover_images'));
+    assert.equal(coverJson1[0].src, 'https://pics0.baidu.com/feed/uploaded_cover.png');
+    assert.equal(savedBodies[0].get('cover_layout'), 'one');
+
+    // 2b. No explicit cover -> auto-uses first uploaded body image as cover_images
+    savedBodies.length = 0;
+    const bjhRes2 = await publishAdapters.baijiahao.publish({
+      title: '百家号正文首图自动封面',
+      html: '<p>配图<img src="https://img.example.com/body1.png" /></p>',
+      cover: ''
+    });
+    assert.equal(bjhRes2.success, true);
+    const coverJson2 = JSON.parse(savedBodies[0].get('cover_images'));
+    assert.equal(coverJson2[0].src, 'https://pics0.baidu.com/feed/uploaded_cover.png');
+
+    // 2c. If Baijiahao rejects cover_images, retries once without cover_images so draft still succeeds
+    savedBodies.length = 0;
+    rejectFirstSaveWithCover = true;
+    const bjhRes3 = await publishAdapters.baijiahao.publish({
+      title: '百家号封面降级重试',
+      html: '<p>正文</p>',
+      cover: 'https://img.example.com/small.png'
+    });
+    assert.equal(bjhRes3.success, true);
+    assert.equal(savedBodies.length, 2);
+    assert.ok(savedBodies[0].get('cover_images'));
+    assert.equal(savedBodies[1].get('cover_images'), null);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+
+  // 3. QiE (om) returns title and has contenteditable/structural title finder + verification
+  const omRes = await publishAdapters.om.publish({
+    title: '企鹅号标题测试',
+    markdown: '正文',
+    html: '<p>正文</p>',
+    cover: 'https://img.example.com/c.png'
+  });
+  assert.equal(omRes.requiresTabFill, true);
+  assert.equal(omRes.title, '企鹅号标题测试');
+  assert.equal(omRes.postUrl, 'https://om.qq.com/article/articlePublish');
+  assert.match(automationSrc, /findOmTitleInput/);
+  assert.match(automationSrc, /isOmPlaceholderText/);
+  assert.match(automationSrc, /omTitleVerifiedTicks/);
+  assert.match(automationSrc, /请输入标题（5-64个字）/);
+  assert.match(backgroundSrc, /if \(defaultPlat\.id === 'om'\)/);
 });
 
 

@@ -253,7 +253,7 @@ const defaultFallbackConfig = [
     id: 'baijiahao',
     name: '百家号',
     color: '#ea4335',
-    writeUrl: 'https://baijiahao.baidu.com/builder/rc/write/article',
+    writeUrl: 'https://baijiahao.baidu.com/builder/rc/edit?type=news',
     matchHosts: ['baijiahao.baidu.com'],
     selectors: {
       title: '.editor-title input, [placeholder*="文章标题"], #title-input',
@@ -303,7 +303,7 @@ const defaultFallbackConfig = [
     id: 'sohu',
     name: '搜狐号',
     color: '#e11d48',
-    writeUrl: 'https://mp.sohu.com/mpfe/v4/contentManagement/news/addmoment',
+    writeUrl: 'https://mp.sohu.com/mpfe/v4/contentManagement/news/addarticle?contentStatus=1',
     matchHosts: ['mp.sohu.com'],
     selectors: {
       title: 'textarea[placeholder*="标题"], input[placeholder*="标题"], .title-input input, .title-input textarea, .title-input, [placeholder*="请输入标题"], [data-placeholder*="标题"]',
