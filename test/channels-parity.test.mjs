@@ -1294,6 +1294,111 @@ test('SohuFocus uses live Focus.cn auth endpoints, DNR rules, pcLogin URL, and m
   }
 });
 
+test('CMS XML-RPC rejects non-XML 200 HTML, respects custom endpoints, extracts blogName, and Typecho falls back to /index.php/action/xmlrpc; Dayu/Yidian strip GET Origin', async () => {
+  const { publishAdapters, parseXmlRpcResponse } = require(path.join(ROOT, 'electron/publish-adapters.cjs'));
+
+  // 1. parseXmlRpcResponse MUST reject 200 HTML / non-XML payloads
+  const htmlRes = parseXmlRpcResponse('<!DOCTYPE html><html><body>Not XML-RPC</body></html>');
+  assert.equal(htmlRes.success, false, 'HTML page must not be treated as valid XML-RPC response');
+  assert.match(htmlRes.error, /XML-RPC/);
+
+  // 2. WordPress custom endpoint + blogName + HTML rejection; Typecho 404 -> /index.php/action/xmlrpc fallback & clean postUrl; MetaWeblog baseUrl strip
+  const origFetch = globalThis.fetch;
+  let calledWpUrl = '';
+  const calledTypechoUrls = [];
+  try {
+    globalThis.fetch = async (url, opts = {}) => {
+      const u = String(url);
+      if (u === 'https://wp.example.com/custom/xmlrpc.php') {
+        calledWpUrl = u;
+        return new Response(
+          '<methodResponse><params><param><value><array><data><value><struct><member><name>blogName</name><value><string>我的博客 &amp; 笔记</string></value></member></struct></value></data></array></value></param></params></methodResponse>',
+          { status: 200 }
+        );
+      }
+      if (u === 'https://fake.example.com/xmlrpc.php') {
+        return new Response('<html><body>200 custom 404 page</body></html>', { status: 200 });
+      }
+      if (u === 'https://tc-norewrite.example.com/action/xmlrpc') {
+        calledTypechoUrls.push(u);
+        return new Response('Not Found', { status: 404 });
+      }
+      if (u === 'https://tc-norewrite.example.com/index.php/action/xmlrpc') {
+        calledTypechoUrls.push(u);
+        const body = String(opts.body || '');
+        if (body.includes('getUsersBlogs')) {
+          return new Response(
+            '<methodResponse><params><param><value><array><data><value><struct><member><name>blogName</name><value><string>Typecho 站点</string></value></member></struct></value></data></array></value></param></params></methodResponse>',
+            { status: 200 }
+          );
+        }
+        return new Response('<methodResponse><params><param><value><string>77</string></value></param></params></methodResponse>', { status: 200 });
+      }
+      if (u === 'https://mw2.example.com/xmlrpc.php') {
+        return new Response('<methodResponse><params><param><value><string>88</string></value></param></params></methodResponse>', { status: 200 });
+      }
+      return new Response('', { status: 404 });
+    };
+
+    const wpTest = await publishAdapters.wordpress.testConnection({
+      url: 'https://wp.example.com',
+      endpoint: 'https://wp.example.com/custom/xmlrpc.php',
+      username: 'admin',
+      password: 'pwd'
+    });
+    assert.equal(calledWpUrl, 'https://wp.example.com/custom/xmlrpc.php');
+    assert.equal(wpTest.success, true);
+    assert.equal(wpTest.blogName, '我的博客 & 笔记');
+
+    const fakeTest = await publishAdapters.wordpress.testConnection({
+      url: 'https://fake.example.com',
+      username: 'admin',
+      password: 'pwd'
+    });
+    assert.equal(fakeTest.success, false);
+
+    const tcTest = await publishAdapters.typecho.testConnection({
+      url: 'https://tc-norewrite.example.com',
+      username: 'admin',
+      password: 'pwd'
+    });
+    assert.deepEqual(calledTypechoUrls, [
+      'https://tc-norewrite.example.com/action/xmlrpc',
+      'https://tc-norewrite.example.com/index.php/action/xmlrpc'
+    ]);
+    assert.equal(tcTest.success, true);
+    assert.equal(tcTest.blogName, 'Typecho 站点');
+
+    const tcPub = await publishAdapters.typecho.publish({
+      title: 'Typecho 无伪静态测试',
+      markdown: '正文',
+      cmsCredentials: { url: 'https://tc-norewrite.example.com/index.php/action/xmlrpc', username: 'admin', password: 'pwd' }
+    });
+    assert.equal(tcPub.postId, '77');
+    assert.equal(tcPub.postUrl, 'https://tc-norewrite.example.com/admin/write-post.php?cid=77');
+
+    const mwPub = await publishAdapters.metaweblog.publish({
+      title: 'MetaWeblog 路径规范化',
+      html: '<p>Hi</p>',
+      cmsCredentials: { url: 'https://mw2.example.com/xmlrpc.php', username: 'u', password: 'p' }
+    });
+    assert.equal(mwPub.postUrl, 'https://mw2.example.com/?p=88');
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+
+  // 3. Dayu & Yidian DNR rules 59 & 60 strip Origin on generic GETs and LaunchpadModal sets direct loginUrl
+  const rule59 = backgroundSrc.match(/id:\s*59,\s*priority:\s*1,[\s\S]*?urlFilter:\s*'\|\|mp\.dayu\.com\/'[\s\S]*?\}/);
+  const rule60 = backgroundSrc.match(/id:\s*60,\s*priority:\s*1,[\s\S]*?urlFilter:\s*'\|\|mp\.yidianzixun\.com\/'[\s\S]*?\}/);
+  assert.ok(rule59 && rule60);
+  assert.doesNotMatch(rule59[0], /header:\s*'Origin'/);
+  assert.doesNotMatch(rule60[0], /header:\s*'Origin'/);
+  assert.match(launchpadSrc, /loginUrl:\s*'https:\/\/mp\.dayu\.com\/'/);
+  assert.match(launchpadSrc, /loginUrl:\s*'https:\/\/mp\.yidianzixun\.com\/'/);
+  assert.match(backgroundSrc, /json\.status !== 'failed'/);
+  assert.match(desktopBridgeSrc, /json\.status !== 'failed'/);
+});
+
 
 
 

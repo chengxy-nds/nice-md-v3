@@ -5560,6 +5560,9 @@ function parseXmlRpcResponse(xml) {
       || text.match(/<string>([^<]+)<\/string>/);
     return { success: false, error: faultMatch ? faultMatch[1] : 'XML-RPC 错误' };
   }
+  if (!/<methodResponse[\s>]/i.test(text)) {
+    return { success: false, error: '目标地址未返回有效的 XML-RPC 响应，请确认站点已开启 XML-RPC 且接口路径正确' };
+  }
   const strMatch = text.match(/<value>\s*<string>([^<]*)<\/string>\s*<\/value>/);
   if (strMatch) return { success: true, value: strMatch[1] };
   const intMatch = text.match(/<value>\s*<(?:int|i4)>([^<]*)<\/(?:int|i4)>\s*<\/value>/);
@@ -5569,7 +5572,19 @@ function parseXmlRpcResponse(xml) {
   if (text.includes('<array>') || text.includes('<struct>')) {
     return { success: true, value: {} };
   }
-  return { success: true, value: '' };
+  return { success: false, error: '无法解析 XML-RPC 响应内容' };
+}
+
+function parseXmlRpcBlogName(xml) {
+  const m = String(xml || '').match(/<name>blogName<\/name>\s*<value>\s*(?:<string>)?([^<]*)(?:<\/string>)?\s*<\/value>/i);
+  if (!m || !m[1]) return '';
+  return m[1]
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .trim();
 }
 
 function parseXmlRpcUploadUrl(xml) {
@@ -5633,6 +5648,9 @@ class WordPressAdapter extends BaseXmlRpcCmsAdapter {
   }
 
   getEndpoint(credentials) {
+    if (credentials.endpoint && String(credentials.endpoint).trim()) {
+      return validateCmsUrl(credentials.endpoint);
+    }
     const base = validateCmsUrl(credentials.url);
     return base.endsWith('/xmlrpc.php') ? base : `${base}/xmlrpc.php`;
   }
@@ -5647,8 +5665,11 @@ class WordPressAdapter extends BaseXmlRpcCmsAdapter {
         body
       });
       if (!res.ok) return { success: false, error: `HTTP ${res.status}` };
-      const parsed = parseXmlRpcResponse(await res.text());
-      return parsed.success ? { success: true } : { success: false, error: parsed.error };
+      const xml = await res.text();
+      const parsed = parseXmlRpcResponse(xml);
+      return parsed.success
+        ? { success: true, blogName: parseXmlRpcBlogName(xml) }
+        : { success: false, error: parsed.error };
     } catch (err) {
       return { success: false, error: err?.message || '连接失败' };
     }
@@ -5712,42 +5733,71 @@ class TypechoAdapter extends BaseXmlRpcCmsAdapter {
     super('typecho');
   }
 
-  getEndpoint(credentials) {
+  getEndpointCandidates(credentials) {
+    if (credentials.endpoint && String(credentials.endpoint).trim()) {
+      return [validateCmsUrl(credentials.endpoint)];
+    }
     const base = validateCmsUrl(credentials.url);
-    return base.endsWith('/action/xmlrpc') ? base : `${base}/action/xmlrpc`;
+    if (/\/action\/xmlrpc$/i.test(base)) return [base];
+    return [`${base}/action/xmlrpc`, `${base}/index.php/action/xmlrpc`];
   }
 
-  async testConnection(credentials) {
-    try {
-      const endpoint = this.getEndpoint(credentials);
-      const body = buildXmlRpcRequest('metaWeblog.getUsersBlogs', ['', credentials.username, credentials.password], { useI4: true });
-      const res = await fetch(endpoint, {
+  getEndpoint(credentials) {
+    return this.getEndpointCandidates(credentials)[0];
+  }
+
+  async postWithFallback(credentials, body) {
+    const candidates = this.getEndpointCandidates(credentials);
+    let lastRes = null;
+    let usedEndpoint = candidates[0];
+    for (const ep of candidates) {
+      usedEndpoint = ep;
+      const res = await fetch(ep, {
         method: 'POST',
         headers: { 'content-type': 'text/xml; charset=utf-8' },
         body
       });
-      if (!res.ok) return { success: false, error: `HTTP ${res.status}` };
-      const parsed = parseXmlRpcResponse(await res.text());
-      return parsed.success ? { success: true } : { success: false, error: parsed.error };
+      lastRes = res;
+      if (res.ok || (res.status !== 404 && res.status !== 405)) {
+        return { res, endpoint: ep };
+      }
+    }
+    return { res: lastRes, endpoint: usedEndpoint };
+  }
+
+  async testConnection(credentials) {
+    try {
+      const body = buildXmlRpcRequest('metaWeblog.getUsersBlogs', ['', credentials.username, credentials.password], { useI4: true });
+      const { res } = await this.postWithFallback(credentials, body);
+      if (!res || !res.ok) return { success: false, error: `HTTP ${res ? res.status : 'ERROR'}` };
+      const xml = await res.text();
+      const parsed = parseXmlRpcResponse(xml);
+      return parsed.success
+        ? { success: true, blogName: parseXmlRpcBlogName(xml) }
+        : { success: false, error: parsed.error };
     } catch (err) {
       return { success: false, error: err?.message || '连接失败' };
     }
   }
 
-  async uploadImage(credentials, imageData, filename, mimeType) {
-    const endpoint = this.getEndpoint(credentials);
+  async uploadImage(credentials, imageData, filename, mimeType, resolvedEndpoint) {
     const body = buildXmlRpcRequest('metaWeblog.newMediaObject', [
       0,
       credentials.username,
       credentials.password,
       { name: filename, type: mimeType, bits: imageData, bytes: imageData }
     ], { useI4: true });
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'content-type': 'text/xml; charset=utf-8' },
-      body
-    });
-    if (!res.ok) return { success: false, error: `HTTP ${res.status}` };
+    let res;
+    if (resolvedEndpoint) {
+      res = await fetch(resolvedEndpoint, {
+        method: 'POST',
+        headers: { 'content-type': 'text/xml; charset=utf-8' },
+        body
+      });
+    } else {
+      ({ res } = await this.postWithFallback(credentials, body));
+    }
+    if (!res || !res.ok) return { success: false, error: `HTTP ${res ? res.status : 'ERROR'}` };
     return parseXmlRpcUploadUrl(await res.text());
   }
 
@@ -5770,8 +5820,7 @@ class TypechoAdapter extends BaseXmlRpcCmsAdapter {
 
   async publish(article) {
     const credentials = await this.resolveCredentials(article?.cmsCredentials);
-    const endpoint = this.getEndpoint(credentials);
-    const baseUrl = validateCmsUrl(credentials.url).replace(/\/action\/xmlrpc$/, '');
+    const baseUrl = validateCmsUrl(credentials.url).replace(/(?:\/index\.php)?\/action\/xmlrpc$/i, '');
     let content = article?.markdown || article?.html || '';
     content = await this.uploadCmsImages(content, credentials, (c, buf, name, mime) => this.uploadImage(c, buf, name, mime));
 
@@ -5782,12 +5831,8 @@ class TypechoAdapter extends BaseXmlRpcCmsAdapter {
       { title: article?.title || '未命名文章', description: content.trim() },
       false
     ], { useI4: true });
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'content-type': 'text/xml; charset=utf-8' },
-      body
-    });
-    if (!res.ok) throw new Error(`Typecho 发布失败: HTTP ${res.status}`);
+    const { res, endpoint } = await this.postWithFallback(credentials, body);
+    if (!res || !res.ok) throw new Error(`Typecho 发布失败: HTTP ${res ? res.status : 'ERROR'}`);
     const parsed = parseXmlRpcResponse(await res.text());
     if (!parsed.success) throw new Error(parsed.error || 'Typecho XML-RPC 发布失败');
     let postId = String(parsed.value || '');
@@ -5829,8 +5874,11 @@ class MetaWeblogAdapter extends BaseXmlRpcCmsAdapter {
         body
       });
       if (!res.ok) return { success: false, error: `HTTP ${res.status}` };
-      const parsed = parseXmlRpcResponse(await res.text());
-      return parsed.success ? { success: true } : { success: false, error: parsed.error };
+      const xml = await res.text();
+      const parsed = parseXmlRpcResponse(xml);
+      return parsed.success
+        ? { success: true, blogName: parseXmlRpcBlogName(xml) }
+        : { success: false, error: parsed.error };
     } catch (err) {
       return { success: false, error: err?.message || '连接失败' };
     }
@@ -5856,7 +5904,7 @@ class MetaWeblogAdapter extends BaseXmlRpcCmsAdapter {
   async publish(article) {
     const credentials = await this.resolveCredentials(article?.cmsCredentials);
     const endpoint = this.getEndpoint(credentials);
-    const baseUrl = validateCmsUrl(credentials.url);
+    const baseUrl = validateCmsUrl(credentials.url).replace(/(?:\/index\.php)?\/action\/xmlrpc$|\/xmlrpc\.php$/i, '');
     let content = article?.html || markdownToSimpleHtml(article?.markdown || '');
     content = await this.uploadCmsImages(content, credentials, (c, buf, name, mime) => this.uploadImage(c, buf, name, mime));
 

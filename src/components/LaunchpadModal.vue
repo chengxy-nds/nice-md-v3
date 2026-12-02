@@ -934,6 +934,7 @@ const platforms = ref([
     iconUrl: './svg/dayu.svg',
     color: '#ff6a00',
     writeUrl: 'https://mp.dayu.com/dashboard/article/write',
+    loginUrl: 'https://mp.dayu.com/',
     status: 'idle',
     progress: 0,
     actionLabel: '前往大鱼号创作',
@@ -951,6 +952,7 @@ const platforms = ref([
     iconUrl: './svg/yidian.svg',
     color: '#e60012',
     writeUrl: 'https://mp.yidianzixun.com/#/Writing/articleEditor',
+    loginUrl: 'https://mp.yidianzixun.com/',
     status: 'idle',
     progress: 0,
     actionLabel: '前往一点号创作',
@@ -1166,7 +1168,7 @@ const validateSafeCmsUrl = (raw) => {
 
 const getCmsDefaultEndpointHint = (platformId) => {
   if (platformId === 'wordpress') return '默认自动拼接 /xmlrpc.php（如开启应用密码可在此填写）';
-  if (platformId === 'typecho') return '默认自动拼接 /index.php/action/xmlrpc';
+  if (platformId === 'typecho') return '默认自动尝试 /action/xmlrpc 与 /index.php/action/xmlrpc';
   return '支持自定义 MetaWeblog XML-RPC 完整接口地址（如博客园 / Halo / 自建站）';
 };
 

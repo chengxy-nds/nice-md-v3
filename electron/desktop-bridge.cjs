@@ -85,10 +85,8 @@ function setupWebRequestRules() {
       } else if (host.includes('focus.cn')) {
         requestHeaders['Referer'] = 'https://mp.focus.cn/';
       } else if (host.includes('dayu.com')) {
-        requestHeaders['Origin'] = 'https://mp.dayu.com';
         requestHeaders['Referer'] = 'https://mp.dayu.com/';
       } else if (host.includes('yidianzixun.com')) {
-        requestHeaders['Origin'] = 'https://mp.yidianzixun.com';
         requestHeaders['Referer'] = 'https://mp.yidianzixun.com/';
       } else if (host.includes('oschina.net')) {
         requestHeaders['Referer'] = 'https://my.oschina.net/';
@@ -2707,21 +2705,25 @@ async function checkSingleLogin(platformId) {
       try {
         const res = await doFetch('https://mp.dayu.com/dashboard/index', { redirect: 'follow', cache: 'no-store' });
         const finalUrl = res.url || '';
-        if (!res.ok || finalUrl.includes('login') || finalUrl.includes('passport')) return { loggedIn: false };
+        if (!res.ok || finalUrl.includes('login') || finalUrl.includes('passport') || finalUrl.includes('logout')) return { loggedIn: false };
         const html = await res.text();
+        if (/mp\.dayu\.com\/logout\?backurl/i.test(html)) return { loggedIn: false };
+        const decodeEsc = (raw) => raw
+          ? String(raw).replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\\\//g, '/')
+          : '';
         const wmidMatch = html.match(/wmid['"]?\s*[:=]\s*['"]([^'"]+)['"]/i);
         const nameMatch = html.match(/weMediaName['"]?\s*[:=]\s*['"]([^'"]+)['"]/i)
           || html.match(/wmName['"]?\s*[:=]\s*['"]([^'"]+)['"]/i)
           || html.match(/nickName['"]?\s*[:=]\s*['"]([^'"]+)['"]/i)
           || html.match(/accountName['"]?\s*[:=]\s*['"]([^'"]+)['"]/i);
-        const avatarMatch = html.match(/wmAvator['"]?\s*[:=]\s*['"](https?:\/\/[^'"]+)['"]/i)
-          || html.match(/avatar['"]?\s*[:=]\s*['"](https?:\/\/[^'"]+)['"]/i);
+        const avatarMatch = html.match(/wmAvator['"]?\s*[:=]\s*['"](https?:\\?\/\\?\/[^'"]+)['"]/i)
+          || html.match(/avatar['"]?\s*[:=]\s*['"](https?:\\?\/\\?\/[^'"]+)['"]/i);
         if (wmidMatch || nameMatch) {
           return {
             loggedIn: true,
             userId: wmidMatch ? wmidMatch[1] : '',
-            username: (nameMatch ? nameMatch[1] : '') || '大鱼号创作者',
-            avatar: avatarMatch ? avatarMatch[1] : null
+            username: decodeEsc(nameMatch ? nameMatch[1] : '') || '大鱼号创作者',
+            avatar: avatarMatch ? decodeEsc(avatarMatch[1]) : null
           };
         }
       } catch (e) {}
@@ -2730,27 +2732,63 @@ async function checkSingleLogin(platformId) {
 
     // 39. Yidian (yidian)
     if (platformId === 'yidian') {
+      const decodeEsc = (raw) => raw
+        ? String(raw).replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\\\//g, '/')
+        : '';
+      const extractBalancedObj = (src, startIdx) => {
+        if (startIdx < 0 || src[startIdx] !== '{') return null;
+        let depth = 0, inStr = false, esc = false;
+        for (let i = startIdx; i < src.length && i < startIdx + 8000; i++) {
+          const ch = src[i];
+          if (inStr) {
+            if (esc) esc = false;
+            else if (ch === '\\') esc = true;
+            else if (ch === '"') inStr = false;
+          } else {
+            if (ch === '"') inStr = true;
+            else if (ch === '{') depth++;
+            else if (ch === '}') {
+              depth--;
+              if (depth === 0) return src.slice(startIdx, i + 1);
+            }
+          }
+        }
+        return null;
+      };
       try {
         try {
           const homeRes = await doFetch('https://mp.yidianzixun.com/', { redirect: 'follow', cache: 'no-store' });
           const homeUrl = homeRes.url || '';
           if (homeRes.ok && !homeUrl.includes('login')) {
             const html = await homeRes.text();
-            const mpuserBlock = html.match(/window\.mpuser\s*=\s*(\{[\s\S]*?\});/)
-              || html.match(/id=["']__val_["'][^>]*>([\s\S]*?)<\//i);
-            const rawBlock = mpuserBlock ? mpuserBlock[1] : html;
+            const mpKey = html.match(/window\.mpuser\s*=\s*\{/);
+            if (mpKey) {
+              const rawObj = extractBalancedObj(html, mpKey.index + mpKey[0].length - 1);
+              if (rawObj) {
+                try {
+                  const obj = JSON.parse(rawObj);
+                  if (obj && (obj.media_name || obj.id)) {
+                    return {
+                      loggedIn: true,
+                      userId: String(obj.id || obj.media_id || ''),
+                      username: obj.media_name || obj.name || '一点号创作者',
+                      avatar: obj.media_pic ? decodeEsc(obj.media_pic) : null
+                    };
+                  }
+                } catch (e) {}
+              }
+            }
+            const valMatch = html.match(/id=["']__val_["'][^>]*>([\s\S]*?)<\//i);
+            const rawBlock = valMatch ? valMatch[1] : html;
             const idMatch = rawBlock.match(/["']?id["']?\s*:\s*["']?(\d{4,})["']?/);
             const nameMatch = rawBlock.match(/["']?media_name["']?\s*:\s*["']([^"']+)["']/);
-            const picMatch = rawBlock.match(/["']?media_pic["']?\s*:\s*["'](https?:\/\/[^"']+)["']/);
-            if (nameMatch || (mpuserBlock && idMatch)) {
-              const decodedName = nameMatch
-                ? nameMatch[1].replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
-                : '';
+            const picMatch = rawBlock.match(/["']?media_pic["']?\s*:\s*["'](https?:\\?\/\\?\/[^"']+)["']/);
+            if (nameMatch || (valMatch && idMatch)) {
               return {
                 loggedIn: true,
                 userId: idMatch ? String(idMatch[1]) : '',
-                username: decodedName || '一点号创作者',
-                avatar: picMatch ? picMatch[1].replace(/\\\//g, '/') : null
+                username: decodeEsc(nameMatch ? nameMatch[1] : '') || '一点号创作者',
+                avatar: picMatch ? decodeEsc(picMatch[1]) : null
               };
             }
           }
@@ -2759,14 +2797,16 @@ async function checkSingleLogin(platformId) {
         const res = await doFetch('https://mp.yidianzixun.com/model/Account?action=get_account_info', { cache: 'no-store' });
         if (res.ok) {
           const json = await res.json().catch(() => null);
-          const data = json?.data || json?.result || json;
-          if (data && (data.media_id || data.uid || data.id || data.name || data.media_name)) {
-            return {
-              loggedIn: true,
-              userId: String(data.media_id || data.uid || data.id || ''),
-              username: data.media_name || data.name || data.nickname || '一点号创作者',
-              avatar: data.avatar || data.media_pic || data.logo || null
-            };
+          if (json && json.status !== 'failed' && (!json.errorCode || json.errorCode === 0)) {
+            const data = json.data || json.result || json;
+            if (data && (data.media_id || data.uid || data.id || data.name || data.media_name)) {
+              return {
+                loggedIn: true,
+                userId: String(data.media_id || data.uid || data.id || ''),
+                username: data.media_name || data.name || data.nickname || '一点号创作者',
+                avatar: data.avatar || data.media_pic || data.logo || null
+              };
+            }
           }
         }
       } catch (e) {}
