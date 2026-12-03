@@ -589,23 +589,23 @@ onBeforeUnmount(() => {
 <style scoped>
 /* ─── Design Tokens: Crisp Editorial Studio (Light default + Dark optical pair) ─── */
 .landing-shell {
-  --ld-bg: #f6f7f9;
+  --ld-bg: #faf9f6;
   --ld-surface: #ffffff;
-  --ld-surface-muted: #f0f2f5;
-  --ld-surface-code: #f3f5f8;
-  --ld-border: rgba(15, 23, 42, 0.09);
-  --ld-border-strong: rgba(15, 23, 42, 0.16);
-  --ld-ink: #111318;
-  --ld-ink-secondary: #475569;
-  --ld-ink-muted: #64748b;
+  --ld-surface-muted: #f2f0eb;
+  --ld-surface-code: #f5f3ee;
+  --ld-border: rgba(24, 24, 27, 0.085);
+  --ld-border-strong: rgba(24, 24, 27, 0.16);
+  --ld-ink: #18181b;
+  --ld-ink-secondary: #3f3f46;
+  --ld-ink-muted: #71717a;
   --ld-accent: #0f766e;
   --ld-accent-soft: rgba(15, 118, 110, 0.08);
-  --ld-cta-bg: #111318;
-  --ld-cta-ink: #ffffff;
-  --ld-cta-hover: #272b36;
-  --ld-grid-line: rgba(15, 23, 42, 0.045);
-  --ld-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 32px -16px rgba(15, 23, 42, 0.09);
-  --ld-nav-bg: rgba(246, 247, 249, 0.86);
+  --ld-cta-bg: #18181b;
+  --ld-cta-ink: #fafaf9;
+  --ld-cta-hover: #27272a;
+  --ld-grid-line: rgba(24, 24, 27, 0.04);
+  --ld-shadow-card: 0 1px 2px rgba(24, 24, 27, 0.04), 0 12px 32px -16px rgba(24, 24, 27, 0.08);
+  --ld-nav-bg: rgba(250, 249, 246, 0.88);
 
   position: relative;
   height: 100%;
@@ -623,23 +623,23 @@ onBeforeUnmount(() => {
 .landing-shell.is-dark,
 :global(html.dark) .landing-shell,
 :global(html[data-color-mode='dark']) .landing-shell {
-  --ld-bg: #171b22;
-  --ld-surface: #1f242e;
-  --ld-surface-muted: #262c38;
-  --ld-surface-code: #161a22;
+  --ld-bg: #141413;
+  --ld-surface: #1e1e1c;
+  --ld-surface-muted: #262624;
+  --ld-surface-code: #181817;
   --ld-border: rgba(255, 255, 255, 0.09);
   --ld-border-strong: rgba(255, 255, 255, 0.17);
-  --ld-ink: #f1f5f9;
-  --ld-ink-secondary: #cbd5e1;
-  --ld-ink-muted: #94a3b8;
-  --ld-accent: #22d3ee;
-  --ld-accent-soft: rgba(34, 211, 238, 0.12);
-  --ld-cta-bg: #f1f5f9;
-  --ld-cta-ink: #0f172a;
+  --ld-ink: #f5f4f0;
+  --ld-ink-secondary: #d6d3cd;
+  --ld-ink-muted: #9c9890;
+  --ld-accent: #5eead4;
+  --ld-accent-soft: rgba(94, 234, 212, 0.12);
+  --ld-cta-bg: #f4f3ef;
+  --ld-cta-ink: #141413;
   --ld-cta-hover: #ffffff;
-  --ld-grid-line: rgba(255, 255, 255, 0.045);
-  --ld-shadow-card: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 20px 44px -20px rgba(0, 0, 0, 0.45);
-  --ld-nav-bg: rgba(23, 27, 34, 0.86);
+  --ld-grid-line: rgba(255, 255, 255, 0.04);
+  --ld-shadow-card: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 20px 44px -20px rgba(0, 0, 0, 0.48);
+  --ld-nav-bg: rgba(20, 20, 19, 0.88);
 }
 
 .landing-grid-backdrop {

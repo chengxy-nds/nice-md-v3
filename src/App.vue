@@ -601,11 +601,13 @@ watch([activeDocId, activeDocMap], ([newId, docMap]) => {
   }
 }, { immediate: false });
 
-// 当前文档一变就立刻存下来，不依赖各处调用点记得调 saveActiveDocId：
-// 切文档、关标签、删文档、云同步回落等任何一条路改了 activeDocId，
-// 刷新后都要回到这个文档，而不是回到之前那个。
+let saveActiveDocTimer = null;
 watch(activeDocId, (newId) => {
-  saveActiveDocId(newId || '');
+  if (saveActiveDocTimer) clearTimeout(saveActiveDocTimer);
+  saveActiveDocTimer = setTimeout(() => {
+    saveActiveDocTimer = null;
+    saveActiveDocId(newId || '');
+  }, 60);
 }, { immediate: false });
 
 // Take snapshot before switching doc & clear transient inline rename
@@ -687,16 +689,15 @@ watch(activeDocId, (newId, oldId) => {
   if (newId !== oldId) {
     scrollPercentage.value = 0;
     flushLocalSaveNow();
-    const nextDoc = documents.value.find(d => d.id === newId);
+    const nextDoc = activeDocMap.value.get(newId) || documents.value.find(d => d.id === newId);
     docLocalSavedAt.value = nextDoc?.updatedAt || nextDoc?.createdAt || null;
-    refreshCloudSyncMeta();
     if (docCloudSyncState.value !== 'syncing') {
       docCloudSyncState.value = 'idle';
       docCloudSyncError.value = '';
     }
   }
   if (oldId) {
-    const prevDoc = documents.value.find(d => d.id === oldId);
+    const prevDoc = activeDocMap.value.get(oldId) || documents.value.find(d => d.id === oldId);
     if (prevDoc && prevDoc.content) {
       cancelDeferredSnapshot();
       scheduleBackgroundSnapshot(prevDoc);
@@ -721,14 +722,7 @@ watch(() => openTabs.value.length, () => {
 function handleSelectDoc(id, { silent = false } = {}) {
   if (!silent) soundEngine.playClick();
   if (!id || id === activeDocId.value) return;
-  clearTimeout(docSwapEnterTimer);
-  docSwapEnter.value = false;
   activeDocId.value = id;
-  saveActiveDocId(id);
-  nextTick(() => {
-    docSwapEnter.value = true;
-    docSwapEnterTimer = setTimeout(() => { docSwapEnter.value = false; }, 180);
-  });
 }
 
 function closeTabList(nextIds, fallbackFocusId = null) {
@@ -3619,6 +3613,7 @@ onUnmounted(() => {
   clearTimeout(suppressClickTimer);
   clearTimeout(toolbarCopyTimer);
   clearTimeout(docSwapEnterTimer);
+  if (saveActiveDocTimer) clearTimeout(saveActiveDocTimer);
   clearTimeout(bootMinHoldTimer);
   cancelDeferredSnapshot();
   cancelIdlePrewarm();

@@ -3,7 +3,7 @@ let closeActiveDocMenu = null;
 </script>
 
 <script setup>
-import { ref, computed, nextTick, watch, onUnmounted } from 'vue';
+import { ref, computed, nextTick, onUnmounted } from 'vue';
 import { Pencil, Trash2, History, Copy, ClipboardCopy, Pin, MoreHorizontal } from '@lucide/vue';
 import { showConfirm } from '../utils/confirmDialog';
 import { attachCompactDragGhost } from '../utils/dragGhost';
@@ -35,14 +35,6 @@ const menuStyle = ref({
   left: '-9999px',
   visibility: 'hidden'
 });
-
-watch(() => props.isActive, (newVal) => {
-  if (newVal) {
-    nextTick(() => {
-      elRef.value?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    });
-  }
-}, { immediate: true });
 
 function formatDocTime(ts) {
   if (!ts) return '';
@@ -432,18 +424,16 @@ onUnmounted(() => {
       <MoreHorizontal size="16" />
     </button>
 
-    <!-- Floating Context Dropdown Menu (teleported to avoid scroll-area clipping) -->
-    <Teleport to="body">
-      <Transition name="liquid-pop-right">
-        <div
-          v-if="isMenuOpen"
-          class="doc-menu-dropdown"
-          :class="{ 'is-flip-up': menuPlacement === 'top' }"
-          :style="menuStyle"
-          ref="menuRef"
-          role="menu"
-          @click.stop
-        >
+    <!-- Floating Context Dropdown Menu (teleported lazily only when open) -->
+    <Teleport v-if="isMenuOpen" to="body">
+      <div
+        class="doc-menu-dropdown"
+        :class="{ 'is-flip-up': menuPlacement === 'top' }"
+        :style="menuStyle"
+        ref="menuRef"
+        role="menu"
+        @click.stop
+      >
           <button class="menu-item" role="menuitem" @click="handleTogglePin">
             <Pin size="14" stroke-width="2" class="menu-item-icon" />
             <span>{{ doc.isPinned ? '取消置顶' : '置顶文档' }}</span>
@@ -469,8 +459,7 @@ onUnmounted(() => {
             <Trash2 size="14" stroke-width="2" class="menu-item-icon" />
             <span>移至回收站</span>
           </button>
-        </div>
-      </Transition>
+      </div>
     </Teleport>
   </div>
 </template>
@@ -487,9 +476,9 @@ onUnmounted(() => {
   border-radius: 9px;
   border: 1px solid transparent;
   cursor: pointer;
-  transition: background .18s var(--ease-glide),
-              border-color .18s var(--ease-glide),
-              box-shadow .18s var(--ease-glide);
+  transition: background 110ms ease-out,
+              border-color 110ms ease-out,
+              box-shadow 110ms ease-out;
   background: transparent;
   user-select: none;
   box-sizing: border-box;
@@ -504,29 +493,29 @@ html.dark .file-row:hover {
 }
 
 .file-row.selected {
-  background: linear-gradient(155deg, rgba(230, 246, 250, 0.86) 0%, rgba(217, 242, 248, 0.68) 100%);
-  border-color: rgba(0, 184, 201, 0.24);
+  background: var(--sidebar-selected, #EBE8E0);
+  border-color: rgba(24, 24, 27, 0.14);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.86),
-    0 2px 8px -3px rgba(0, 184, 201, 0.14);
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    0 1px 4px -2px rgba(24, 24, 27, 0.08);
 }
 
 .file-row.selected:hover {
-  background: linear-gradient(155deg, rgba(224, 244, 249, 0.92) 0%, rgba(210, 239, 246, 0.76) 100%);
-  border-color: rgba(0, 184, 201, 0.32);
+  background: #E5E1D8;
+  border-color: rgba(24, 24, 27, 0.18);
 }
 
 html.dark .file-row.selected {
-  background: linear-gradient(155deg, rgba(31, 209, 224, 0.18) 0%, rgba(31, 209, 224, 0.10) 100%);
-  border-color: rgba(31, 209, 224, 0.30);
+  background: rgba(244, 243, 239, 0.10);
+  border-color: rgba(244, 243, 239, 0.18);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    0 3px 10px -3px rgba(0, 0, 0, 0.32);
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 3px 10px -3px rgba(0, 0, 0, 0.36);
 }
 
 html.dark .file-row.selected:hover {
-  background: linear-gradient(155deg, rgba(31, 209, 224, 0.22) 0%, rgba(31, 209, 224, 0.14) 100%);
-  border-color: rgba(31, 209, 224, 0.38);
+  background: rgba(244, 243, 239, 0.14);
+  border-color: rgba(244, 243, 239, 0.24);
 }
 
 .file-row.is-drag-source {
@@ -643,16 +632,16 @@ html.dark .search-match {
 }
 
 .file-row.selected .file-name {
-  color: #008B98;
-  font-weight: 500;
+  color: var(--brand-primary, #18181B);
+  font-weight: 600;
 }
 
 html.dark .file-name {
-  color: var(--sidebar-text, #CBD5E1);
+  color: var(--sidebar-text, #D6D3CD);
 }
 
 html.dark .file-row.selected .file-name {
-  color: #67E8F9;
+  color: var(--brand-primary, #F4F3EF);
 }
 
 .pin-badge {
@@ -943,59 +932,59 @@ html.dark .menu-divider {
     transform: scale(0.975);
   }
   .file-row.selected {
-    background: #E6F4F7;
-    border-color: rgba(0, 184, 201, 0.22);
+    background: #EBE8E0;
+    border-color: rgba(24, 24, 27, 0.14);
     box-shadow:
-      0 2px 8px rgba(0, 184, 201, 0.08),
-      0 1px 2px rgba(15, 23, 42, 0.04);
+      0 2px 8px rgba(24, 24, 27, 0.06),
+      0 1px 2px rgba(24, 24, 27, 0.04);
   }
   .file-row.selected:not(.is-drop-before):not(.is-drop-after)::before {
     display: none;
   }
   .file-row.selected .file-name {
-    color: #008B98;
-    font-weight: 500;
+    color: #18181B;
+    font-weight: 600;
   }
   .file-row .meta {
-    color: #64748B;
+    color: #71717A;
   }
   .file-row .more {
-    color: #64748B;
+    color: #71717A;
     border-radius: 999px;
     transition: background 180ms ease, color 180ms ease, transform 260ms var(--ios-ease-droplet);
   }
   .file-row.selected .more {
-    color: #008B98;
+    color: #18181B;
   }
   .file-row .more:active {
     transform: scale(0.86);
   }
   .file-row.selected:hover {
-    background: #DCEFF3;
+    background: #E4E0D6;
   }
   html.dark .file-row.selected,
   html[data-color-mode="dark"] .file-row.selected {
-    background: rgba(31, 209, 224, 0.14);
-    border-color: rgba(31, 209, 224, 0.26);
+    background: rgba(244, 243, 239, 0.10);
+    border-color: rgba(244, 243, 239, 0.18);
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.36);
   }
   html.dark .file-row.selected .file-name,
   html[data-color-mode="dark"] .file-row.selected .file-name {
-    color: #67E8F9;
+    color: #F5F4F0;
   }
   html.dark .file-row .meta,
   html[data-color-mode="dark"] .file-row .meta,
   html.dark .file-row .more,
   html[data-color-mode="dark"] .file-row .more {
-    color: #94A3B8;
+    color: #9C9890;
   }
   html.dark .file-row.selected .more,
   html[data-color-mode="dark"] .file-row.selected .more {
-    color: #67E8F9;
+    color: #F5F4F0;
   }
   html.dark .file-row.selected:hover,
   html[data-color-mode="dark"] .file-row.selected:hover {
-    background: rgba(31, 209, 224, 0.2);
+    background: rgba(244, 243, 239, 0.15);
   }
   .file-row .more:hover,
   .file-row .more.is-active {

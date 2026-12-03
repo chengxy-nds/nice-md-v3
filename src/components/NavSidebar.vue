@@ -481,7 +481,7 @@ html.dark .nav-sidebar.is-unified-with-docs {
   border-right-color: transparent;
 }
 html.dark .nav-sidebar.is-unified-with-docs::before {
-  background: linear-gradient(175deg, rgba(22, 27, 38, 0.78) 0%, rgba(16, 20, 29, 0.70) 100%);
+  background: linear-gradient(175deg, rgba(24, 24, 23, 0.96) 0%, rgba(20, 20, 19, 0.94) 100%);
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.045);
 }
 .nav-rail {
@@ -522,12 +522,12 @@ html.dark .nav-sidebar.is-unified-with-docs .nav-rail-bottom {
   width: 38px;
   height: 38px;
   border-radius: 999px;
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.90) 0%, rgba(238, 245, 252, 0.72) 100%);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.96) 0%, rgba(245, 243, 238, 0.92) 100%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 1),
-    inset 0 -1px 0 rgba(15, 23, 42, 0.045),
-    0 3px 10px -2px rgba(15, 23, 42, 0.10),
-    0 0 0 1px rgba(15, 23, 42, 0.055);
+    inset 0 -1px 0 rgba(24, 24, 27, 0.045),
+    0 3px 10px -2px rgba(24, 24, 27, 0.10),
+    0 0 0 1px rgba(24, 24, 27, 0.06);
   opacity: 0;
   pointer-events: none;
   z-index: 1;
@@ -625,18 +625,18 @@ html.dark .nav-rail-btn:hover {
   transform: scale(0.91, 0.96);
 }
 .nav-rail-btn.is-active {
-  color: var(--brand-primary, #00B8C9);
-  background: linear-gradient(155deg, rgba(0, 184, 201, 0.14) 0%, rgba(0, 184, 201, 0.08) 100%);
+  color: var(--brand-primary, #18181B);
+  background: rgba(24, 24, 27, 0.07);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.72),
-    0 0 0 1px rgba(0, 184, 201, 0.18);
+    0 0 0 1px rgba(24, 24, 27, 0.14);
 }
 html.dark .nav-rail-btn.is-active {
-  color: var(--brand-primary, #1FD1E0);
-  background: linear-gradient(155deg, rgba(31, 209, 224, 0.20) 0%, rgba(31, 209, 224, 0.11) 100%);
+  color: var(--brand-primary, #F4F3EF);
+  background: rgba(244, 243, 239, 0.12);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    0 0 0 1px rgba(31, 209, 224, 0.26);
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 0 0 1px rgba(244, 243, 239, 0.20);
 }
 
 /* ── 云同步按钮：上下结构（上方同步图标变色表征状态 + 下方精简时间） ── */

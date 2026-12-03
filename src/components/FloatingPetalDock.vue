@@ -379,13 +379,13 @@ onUnmounted(() => {
     rgba(241, 248, 252, 0.90) 60%,
     rgba(255, 255, 255, 0.97) 100%
   );
-  border-color: rgba(0, 184, 201, 0.42);
-  color: #0e7490;
+  border-color: var(--brand-primary-border, rgba(24, 24, 27, 0.24));
+  color: var(--brand-primary, #18181B);
   box-shadow:
     inset 0 2px 3px rgba(255, 255, 255, 1),
-    inset 0 -3px 5px rgba(0, 169, 184, 0.12),
-    0 16px 32px -6px rgba(15, 23, 42, 0.24),
-    0 0 0 3px rgba(0, 200, 215, 0.12);
+    inset 0 -3px 5px rgba(24, 24, 27, 0.06),
+    0 16px 32px -6px rgba(24, 24, 27, 0.2),
+    0 0 0 3px var(--brand-primary-ring, rgba(24, 24, 27, 0.10));
   z-index: 3;
 }
 
@@ -534,24 +534,24 @@ onUnmounted(() => {
 
 .floating-petal-dock.is-expanded .petal-center-btn {
   transform: scale(1.05);
-  border-color: rgba(0, 184, 201, 0.45);
-  color: #0e7490;
+  border-color: var(--brand-primary-border, rgba(24, 24, 27, 0.28));
+  color: var(--brand-primary, #18181B);
   box-shadow:
     inset 0 2px 4px rgba(255, 255, 255, 1),
-    inset 0 -3px 6px rgba(0, 184, 201, 0.14),
-    0 16px 36px -8px rgba(15, 23, 42, 0.26),
-    0 0 0 4px rgba(0, 200, 215, 0.12);
+    inset 0 -3px 6px rgba(24, 24, 27, 0.08),
+    0 16px 36px -8px rgba(24, 24, 27, 0.22),
+    0 0 0 4px var(--brand-primary-ring, rgba(24, 24, 27, 0.10));
 }
 
 .petal-center-btn.is-active {
-  background: linear-gradient(155deg, #1b283a 0%, #0f172a 58%, #1e293b 100%);
-  border-color: rgba(125, 211, 252, 0.38);
-  color: #5eead4;
+  background: linear-gradient(155deg, #27272A 0%, #18181B 58%, #1F1F22 100%);
+  border-color: rgba(244, 243, 239, 0.28);
+  color: #FAFAF9;
   box-shadow:
-    inset 0 2px 3px rgba(255, 255, 255, 0.28),
+    inset 0 2px 3px rgba(255, 255, 255, 0.2),
     inset 0 -3px 6px rgba(0, 0, 0, 0.45),
-    0 16px 34px -8px rgba(15, 23, 42, 0.42),
-    0 0 0 3px rgba(0, 200, 215, 0.20);
+    0 16px 34px -8px rgba(0, 0, 0, 0.42),
+    0 0 0 3px rgba(24, 24, 27, 0.16);
 }
 
 .petal-center-btn:active {
@@ -571,7 +571,7 @@ onUnmounted(() => {
     ),
     radial-gradient(
       ellipse 64% 30% at 50% 92%,
-      rgba(0, 200, 215, 0.16) 0%,
+      rgba(24, 24, 27, 0.08) 0%,
       rgba(255, 255, 255, 0) 80%
     );
   pointer-events: none;

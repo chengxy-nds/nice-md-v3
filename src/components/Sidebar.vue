@@ -46,6 +46,18 @@ onUnmounted(() => {
     cleanupResizeListeners();
     cleanupResizeListeners = null;
   }
+  if (saveExpandedTimer) {
+    clearTimeout(saveExpandedTimer);
+    saveExpandedTimer = null;
+  }
+  if (expandScrollRaf) {
+    cancelAnimationFrame(expandScrollRaf);
+    expandScrollRaf = 0;
+  }
+  for (const timer of closingGroupTimers.values()) {
+    clearTimeout(timer);
+  }
+  closingGroupTimers.clear();
   window.removeEventListener('dragend', resetDragState);
 });
 
@@ -265,19 +277,27 @@ function childGroupsOf(groupId) {
   return childrenByParentId.value.get(groupId) || [];
 }
 
-function visibleDescendantsOfRoot(rootGroupId) {
-  const result = [];
-  const walk = (parentId, depth) => {
-    const children = childGroupsOf(parentId);
-    for (const child of children) {
-      result.push({ group: child, depth });
-      if (isGroupExpanded(child.id)) {
-        walk(child.id, depth + 1);
+const visibleDescendantsByRoot = computed(() => {
+  const map = new Map();
+  for (const root of rootGroups.value) {
+    const result = [];
+    const walk = (parentId, depth) => {
+      const children = childGroupsOf(parentId);
+      for (const child of children) {
+        result.push({ group: child, depth });
+        if (isGroupExpanded(child.id)) {
+          walk(child.id, depth + 1);
+        }
       }
-    }
-  };
-  walk(rootGroupId, 1);
-  return result;
+    };
+    walk(root.id, 1);
+    map.set(root.id, result);
+  }
+  return map;
+});
+
+function visibleDescendantsOfRoot(rootGroupId) {
+  return visibleDescendantsByRoot.value.get(rootGroupId) || [];
 }
 
 // ── Group Expansion Persistence ──
@@ -296,16 +316,57 @@ function loadExpandedGroups() {
 }
 
 const expandedGroups = ref(loadExpandedGroups());
+const closingGroups = ref(new Set());
+const closingGroupTimers = new Map();
+let saveExpandedTimer = null;
+let expandScrollRaf = 0;
 
 function saveExpandedGroups() {
-  try {
-    localStorage.setItem(STORAGE_KEY_EXPANDED, JSON.stringify([...expandedGroups.value]));
-  } catch (e) {}
+  if (saveExpandedTimer) clearTimeout(saveExpandedTimer);
+  saveExpandedTimer = setTimeout(() => {
+    saveExpandedTimer = null;
+    try {
+      localStorage.setItem(STORAGE_KEY_EXPANDED, JSON.stringify([...expandedGroups.value]));
+    } catch (e) {}
+  }, 120);
+}
+
+function clearGroupClosing(groupId) {
+  const timer = closingGroupTimers.get(groupId);
+  if (timer) {
+    clearTimeout(timer);
+    closingGroupTimers.delete(groupId);
+  }
+  if (closingGroups.value.has(groupId)) {
+    const next = new Set(closingGroups.value);
+    next.delete(groupId);
+    closingGroups.value = next;
+  }
+}
+
+function markGroupClosing(groupId) {
+  const prevTimer = closingGroupTimers.get(groupId);
+  if (prevTimer) clearTimeout(prevTimer);
+  if (!closingGroups.value.has(groupId)) {
+    const next = new Set(closingGroups.value);
+    next.add(groupId);
+    closingGroups.value = next;
+  }
+  const timer = setTimeout(() => {
+    closingGroupTimers.delete(groupId);
+    if (closingGroups.value.has(groupId)) {
+      const next = new Set(closingGroups.value);
+      next.delete(groupId);
+      closingGroups.value = next;
+    }
+  }, 185);
+  closingGroupTimers.set(groupId, timer);
 }
 
 function ensureGroupExpanded(groupKey) {
   if (!groupKey || groupKey === '__ungrouped__' || groupKey === '__root__') return;
   if (!expandedGroups.value.has(groupKey)) {
+    clearGroupClosing(groupKey);
     const s = new Set(expandedGroups.value);
     s.add(groupKey);
     expandedGroups.value = s;
@@ -324,6 +385,7 @@ function expandGroupAndAncestors(groupId) {
   while (currId && !visited.has(currId)) {
     visited.add(currId);
     if (!s.has(currId)) {
+      clearGroupClosing(currId);
       s.add(currId);
       changed = true;
     }
@@ -363,15 +425,22 @@ function expandActiveGroup() {
   if (doc?.groupId) {
     expandGroupAndAncestors(doc.groupId);
   }
+  if (expandScrollRaf) {
+    cancelAnimationFrame(expandScrollRaf);
+    expandScrollRaf = 0;
+  }
   nextTick(() => {
-    const container = sidebarBodyRef.value;
-    const activeEl = container?.querySelector('.file-row.selected');
-    if (!container || !activeEl) return;
-    const cRect = container.getBoundingClientRect();
-    const eRect = activeEl.getBoundingClientRect();
-    if (eRect.top < cRect.top || eRect.bottom > cRect.bottom) {
-      activeEl.scrollIntoView({ behavior: 'auto', block: 'nearest' });
-    }
+    expandScrollRaf = requestAnimationFrame(() => {
+      expandScrollRaf = 0;
+      const container = sidebarBodyRef.value;
+      const activeEl = container?.querySelector('.file-row.selected');
+      if (!container || !activeEl) return;
+      const cRect = container.getBoundingClientRect();
+      const eRect = activeEl.getBoundingClientRect();
+      if (eRect.top < cRect.top || eRect.bottom > cRect.bottom) {
+        activeEl.scrollIntoView({ behavior: 'auto', block: 'nearest' });
+      }
+    });
   });
 }
 
@@ -391,7 +460,13 @@ const renameGroupInputRef = ref(null);
 function toggleGroup(groupId) {
   if (groupId === '__trash__' && deletedDocs.value.length === 0) return;
   const s = new Set(expandedGroups.value);
-  if (s.has(groupId)) s.delete(groupId); else s.add(groupId);
+  if (s.has(groupId)) {
+    s.delete(groupId);
+    if (groupId !== '__trash__') markGroupClosing(groupId);
+  } else {
+    clearGroupClosing(groupId);
+    s.add(groupId);
+  }
   expandedGroups.value = s;
   saveExpandedGroups();
 }
@@ -404,6 +479,15 @@ function isGroupExpanded(groupId) {
     return totalDocsInGroupTree(groupId) > 0;
   }
   return expandedGroups.value.has(groupId);
+}
+
+function isGroupContentMounted(groupId) {
+  return (
+    isGroupExpanded(groupId) ||
+    closingGroups.value.has(groupId) ||
+    (isCreatingGroup.value && creatingParentGroupId.value === groupId) ||
+    dragOverGroupId.value === groupId
+  );
 }
 
 function focusRenameInput() {
@@ -499,31 +583,29 @@ function docsInGroup(groupId) {
   return docsByGroup.value.get(groupId) || [];
 }
 
-function totalDocsInGroupTree(groupId, visited = new Set()) {
-  if (!groupId || visited.has(groupId)) return 0;
-  visited.add(groupId);
-  let total = docsInGroup(groupId).length;
-  for (const child of childGroupsOf(groupId)) {
-    total += totalDocsInGroupTree(child.id, visited);
-  }
-  return total;
-}
-
-// ── 全局连续错峰序号 ── .nx-stagger-item 的 --nx-i 必须全列表连续，
-// 不能按分组重置（笔记页 artifact 的毛病：每组从 0ms 重排，并行出现）。
-// 顺序与模板一致：自定义分组按 groups 顺序，其次未分组；回收站是独立
-// 列表，用自己的 docIndex，不走这里。
-const staggerIndexById = computed(() => {
-  const map = new Map();
-  let i = 0;
+const totalDocsCountByGroupId = computed(() => {
+  const cache = new Map();
+  const calc = (groupId, visiting) => {
+    if (!groupId) return 0;
+    if (cache.has(groupId)) return cache.get(groupId);
+    if (visiting.has(groupId)) return 0;
+    visiting.add(groupId);
+    let total = docsInGroup(groupId).length;
+    for (const child of childGroupsOf(groupId)) {
+      total += calc(child.id, visiting);
+    }
+    visiting.delete(groupId);
+    cache.set(groupId, total);
+    return total;
+  };
   for (const group of props.groups) {
-    for (const doc of docsInGroup(group.id)) map.set(doc.id, i++);
+    if (group?.id) calc(group.id, new Set());
   }
-  for (const doc of filteredUngroupedDocs.value) map.set(doc.id, i++);
-  return map;
+  return cache;
 });
-function staggerIndex(docId) {
-  return staggerIndexById.value.get(docId) ?? 0;
+
+function totalDocsInGroupTree(groupId) {
+  return totalDocsCountByGroupId.value.get(groupId) || 0;
 }
 
 const deletedDocs = computed(() => props.documents.filter(d => isDocDeleted(d)));
@@ -1048,11 +1130,10 @@ function resetSidebarWidth() {
         @dragover="onListDragOver($event, null)"
         @drop="onListDrop($event, null)"
       >
-        <TransitionGroup name="nx-search-filter" tag="div">
+        <div>
           <SidebarDocItem
             v-for="doc in filteredUngroupedDocs"
             :key="doc.id"
-            :style="{ '--nx-i': staggerIndex(doc.id) }" class="nx-stagger-item"
             :doc="doc"
             :isActive="doc.id === activeDocId"
             :searchQuery="searchQuery"
@@ -1067,7 +1148,7 @@ function resetSidebarWidth() {
             @drag-start="handleDocDragStart"
             @drag-end="handleDocDragEnd"
           />
-        </TransitionGroup>
+        </div>
         <div v-if="filteredUngroupedDocs.length === 0" class="empty-group-drop-hint">
           <span>{{ searchQuery ? '无匹配文档' : '暂无文档，点击「+」开始写作' }}</span>
         </div>
@@ -1158,7 +1239,7 @@ function resetSidebarWidth() {
             @dragleave="onGroupDragLeave"
             @drop="onListDrop($event, group.id)"
           >
-            <div class="children-inner">
+            <div v-if="isGroupContentMounted(group.id)" class="children-inner">
               <!-- 在当前顶层文件夹下内联新建子文件夹 -->
               <div v-if="isCreatingGroup && creatingParentGroupId === group.id" class="create-group-row is-subfolder-create">
                 <Folder size="15" stroke-width="2" class="folder-lucide create-icon" />
@@ -1264,7 +1345,7 @@ function resetSidebarWidth() {
                   @dragleave="onGroupDragLeave"
                   @drop="onListDrop($event, subNode.group.id)"
                 >
-                  <div class="children-inner">
+                  <div v-if="isGroupContentMounted(subNode.group.id)" class="children-inner">
                     <div v-if="isCreatingGroup && creatingParentGroupId === subNode.group.id" class="create-group-row is-subfolder-create">
                       <Folder size="15" stroke-width="2" class="folder-lucide create-icon" />
                       <input
@@ -1287,12 +1368,10 @@ function resetSidebarWidth() {
                       </div>
                     </div>
 
-                    <TransitionGroup name="nx-search-filter" tag="div">
+                    <div>
                       <SidebarDocItem
                         v-for="doc in docsInGroup(subNode.group.id)"
                         :key="doc.id"
-                        :style="{ '--nx-i': staggerIndex(doc.id) }"
-                        class="nx-stagger-item"
                         :doc="doc"
                         :isActive="doc.id === activeDocId"
                         :searchQuery="searchQuery"
@@ -1308,7 +1387,7 @@ function resetSidebarWidth() {
                         @drag-end="handleDocDragEnd"
                         @drag-hover="handleDocRowDragHover"
                       />
-                    </TransitionGroup>
+                    </div>
                     <div
                       v-if="docsInGroup(subNode.group.id).length === 0 && childGroupsOf(subNode.group.id).length === 0 && !(isCreatingGroup && creatingParentGroupId === subNode.group.id)"
                       class="empty-group-drop-hint"
@@ -1320,11 +1399,10 @@ function resetSidebarWidth() {
               </div>
 
               <!-- 当前顶层文件夹的直属文档 -->
-              <TransitionGroup name="nx-search-filter" tag="div">
+              <div>
                 <SidebarDocItem
                   v-for="doc in docsInGroup(group.id)"
                   :key="doc.id"
-                  :style="{ '--nx-i': staggerIndex(doc.id) }" class="nx-stagger-item"
                   :doc="doc"
                   :isActive="doc.id === activeDocId"
                   :searchQuery="searchQuery"
@@ -1340,7 +1418,7 @@ function resetSidebarWidth() {
                   @drag-end="handleDocDragEnd"
                   @drag-hover="handleDocRowDragHover"
                 />
-              </TransitionGroup>
+              </div>
               <div
                 v-if="docsInGroup(group.id).length === 0 && childGroupsOf(group.id).length === 0 && !(isCreatingGroup && creatingParentGroupId === group.id)"
                 class="empty-group-drop-hint"
@@ -1363,12 +1441,10 @@ function resetSidebarWidth() {
           @dragleave="onGroupDragLeave"
           @drop="onListDrop($event, null)"
         >
-          <TransitionGroup name="nx-search-filter" tag="div">
+          <div>
             <SidebarDocItem
               v-for="doc in filteredUngroupedDocs"
               :key="doc.id"
-              :style="{ '--nx-i': staggerIndex(doc.id) }"
-              class="nx-stagger-item"
               :doc="doc"
               :isActive="doc.id === activeDocId"
               :searchQuery="searchQuery"
@@ -1384,7 +1460,7 @@ function resetSidebarWidth() {
               @drag-end="handleDocDragEnd"
               @drag-hover="handleDocRowDragHover"
             />
-          </TransitionGroup>
+          </div>
           <div
             v-if="isDraggingGroupedDoc"
             class="root-drop-hint"
@@ -1445,14 +1521,13 @@ function resetSidebarWidth() {
       </div>
 
       <div
-        v-show="deletedDocs.length > 0 && isGroupExpanded('__trash__')"
+        v-if="deletedDocs.length > 0 && isGroupExpanded('__trash__')"
         class="trash-doc-list"
       >
         <div
-          v-for="(doc, docIndex) in filteredDeletedDocs"
+          v-for="doc in filteredDeletedDocs"
           :key="doc.id"
-          class="trash-doc-item nx-stagger-item"
-          :style="{ '--nx-i': docIndex }"
+          class="trash-doc-item"
           :class="{ 'selected': doc.id === activeDocId }"
           @click="handleSelectTrashDoc(doc)"
         >
@@ -1489,16 +1564,14 @@ function resetSidebarWidth() {
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: linear-gradient(175deg, rgba(255, 255, 255, 0.76) 0%, rgba(244, 248, 252, 0.66) 100%);
-  backdrop-filter: var(--glass-chrome-blur);
-  -webkit-backdrop-filter: var(--glass-chrome-blur);
-  border-right: 1px solid var(--border-color, rgba(15, 23, 42, 0.08));
+  background: var(--bg-sidebar, #F5F3EE);
+  border-right: 1px solid var(--border-color, rgba(24, 24, 27, 0.08));
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.72);
   padding: 0;
   overflow: hidden;
   z-index: 4;
   box-sizing: border-box;
-  transition: background 0.2s var(--ease-out), border-color 0.2s var(--ease-out);
+  transition: background 0.16s ease-out, border-color 0.16s ease-out;
 }
 
 .sidebar-container.is-resizing {
@@ -1549,21 +1622,11 @@ function resetSidebarWidth() {
 }
 
 html.dark .sidebar-container {
-  background: linear-gradient(175deg, rgba(22, 26, 36, 0.78) 0%, rgba(16, 19, 27, 0.70) 100%);
+  background: var(--bg-sidebar, #181817);
   border-right-color: var(--border-color, rgba(255, 255, 255, 0.08));
-  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.06);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.04);
 }
 
-/* Compact document creation action in the toolbar */
-/* 新建文档按钮：按 CapCut AI Design 首页「Create new」实测值复刻
-   （2026-11-17 浏览器实测，视口 1293×722，按钮 228×44）：
-   - 圆角约 5–6px（不是 10px，更不是 pill）；无阴影、无边框
-     ——我上一版加的淡青阴影是错的，CapCut 按钮底下就是纯白
-   - 背景是左→右的浅青渐变（实测采样）：#4CD7E9 → #76E3F5 → #6DE0F1，
-     比我们原来的 #00D9E3→#00C8D7 亮、淡得多；悬停变深变饱和
-     #19CBE0 → #1ECDE2 → #24D0E5（尺寸不变，无新增阴影）
-   - 内容左对齐（不是居中），图标左缘距按钮左缘 20px，图标与文字间距 15px
-   - 字是近黑色 #0E0E11；字号未能量到，字高约 10–13px 推断为 14px */
 .sidebar-create-btn {
   display: flex;
   align-items: center;
@@ -1576,8 +1639,8 @@ html.dark .sidebar-container {
   border: none;
   border-radius: 6px;
   box-shadow: none;
-  background: linear-gradient(90deg, #4CD7E9 0%, #76E3F5 52%, #6DE0F1 100%);
-  color: #0E0E11;
+  background: var(--btn-primary-bg, #18181B);
+  color: var(--btn-primary-text, #FAFAF9);
   font-size: 14px;
   font-weight: 500;
   font-family: inherit;
@@ -1587,7 +1650,7 @@ html.dark .sidebar-container {
 }
 
 .sidebar-create-btn:hover {
-  background: linear-gradient(90deg, #19CBE0 0%, #1ECDE2 52%, #24D0E5 100%);
+  background: var(--btn-primary-hover-bg, #27272A);
 }
 
 .sidebar-create-btn:active {
@@ -1615,17 +1678,17 @@ html.dark .sidebar-container {
   padding: 0;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(180deg, #00D9E3 0%, #00C8D7 100%);
-  color: #FFFFFF;
-  box-shadow: 0 8px 20px -4px rgba(0, 200, 215, 0.45), 0 2px 6px rgba(15, 23, 42, 0.12);
+  background: var(--btn-primary-bg, #18181B);
+  color: var(--btn-primary-text, #FAFAF9);
+  box-shadow: var(--btn-primary-shadow, 0 8px 20px -4px rgba(24, 24, 27, 0.24));
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.18s ease, background 0.18s ease;
 }
 
 .sidebar-fab-create:hover {
-  background: linear-gradient(180deg, #00C8D7 0%, #00A9B8 100%);
-  box-shadow: 0 10px 24px -4px rgba(0, 200, 215, 0.55), 0 3px 8px rgba(15, 23, 42, 0.16);
+  background: var(--btn-primary-hover-bg, #27272A);
+  box-shadow: var(--btn-primary-hover-shadow, 0 10px 24px -4px rgba(24, 24, 27, 0.3));
   transform: translateY(-1px);
 }
 
@@ -1634,9 +1697,9 @@ html.dark .sidebar-container {
 }
 
 html.dark .sidebar-fab-create {
-  background: linear-gradient(180deg, #1FD1E0 0%, #00B8C9 100%);
-  color: #062228;
-  box-shadow: 0 10px 26px -6px rgba(0, 200, 215, 0.42), 0 2px 8px rgba(0, 0, 0, 0.4);
+  background: var(--btn-primary-bg, #F4F3EF);
+  color: var(--btn-primary-text, #141413);
+  box-shadow: var(--btn-primary-shadow, 0 10px 26px -6px rgba(0, 0, 0, 0.42));
 }
 
 /* ── 1.5 品牌 + 宽栏导航（CapCut 式）── */
@@ -2276,9 +2339,7 @@ html.dark .search-row {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.96) 0%, rgba(238, 246, 252, 0.88) 100%);
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.98) 0%, rgba(245, 243, 238, 0.94) 100%);
   color: #334155;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.98),
@@ -2311,14 +2372,14 @@ html.dark .search-row {
 }
 
 .sidebar-search-create-btn:hover {
-  border-color: rgba(0, 184, 201, 0.42);
-  background: linear-gradient(155deg, rgba(255, 255, 255, 1) 0%, rgba(232, 249, 252, 0.96) 100%);
-  color: #008B98;
+  border-color: var(--brand-primary-border, rgba(24, 24, 27, 0.24));
+  background: linear-gradient(155deg, rgba(255, 255, 255, 1) 0%, rgba(245, 243, 238, 0.96) 100%);
+  color: var(--brand-primary, #18181B);
   transform: translateY(-1px) scale(1.06);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 1),
-    inset 0 -1px 0 rgba(0, 184, 201, 0.10),
-    0 6px 14px -4px rgba(0, 184, 201, 0.28);
+    inset 0 -1px 0 rgba(24, 24, 27, 0.06),
+    0 6px 14px -4px rgba(24, 24, 27, 0.14);
 }
 
 .sidebar-search-create-btn:hover::after {
@@ -2343,11 +2404,11 @@ html.dark .search-row {
 }
 
 html.dark .sidebar-search-create-btn {
-  border-color: rgba(255, 255, 255, 0.16);
-  background: linear-gradient(155deg, rgba(58, 67, 86, 0.92) 0%, rgba(42, 49, 64, 0.88) 100%);
-  color: #E2E8F0;
+  border-color: rgba(255, 255, 255, 0.12);
+  background: linear-gradient(155deg, rgba(44, 43, 40, 0.94) 0%, rgba(34, 34, 32, 0.90) 100%);
+  color: #F5F4F0;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.20),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
     inset 0 -1px 0 rgba(0, 0, 0, 0.28),
     0 3px 10px -2px rgba(0, 0, 0, 0.36);
 }
@@ -2357,13 +2418,13 @@ html.dark .sidebar-search-create-btn::after {
 }
 
 html.dark .sidebar-search-create-btn:hover {
-  border-color: rgba(34, 211, 238, 0.44);
-  background: linear-gradient(155deg, rgba(44, 72, 86, 0.96) 0%, rgba(37, 56, 69, 0.94) 100%);
-  color: #67E8F9;
+  border-color: rgba(244, 243, 239, 0.3);
+  background: rgba(46, 45, 42, 0.96);
+  color: #F5F4F0;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
     inset 0 -1px 0 rgba(0, 0, 0, 0.28),
-    0 6px 16px -4px rgba(34, 211, 238, 0.26);
+    0 6px 16px -4px rgba(0, 0, 0, 0.36);
 }
 
 @media (max-width: 960px) {
@@ -2373,43 +2434,43 @@ html.dark .sidebar-search-create-btn:hover {
 }
 
 .search:hover {
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.96) 0%, rgba(241, 246, 252, 0.9) 100%);
-  border-color: rgba(15, 23, 42, 0.13);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.96) 0%, rgba(245, 243, 238, 0.92) 100%);
+  border-color: rgba(24, 24, 27, 0.14);
 }
 
 .search:focus-within {
   background: #FFFFFF;
-  border-color: rgba(0, 184, 201, 0.56);
+  border-color: var(--brand-primary, #18181B);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 0 0 3px rgba(0, 184, 201, 0.14),
-    0 4px 12px -4px rgba(0, 184, 201, 0.16);
+    0 0 0 3px var(--brand-primary-ring, rgba(24, 24, 27, 0.12)),
+    0 4px 12px -4px rgba(24, 24, 27, 0.08);
 }
 
 .search:focus-within .search-icon-inside {
-  color: var(--brand-primary, #00B8C9);
+  color: var(--brand-primary, #18181B);
   transform: scale(1.1) rotate(-8deg);
 }
 
 html.dark .search {
-  background: linear-gradient(160deg, rgba(30, 36, 48, 0.78) 0%, rgba(24, 29, 40, 0.70) 100%);
-  border-color: rgba(255, 255, 255, 0.085);
+  background: rgba(34, 34, 32, 0.78);
+  border-color: rgba(255, 255, 255, 0.09);
   box-shadow:
     inset 0 1.5px 3px rgba(0, 0, 0, 0.28),
     inset 0 -1px 0 rgba(255, 255, 255, 0.04);
 }
 
 html.dark .search:hover {
-  background: linear-gradient(160deg, rgba(36, 43, 58, 0.86) 0%, rgba(29, 35, 48, 0.78) 100%);
-  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(42, 41, 39, 0.86);
+  border-color: rgba(255, 255, 255, 0.15);
 }
 
 html.dark .search:focus-within {
-  background: rgba(31, 38, 52, 0.96);
-  border-color: rgba(34, 211, 238, 0.55);
+  background: rgba(38, 37, 35, 0.96);
+  border-color: rgba(244, 243, 239, 0.38);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 0 0 3px rgba(34, 211, 238, 0.16),
+    0 0 0 3px var(--brand-primary-ring, rgba(244, 243, 239, 0.16)),
     0 4px 14px -4px rgba(0, 0, 0, 0.42);
 }
 
@@ -2441,15 +2502,15 @@ html.dark .search:focus-within {
 }
 
 html.dark .search input {
-  color: #F1F5F9;
+  color: #F5F4F0;
 }
 
 html.dark .search input::placeholder {
-  color: #64748B;
+  color: #78756E;
 }
 
 html.dark .search:focus-within input::placeholder {
-  color: #475569;
+  color: #9C9890;
 }
 
 .search-clear-btn {
@@ -2586,8 +2647,8 @@ html.dark .create-group-input {
 }
 
 .action-btn.confirm-btn:hover {
-  background: #eaf3ff;
-  color: #00A9B8;
+  background: var(--brand-primary-subtle, rgba(24, 24, 27, 0.07));
+  color: var(--brand-primary, #18181B);
 }
 
 /* ── 5. Tree & Folders ── */
@@ -2660,7 +2721,7 @@ html.dark .create-group-input {
 .trash:focus-visible,
 .sidebar-toolbar-btn:focus-visible,
 .icon-btn:focus-visible {
-  outline: 2px solid #00A9B8;
+  outline: 2px solid var(--brand-primary, #18181B);
   outline-offset: 1px;
 }
 
@@ -2674,12 +2735,12 @@ html.dark .create-group-input {
 }
 
 .folder-row.is-drop-inside {
-  background: rgba(0, 168, 184, 0.09);
-  box-shadow: inset 0 0 0 1px rgba(0, 168, 184, 0.42);
+  background: var(--brand-primary-subtle, rgba(24, 24, 27, 0.07));
+  box-shadow: inset 0 0 0 1px var(--brand-primary-border, rgba(24, 24, 27, 0.28));
 }
 
 .folder-row.is-drop-inside .folder-lucide {
-  color: #0095A4;
+  color: var(--brand-primary, #18181B);
 }
 
 .folder-row.is-drop-inside .folder-actions {
@@ -2690,7 +2751,7 @@ html.dark .create-group-input {
 .folder-drop-hint {
   font-size: 11px;
   font-weight: 500;
-  color: #008B99;
+  color: var(--brand-primary, #18181B);
   letter-spacing: 0.01em;
   white-space: nowrap;
   flex-shrink: 0;
@@ -2705,7 +2766,7 @@ html.dark .create-group-input {
   right: 8px;
   height: 2px;
   border-radius: 1px;
-  background: #00A8B8;
+  background: var(--brand-primary, #18181B);
   pointer-events: none;
   z-index: 12;
 }
@@ -2719,7 +2780,7 @@ html.dark .create-group-input {
   height: 7px;
   border-radius: 999px;
   background: #FFFFFF;
-  border: 2px solid #00A8B8;
+  border: 2px solid var(--brand-primary, #18181B);
   box-sizing: border-box;
   pointer-events: none;
   z-index: 13;
@@ -2750,24 +2811,24 @@ html.dark .folder-row:hover {
 }
 
 html.dark .folder-row.is-drop-inside {
-  background: rgba(0, 200, 215, 0.14);
-  box-shadow: inset 0 0 0 1px rgba(34, 211, 238, 0.45);
+  background: var(--brand-primary-subtle, rgba(244, 243, 239, 0.1));
+  box-shadow: inset 0 0 0 1px var(--brand-primary-border, rgba(244, 243, 239, 0.3));
 }
 
 html.dark .folder-row.is-drop-inside .folder-lucide,
 html.dark .folder-drop-hint {
-  color: #5CE1EC;
+  color: var(--brand-primary, #F4F3EF);
 }
 
 html.dark .folder-row.is-drop-before::before,
 html.dark .folder-row.is-drop-after::before {
-  background: #22D3EE;
+  background: var(--brand-primary, #F4F3EF);
 }
 
 html.dark .folder-row.is-drop-before::after,
 html.dark .folder-row.is-drop-after::after {
-  background: #18191f;
-  border-color: #22D3EE;
+  background: #181817;
+  border-color: var(--brand-primary, #F4F3EF);
 }
 
 .chevron {
@@ -2777,7 +2838,7 @@ html.dark .folder-row.is-drop-after::after {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: transform 0.2s var(--ease-spring);
+  transition: transform 0.16s cubic-bezier(0.2, 0, 0, 1);
 }
 
 /* P1-5: 单个 ChevronRight 旋转 90° 表示展开。 */
@@ -2833,17 +2894,17 @@ html.dark .folder-name {
   font-size: 0.8125rem;
   font-weight: 600;
   padding: 0 5px;
-  border: 1px solid #00A9B8;
+  border: 1px solid var(--brand-primary, #18181B);
   border-radius: 4px;
   background: #ffffff;
-  color: #1e293b;
+  color: #18181B;
   outline: none;
   box-sizing: border-box;
 }
 
 html.dark .group-rename-input {
-  background: #1e1e24;
-  color: #f1f5f9;
+  background: #1C1C1B;
+  color: #F5F4F0;
 }
 
 /* 常态下按计数角标宽度自适应，hover 时操作按钮右对齐浮现并由 .folder-name padding-right 防碰撞 */
@@ -2973,18 +3034,20 @@ html.dark .mini-btn:hover {
 }
 
 /* Children tree indentation line */
-/* P1-5: 展开/折叠用 grid-template-rows 0fr→1fr 过渡。原来是 v-show
-   瞬间跳变。内容包在 .children-inner 里做 overflow 裁剪；收起时
-   visibility 延迟隐藏，避免收起过程中内容闪现。 */
+.folder {
+  contain: layout style;
+}
+
 .children {
   display: grid;
   grid-template-rows: 0fr;
+  opacity: 0;
   visibility: hidden;
   margin-left: 14px;
   padding-left: 8px;
-  border-left: 1px solid rgba(15, 23, 42, 0.06);
+  border-left: 1px solid rgba(24, 24, 27, 0.07);
   min-height: 0;
-  transition: grid-template-rows 0.36s var(--ease-glide), visibility 0s linear 0.36s;
+  transition: grid-template-rows 0.16s cubic-bezier(0.2, 0, 0, 1), opacity 0.12s ease-out, visibility 0s linear 0.16s;
 }
 
 html.dark .children {
@@ -2993,15 +3056,17 @@ html.dark .children {
 
 .children.is-expanded {
   grid-template-rows: 1fr;
+  opacity: 1;
   visibility: visible;
   padding-bottom: 1px;
-  transition: grid-template-rows 0.36s var(--ease-glide), visibility 0s;
+  transition: grid-template-rows 0.16s cubic-bezier(0.2, 0, 0, 1), opacity 0.14s ease-out, visibility 0s;
 }
 
 .children-inner {
   overflow: hidden;
   min-height: 0;
   padding: 3px 0;
+  contain: layout style;
 }
 
 /* 子文件夹层级样式 */
@@ -3066,24 +3131,24 @@ html.dark .children {
 }
 
 .root-drop-hint.is-active {
-  border-color: #00A8B8;
-  background: rgba(0, 169, 184, 0.08);
-  color: #008A97;
+  border-color: var(--brand-primary, #18181B);
+  background: var(--brand-primary-subtle, rgba(24, 24, 27, 0.06));
+  color: var(--brand-primary, #18181B);
 }
 
 html.dark .root-doc-list.is-root-drop-target {
-  background: rgba(34, 211, 238, 0.07);
+  background: rgba(244, 243, 239, 0.06);
 }
 
 html.dark .root-drop-hint {
-  color: #94a3b8;
+  color: #9c9890;
   border-color: rgba(255, 255, 255, 0.14);
 }
 
 html.dark .root-drop-hint.is-active {
-  border-color: #22D3EE;
-  background: rgba(34, 211, 238, 0.12);
-  color: #5CE1EC;
+  border-color: var(--brand-primary, #F4F3EF);
+  background: rgba(244, 243, 239, 0.10);
+  color: #F5F4F0;
 }
 
 /* ── 5b. 搜索过滤原位过渡（nx-search-filter / TransitionGroup）──
@@ -3350,8 +3415,8 @@ html.dark .trash-doc-list {
 }
 
 .trash-doc-item.selected {
-  background: var(--sidebar-selected, #F0F2F5);
-  box-shadow: inset 2px 0 0 #00A9B8, inset 0 0 0 1px #e1eaf7;
+  background: var(--sidebar-selected, #EBE8E0);
+  box-shadow: inset 2px 0 0 var(--brand-primary, #18181B), inset 0 0 0 1px rgba(24, 24, 27, 0.10);
 }
 
 html.dark .trash-doc-item:hover {
@@ -3359,8 +3424,8 @@ html.dark .trash-doc-item:hover {
 }
 
 html.dark .trash-doc-item.selected {
-  background: var(--sidebar-selected, rgba(255, 255, 255, 0.08));
-  box-shadow: inset 2px 0 0 var(--brand-primary-light, #C9F2F6), inset 0 0 0 1px rgba(96, 165, 250, 0.18);
+  background: var(--sidebar-selected, rgba(244, 243, 239, 0.11));
+  box-shadow: inset 2px 0 0 var(--brand-primary, #F4F3EF), inset 0 0 0 1px rgba(244, 243, 239, 0.16);
 }
 
 .trash-doc-item .file-name {

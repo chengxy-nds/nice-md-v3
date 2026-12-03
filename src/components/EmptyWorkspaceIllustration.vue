@@ -425,24 +425,24 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .empty-illustration-stage {
-  --illu-ink: #1E293B;
-  --illu-ink-muted: #94A3B8;
-  --illu-accent: #00B8C9;
-  --illu-accent-mid: #7EE2EC;
-  --illu-accent-soft: #DCF7FA;
+  --illu-ink: #18181B;
+  --illu-ink-muted: #A1A1AA;
+  --illu-accent: #18181B;
+  --illu-accent-mid: #D6D3CD;
+  --illu-accent-soft: #F2F0EB;
   --illu-paper-top: #FFFFFF;
-  --illu-paper-bottom: #F8FAFC;
-  --illu-paper-back: #F1F5F9;
-  --illu-line-muted: #CBD5E1;
+  --illu-paper-bottom: #FAF9F6;
+  --illu-paper-back: #F2F0EB;
+  --illu-line-muted: #D4D0C7;
   --illu-cat-top: #FFFFFF;
-  --illu-cat-bottom: #F4F7FA;
-  --illu-cat-shade: rgba(148, 163, 184, 0.16);
-  --illu-blush: rgba(0, 184, 201, 0.18);
-  --illu-desk-line: #CBD5E1;
-  --illu-ground-shadow: rgba(15, 23, 42, 0.055);
-  --illu-halo-core: rgba(0, 184, 201, 0.11);
-  --illu-halo-mid: rgba(0, 184, 201, 0.03);
-  --illu-halo-edge: rgba(0, 184, 201, 0);
+  --illu-cat-bottom: #F5F3EE;
+  --illu-cat-shade: rgba(113, 113, 122, 0.14);
+  --illu-blush: rgba(180, 83, 9, 0.16);
+  --illu-desk-line: #D4D0C7;
+  --illu-ground-shadow: rgba(24, 24, 27, 0.055);
+  --illu-halo-core: rgba(180, 83, 9, 0.07);
+  --illu-halo-mid: rgba(24, 24, 27, 0.025);
+  --illu-halo-edge: rgba(24, 24, 27, 0);
 
   position: relative;
   display: flex;
@@ -708,24 +708,24 @@ onBeforeUnmount(() => {
 /* Native Dark Mode Palette */
 html.dark .empty-illustration-stage,
 html[data-color-mode="dark"] .empty-illustration-stage {
-  --illu-ink: #CBD5E1;
-  --illu-ink-muted: #64748B;
-  --illu-accent: #1FD1E0;
-  --illu-accent-mid: #164E63;
-  --illu-accent-soft: #133B46;
-  --illu-paper-top: #1E2433;
-  --illu-paper-bottom: #181D29;
-  --illu-paper-back: #141824;
-  --illu-line-muted: #334155;
-  --illu-cat-top: #232A3B;
-  --illu-cat-bottom: #1B2130;
-  --illu-cat-shade: rgba(10, 14, 24, 0.42);
-  --illu-blush: rgba(31, 209, 224, 0.22);
-  --illu-desk-line: rgba(148, 163, 184, 0.24);
-  --illu-ground-shadow: rgba(0, 0, 0, 0.38);
-  --illu-halo-core: rgba(31, 209, 224, 0.14);
-  --illu-halo-mid: rgba(31, 209, 224, 0.04);
-  --illu-halo-edge: rgba(31, 209, 224, 0);
+  --illu-ink: #E7E5E0;
+  --illu-ink-muted: #73706A;
+  --illu-accent: #F4F3EF;
+  --illu-accent-mid: #3F3F3B;
+  --illu-accent-soft: #292926;
+  --illu-paper-top: #242422;
+  --illu-paper-bottom: #1C1C1B;
+  --illu-paper-back: #161615;
+  --illu-line-muted: #3A3A36;
+  --illu-cat-top: #2A2A27;
+  --illu-cat-bottom: #1F1F1D;
+  --illu-cat-shade: rgba(0, 0, 0, 0.42);
+  --illu-blush: rgba(217, 119, 6, 0.22);
+  --illu-desk-line: rgba(156, 152, 144, 0.22);
+  --illu-ground-shadow: rgba(0, 0, 0, 0.42);
+  --illu-halo-core: rgba(244, 243, 239, 0.08);
+  --illu-halo-mid: rgba(244, 243, 239, 0.025);
+  --illu-halo-edge: rgba(244, 243, 239, 0);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -152,11 +152,11 @@ const status = computed(() => resolveDocSaveStatus({
 .doc-save-status-btn.is-saving .doc-save-icon,
 .doc-save-status-btn.is-pending-backup .doc-save-icon,
 .doc-save-status-btn.is-syncing .doc-save-icon {
-  color: #00A9B8;
+  color: var(--accent-coral, #0F766E);
 }
 
 .doc-save-status-btn.is-syncing {
-  color: #0095A6;
+  color: var(--accent-coral, #0F766E);
 }
 
 .doc-save-status-btn.is-error {
@@ -269,7 +269,7 @@ html.dark .doc-save-status-btn.is-backed-up .doc-save-icon {
 }
 
 html.dark .doc-save-status-btn.is-syncing {
-  color: #67e8f9;
+  color: var(--accent-coral, #2DD4BF);
 }
 
 html.dark .doc-save-status-btn.is-error {

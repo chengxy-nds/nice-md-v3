@@ -824,10 +824,17 @@ const wechatStyledHtml = computed(() => {
   });
 });
 
+const darkAdaptedPreviewCache = createLruCache(40);
+
 const renderedPreviewHtml = computed(() => {
   const html = wechatStyledHtml.value;
   if (!html) return '';
-  return shouldAdaptDarkPreview.value ? adaptInlineHtmlStylesForDarkPreview(html) : html;
+  if (!shouldAdaptDarkPreview.value) return html;
+  const cached = darkAdaptedPreviewCache.get(html);
+  if (cached !== undefined) return cached;
+  const adapted = adaptInlineHtmlStylesForDarkPreview(html);
+  darkAdaptedPreviewCache.set(html, adapted);
+  return adapted;
 });
 
 watch(() => props.isWeChatMode, () => {
@@ -2802,8 +2809,8 @@ html.dark .preview-width-presets {
 }
 
 .preview-width-preset-btn.is-active {
-  background: var(--brand-primary, #00C8D7);
-  color: #ffffff;
+  background: var(--brand-primary, #18181B);
+  color: var(--brand-on-primary, #FAFAF9);
   font-weight: 600;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
 }
@@ -2813,8 +2820,8 @@ html.dark .preview-width-preset-btn {
 }
 
 html.dark .preview-width-preset-btn.is-active {
-  background: var(--brand-primary, #00C8D7);
-  color: #ffffff;
+  background: var(--brand-primary, #F4F3EF);
+  color: var(--brand-on-primary, #141413);
 }
 
 .preview-width-slider-wrap {
@@ -2832,7 +2839,7 @@ html.dark .preview-width-slider-wrap {
 .preview-width-slider {
   width: 88px;
   height: 4px;
-  accent-color: #22d3ee;
+  accent-color: #F4F3EF;
   cursor: pointer;
 }
 

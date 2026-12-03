@@ -388,12 +388,12 @@ html.dark .icon-bar {
   width: 38px;
   height: 38px;
   border-radius: 999px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(236, 246, 249, 0.88) 100%);
-  border: 1px solid rgba(0, 184, 201, 0.24);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(245, 243, 238, 0.92) 100%);
+  border: 1px solid rgba(24, 24, 27, 0.14);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.98),
-    0 4px 12px -3px rgba(0, 184, 201, 0.20),
-    0 1px 3px rgba(15, 23, 42, 0.05);
+    0 3px 10px -3px rgba(24, 24, 27, 0.12),
+    0 1px 2px rgba(24, 24, 27, 0.05);
   box-sizing: border-box;
   opacity: 0;
   pointer-events: none;
@@ -408,11 +408,11 @@ html.dark .icon-bar {
 }
 
 html.dark .nav-glider {
-  background: linear-gradient(180deg, rgba(31, 209, 224, 0.18) 0%, rgba(31, 209, 224, 0.09) 100%);
-  border-color: rgba(31, 209, 224, 0.30);
+  background: linear-gradient(180deg, rgba(244, 243, 239, 0.14) 0%, rgba(244, 243, 239, 0.08) 100%);
+  border-color: rgba(244, 243, 239, 0.22);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 4px 14px -3px rgba(0, 0, 0, 0.45);
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 4px 14px -3px rgba(0, 0, 0, 0.48);
 }
 
 /* ── Brand Logo Item ── */

@@ -817,9 +817,9 @@ html.dark .syntax-btn-secondary:hover {
 }
 
 .syntax-btn-primary {
-  border: 1px solid var(--brand-primary, #00a9b8);
-  background: var(--brand-primary, #00a9b8);
-  color: #ffffff;
+  border: 1px solid var(--brand-primary, #18181B);
+  background: var(--brand-primary, #18181B);
+  color: var(--brand-on-primary, #FAFAF9);
 }
 
 .syntax-btn-primary:hover {

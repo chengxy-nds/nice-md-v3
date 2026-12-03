@@ -196,46 +196,46 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .boot-loader-overlay {
-  --bl-bg: #eef2f7;
-  --bl-grid: rgba(15, 23, 42, 0.042);
-  --bl-aura-cyan: rgba(0, 184, 201, 0.14);
-  --bl-aura-slate: rgba(56, 189, 248, 0.09);
-  --bl-ghost-rail: rgba(255, 255, 255, 0.56);
-  --bl-ghost-sidebar: rgba(255, 255, 255, 0.44);
-  --bl-ghost-pane: rgba(255, 255, 255, 0.52);
-  --bl-ghost-sheet: rgba(255, 255, 255, 0.80);
-  --bl-ghost-line: rgba(148, 163, 184, 0.24);
-  --bl-ghost-line-muted: rgba(148, 163, 184, 0.14);
-  --bl-ghost-border: rgba(15, 23, 42, 0.07);
+  --bl-bg: #f6f4ef;
+  --bl-grid: rgba(24, 24, 27, 0.04);
+  --bl-aura-cyan: rgba(180, 83, 9, 0.06);
+  --bl-aura-slate: rgba(24, 24, 27, 0.04);
+  --bl-ghost-rail: rgba(255, 255, 255, 0.62);
+  --bl-ghost-sidebar: rgba(255, 255, 255, 0.48);
+  --bl-ghost-pane: rgba(255, 255, 255, 0.56);
+  --bl-ghost-sheet: rgba(255, 255, 255, 0.84);
+  --bl-ghost-line: rgba(113, 113, 122, 0.22);
+  --bl-ghost-line-muted: rgba(113, 113, 122, 0.13);
+  --bl-ghost-border: rgba(24, 24, 27, 0.07);
   --bl-shimmer: linear-gradient(
     110deg,
     transparent 24%,
-    rgba(255, 255, 255, 0.52) 48%,
-    rgba(0, 184, 201, 0.08) 54%,
+    rgba(255, 255, 255, 0.55) 48%,
+    rgba(24, 24, 27, 0.04) 54%,
     transparent 74%
   );
   --bl-stage-bg: linear-gradient(
     152deg,
-    rgba(255, 255, 255, 0.88) 0%,
-    rgba(244, 248, 252, 0.78) 56%,
-    rgba(235, 244, 248, 0.85) 100%
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(250, 249, 246, 0.84) 56%,
+    rgba(245, 243, 238, 0.88) 100%
   );
-  --bl-stage-border: rgba(255, 255, 255, 0.86);
+  --bl-stage-border: rgba(255, 255, 255, 0.88);
   --bl-stage-shadow:
     inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
-    inset 0 -1px 0 rgba(15, 23, 42, 0.05),
-    0 24px 64px -16px rgba(15, 23, 42, 0.16),
-    0 0 0 1px rgba(15, 23, 42, 0.06);
-  --bl-squircle-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.96), rgba(238, 245, 250, 0.9));
-  --bl-squircle-border: rgba(15, 23, 42, 0.08);
+    inset 0 -1px 0 rgba(24, 24, 27, 0.05),
+    0 24px 64px -16px rgba(24, 24, 27, 0.14),
+    0 0 0 1px rgba(24, 24, 27, 0.06);
+  --bl-squircle-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.98), rgba(245, 243, 238, 0.92));
+  --bl-squircle-border: rgba(24, 24, 27, 0.08);
   --bl-squircle-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    0 10px 24px -8px rgba(0, 159, 176, 0.22);
-  --bl-ink: #0f172a;
-  --bl-muted: #526277;
-  --bl-accent: #009fb0;
-  --bl-accent-soft: rgba(0, 184, 201, 0.34);
-  --bl-track: rgba(15, 23, 42, 0.09);
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 10px 24px -8px rgba(24, 24, 27, 0.14);
+  --bl-ink: #18181b;
+  --bl-muted: #71717a;
+  --bl-accent: #18181b;
+  --bl-accent-soft: rgba(24, 24, 27, 0.24);
+  --bl-track: rgba(24, 24, 27, 0.09);
 
   position: fixed;
   inset: 0;
@@ -253,45 +253,45 @@ onBeforeUnmount(() => {
 .boot-loader-overlay.is-dark,
 :global(html.dark) .boot-loader-overlay,
 :global(html[data-color-mode='dark']) .boot-loader-overlay {
-  --bl-bg: #1b1f27;
-  --bl-grid: rgba(255, 255, 255, 0.036);
-  --bl-aura-cyan: rgba(31, 209, 224, 0.15);
-  --bl-aura-slate: rgba(148, 163, 184, 0.09);
-  --bl-ghost-rail: rgba(36, 42, 54, 0.85);
-  --bl-ghost-sidebar: rgba(32, 38, 49, 0.72);
-  --bl-ghost-pane: rgba(36, 42, 54, 0.56);
-  --bl-ghost-sheet: rgba(44, 52, 67, 0.78);
-  --bl-ghost-line: rgba(148, 163, 184, 0.16);
-  --bl-ghost-line-muted: rgba(148, 163, 184, 0.095);
+  --bl-bg: #141413;
+  --bl-grid: rgba(255, 255, 255, 0.032);
+  --bl-aura-cyan: rgba(244, 243, 239, 0.05);
+  --bl-aura-slate: rgba(180, 83, 9, 0.05);
+  --bl-ghost-rail: rgba(28, 28, 26, 0.88);
+  --bl-ghost-sidebar: rgba(24, 24, 23, 0.78);
+  --bl-ghost-pane: rgba(28, 28, 26, 0.64);
+  --bl-ghost-sheet: rgba(34, 34, 32, 0.82);
+  --bl-ghost-line: rgba(156, 152, 144, 0.16);
+  --bl-ghost-line-muted: rgba(156, 152, 144, 0.095);
   --bl-ghost-border: rgba(255, 255, 255, 0.075);
   --bl-shimmer: linear-gradient(
     110deg,
     transparent 24%,
-    rgba(255, 255, 255, 0.07) 47%,
-    rgba(31, 209, 224, 0.11) 53%,
+    rgba(255, 255, 255, 0.06) 47%,
+    rgba(244, 243, 239, 0.08) 53%,
     transparent 74%
   );
   --bl-stage-bg: linear-gradient(
     152deg,
-    rgba(49, 57, 73, 0.84) 0%,
-    rgba(36, 42, 54, 0.78) 58%,
-    rgba(41, 49, 63, 0.82) 100%
+    rgba(38, 38, 36, 0.88) 0%,
+    rgba(28, 28, 26, 0.84) 58%,
+    rgba(32, 32, 30, 0.86) 100%
   );
-  --bl-stage-border: rgba(255, 255, 255, 0.16);
+  --bl-stage-border: rgba(255, 255, 255, 0.12);
   --bl-stage-shadow:
-    inset 0 1.25px 0 rgba(255, 255, 255, 0.22),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.30),
-    0 28px 72px -14px rgba(0, 0, 0, 0.54),
-    0 0 0 1px rgba(255, 255, 255, 0.07);
-  --bl-squircle-bg: linear-gradient(155deg, rgba(58, 67, 86, 0.95), rgba(40, 47, 60, 0.92));
-  --bl-squircle-border: rgba(255, 255, 255, 0.15);
+    inset 0 1.25px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.34),
+    0 28px 72px -14px rgba(0, 0, 0, 0.58),
+    0 0 0 1px rgba(255, 255, 255, 0.065);
+  --bl-squircle-bg: linear-gradient(155deg, rgba(44, 44, 42, 0.96), rgba(30, 30, 28, 0.94));
+  --bl-squircle-border: rgba(255, 255, 255, 0.12);
   --bl-squircle-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24),
-    0 12px 28px -8px rgba(0, 0, 0, 0.42);
-  --bl-ink: #f1f5f9;
-  --bl-muted: #9fb0c7;
-  --bl-accent: #22d3ee;
-  --bl-accent-soft: rgba(34, 211, 238, 0.32);
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 12px 28px -8px rgba(0, 0, 0, 0.48);
+  --bl-ink: #f5f4f0;
+  --bl-muted: #9c9890;
+  --bl-accent: #f4f3ef;
+  --bl-accent-soft: rgba(244, 243, 239, 0.24);
   --bl-track: rgba(255, 255, 255, 0.11);
 }
 
