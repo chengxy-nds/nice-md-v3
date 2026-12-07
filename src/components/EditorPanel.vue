@@ -56,6 +56,7 @@ import {
   Crop
 } from '@lucide/vue';
 import { computeFormatEdit, FLOAT_BAR_TEXT_COLORS } from '../utils/editorFormatting';
+import { resolveClipboardPastePayload } from '../utils/editorPaste';
 import ImageCropperModal from './ImageCropperModal.vue';
 import MobileHeaderSync from './MobileHeaderSync.vue';
 import { soundEngine } from '../utils/synthAudio';
@@ -90,7 +91,7 @@ import {
   highlightActiveLine,
   keymap
 } from '@codemirror/view';
-import { EditorState } from '@codemirror/state';
+import { EditorSelection, EditorState } from '@codemirror/state';
 import {
   indentOnInput,
   syntaxHighlighting,
@@ -1469,51 +1470,42 @@ function handleImageUpload() {
 }
 
 // ── Clipboard Paste Event Handler ──
-async function handleEditorPaste(e) {
-  const clipboardData = e.clipboardData;
-  if (!clipboardData) return;
+function handleEditorPaste(e) {
+  const clipboardData = e?.clipboardData;
+  if (!clipboardData) return false;
 
-  const items = clipboardData.items;
-  const files = clipboardData.files;
-  let imageFile = null;
-
-  if (files && files.length > 0) {
-    for (const file of files) {
-      if (file.type.startsWith('image/')) {
-        imageFile = file;
-        break;
-      }
-    }
-  }
-  if (!imageFile && items && items.length > 0) {
-    for (const item of items) {
-      if (item.type.startsWith('image/')) {
-        imageFile = item.getAsFile();
-        break;
-      }
-    }
-  }
-
-  if (imageFile) {
+  const payload = resolveClipboardPastePayload(clipboardData, htmlToMarkdown);
+  if (payload.kind === 'image') {
     e.preventDefault();
-    await processImageInsertion(imageFile);
-    return;
+    void processImageInsertion(payload.file).catch((err) => {
+      logger.error('[NiceMD] Paste image insertion failed:', err);
+      emit('toast', '图片粘贴失败，请重试');
+    });
+    return true;
   }
 
-  const pastedText = clipboardData.getData('text/plain');
-  if (pastedText) {
-    e.preventDefault();
+  if (payload.kind === 'text') {
+    const pastedText = payload.text;
     if (cmView) {
-      const range = cmView.state.selection.main;
       const prevScrollTop = cmView.scrollDOM ? cmView.scrollDOM.scrollTop : 0;
-      const nextPos = range.from + pastedText.length;
-      cmView.dispatch({
-        changes: { from: range.from, to: range.to, insert: pastedText },
-        selection: { anchor: nextPos, head: nextPos },
-        userEvent: 'input.paste'
-      });
-      preserveEditorScroll(prevScrollTop);
-    } else if (textareaRef.value) {
+      try {
+        const changeSpec = cmView.state.changeByRange((range) => ({
+          changes: { from: range.from, to: range.to, insert: pastedText },
+          range: EditorSelection.cursor(range.from + pastedText.length)
+        }));
+        cmView.dispatch({
+          ...changeSpec,
+          userEvent: 'input.paste'
+        });
+        e.preventDefault();
+        preserveEditorScroll(prevScrollTop);
+        return true;
+      } catch (err) {
+        logger.error('[NiceMD] Custom CodeMirror paste failed, falling back to native paste:', err);
+        return false;
+      }
+    }
+    if (textareaRef.value) {
       const ta = textareaRef.value;
       const start = ta.selectionStart ?? 0;
       const end = ta.selectionEnd ?? start;
@@ -1521,10 +1513,12 @@ async function handleEditorPaste(e) {
       ta.setRangeText(pastedText, start, end, 'end');
       editorText.value = ta.value;
       emit('update:modelValue', ta.value);
+      e.preventDefault();
       preserveEditorScroll(prevScrollTop);
+      return true;
     }
-    return true;
   }
+
   return false;
 }
 
@@ -1960,8 +1954,7 @@ function buildCmExtensions() {
         return true;
       },
       paste: (e) => {
-        handleEditorPaste(e);
-        return e.defaultPrevented;
+        return handleEditorPaste(e);
       },
       drop: (e) => {
         handleEditorDrop(e);
