@@ -10,9 +10,32 @@ import {
   ChevronRight,
   Bold,
   Italic,
+  Underline,
   Strikethrough,
+  Highlighter,
   Code,
   Link,
+  Quote,
+  List,
+  ListOrdered,
+  ListTodo,
+  Table2,
+  Plus,
+  RemoveFormatting,
+  AlignCenter,
+  AlignRight,
+  Superscript,
+  Subscript,
+  Keyboard,
+  Languages,
+  Bookmark,
+  Sigma,
+  SquareChevronDown,
+  ListTree,
+  GitBranch,
+  Workflow,
+  Minus,
+  BookOpen,
   Undo2,
   Redo2,
   Search,
@@ -32,6 +55,7 @@ import {
   RotateCcw,
   Crop
 } from '@lucide/vue';
+import { computeFormatEdit, FLOAT_BAR_TEXT_COLORS } from '../utils/editorFormatting';
 import ImageCropperModal from './ImageCropperModal.vue';
 import MobileHeaderSync from './MobileHeaderSync.vue';
 import { soundEngine } from '../utils/synthAudio';
@@ -326,17 +350,17 @@ const toggleMute = () => {
   isMuted.value = soundEngine.toggleMute();
 };
 
-// ── format insertion ──
+// ── format insertion & floating toolbar popovers ──
 const showFloatBar = ref(false);
 const hasFloatSelection = ref(false);
 const floatBarPos = ref({ top: 0, left: 0 });
 const floatBarAbove = ref(true);
 const floatBarRef = ref(null);
-const showTablePicker = ref(false);
-const tableRows = ref(1);
-const tableCols = ref(1);
-const tablePickerPos = ref({ top: 0, left: 0 });
-const tablePickerTriggerRef = ref(null);
+const activeFloatPopover = ref(null); // null | 'heading' | 'color' | 'list' | 'table' | 'more'
+const floatPopoverPos = ref({ top: 0, left: 0, placeAbove: false });
+const floatPopoverRef = ref(null);
+const tableRows = ref(3);
+const tableCols = ref(3);
 
 const hoveredUrlInfo = ref(null);
 const urlImgStatus = ref('loading');
@@ -362,82 +386,109 @@ let lightboxPanStart = { x: 0, y: 0 };
 let lightboxPanOrigin = { x: 0, y: 0 };
 let lightboxDidDrag = false;
 
-// Close the table picker whenever the float bar hides (deselect, click away, etc.)
+// Close any open popover whenever the float bar hides (deselect, click away, etc.)
 watch(showFloatBar, (v) => {
-  if (!v) showTablePicker.value = false;
+  if (!v) activeFloatPopover.value = null;
   if (v) {
-    // 浮动条显示出来后用真实宽度再钳制一次 left：估算宽 420px 只是上限，
-    // 实际按钮多少会变，375px 屏上必须按实测宽算，否则右侧仍可能被裁。
+    // 浮动条显示出来后用真实宽度再钳制一次 left，优先贴合编辑区，防止被右边界裁剪。
     nextTick(() => {
       const el = floatBarRef.value;
       if (!el) return;
       const w = el.getBoundingClientRect().width;
-      const maxLeft = Math.max(8, window.innerWidth - w - 8);
-      floatBarPos.value = { ...floatBarPos.value, left: Math.max(8, Math.min(maxLeft, floatBarPos.value.left)) };
+      floatBarPos.value = { ...floatBarPos.value, left: clampFloatBarLeft(floatBarPos.value.left, w) };
     });
   }
 });
 
-function toggleTablePicker() {
-  showTablePicker.value = !showTablePicker.value;
-  if (showTablePicker.value && tablePickerTriggerRef.value) {
-    const r = tablePickerTriggerRef.value.getBoundingClientRect();
-    tablePickerPos.value = {
-      top: r.bottom + 8,
-      left: r.left + r.width / 2
+function closeFloatBarAll() {
+  activeFloatPopover.value = null;
+  showFloatBar.value = false;
+}
+
+function toggleFloatPopover(name, event) {
+  if (activeFloatPopover.value === name) {
+    activeFloatPopover.value = null;
+    return;
+  }
+  const triggerEl = event?.currentTarget;
+  activeFloatPopover.value = name;
+  if (name === 'table') {
+    tableRows.value = 3;
+    tableCols.value = 3;
+  }
+  if (triggerEl && typeof triggerEl.getBoundingClientRect === 'function') {
+    const r = triggerEl.getBoundingClientRect();
+    const estHeight = name === 'more' ? 350 : name === 'table' ? 195 : 220;
+    const spaceBelow = window.innerHeight - r.bottom - 12;
+    const placeAbove = spaceBelow < estHeight && r.top > estHeight;
+    floatPopoverPos.value = {
+      top: placeAbove ? r.top - 8 : r.bottom + 8,
+      left: r.left + r.width / 2,
+      placeAbove
     };
+    nextTick(() => {
+      const popEl = floatPopoverRef.value;
+      if (!popEl) return;
+      const popRect = popEl.getBoundingClientRect();
+      const halfW = popRect.width / 2;
+      const clampedCenter = Math.max(halfW + 10, Math.min(window.innerWidth - halfW - 10, floatPopoverPos.value.left));
+      let nextTop = floatPopoverPos.value.top;
+      let nextPlaceAbove = floatPopoverPos.value.placeAbove;
+      if (!nextPlaceAbove && r.bottom + 8 + popRect.height > window.innerHeight - 10 && r.top - 8 - popRect.height >= 10) {
+        nextPlaceAbove = true;
+        nextTop = r.top - 8;
+      } else if (nextPlaceAbove && r.top - 8 - popRect.height < 10) {
+        nextPlaceAbove = false;
+        nextTop = Math.min(r.bottom + 8, Math.max(10, window.innerHeight - popRect.height - 10));
+      }
+      floatPopoverPos.value = { top: nextTop, left: clampedCenter, placeAbove: nextPlaceAbove };
+    });
   }
 }
 
-function getLineStart(text, pos) {
-  const before = text.lastIndexOf('\n', pos - 1);
-  return before === -1 ? 0 : before + 1;
+function preserveEditorScroll(prevScrollTop) {
+  if (typeof prevScrollTop !== 'number') return;
+  if (cmView && cmView.scrollDOM) {
+    isProgrammaticEditorScroll = true;
+    cmView.scrollDOM.scrollTop = prevScrollTop;
+    requestAnimationFrame(() => {
+      if (cmView?.scrollDOM) {
+        cmView.scrollDOM.scrollTop = prevScrollTop;
+      }
+      requestAnimationFrame(() => {
+        isProgrammaticEditorScroll = false;
+      });
+    });
+    return;
+  }
+  if (textareaRef.value) {
+    textareaRef.value.scrollTop = prevScrollTop;
+    requestAnimationFrame(() => {
+      if (textareaRef.value) {
+        textareaRef.value.scrollTop = prevScrollTop;
+      }
+    });
+  }
 }
 
-function insertFormat(type) {
+function insertFormat(type, option) {
   soundEngine.playClick();
   if (cmView) {
+    const doc = cmView.state.doc.toString();
     const range = cmView.state.selection.main;
-    const sel = cmView.state.sliceDoc(range.from, range.to);
-
-    const prefixLineCM = (prefix) => {
-      const line = cmView.state.doc.lineAt(range.from);
-      cmView.dispatch({
-        changes: { from: line.from, to: line.from, insert: prefix }
-      });
-      cmView.focus();
-    };
-
-    if (type === 'h1') return prefixLineCM('# ');
-    if (type === 'h2') return prefixLineCM('## ');
-    if (type === 'h3') return prefixLineCM('### ');
-    if (type === 'h4') return prefixLineCM('#### ');
-    if (type === 'h5') return prefixLineCM('##### ');
-    if (type === 'h6') return prefixLineCM('###### ');
-    if (type === 'quote') return prefixLineCM('> ');
-    if (type === 'ul') return prefixLineCM('- ');
-    if (type === 'ol') return prefixLineCM('1. ');
-    if (type === 'tasklist') return prefixLineCM('- [ ] ');
-    if (type === 'hr') return insertBlock(null, 0, 0, '\n---\n');
-    if (type === 'codeblock') return insertBlock(null, 0, 0, '\n```\n' + (sel || 'code') + '\n```\n');
-    if (type === 'table') return insertBlock(null, 0, 0, '\n| 列1 | 列2 | 列3 |\n| --- | --- | --- |\n| 内容 | 内容 | 内容 |\n');
-
-    const fmt = {
-      bold: [`**${sel || '粗体文字'}**`, 2, 2],
-      italic: [`*${sel || '斜体文字'}*`, 1, 1],
-      strike: [`~~${sel || '删除文字'}~~`, 2, 2],
-      code: ['`' + (sel || 'code') + '`', 1, 1],
-      link: ['[' + (sel || '链接文字') + '](url)', 0, 0]
-    };
-    const f = fmt[type];
-    if (f) {
-      const [text, preLen, postLen] = f;
-      cmView.dispatch({
-        changes: { from: range.from, to: range.to, insert: text },
-        selection: { anchor: sel ? range.from + text.length - postLen : range.from + preLen }
-      });
-      cmView.focus();
+    const edit = computeFormatEdit(doc, range.from, range.to, type, option);
+    if (!edit) {
+      closeFloatBarAll();
+      return;
     }
+    const prevScrollTop = cmView.scrollDOM ? cmView.scrollDOM.scrollTop : 0;
+    cmView.dispatch({
+      changes: { from: edit.from, to: edit.to, insert: edit.insert },
+      selection: { anchor: edit.selectionStart, head: edit.selectionEnd }
+    });
+    cmView.focus();
+    preserveEditorScroll(prevScrollTop);
+    closeFloatBarAll();
     return;
   }
 
@@ -445,110 +496,74 @@ function insertFormat(type) {
   if (!ta) return;
   const start = ta.selectionStart;
   const end = ta.selectionEnd;
-  const sel = ta.value.substring(start, end);
-  const fmt = {
-    bold: [`**${sel || '粗体文字'}**`, 2, 2],
-    italic: [`*${sel || '斜体文字'}*`, 1, 1],
-    strike: [`~~${sel || '删除文字'}~~`, 2, 2],
-    code: ['`' + (sel || 'code') + '`', 1, 1],
-    link: ['[' + (sel || '链接文字') + '](url)', 0, 0],
-    h1: () => prefixLines(ta, '# '),
-    h2: () => prefixLines(ta, '## '),
-    h3: () => prefixLines(ta, '### '),
-    quote: () => prefixLines(ta, '> '),
-    ul: () => prefixLines(ta, '- '),
-    ol: () => prefixLinesOL(ta),
-    hr: () => insertBlock(ta, start, end, '\n---\n'),
-    codeblock: () => insertBlock(ta, start, end, '\n```\n' + (sel || 'code') + '\n```\n'),
-    table: () => insertBlock(ta, start, end, '\n| 列1 | 列2 | 列3 |\n| --- | --- | --- |\n| 内容 | 内容 | 内容 |\n'),
-    tasklist: () => prefixLines(ta, '- [ ] '),
-    h4: () => prefixLines(ta, '#### '),
-    h5: () => prefixLines(ta, '##### '),
-    h6: () => prefixLines(ta, '###### '),
-  };
-  const f = fmt[type];
-  if (typeof f === 'function') { f(); return; }
-  if (!f) return;
-  const [text, preLen, postLen] = f;
-  ta.setRangeText(text, start, end, 'end');
+  const edit = computeFormatEdit(ta.value, start, end, type, option);
+  if (!edit) {
+    closeFloatBarAll();
+    return;
+  }
+  const prevScrollTop = ta.scrollTop;
+  ta.setRangeText(edit.insert, edit.from, edit.to, 'end');
   editorText.value = ta.value;
   emit('update:modelValue', ta.value);
   ta.focus();
-  if (sel) {
-    ta.setSelectionRange(start + text.length - postLen - sel.length, start + text.length - postLen);
-  }
+  ta.setSelectionRange(edit.selectionStart, edit.selectionEnd);
+  preserveEditorScroll(prevScrollTop);
+  closeFloatBarAll();
 }
 
 function insertBlock(ta, start, end, text) {
   if (cmView) {
     const range = cmView.state.selection.main;
+    const prevScrollTop = cmView.scrollDOM ? cmView.scrollDOM.scrollTop : 0;
     cmView.dispatch({
       changes: { from: range.from, to: range.to, insert: text },
       selection: { anchor: range.from + text.length }
     });
     cmView.focus();
+    preserveEditorScroll(prevScrollTop);
     return;
   }
   if (!ta) ta = textareaRef.value;
   if (!ta) return;
+  const prevScrollTop = ta.scrollTop;
   if (start === undefined) start = ta.selectionStart;
   if (end === undefined) end = ta.selectionEnd;
   ta.setRangeText(text, start, end, 'end');
   editorText.value = ta.value;
   emit('update:modelValue', ta.value);
   ta.focus();
+  preserveEditorScroll(prevScrollTop);
 }
 
 function insertTableAt(rows, cols) {
   soundEngine.playClick();
-  const header = '| ' + Array.from({ length: cols }, (_, i) => `列${i + 1}`).join(' | ') + ' |';
-  const sep = '| ' + Array.from({ length: cols }, () => '---').join(' | ') + ' |';
-  const body = Array.from({ length: rows - 1 }, () =>
-    '| ' + Array.from({ length: cols }, () => '内容').join(' | ') + ' |'
+  const safeRows = Math.max(2, rows);
+  const safeCols = Math.max(1, cols);
+  const header = '| ' + Array.from({ length: safeCols }, (_, i) => `列${i + 1}`).join(' | ') + ' |';
+  const sep = '| ' + Array.from({ length: safeCols }, () => '---').join(' | ') + ' |';
+  const body = Array.from({ length: safeRows - 1 }, () =>
+    '| ' + Array.from({ length: safeCols }, () => '内容').join(' | ') + ' |'
   );
   const table = ['', header, sep, ...body, ''].join('\n');
   insertBlock(textareaRef.value, undefined, undefined, table);
-  showFloatBar.value = false;
-  showTablePicker.value = false;
+  closeFloatBarAll();
 }
 
-function prefixLines(ta, prefix) {
-  const start = ta.selectionStart;
-  const end = ta.selectionEnd;
-  const lineStart = getLineStart(ta.value, start);
-  const before = ta.value.substring(0, lineStart);
-  const selected = ta.value.substring(lineStart, end);
-  const after = ta.value.substring(end);
-  const prefixed = selected.split('\n').map(l => prefix + l).join('\n');
-  ta.value = before + prefixed + after;
-  editorText.value = ta.value;
-  emit('update:modelValue', ta.value);
-  ta.focus();
-  ta.setSelectionRange(lineStart, lineStart + prefixed.length);
-}
-
-function prefixLinesOL(ta) {
-  const start = ta.selectionStart;
-  const end = ta.selectionEnd;
-  const lineStart = getLineStart(ta.value, start);
-  const before = ta.value.substring(0, lineStart);
-  const selected = ta.value.substring(lineStart, end);
-  const after = ta.value.substring(end);
-  let i = 1;
-  const prefixed = selected.split('\n').map(l => (i++) + '. ' + l).join('\n');
-  ta.value = before + prefixed + after;
-  editorText.value = ta.value;
-  emit('update:modelValue', ta.value);
-  ta.focus();
-  ta.setSelectionRange(lineStart, lineStart + prefixed.length);
-}
-
-// 浮动条宽约 420px（渲染后以真实宽度为准，见 showFloatBar 的 watcher）：
-// 先按估算宽度钳制，375px 屏上旧的 innerWidth-420 算出来是负数，
-// 原写法会被 Math.max(16, …) 顶到 16，条又宽过屏幕右侧。
-function clampFloatBarLeft(x) {
-  const estWidth = Math.min(420, window.innerWidth - 16);
-  const maxLeft = Math.max(8, window.innerWidth - estWidth - 8);
+// 浮动条宽约 470px（渲染后以真实宽度为准，见 showFloatBar 的 watcher）：
+function clampFloatBarLeft(x, measuredWidth = 0) {
+  const barW = measuredWidth > 0 ? measuredWidth : Math.min(476, window.innerWidth - 16);
+  const editorHost = cmContainerRef.value || textareaRef.value;
+  if (editorHost && typeof editorHost.getBoundingClientRect === 'function') {
+    const r = editorHost.getBoundingClientRect();
+    if (r.width >= barW + 16) {
+      const minLeft = Math.max(8, r.left + 8);
+      const maxLeft = Math.min(window.innerWidth - barW - 8, r.right - barW - 8);
+      if (maxLeft >= minLeft) {
+        return Math.max(minLeft, Math.min(maxLeft, x));
+      }
+    }
+  }
+  const maxLeft = Math.max(8, window.innerWidth - barW - 8);
   return Math.max(8, Math.min(maxLeft, x));
 }
 
@@ -1318,18 +1333,22 @@ function insertTextAtCursor(text) {
   const insertion = '\n' + text + '\n';
   if (cmView) {
     const range = cmView.state.selection.main;
+    const prevScrollTop = cmView.scrollDOM ? cmView.scrollDOM.scrollTop : 0;
     cmView.dispatch({
       changes: { from: range.from, to: range.to, insert: insertion },
       selection: { anchor: range.from + insertion.length }
     });
     cmView.focus();
+    preserveEditorScroll(prevScrollTop);
   } else if (textareaRef.value) {
     const ta = textareaRef.value;
+    const prevScrollTop = ta.scrollTop;
     const start = ta.selectionStart || 0;
     const end = ta.selectionEnd || 0;
     ta.setRangeText(insertion, start, end, 'end');
     editorText.value = ta.value;
     emit('update:modelValue', ta.value);
+    preserveEditorScroll(prevScrollTop);
   } else {
     editorText.value += insertion;
     emit('update:modelValue', editorText.value);
@@ -1341,15 +1360,19 @@ function replaceEditorText(target, replacement) {
     const docStr = cmView.state.doc.toString();
     const idx = docStr.indexOf(target);
     if (idx !== -1) {
+      const prevScrollTop = cmView.scrollDOM ? cmView.scrollDOM.scrollTop : 0;
       cmView.dispatch({
         changes: { from: idx, to: idx + target.length, insert: replacement }
       });
+      preserveEditorScroll(prevScrollTop);
     }
   } else if (textareaRef.value) {
     const ta = textareaRef.value;
+    const prevScrollTop = ta.scrollTop;
     ta.value = ta.value.replace(target, replacement);
     editorText.value = ta.value;
     emit('update:modelValue', ta.value);
+    preserveEditorScroll(prevScrollTop);
   } else {
     editorText.value = editorText.value.replace(target, replacement);
     emit('update:modelValue', editorText.value);
@@ -1482,24 +1505,27 @@ async function handleEditorPaste(e) {
     e.preventDefault();
     if (cmView) {
       const range = cmView.state.selection.main;
-      const insertPos = range.from;
+      const prevScrollTop = cmView.scrollDOM ? cmView.scrollDOM.scrollTop : 0;
+      const nextPos = range.from + pastedText.length;
       cmView.dispatch({
         changes: { from: range.from, to: range.to, insert: pastedText },
-        selection: { anchor: insertPos, head: insertPos },
-        userEvent: 'input.paste',
-        effects: EditorView.scrollIntoView(insertPos, { y: 'start', yMargin: 24 })
+        selection: { anchor: nextPos, head: nextPos },
+        userEvent: 'input.paste'
       });
+      preserveEditorScroll(prevScrollTop);
     } else if (textareaRef.value) {
       const ta = textareaRef.value;
       const start = ta.selectionStart ?? 0;
       const end = ta.selectionEnd ?? start;
       const prevScrollTop = ta.scrollTop;
-      ta.setRangeText(pastedText, start, end, 'start');
+      ta.setRangeText(pastedText, start, end, 'end');
       editorText.value = ta.value;
       emit('update:modelValue', ta.value);
-      ta.scrollTop = prevScrollTop;
+      preserveEditorScroll(prevScrollTop);
     }
+    return true;
   }
+  return false;
 }
 
 // ── Drag & Drop Event Handler ──
@@ -1879,22 +1905,6 @@ function buildCmExtensions() {
     }
   });
 
-  const pasteCursorFrontFilter = EditorState.transactionFilter.of((tr) => {
-    if (!tr.docChanged || !tr.isUserEvent('input.paste')) return tr;
-    let pasteStart = null;
-    tr.changes.iterChangedRanges((fromA) => {
-      if (pasteStart === null) pasteStart = fromA;
-    });
-    if (pasteStart === null || tr.newSelection.main.head === pasteStart) return tr;
-    return [
-      tr,
-      {
-        selection: { anchor: pasteStart, head: pasteStart },
-        effects: EditorView.scrollIntoView(pasteStart, { y: 'start', yMargin: 24 })
-      }
-    ];
-  });
-
   cachedCmExtensions = [
     ...(showLineNumbers.value ? [cmLineNumbers(), highlightActiveLineGutter()] : []),
     highlightSpecialChars(),
@@ -1902,7 +1912,6 @@ function buildCmExtensions() {
     drawSelection(),
     dropCursor(),
     EditorState.allowMultipleSelections.of(true),
-    pasteCursorFrontFilter,
     indentOnInput(),
     syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
     syntaxHighlighting(markdownHighlightStyle),
@@ -1935,7 +1944,7 @@ function buildCmExtensions() {
         emit('focusActive', 'editor');
         emit('editor-click');
         if (cmView && cmView.state.selection.main.empty) {
-          showFloatBar.value = false;
+          closeFloatBarAll();
         }
       },
       mouseup: (e) => {
@@ -1952,6 +1961,7 @@ function buildCmExtensions() {
       },
       paste: (e) => {
         handleEditorPaste(e);
+        return e.defaultPrevented;
       },
       drop: (e) => {
         handleEditorDrop(e);
@@ -2110,11 +2120,10 @@ function handleGlobalPointerDown(e) {
     hideUrlPreviewImmediately();
   }
   if (!showFloatBar.value) return;
-  if (target && (target.closest('.float-format-bar') || target.closest('.table-picker'))) {
+  if (target && (target.closest('.float-format-bar') || target.closest('.float-popover-panel'))) {
     return;
   }
-  showFloatBar.value = false;
-  showTablePicker.value = false;
+  closeFloatBarAll();
 }
 
 function handleGlobalKeydown(e) {
@@ -2139,8 +2148,18 @@ function handleGlobalKeydown(e) {
     }
     return;
   }
-  if (e.key === 'Escape' && hoveredUrlInfo.value) {
-    hideUrlPreviewImmediately();
+  if (e.key === 'Escape') {
+    if (activeFloatPopover.value) {
+      activeFloatPopover.value = null;
+      return;
+    }
+    if (showFloatBar.value) {
+      showFloatBar.value = false;
+      return;
+    }
+    if (hoveredUrlInfo.value) {
+      hideUrlPreviewImmediately();
+    }
   }
 }
 
@@ -2214,36 +2233,104 @@ defineExpose({ handleUndo, handleRedo, openFindReplace, closeFindReplace, handle
         ></textarea>
       </div>
 
-      <!-- Floating format bar on text selection -->
-      <div
-        v-if="showFloatBar"
-        ref="floatBarRef"
-        class="float-format-bar"
-        :class="{ 'is-below': !floatBarAbove }"
-        :style="{ top: floatBarPos.top + 'px', left: floatBarPos.left + 'px' }"
-        @mousedown.prevent
-      >
-        <button v-if="hasFloatSelection" class="float-copy-btn" @click="handleCopySelection" title="复制选中文本"><Copy size="14" /></button>
-        <span v-if="hasFloatSelection" class="float-sep"></span>
-        <button @click="insertFormat('bold'); showFloatBar = false" title="粗体"><Bold size="14" /></button>
-        <button @click="insertFormat('italic'); showFloatBar = false" title="斜体"><Italic size="14" /></button>
-        <button @click="insertFormat('strike'); showFloatBar = false" title="删除线"><Strikethrough size="14" /></button>
-        <button @click="insertFormat('code'); showFloatBar = false" title="行内代码"><Code size="14" /></button>
-        <button @click="insertFormat('link'); showFloatBar = false" title="链接"><Link size="14" /></button>
-        <span class="float-sep float-sep-mid"></span>
-        <span class="float-row-break"></span>
-        <button @click="insertFormat('h1'); showFloatBar = false">H1</button>
-        <button @click="insertFormat('h2'); showFloatBar = false">H2</button>
-        <button @click="insertFormat('h3'); showFloatBar = false">H3</button>
-        <button @click="insertFormat('quote'); showFloatBar = false" title="引用">❝</button>
-        <button @click="insertFormat('ul'); showFloatBar = false" title="无序列表">•≡</button>
-        <button @click="insertFormat('ol'); showFloatBar = false" title="有序列表">1.</button>
-        <button @click="insertFormat('tasklist'); showFloatBar = false" title="任务清单">☑</button>
-        <span class="float-sep"></span>
-        <button @click="insertFormat('codeblock'); showFloatBar = false" title="代码块">{ }</button>
-        <button ref="tablePickerTriggerRef" @click="toggleTablePicker" title="表格">⊞</button>
-        <button @click="insertFormat('hr'); showFloatBar = false" title="分隔线">—</button>
-      </div>
+      <!-- Floating format bar on text selection (Teleported to body so never clipped by split-pane edges) -->
+      <Teleport to="body">
+        <div
+          v-if="showFloatBar"
+          ref="floatBarRef"
+          class="float-format-bar"
+          :class="{ 'is-below': !floatBarAbove }"
+          :style="{ top: floatBarPos.top + 'px', left: floatBarPos.left + 'px' }"
+          role="toolbar"
+          aria-label="编辑语法工具条"
+          @mousedown.prevent
+        >
+          <!-- Zone 1: 标题与对齐 -->
+          <button
+            type="button"
+            class="float-btn float-btn-dropdown"
+            :class="{ 'is-open': activeFloatPopover === 'heading' }"
+            @click="toggleFloatPopover('heading', $event)"
+            title="标题与对齐 (H1–H6 / 居中 / 右对齐)"
+            aria-label="标题与对齐"
+            :aria-expanded="activeFloatPopover === 'heading'"
+          >
+            <span class="float-btn-glyph">H</span>
+            <ChevronDown size="11" class="float-btn-caret" />
+          </button>
+
+          <span class="float-sep" aria-hidden="true"></span>
+
+          <!-- Zone 2: 高频行内样式 -->
+          <button type="button" class="float-btn" @click="insertFormat('bold')" title="粗体 (**文字**)" aria-label="粗体"><Bold size="14" /></button>
+          <button type="button" class="float-btn" @click="insertFormat('italic')" title="斜体 (*文字*)" aria-label="斜体"><Italic size="14" /></button>
+          <button type="button" class="float-btn" @click="insertFormat('underline')" title="下划线 (++文字++)" aria-label="下划线"><Underline size="14" /></button>
+          <button type="button" class="float-btn" @click="insertFormat('strike')" title="删除线 (~~文字~~)" aria-label="删除线"><Strikethrough size="14" /></button>
+          <button type="button" class="float-btn" @click="insertFormat('highlight')" title="高亮标记 (==文字==)" aria-label="高亮"><Highlighter size="14" /></button>
+          <button type="button" class="float-btn" @click="insertFormat('code')" title="行内代码 (`code`)" aria-label="行内代码"><Code size="14" /></button>
+          <button
+            type="button"
+            class="float-btn float-btn-dropdown float-btn-color"
+            :class="{ 'is-open': activeFloatPopover === 'color' }"
+            @click="toggleFloatPopover('color', $event)"
+            title="文字颜色"
+            aria-label="文字颜色"
+            :aria-expanded="activeFloatPopover === 'color'"
+          >
+            <span class="float-color-glyph">A</span>
+            <ChevronDown size="11" class="float-btn-caret" />
+          </button>
+          <button type="button" class="float-btn" @click="insertFormat('link')" title="超链接 ([文字](url))" aria-label="超链接"><Link size="14" /></button>
+
+          <span class="float-sep float-sep-mid" aria-hidden="true"></span>
+          <span class="float-row-break" aria-hidden="true"></span>
+
+          <!-- Zone 3: 结构、列表与表格 -->
+          <button type="button" class="float-btn" @click="insertFormat('quote')" title="引用块 (> )" aria-label="引用"><Quote size="14" /></button>
+          <button
+            type="button"
+            class="float-btn float-btn-dropdown"
+            :class="{ 'is-open': activeFloatPopover === 'list' }"
+            @click="toggleFloatPopover('list', $event)"
+            title="列表与清单"
+            aria-label="列表与清单"
+            :aria-expanded="activeFloatPopover === 'list'"
+          >
+            <List size="14" />
+            <ChevronDown size="11" class="float-btn-caret" />
+          </button>
+          <button
+            type="button"
+            class="float-btn"
+            :class="{ 'is-open': activeFloatPopover === 'table' }"
+            @click="toggleFloatPopover('table', $event)"
+            title="插入表格"
+            aria-label="插入表格"
+            :aria-expanded="activeFloatPopover === 'table'"
+          >
+            <Table2 size="14" />
+          </button>
+          <button
+            type="button"
+            class="float-btn float-btn-more"
+            :class="{ 'is-open': activeFloatPopover === 'more' }"
+            @click="toggleFloatPopover('more', $event)"
+            title="更多 Markdown 语法"
+            aria-label="更多语法"
+            :aria-expanded="activeFloatPopover === 'more'"
+          >
+            <Plus size="13" />
+            <span>更多</span>
+          </button>
+
+          <!-- Zone 4: 选区快捷操作 -->
+          <template v-if="hasFloatSelection">
+            <span class="float-sep" aria-hidden="true"></span>
+            <button type="button" class="float-btn" @click="insertFormat('clearFormat')" title="清除格式" aria-label="清除格式"><RemoveFormatting size="14" /></button>
+            <button type="button" class="float-btn" @click="handleCopySelection" title="复制选中文本" aria-label="复制选中文本"><Copy size="14" /></button>
+          </template>
+        </div>
+      </Teleport>
 
       <!-- Editor URL Hover Preview / Action Card -->
       <div
@@ -2539,31 +2626,236 @@ defineExpose({ handleUndo, handleRedo, openFindReplace, closeFindReplace, handle
         </div>
       </Teleport>
 
-      <!-- Table size picker (fixed-positioned so it's not clipped by the bar's overflow) -->
-      <div
-        v-if="showTablePicker"
-        class="table-picker"
-        :style="{ top: tablePickerPos.top + 'px', left: tablePickerPos.left + 'px' }"
-        @mousedown.prevent
-      >
-        <div class="table-picker-grid">
-          <div
-            v-for="r in 8"
-            :key="'r' + r"
-            class="table-picker-row"
-          >
-            <div
-              v-for="c in 8"
-              :key="'c' + c"
-              class="table-picker-cell"
-              :class="{ 'is-selected': r <= tableRows && c <= tableCols }"
-              @mouseenter="tableRows = r; tableCols = c"
-              @click="insertTableAt(r, c)"
-            ></div>
-          </div>
+      <!-- Unified Contextual Popovers for Floating Format Bar (Teleported to body so never clipped) -->
+      <Teleport to="body">
+        <div
+          v-if="showFloatBar && activeFloatPopover"
+          ref="floatPopoverRef"
+          class="float-popover-panel"
+          :class="[`is-${activeFloatPopover}`, { 'is-above': floatPopoverPos.placeAbove }]"
+          :style="{ top: floatPopoverPos.top + 'px', left: floatPopoverPos.left + 'px' }"
+          @mousedown.prevent
+        >
+          <!-- 1. Headings H1–H6 + Paragraph Alignment -->
+          <template v-if="activeFloatPopover === 'heading'">
+            <div class="fp-section-title">标题层级</div>
+            <div class="fp-menu-list">
+              <button type="button" class="fp-menu-item" @click="insertFormat('h1')">
+                <span class="fp-heading-tag fp-h1">H1</span>
+                <span class="fp-item-label">一级标题</span>
+                <span class="fp-item-hint">#</span>
+              </button>
+              <button type="button" class="fp-menu-item" @click="insertFormat('h2')">
+                <span class="fp-heading-tag fp-h2">H2</span>
+                <span class="fp-item-label">二级标题</span>
+                <span class="fp-item-hint">##</span>
+              </button>
+              <button type="button" class="fp-menu-item" @click="insertFormat('h3')">
+                <span class="fp-heading-tag fp-h3">H3</span>
+                <span class="fp-item-label">三级标题</span>
+                <span class="fp-item-hint">###</span>
+              </button>
+              <button type="button" class="fp-menu-item" @click="insertFormat('h4')">
+                <span class="fp-heading-tag fp-h4">H4</span>
+                <span class="fp-item-label">四级标题</span>
+                <span class="fp-item-hint">####</span>
+              </button>
+              <button type="button" class="fp-menu-item" @click="insertFormat('h5')">
+                <span class="fp-heading-tag fp-h5">H5</span>
+                <span class="fp-item-label">五级标题</span>
+                <span class="fp-item-hint">#####</span>
+              </button>
+              <button type="button" class="fp-menu-item" @click="insertFormat('h6')">
+                <span class="fp-heading-tag fp-h6">H6</span>
+                <span class="fp-item-label">六级标题</span>
+                <span class="fp-item-hint">######</span>
+              </button>
+            </div>
+            <div class="fp-divider"></div>
+            <div class="fp-section-title">段落对齐</div>
+            <div class="fp-align-row">
+              <button type="button" class="fp-compact-btn" @click="insertFormat('alignCenter')">
+                <AlignCenter size="13" />
+                <span>居中对齐</span>
+              </button>
+              <button type="button" class="fp-compact-btn" @click="insertFormat('alignRight')">
+                <AlignRight size="13" />
+                <span>右对齐</span>
+              </button>
+            </div>
+          </template>
+
+          <!-- 2. Text Color Swatches -->
+          <template v-else-if="activeFloatPopover === 'color'">
+            <div class="fp-section-title">文字颜色</div>
+            <div class="fp-color-grid">
+              <button
+                v-for="swatch in FLOAT_BAR_TEXT_COLORS"
+                :key="swatch.id"
+                type="button"
+                class="fp-color-swatch"
+                :title="swatch.label"
+                :aria-label="swatch.label"
+                @click="insertFormat('color', swatch.hex)"
+              >
+                <span class="fp-color-chip" :style="{ backgroundColor: swatch.hex }"></span>
+              </button>
+            </div>
+            <button
+              v-if="hasFloatSelection"
+              type="button"
+              class="fp-color-reset"
+              @click="insertFormat('clearFormat')"
+            >
+              <RemoveFormatting size="12" />
+              <span>恢复默认颜色</span>
+            </button>
+          </template>
+
+          <!-- 3. Lists & Definition List -->
+          <template v-else-if="activeFloatPopover === 'list'">
+            <div class="fp-section-title">列表结构</div>
+            <div class="fp-menu-list">
+              <button type="button" class="fp-menu-item" @click="insertFormat('ul')">
+                <List size="14" class="fp-item-icon" />
+                <span class="fp-item-label">无序列表</span>
+                <span class="fp-item-hint">- </span>
+              </button>
+              <button type="button" class="fp-menu-item" @click="insertFormat('ol')">
+                <ListOrdered size="14" class="fp-item-icon" />
+                <span class="fp-item-label">有序列表</span>
+                <span class="fp-item-hint">1.</span>
+              </button>
+              <button type="button" class="fp-menu-item" @click="insertFormat('tasklist')">
+                <ListTodo size="14" class="fp-item-icon" />
+                <span class="fp-item-label">任务清单</span>
+                <span class="fp-item-hint">- [ ]</span>
+              </button>
+              <button type="button" class="fp-menu-item" @click="insertFormat('dl')">
+                <BookOpen size="14" class="fp-item-icon" />
+                <span class="fp-item-label">定义列表</span>
+                <span class="fp-item-hint">: 释义</span>
+              </button>
+            </div>
+          </template>
+
+          <!-- 4. Interactive Table Size Picker -->
+          <template v-else-if="activeFloatPopover === 'table'">
+            <div class="fp-section-title">插入表格</div>
+            <div class="table-picker-grid">
+              <div
+                v-for="r in 8"
+                :key="'r' + r"
+                class="table-picker-row"
+              >
+                <div
+                  v-for="c in 8"
+                  :key="'c' + c"
+                  class="table-picker-cell"
+                  :class="{ 'is-selected': r <= tableRows && c <= tableCols }"
+                  @mouseenter="tableRows = r; tableCols = c"
+                  @click="insertTableAt(r, c)"
+                ></div>
+              </div>
+            </div>
+            <div class="table-picker-label">{{ Math.max(2, tableRows) }} 行 × {{ tableCols }} 列</div>
+          </template>
+
+          <!-- 5. More Markdown Syntax (2-Column Categorized Menu) -->
+          <template v-else-if="activeFloatPopover === 'more'">
+            <div class="fp-section-title">行内扩展</div>
+            <div class="fp-grid-2">
+              <button type="button" class="fp-grid-item" @click="insertFormat('sup')">
+                <Superscript size="14" class="fp-item-icon" />
+                <span class="fp-item-label">上标</span>
+                <span class="fp-item-hint">^x^</span>
+              </button>
+              <button type="button" class="fp-grid-item" @click="insertFormat('sub')">
+                <Subscript size="14" class="fp-item-icon" />
+                <span class="fp-item-label">下标</span>
+                <span class="fp-item-hint">~x~</span>
+              </button>
+              <button type="button" class="fp-grid-item" @click="insertFormat('kbd')">
+                <Keyboard size="14" class="fp-item-icon" />
+                <span class="fp-item-label">按键</span>
+                <span class="fp-item-hint">kbd</span>
+              </button>
+              <button type="button" class="fp-grid-item" @click="insertFormat('ruby')">
+                <Languages size="14" class="fp-item-icon" />
+                <span class="fp-item-label">注音</span>
+                <span class="fp-item-hint">{字}</span>
+              </button>
+              <button type="button" class="fp-grid-item" @click="insertFormat('footnote')">
+                <Bookmark size="14" class="fp-item-icon" />
+                <span class="fp-item-label">脚注</span>
+                <span class="fp-item-hint">[^1]</span>
+              </button>
+              <button type="button" class="fp-grid-item" @click="insertFormat('mathInline')">
+                <Sigma size="14" class="fp-item-icon" />
+                <span class="fp-item-label">行内公式</span>
+                <span class="fp-item-hint">$x$</span>
+              </button>
+            </div>
+
+            <div class="fp-divider"></div>
+
+            <div class="fp-section-title">提示卡片</div>
+            <div class="fp-callout-row">
+              <button type="button" class="fp-callout-btn is-tip" @click="insertFormat('calloutTip')" title="提示卡片 (::: tip)">提示</button>
+              <button type="button" class="fp-callout-btn is-note" @click="insertFormat('calloutNote')" title="信息卡片 (::: note)">信息</button>
+              <button type="button" class="fp-callout-btn is-important" @click="insertFormat('calloutImportant')" title="要点卡片 (::: important)">要点</button>
+              <button type="button" class="fp-callout-btn is-warning" @click="insertFormat('calloutWarning')" title="注意卡片 (::: warning)">注意</button>
+              <button type="button" class="fp-callout-btn is-danger" @click="insertFormat('calloutDanger')" title="警示卡片 (::: danger)">警示</button>
+            </div>
+
+            <div class="fp-divider"></div>
+
+            <div class="fp-section-title">块级与图表</div>
+            <div class="fp-grid-2">
+              <button type="button" class="fp-grid-item" @click="insertFormat('codeblock')">
+                <Code2 size="14" class="fp-item-icon" />
+                <span class="fp-item-label">代码块</span>
+                <span class="fp-item-hint">```</span>
+              </button>
+              <button type="button" class="fp-grid-item" @click="insertFormat('details')">
+                <SquareChevronDown size="14" class="fp-item-icon" />
+                <span class="fp-item-label">折叠详情</span>
+                <span class="fp-item-hint">:::</span>
+              </button>
+              <button type="button" class="fp-grid-item" @click="insertFormat('mathBlock')">
+                <Sigma size="14" class="fp-item-icon" />
+                <span class="fp-item-label">公式块</span>
+                <span class="fp-item-hint">$$</span>
+              </button>
+              <button type="button" class="fp-grid-item" @click="insertFormat('toc')">
+                <ListTree size="14" class="fp-item-icon" />
+                <span class="fp-item-label">自动目录</span>
+                <span class="fp-item-hint">TOC</span>
+              </button>
+              <button type="button" class="fp-grid-item" @click="insertFormat('mermaidFlow')">
+                <Workflow size="14" class="fp-item-icon" />
+                <span class="fp-item-label">流程图</span>
+                <span class="fp-item-hint">flow</span>
+              </button>
+              <button type="button" class="fp-grid-item" @click="insertFormat('mermaidSeq')">
+                <GitBranch size="14" class="fp-item-icon" />
+                <span class="fp-item-label">时序图</span>
+                <span class="fp-item-hint">seq</span>
+              </button>
+              <button type="button" class="fp-grid-item" @click="insertFormat('image')">
+                <Image size="14" class="fp-item-icon" />
+                <span class="fp-item-label">图片语法</span>
+                <span class="fp-item-hint">![]</span>
+              </button>
+              <button type="button" class="fp-grid-item" @click="insertFormat('hr')">
+                <Minus size="14" class="fp-item-icon" />
+                <span class="fp-item-label">分隔线</span>
+                <span class="fp-item-hint">---</span>
+              </button>
+            </div>
+          </template>
         </div>
-        <div class="table-picker-label">{{ tableRows }} 行 × {{ tableCols }} 列</div>
-      </div>
+      </Teleport>
 
       <!-- Scroll quick-jump buttons -->
       <div class="scroll-quick-btns">
@@ -3293,18 +3585,13 @@ html.dark .find-input:focus {
   }
 }
 
-/* 触屏：查找和悬浮格式条的小按钮（24px）热区扩到 36px，视觉图标不变。 */
+/* 触屏：查找按钮（24px）热区扩到 36px，视觉图标不变。 */
 @media (hover: none) {
   .find-nav-btn,
   .find-opt-btn,
   .find-close-btn {
     width: 36px;
     height: 36px;
-  }
-  .float-format-bar button {
-    width: 36px;
-    height: 36px;
-    border-radius: 999px;
   }
 }
 
@@ -3465,142 +3752,7 @@ html.dark .btn-submit-url:hover:not(:disabled) {
   background: var(--btn-primary-hover, #f4f4f5);
 }
 
-/* Floating format bar on selection */
-.float-format-bar {
-  position: fixed;
-  display: flex; align-items: center; gap: 2px;
-  background: var(--bg-editor);
-  border: 1px solid var(--border-color);
-  border-radius: 10px;
-  padding: 4px 6px;
-  box-shadow: 0 4px 16px rgba(0,0,0,0.15);
-  z-index: 9999;
-  /* Lift fully above the selected line with a small gap */
-  transform: translateY(calc(-100% - 10px));
-  max-width: 92vw;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-}
-
-/* When there's no room above the selection, show below it instead */
-.float-format-bar.is-below {
-  transform: translateY(10px);
-}
-.float-format-bar button {
-  background: transparent; border: none; color: var(--text-muted);
-  width: 28px; height: 28px; border-radius: 6px;
-  display: flex; align-items: center; justify-content: center;
-  cursor: pointer; font-size: 11px; font-weight: 700;
-  transition: all 0.12s ease;
-}
-.float-format-bar button:hover { background: var(--accent-bg); color: var(--accent-color); }
-.float-sep { width: 1px; height: 16px; background: var(--border-color); margin: 0 3px; }
-/* 换行点：只在 ≤480px 启用（见下方媒体查询），把浮动条分成常用行和格式行。 */
-.float-row-break { display: none; }
-
-/* Table size picker popover */
-.table-picker {
-  position: fixed;
-  transform: translateX(-50%);
-  background: var(--bg-editor);
-  border: 1px solid var(--border-color);
-  border-radius: 10px;
-  box-shadow: 0 8px 24px rgba(0,0,0,0.18);
-  padding: 10px;
-  z-index: 10000;
-}
-
-.table-picker-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.table-picker-row {
-  display: flex;
-  gap: 2px;
-}
-
-.table-picker-cell {
-  width: 14px;
-  height: 14px;
-  border: 1px solid var(--border-color);
-  border-radius: 2px;
-  cursor: pointer;
-  transition: all 0.08s ease;
-}
-
-.table-picker-cell:hover,
-.table-picker-cell.is-selected {
-  background: var(--accent-color);
-  border-color: var(--accent-color);
-}
-
-.table-picker-label {
-  margin-top: 8px;
-  text-align: center;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text-muted);
-  white-space: nowrap;
-}
-
-@media (max-width: 480px) {
-  .float-format-bar {
-    padding: 3px 4px;
-    border-radius: var(--ios-radius-3xl);
-    /* iOS 26 Liquid Glass 悬浮条。 */
-    background: var(--ios-glass-fallback);
-    background: var(--ios-glass-bg);
-    -webkit-backdrop-filter: var(--ios-glass-blur);
-    backdrop-filter: var(--ios-glass-blur);
-    border: 1px solid var(--ios-glass-stroke);
-    box-shadow: var(--ios-glass-shadow);
-    /* 窄屏改成多行：常用操作在第一行，标题/列表/代码块在下面，不再横向滚动；
-       36px 按钮（hover:none 的 36px 规则写在前面，这里必须再写一次，
-       否则同优先级下后写的 24px 会赢）。 */
-    flex-wrap: wrap;
-    overflow-x: visible;
-    max-width: 94vw;
-  }
-  .float-format-bar button {
-    width: 36px;
-    height: 36px;
-    font-size: 12px;
-    border-radius: 999px;
-  }
-  .float-format-bar button:active {
-    background: rgba(24, 24, 27, 0.08);
-    color: #111215;
-  }
-  .float-sep {
-    height: 14px;
-    margin: 0 2px;
-    background: var(--ios-separator);
-  }
-  /* 中间的分隔线由换行点代替，第二行从 H1 开始。 */
-  .float-sep-mid { display: none; }
-  .float-row-break {
-    display: block;
-    flex-basis: 100%;
-    height: 0;
-  }
-  html.dark .float-format-bar,
-  html[data-color-mode="dark"] .float-format-bar {
-    background: linear-gradient(180deg, rgba(28, 28, 33, 0.96) 0%, rgba(20, 20, 24, 0.94) 100%);
-    border-color: rgba(255, 255, 255, 0.14);
-    box-shadow: var(--ios-glass-shadow-dark);
-  }
-  html.dark .float-format-bar button:active,
-  html[data-color-mode="dark"] .float-format-bar button:active {
-    background: rgba(255, 255, 255, 0.12);
-    color: #fafafa;
-  }
-  html.dark .float-sep,
-  html[data-color-mode="dark"] .float-sep {
-    background: var(--ios-separator-dark);
-  }
-}
+/* Floating format bar styles moved to non-scoped <style> block for Teleport to body */
 
 /* Floating quick-scroll buttons */
 .scroll-quick-btns {
@@ -4517,6 +4669,570 @@ html.dark .btn-submit-url:hover:not(:disabled) {
   .editor-lightbox-nav-btn,
   .editor-lightbox-thumb-btn {
     transition: none;
+  }
+}
+
+/* ── Floating Format Bar (Teleported to body) ── */
+.float-format-bar {
+  position: fixed;
+  display: inline-flex;
+  align-items: center;
+  gap: 1.5px;
+  background: #ffffff;
+  border: 1px solid rgba(24, 24, 23, 0.11);
+  border-radius: 10px;
+  padding: 3px 4px;
+  box-shadow: 0 10px 28px -6px rgba(24, 24, 23, 0.14), 0 2px 6px rgba(24, 24, 23, 0.06);
+  z-index: 10010;
+  transform: translateY(calc(-100% - 10px));
+  max-width: calc(100vw - 16px);
+  flex-wrap: nowrap;
+  user-select: none;
+}
+
+.float-format-bar.is-below {
+  transform: translateY(10px);
+}
+
+.float-format-bar .float-btn {
+  appearance: none;
+  background: transparent;
+  border: none;
+  color: #57534e;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 4px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 110ms ease-out, color 110ms ease-out;
+}
+
+.float-format-bar .float-btn:hover,
+.float-format-bar .float-btn.is-open {
+  background: rgba(24, 24, 23, 0.065);
+  color: #181817;
+}
+
+.float-format-bar .float-btn-dropdown {
+  padding: 0 4px 0 6px;
+  gap: 1.5px;
+}
+
+.float-format-bar .float-btn-more {
+  padding: 0 6px 0 5px;
+  gap: 2.5px;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.float-format-bar .float-btn-glyph {
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.float-format-bar .float-color-glyph {
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+  padding-bottom: 1px;
+  border-bottom: 2px solid #dc2626;
+}
+
+.float-format-bar .float-btn-caret {
+  opacity: 0.65;
+}
+
+.float-format-bar .float-sep {
+  width: 1px;
+  height: 14px;
+  background: rgba(24, 24, 23, 0.1);
+  margin: 0 2px;
+  flex-shrink: 0;
+}
+
+.float-format-bar .float-row-break {
+  display: none;
+}
+
+html.dark .float-format-bar,
+html[data-color-mode="dark"] .float-format-bar {
+  background: #222220;
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 12px 32px -4px rgba(0, 0, 0, 0.52), 0 2px 8px rgba(0, 0, 0, 0.32);
+}
+
+html.dark .float-format-bar .float-btn,
+html[data-color-mode="dark"] .float-format-bar .float-btn {
+  color: #a8a29e;
+}
+
+html.dark .float-format-bar .float-btn:hover,
+html.dark .float-format-bar .float-btn.is-open,
+html[data-color-mode="dark"] .float-format-bar .float-btn:hover,
+html[data-color-mode="dark"] .float-format-bar .float-btn.is-open {
+  background: rgba(255, 255, 255, 0.1);
+  color: #f5f5f4;
+}
+
+html.dark .float-format-bar .float-sep,
+html[data-color-mode="dark"] .float-format-bar .float-sep {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+@media (hover: none) {
+  .float-format-bar .float-btn {
+    min-width: 34px;
+    height: 34px;
+    border-radius: 8px;
+  }
+}
+
+@media (max-width: 480px) {
+  .float-format-bar {
+    padding: 4px;
+    border-radius: 12px;
+    flex-wrap: wrap;
+    max-width: 94vw;
+  }
+  .float-format-bar .float-btn {
+    min-width: 34px;
+    height: 34px;
+    font-size: 12px;
+    border-radius: 8px;
+  }
+  .float-format-bar .float-sep-mid {
+    display: none;
+  }
+  .float-format-bar .float-row-break {
+    display: block;
+    flex-basis: 100%;
+    height: 0;
+  }
+}
+
+/* ── Floating Format Bar Contextual Popovers (Teleported to body) ── */
+@keyframes float-popover-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+@keyframes float-popover-in-above {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-100% - 4px)) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -100%) scale(1);
+  }
+}
+
+.float-popover-panel {
+  position: fixed;
+  transform: translateX(-50%);
+  background: #ffffff;
+  border: 1px solid rgba(24, 24, 23, 0.11);
+  border-radius: 12px;
+  box-shadow: 0 14px 36px -6px rgba(24, 24, 23, 0.16), 0 4px 10px rgba(24, 24, 23, 0.06);
+  padding: 8px;
+  z-index: 10020;
+  color: #181817;
+  animation: float-popover-in 120ms cubic-bezier(0.2, 0, 0, 1) both;
+  user-select: none;
+}
+
+.float-popover-panel.is-above {
+  transform: translate(-50%, -100%);
+  animation-name: float-popover-in-above;
+}
+
+.float-popover-panel.is-heading { width: 204px; }
+.float-popover-panel.is-color { width: 176px; }
+.float-popover-panel.is-list { width: 184px; }
+.float-popover-panel.is-table { width: auto; padding: 10px; }
+.float-popover-panel.is-more { width: 320px; max-width: calc(100vw - 20px); }
+
+.fp-section-title {
+  font-size: 11px;
+  font-weight: 500;
+  color: #78716c;
+  padding: 2px 6px 5px;
+  line-height: 1.2;
+}
+
+.fp-divider {
+  height: 1px;
+  background: rgba(24, 24, 23, 0.08);
+  margin: 7px 2px;
+}
+
+.fp-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.fp-menu-item,
+.fp-grid-item {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: #292524;
+  border-radius: 7px;
+  height: 30px;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+  transition: background-color 100ms ease-out, color 100ms ease-out;
+}
+
+.fp-menu-item:hover,
+.fp-grid-item:hover {
+  background: rgba(24, 24, 23, 0.06);
+  color: #181817;
+}
+
+.fp-item-icon {
+  color: #78716c;
+  flex-shrink: 0;
+}
+
+.fp-menu-item:hover .fp-item-icon,
+.fp-grid-item:hover .fp-item-icon {
+  color: #181817;
+}
+
+.fp-item-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fp-item-hint {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  color: #a8a29e;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.fp-heading-tag {
+  width: 24px;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-weight: 700;
+  color: #57534e;
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.fp-h1 { font-size: 13px; color: #181817; }
+.fp-h2 { font-size: 12.5px; }
+.fp-h3 { font-size: 12px; }
+.fp-h4 { font-size: 11.5px; }
+.fp-h5 { font-size: 11px; }
+.fp-h6 { font-size: 10.5px; }
+
+.fp-align-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+
+.fp-compact-btn {
+  appearance: none;
+  border: 1px solid rgba(24, 24, 23, 0.08);
+  background: #fafaf9;
+  color: #292524;
+  border-radius: 7px;
+  height: 29px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 100ms ease-out, border-color 100ms ease-out;
+}
+
+.fp-compact-btn:hover {
+  background: rgba(24, 24, 23, 0.06);
+  border-color: rgba(24, 24, 23, 0.14);
+}
+
+.fp-color-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  padding: 2px 4px 4px;
+}
+
+.fp-color-swatch {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  width: 34px;
+  height: 30px;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 100ms ease-out, transform 100ms ease-out;
+}
+
+.fp-color-swatch:hover {
+  background: rgba(24, 24, 23, 0.06);
+  transform: scale(1.06);
+}
+
+.fp-color-chip {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+}
+
+.fp-color-reset {
+  margin-top: 6px;
+  width: 100%;
+  appearance: none;
+  border: 1px solid rgba(24, 24, 23, 0.09);
+  background: #fafaf9;
+  color: #57534e;
+  border-radius: 7px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 100ms ease-out, color 100ms ease-out;
+}
+
+.fp-color-reset:hover {
+  background: rgba(24, 24, 23, 0.06);
+  color: #181817;
+}
+
+.fp-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 4px;
+}
+
+.fp-callout-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  padding: 1px 2px;
+}
+
+.fp-callout-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  height: 27px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: filter 100ms ease-out, transform 100ms ease-out;
+}
+
+.fp-callout-btn:hover {
+  filter: brightness(0.95);
+}
+
+.fp-callout-btn.is-tip { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+.fp-callout-btn.is-note { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+.fp-callout-btn.is-important { background: #f5f3ff; color: #6d28d9; border-color: #ddd6fe; }
+.fp-callout-btn.is-warning { background: #fff7ed; color: #c2410c; border-color: #fed7aa; }
+.fp-callout-btn.is-danger { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+
+.table-picker-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 2px;
+}
+
+.table-picker-row {
+  display: flex;
+  gap: 3px;
+}
+
+.table-picker-cell {
+  width: 15px;
+  height: 15px;
+  border: 1px solid rgba(24, 24, 23, 0.14);
+  border-radius: 3px;
+  cursor: pointer;
+  transition: background-color 80ms ease, border-color 80ms ease;
+}
+
+.table-picker-cell:hover,
+.table-picker-cell.is-selected {
+  background: #181817;
+  border-color: #181817;
+}
+
+.table-picker-label {
+  margin-top: 7px;
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #57534e;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dark Mode for Teleported Floating Popovers */
+html.dark .float-popover-panel,
+html[data-color-mode="dark"] .float-popover-panel {
+  background: #222220;
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 18px 40px -6px rgba(0, 0, 0, 0.58), 0 4px 12px rgba(0, 0, 0, 0.32);
+  color: #f5f5f4;
+}
+
+html.dark .fp-section-title,
+html[data-color-mode="dark"] .fp-section-title {
+  color: #a8a29e;
+}
+
+html.dark .fp-divider,
+html[data-color-mode="dark"] .fp-divider {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+html.dark .fp-menu-item,
+html.dark .fp-grid-item,
+html[data-color-mode="dark"] .fp-menu-item,
+html[data-color-mode="dark"] .fp-grid-item {
+  color: #e7e5e4;
+}
+
+html.dark .fp-menu-item:hover,
+html.dark .fp-grid-item:hover,
+html[data-color-mode="dark"] .fp-menu-item:hover,
+html[data-color-mode="dark"] .fp-grid-item:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: #ffffff;
+}
+
+html.dark .fp-item-icon,
+html.dark .fp-heading-tag,
+html[data-color-mode="dark"] .fp-item-icon,
+html[data-color-mode="dark"] .fp-heading-tag {
+  color: #a8a29e;
+}
+
+html.dark .fp-h1,
+html[data-color-mode="dark"] .fp-h1 {
+  color: #fafaf9;
+}
+
+html.dark .fp-menu-item:hover .fp-item-icon,
+html.dark .fp-grid-item:hover .fp-item-icon,
+html[data-color-mode="dark"] .fp-menu-item:hover .fp-item-icon,
+html[data-color-mode="dark"] .fp-grid-item:hover .fp-item-icon {
+  color: #f5f5f4;
+}
+
+html.dark .fp-item-hint,
+html[data-color-mode="dark"] .fp-item-hint {
+  color: #78716c;
+}
+
+html.dark .fp-compact-btn,
+html.dark .fp-color-reset,
+html[data-color-mode="dark"] .fp-compact-btn,
+html[data-color-mode="dark"] .fp-color-reset {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #d6d3d1;
+}
+
+html.dark .fp-compact-btn:hover,
+html.dark .fp-color-reset:hover,
+html.dark .fp-color-swatch:hover,
+html[data-color-mode="dark"] .fp-compact-btn:hover,
+html[data-color-mode="dark"] .fp-color-reset:hover,
+html[data-color-mode="dark"] .fp-color-swatch:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+html.dark .fp-color-chip,
+html[data-color-mode="dark"] .fp-color-chip {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24);
+}
+
+html.dark .fp-callout-btn.is-tip,
+html[data-color-mode="dark"] .fp-callout-btn.is-tip { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.3); }
+html.dark .fp-callout-btn.is-note,
+html[data-color-mode="dark"] .fp-callout-btn.is-note { background: rgba(59, 130, 246, 0.16); color: #93c5fd; border-color: rgba(59, 130, 246, 0.3); }
+html.dark .fp-callout-btn.is-important,
+html[data-color-mode="dark"] .fp-callout-btn.is-important { background: rgba(139, 92, 246, 0.16); color: #c4b5fd; border-color: rgba(139, 92, 246, 0.3); }
+html.dark .fp-callout-btn.is-warning,
+html[data-color-mode="dark"] .fp-callout-btn.is-warning { background: rgba(249, 115, 22, 0.16); color: #fdba74; border-color: rgba(249, 115, 22, 0.3); }
+html.dark .fp-callout-btn.is-danger,
+html[data-color-mode="dark"] .fp-callout-btn.is-danger { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border-color: rgba(239, 68, 68, 0.3); }
+
+html.dark .fp-callout-btn:hover,
+html[data-color-mode="dark"] .fp-callout-btn:hover {
+  filter: brightness(1.15);
+}
+
+html.dark .table-picker-cell,
+html[data-color-mode="dark"] .table-picker-cell {
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+html.dark .table-picker-cell:hover,
+html.dark .table-picker-cell.is-selected,
+html[data-color-mode="dark"] .table-picker-cell:hover,
+html[data-color-mode="dark"] .table-picker-cell.is-selected {
+  background: #e7e5e4;
+  border-color: #e7e5e4;
+}
+
+html.dark .table-picker-label,
+html[data-color-mode="dark"] .table-picker-label {
+  color: #a8a29e;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .float-popover-panel {
+    animation: none;
   }
 }
 </style>
