@@ -22,6 +22,9 @@ import { themes } from './themePresets.js';
 
 const esc = (s) => String(s ?? '');
 
+const MORANDI_THREE_DOTS_SVG =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='46' height='10' viewBox='0 0 46 10'%3E%3Ccircle cx='6' cy='5' r='3' fill='%23F4F6F4' stroke='%23D4DDD7' stroke-width='0.85'/%3E%3Ccircle cx='23' cy='5' r='3.2' fill='%23DFE5E1'/%3E%3Ccircle cx='40' cy='5' r='3.2' fill='%236B8576'/%3E%3C/svg%3E";
+
 // Render a heading spec into CSS declarations (web surface).
 function headingDecl(spec, theme, ctPrefix, tag) {
   const d = [];
@@ -173,6 +176,15 @@ function headingDecl(spec, theme, ctPrefix, tag) {
       d.push(`border-bottom: 1px solid ${spec.bottomBorderColor || '#2f2d28'};`);
       d.push(`padding: ${spec.padding || '10px 16px'};`);
       d.push(`border-radius: 2px;`);
+      break;
+    case 'morandi-dots':
+      d.push(`display: block;`);
+      d.push(`text-align: ${spec.align || 'center'};`);
+      d.push(`padding: ${spec.padding || '26px 0 6px 0'};`);
+      d.push(`background-image: url("${MORANDI_THREE_DOTS_SVG}");`);
+      d.push(`background-repeat: no-repeat;`);
+      d.push(`background-position: center 4px;`);
+      d.push(`background-size: 46px 10px;`);
       break;
     case 'icon':
       // mdnice 山海 style: centered heading with a decorative icon behind the text.
@@ -373,14 +385,29 @@ export function buildThemeTypoCss(theme) {
     d.push(`color: var(--ct-strong-color, ${T.strong.color || 'var(--accent-color)'});`);
     d.push(`font-weight: var(--ct-strong-weight, ${T.strong.weight || 700});`);
     if (T.strong.highlightBg) {
-      d.push(`background-image: linear-gradient(180deg, transparent 58%, ${T.strong.highlightBg} 58%);`);
-      d.push(`padding: 0 2px;`);
+      d.push(`background-image: linear-gradient(180deg, transparent 56%, ${T.strong.highlightBg} 56%, ${T.strong.highlightBg} 95%, transparent 95%);`);
+      d.push(`padding: 0 3px;`);
+      d.push(`border-radius: 2px;`);
     }
     if (T.strong.underlineColor) {
       d.push(`border-bottom: 1.5px solid ${T.strong.underlineColor};`);
       d.push(`padding-bottom: 1px;`);
     }
     parts.push(`${sel('strong, b')} {\n${d.join('\n')}\n}`);
+  }
+
+  if (T.mark) {
+    const d = [];
+    if (T.mark.color) d.push(`color: ${T.mark.color};`);
+    if (T.mark.highlightBg) {
+      d.push(`background-color: transparent;`);
+      d.push(`background-image: linear-gradient(180deg, transparent 56%, ${T.mark.highlightBg} 56%, ${T.mark.highlightBg} 95%, transparent 95%);`);
+      d.push(`padding: 0 3px;`);
+      d.push(`border-radius: 2px;`);
+    }
+    if (d.length) {
+      parts.push(`${sel('mark')} {\n${d.join('\n')}\n}`);
+    }
   }
 
   if (T.a) {
@@ -478,6 +505,9 @@ export function buildThemeTypoCss(theme) {
         break;
       case 'double':
         d.push(`border: none; border-top: 2px solid ${T.hr.color || 'var(--text-main)'}; border-bottom: 1px solid ${T.hr.secondaryColor || 'var(--border-color)'}; height: 3px; background: transparent;`);
+        break;
+      case 'morandi-dots':
+        d.push(`border: none; height: 10px; margin: 28px 0; background-color: transparent; background-image: url("${MORANDI_THREE_DOTS_SVG}"); background-repeat: no-repeat; background-position: center center; background-size: 46px 10px;`);
         break;
       default:
         d.push(`border: none; border-top: 1px solid ${T.hr.color || 'var(--border-color)'};`);
@@ -662,6 +692,17 @@ export function buildWechatTypo(theme, colors) {
         s.push(`border-bottom: 1px solid ${spec.bottomBorderColor || '#2f2d28'}`);
         s.push(`padding: ${spec.padding || '10px 16px'}`);
         break;
+      case 'morandi-dots':
+        s.push(`text-align: ${spec.align || 'center'}`);
+        s.push(`padding: ${spec.padding || '26px 0 6px 0'}`);
+        s.push(`background-image: url("${MORANDI_THREE_DOTS_SVG}")`);
+        s.push(`background-repeat: no-repeat`);
+        s.push(`background-position: center 4px`);
+        s.push(`background-size: 46px 10px`);
+        s.push(`border-top: none`);
+        s.push(`border-bottom: none`);
+        s.push(`color: ${spec.color ? fill(spec.color, colors) : '#222222'}`);
+        break;
       case 'icon':
         s.push(`text-align: center`);
         s.push(`line-height: ${spec.lineHeight || '2.4em'}`);
@@ -710,14 +751,27 @@ export function buildWechatTypo(theme, colors) {
   if (T.strong) {
     const ss = [`color: ${T.strong.color ? fill(T.strong.color, colors) : colors.primary}`, `font-weight: ${T.strong.weight || 700}`];
     if (T.strong.highlightBg) {
-      ss.push(`background-image: linear-gradient(180deg, transparent 58%, ${T.strong.highlightBg} 58%)`);
-      ss.push(`padding: 0 2px`);
+      ss.push(`background-image: linear-gradient(180deg, transparent 56%, ${T.strong.highlightBg} 56%, ${T.strong.highlightBg} 95%, transparent 95%)`);
+      ss.push(`padding: 0 3px`);
+      ss.push(`border-radius: 2px`);
     }
     if (T.strong.underlineColor) {
       ss.push(`border-bottom: 1.5px solid ${T.strong.underlineColor}`);
       ss.push(`padding-bottom: 1px`);
     }
     out['strong'] = ss.join('; ') + ';';
+  }
+
+  if (T.mark) {
+    const ms = [];
+    if (T.mark.color) ms.push(`color: ${fill(T.mark.color, colors)}`);
+    if (T.mark.highlightBg) {
+      ms.push(`background-color: transparent`);
+      ms.push(`background-image: linear-gradient(180deg, transparent 56%, ${T.mark.highlightBg} 56%, ${T.mark.highlightBg} 95%, transparent 95%)`);
+      ms.push(`padding: 0 3px`);
+      ms.push(`border-radius: 2px`);
+    }
+    if (ms.length) out['mark'] = ms.join('; ') + ';';
   }
 
   if (T.em) {
@@ -834,6 +888,14 @@ export function buildWechatTypo(theme, colors) {
       out['hr'] = fill(`border: none; border-top: 1px dashed ${T.hr.color || '{border}'}; margin: 24px 0; display: block;`, colors);
     } else if (T.hr.variant === 'gradient') {
       out['hr'] = fill(`border: none; height: 1px; background-color: ${T.hr.color || '{border}'}; background-image: linear-gradient(90deg, transparent, ${T.hr.color || '{primary}'}, transparent); margin: 24px 0; display: block;`, colors);
+    } else if (T.hr.variant === 'morandi-dots') {
+      out['hrVariant'] = 'morandi-dots';
+      out['hrDots'] = [
+        fill(T.hr.tertiaryColor || '#f4f6f4', colors),
+        fill(T.hr.secondaryColor || '#dfe5e1', colors),
+        fill(T.hr.color || '#6b8576', colors)
+      ];
+      out['hr'] = `border: none; height: 10px; margin: 28px 0; display: block; background-color: transparent; background-image: url("${MORANDI_THREE_DOTS_SVG}"); background-repeat: no-repeat; background-position: center center; background-size: 46px 10px;`;
     } else {
       out['hr'] = fill(`border: none; border-top: 1px solid ${T.hr.color || '{border}'}; margin: 24px 0; display: block;`, colors);
     }

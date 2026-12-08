@@ -1515,13 +1515,13 @@ export function compileToWeChatHtml(htmlContent, themeId = 'raw-markdown', codeT
     display: inline;
   `));
 
-  styleEl('mark', `
+  styleEl('mark', (wechatTypo.mark ? wechatTypo.mark + '; display: inline;' : `
     background-color: #fff566;
     color: #000000;
     padding: 2px 5px;
     border-radius: 3px;
     display: inline;
-  `);
+  `));
 
   styleEl('kbd', `
     font-family: Operator Mono, Consolas, Monaco, monospace;
@@ -1562,12 +1562,27 @@ export function compileToWeChatHtml(htmlContent, themeId = 'raw-markdown', codeT
 
   root.querySelectorAll('hr').forEach(hr => {
     const section = doc.createElement('section');
-    section.setAttribute('style', cleanCss(wechatTypo.hr || `
-      border: none;
-      border-top: 1px solid ${colors.border};
-      margin: 24px 0;
-      display: block;
-    `));
+    if (wechatTypo.hrVariant === 'morandi-dots') {
+      const [c1 = '#f4f6f4', c2 = '#dfe5e1', c3 = '#6b8576'] = wechatTypo.hrDots || [];
+      section.setAttribute('style', 'text-align: center; margin: 28px 0; line-height: 10px; font-size: 0; display: block;');
+      const dots = [
+        `display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin: 0 5.5px; vertical-align: middle; background-color: ${c1}; border: 1px solid #d4ddd7; box-sizing: border-box;`,
+        `display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin: 0 5.5px; vertical-align: middle; background-color: ${c2};`,
+        `display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin: 0 5.5px; vertical-align: middle; background-color: ${c3};`
+      ];
+      dots.forEach((dotStyle) => {
+        const dot = doc.createElement('span');
+        dot.setAttribute('style', dotStyle);
+        section.appendChild(dot);
+      });
+    } else {
+      section.setAttribute('style', cleanCss(wechatTypo.hr || `
+        border: none;
+        border-top: 1px solid ${colors.border};
+        margin: 24px 0;
+        display: block;
+      `));
+    }
     hr.parentNode.replaceChild(section, hr);
   });
 

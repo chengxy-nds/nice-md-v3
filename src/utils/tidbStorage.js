@@ -345,7 +345,7 @@ export async function initTidbTables(connectionString) {
       '135-guofeng', 'github-clean', 'typora-github', 'typora-vue',
       'vue-emerald', 'nordic-ice', 'typora-dark',
       'atelier-monocle', 'atelier-songti', 'atelier-prussian', 'atelier-cinnabar', 'atelier-obsidian',
-      'default'
+      'morandi-editorial', 'default'
     );
   `);
 
@@ -381,7 +381,7 @@ export async function testTidbConnection(connectionString) {
       '135-guofeng', 'github-clean', 'typora-github', 'typora-vue',
       'vue-emerald', 'nordic-ice', 'typora-dark',
       'atelier-monocle', 'atelier-songti', 'atelier-prussian', 'atelier-cinnabar', 'atelier-obsidian',
-      'default'
+      'morandi-editorial', 'default'
     );
   `);
   const platformCountRes = await client.execute('SELECT COUNT(*) as cnt FROM nicemd_custom_platforms WHERE is_deleted = 0;');

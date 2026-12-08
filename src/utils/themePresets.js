@@ -518,6 +518,49 @@ export const themes = [
       hr: { variant: 'gradient', color: '#cfa86e' },
       img: { radius: '4px' }
     }
+  },
+  {
+    id: 'morandi-editorial',
+    name: '莫兰迪编辑',
+    icon: 'Feather',
+    dark: false,
+    description: '三档同源灰绿（#6B8576 / #DFE5E1 / #F4F6F4）克制留白，15px 1.86 行距纯黑正文 + 下半截浅绿荧光重点 + 三点渐深分隔，适合读书笔记与生活随笔。',
+    tag: '高定 · 莫兰迪',
+    styles: {
+      '--bg-app': '#f6f7f6',
+      '--bg-editor': '#ffffff',
+      '--bg-preview': '#ffffff',
+      '--text-main': '#222222',
+      '--text-muted': '#666b68',
+      '--border-color': '#dfe5e1',
+      '--accent-color': '#6b8576',
+      '--accent-hover': '#566d60',
+      '--accent-bg': '#f4f6f4',
+      '--code-bg': '#f4f6f4',
+      '--code-text': '#4f6659',
+      '--shadow-sm': 'none',
+      '--shadow-md': 'none'
+    },
+    typography: {
+      body: { fontFamily: '-apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif', color: '#222222', bg: '#ffffff' },
+      h1: { variant: 'morandi-dots', size: '1.48em', weight: 700, align: 'center', color: '#222222', padding: '26px 0 6px 0', letterSpacing: '0.06em', lineHeight: 1.45, marginTop: '1.4em', marginBottom: '1.25em' },
+      h2: { variant: 'editorial-rule', size: '1.22em', weight: 700, color: '#222222', borderColor: '#dfe5e1', borderWidth: '2px', padding: '0 0 8px 0', letterSpacing: '0.04em', marginTop: '1.75em', marginBottom: '0.95em' },
+      h3: { variant: 'simple', size: '1.07em', weight: 700, color: '#6b8576', letterSpacing: '0.04em', marginTop: '1.4em', marginBottom: '0.6em' },
+      h4: { variant: 'simple', size: '1em', weight: 600, color: '#6b8576', letterSpacing: '0.03em', marginTop: '1.15em', marginBottom: '0.5em' },
+      h5: { variant: 'simple', size: '0.94em', weight: 600, color: '#4b5750', marginTop: '1em', marginBottom: '0.45em' },
+      h6: { variant: 'simple', size: '0.88em', weight: 600, color: '#666b68', marginTop: '1em', marginBottom: '0.45em' },
+      p: { size: '15px', lineHeight: 1.86, letterSpacing: '0.04em', color: '#222222', marginBottom: '16px', justify: true },
+      strong: { color: '#222222', weight: 700, highlightBg: '#dfe5e1' },
+      mark: { color: '#222222', highlightBg: '#dfe5e1' },
+      em: { color: '#4a5d52' },
+      blockquote: { variant: 'bar', borderColor: '#6b8576', borderWidth: '3px', bg: '#f4f6f4', textColor: '#3a3e3b', radius: '0 4px 4px 0', padding: '14px 18px' },
+      code: { bg: '#f4f6f4', color: '#4f6659', radius: '3px', padding: '1px 5px', size: '0.88em', border: '1px solid #dfe5e1' },
+      a: { color: '#6b8576', underline: true, underlineColor: '#dfe5e1' },
+      table: { variant: 'booktabs', ruleColor: '#6b8576', headerBg: '#f4f6f4', headerColor: '#222222', borderColor: '#dfe5e1' },
+      hr: { variant: 'morandi-dots', color: '#6b8576', secondaryColor: '#dfe5e1', tertiaryColor: '#f4f6f4' },
+      img: { radius: '4px' },
+      extraCss: `[data-theme="morandi-editorial"] .markdown-body li,\n[data-theme="morandi-editorial"] .tc-rendered-paper li {\n  font-size: 15px;\n  line-height: 1.86;\n  color: #222222;\n}\n[data-theme="morandi-editorial"] .markdown-body li::marker,\n[data-theme="morandi-editorial"] .tc-rendered-paper li::marker {\n  color: #6b8576;\n}`
+    }
   }
 ];
 
@@ -543,6 +586,7 @@ export const builtInThemeIds = new Set([
   'atelier-prussian',
   'atelier-cinnabar',
   'atelier-obsidian',
+  'morandi-editorial',
   'default'
 ]);
 
@@ -686,7 +730,7 @@ export function getThemeDefaultStyles(themeId = 'raw-markdown') {
     em: { color: typo.em?.color || primary, fontStyle: 'italic' },
     del: { color: textMuted, textDecoration: 'line-through' },
     u: { color: textMain, textDecoration: 'underline' },
-    mark: { backgroundColor: '#fff566', color: '#000000' },
+    mark: { backgroundColor: typo.mark?.highlightBg || '#fff566', color: typo.mark?.color || '#000000' },
     kbd: { backgroundColor: '#fafbfc', color: '#24292e', borderColor: '#d1d5da' },
     sub: { fontSize: '11px' },
     sup: { fontSize: '11px' },
@@ -695,7 +739,7 @@ export function getThemeDefaultStyles(themeId = 'raw-markdown') {
     blockquote: { borderLeftColor: typo.blockquote?.borderColor || primary, backgroundColor: typo.blockquote?.bg || accentBg, textColor: typo.blockquote?.textColor || textMuted },
     ul: { listStyleType: 'disc' },
     ol: { listStyleType: 'decimal' },
-    li: { color: textMain, fontSize: '15px', lineHeight: '1.8' },
+    li: { color: textMain, fontSize: parseFontSize(typo.p?.size, '15px'), lineHeight: String(typo.p?.lineHeight || 1.8) },
     table: { borderColor: typo.table?.borderColor || borderColor, headerBg: typo.table?.headerBg || accentBg },
     th: { backgroundColor: typo.table?.headerBg || accentBg, color: typo.table?.headerColor || textMain, fontWeight: '700' },
     td: { borderColor: typo.table?.borderColor || borderColor, color: textMain },

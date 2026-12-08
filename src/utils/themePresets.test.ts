@@ -92,3 +92,52 @@ test('all 5 couture built-in themes have distinct architectural variants across 
   assert.equal(seenQuotes.size, 5, 'all 5 couture themes must have unique blockquote architectures');
   assert.equal(seenTables.size, 5, 'all 5 couture themes must have unique table architectures');
 });
+
+test('morandi-editorial built-in theme faithfully encodes 3-tier sage palette, typography, half-highlight, and 3-dot ornaments', () => {
+  assert.equal(isBuiltInTheme('morandi-editorial'), true);
+  const theme = themes.find(t => t.id === 'morandi-editorial');
+  assert.ok(theme, 'morandi-editorial should exist in themes');
+  assert.equal(theme.name, '莫兰迪编辑');
+  assert.equal(theme.dark, false);
+
+  // 01 深浅: #6B8576 / #DFE5E1 / #F4F6F4
+  assert.equal(theme.typography.h3.color.toLowerCase(), '#6b8576');
+  assert.equal(theme.typography.blockquote.borderColor.toLowerCase(), '#6b8576');
+  assert.equal(theme.typography.h2.borderColor.toLowerCase(), '#dfe5e1');
+  assert.equal(theme.typography.blockquote.bg.toLowerCase(), '#f4f6f4');
+
+  // 02 重点: #222222 bold + bottom-half #DFE5E1 wash
+  assert.equal(theme.typography.strong.color.toLowerCase(), '#222222');
+  assert.equal(theme.typography.strong.weight, 700);
+  assert.equal(theme.typography.strong.highlightBg.toLowerCase(), '#dfe5e1');
+
+  // 03 正文: 15px, 1.86 line-height, #222222
+  assert.equal(theme.typography.p.size, '15px');
+  assert.equal(theme.typography.p.lineHeight, 1.86);
+  assert.equal(theme.typography.p.color.toLowerCase(), '#222222');
+
+  // 细节补充: 开头与分隔线由浅到深三个圆点
+  assert.equal(theme.typography.h1.variant, 'morandi-dots');
+  assert.equal(theme.typography.hr.variant, 'morandi-dots');
+
+  const css = buildThemeTypoCss(theme);
+  assert.ok(css.includes('[data-theme="morandi-editorial"]'));
+  assert.ok(css.includes('linear-gradient(180deg, transparent 56%, #dfe5e1 56%'));
+  assert.ok(css.includes('%23F4F6F4') && css.includes('%23DFE5E1') && css.includes('%236B8576'));
+
+  const wechat = buildWechatTypo(theme, {
+    primary: theme.styles['--accent-color'],
+    secondary: theme.styles['--accent-hover'],
+    accentBg: theme.styles['--accent-bg'],
+    border: theme.styles['--border-color'],
+    text: theme.styles['--text-main'],
+    muted: theme.styles['--text-muted'],
+    codeBg: theme.styles['--code-bg'],
+    codeText: theme.styles['--code-text']
+  });
+  assert.equal(wechat.hrVariant, 'morandi-dots');
+  assert.deepEqual(wechat.hrDots, ['#f4f6f4', '#dfe5e1', '#6b8576']);
+  assert.ok(wechat.strong.includes('#222222') && wechat.strong.includes('#dfe5e1'));
+  assert.ok(wechat.h1.includes('%236B8576'));
+});
+

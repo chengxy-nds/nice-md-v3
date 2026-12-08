@@ -221,7 +221,7 @@ export async function initNeonTables(connectionString) {
       '135-guofeng', 'github-clean', 'typora-github', 'typora-vue',
       'vue-emerald', 'nordic-ice', 'typora-dark',
       'atelier-monocle', 'atelier-songti', 'atelier-prussian', 'atelier-cinnabar', 'atelier-obsidian',
-      'default'
+      'morandi-editorial', 'default'
     );
   `;
 
@@ -256,7 +256,7 @@ export async function testNeonConnection(connectionString) {
       '135-guofeng', 'github-clean', 'typora-github', 'typora-vue',
       'vue-emerald', 'nordic-ice', 'typora-dark',
       'atelier-monocle', 'atelier-songti', 'atelier-prussian', 'atelier-cinnabar', 'atelier-obsidian',
-      'default'
+      'morandi-editorial', 'default'
     );
   `;
   const platformCountRes = await sql`SELECT count(*)::int as count FROM nicemd_custom_platforms WHERE is_deleted = FALSE;`;
