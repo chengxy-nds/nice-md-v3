@@ -76,7 +76,12 @@ import {
   extractDocImages
 } from '../utils/docStats';
 import { writeTextToClipboard } from '../utils/clipboard';
-import { detectUrlAtOffset, downloadUrlResource, getFastPreviewImageUrl } from '../utils/editorUrlHelper';
+import {
+  detectUrlAtOffset,
+  downloadUrlResource,
+  getFastPreviewImageUrl,
+  computeUrlImportPopoverLayout
+} from '../utils/editorUrlHelper';
 import { fireConfetti } from '../utils/celebrate';
 import { htmlToMarkdown } from '../utils/htmlToMarkdown';
 import {
@@ -276,6 +281,51 @@ const loadPreferences = () => {
 
 
 const isUrlImportOpen = ref(false);
+const urlImportPopoverRef = ref(null);
+const urlImportLayout = ref({
+  isNarrow: false,
+  top: 56,
+  left: 16,
+  width: 392,
+  maxHeight: 600
+});
+let urlImportAnchorEl = null;
+
+const urlImportPopoverStyle = computed(() => ({
+  top: `${urlImportLayout.value.top}px`,
+  left: `${urlImportLayout.value.left}px`,
+  width: `${urlImportLayout.value.width}px`,
+  maxHeight: `${urlImportLayout.value.maxHeight}px`
+}));
+
+function updateUrlImportPosition() {
+  if (typeof window === 'undefined') return;
+  const anchorEl =
+    urlImportAnchorEl && document.contains(urlImportAnchorEl)
+      ? urlImportAnchorEl
+      : document.querySelector('.tb-ic-link');
+  const toolbarCandidates = [
+    document.querySelector('.workspace-toolbar'),
+    document.querySelector('.mobile-header')
+  ];
+  let toolbarRect = null;
+  for (const el of toolbarCandidates) {
+    if (!el) continue;
+    const rect = el.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      toolbarRect = rect;
+      break;
+    }
+  }
+
+  urlImportLayout.value = computeUrlImportPopoverLayout({
+    viewportWidth: window.innerWidth,
+    viewportHeight: window.innerHeight,
+    anchorRect: anchorEl ? anchorEl.getBoundingClientRect() : null,
+    toolbarRect
+  });
+}
+
 const importUrl = ref('');
 const urlImportMode = ref('url'); // 'url' | 'html'
 const importRawHtml = ref('');
@@ -303,20 +353,30 @@ const resetUrlExtractFeedback = () => {
   extractProgressPercent.value = 0;
 };
 
-const toggleUrlImport = () => {
+const toggleUrlImport = (triggerEl = null) => {
   soundEngine.playClick();
+  if (triggerEl && typeof triggerEl.getBoundingClientRect === 'function') {
+    urlImportAnchorEl = triggerEl;
+  }
   isUrlImportOpen.value = !isUrlImportOpen.value;
   if (isUrlImportOpen.value) {
     resetUrlExtractFeedback();
     void refreshStorageSummary();
+    updateUrlImportPosition();
+    nextTick(updateUrlImportPosition);
   }
 };
 
 const openUrlImportWith = (options = {}) => {
+  if (options?.anchorEl && typeof options.anchorEl.getBoundingClientRect === 'function') {
+    urlImportAnchorEl = options.anchorEl;
+  }
   isUrlImportOpen.value = true;
   urlImportMode.value = 'url';
   resetUrlExtractFeedback();
   void refreshStorageSummary();
+  updateUrlImportPosition();
+  nextTick(updateUrlImportPosition);
   if (typeof options.preserveLayout === 'boolean') {
     preserveOriginalLayout.value = options.preserveLayout;
   }
@@ -331,6 +391,17 @@ const openUrlImportWith = (options = {}) => {
     }
   }
 };
+
+watch(isUrlImportOpen, (open) => {
+  if (typeof window === 'undefined') return;
+  if (open) {
+    window.addEventListener('resize', updateUrlImportPosition);
+    window.addEventListener('orientationchange', updateUrlImportPosition);
+  } else {
+    window.removeEventListener('resize', updateUrlImportPosition);
+    window.removeEventListener('orientationchange', updateUrlImportPosition);
+  }
+});
 
 const switchUrlImportMode = (mode) => {
   urlImportMode.value = mode;
@@ -2337,6 +2408,10 @@ function handleGlobalKeydown(e) {
     return;
   }
   if (e.key === 'Escape') {
+    if (isUrlImportOpen.value) {
+      isUrlImportOpen.value = false;
+      return;
+    }
     if (activeFloatPopover.value) {
       activeFloatPopover.value = null;
       return;
@@ -2364,6 +2439,8 @@ onMounted(() => {
 
 onUnmounted(() => {
   window.removeEventListener(EDITOR_SETTINGS_UPDATED_EVENT, loadPreferences);
+  window.removeEventListener('resize', updateUrlImportPosition);
+  window.removeEventListener('orientationchange', updateUrlImportPosition);
   document.removeEventListener('pointerdown', handleGlobalPointerDown);
   document.removeEventListener('keydown', handleGlobalKeydown);
   cleanupLightboxPanListeners();
@@ -2375,7 +2452,20 @@ onUnmounted(() => {
   editorStateCache.clear();
 });
 
-defineExpose({ handleUndo, handleRedo, openFindReplace, closeFindReplace, handleImageUpload, toggleUrlImport, openUrlImportWith, triggerFileInput, clearContent, insertTextAtCursor, openCropper: handleStartCrop })
+defineExpose({
+  handleUndo,
+  handleRedo,
+  openFindReplace,
+  closeFindReplace,
+  handleImageUpload,
+  toggleUrlImport,
+  openUrlImportWith,
+  isUrlImportOpen,
+  triggerFileInput,
+  clearContent,
+  insertTextAtCursor,
+  openCropper: handleStartCrop
+})
 </script>
 
 <template>
@@ -3063,182 +3153,192 @@ defineExpose({ handleUndo, handleRedo, openFindReplace, closeFindReplace, handle
         </div>
       </div>
 
-      <!-- URL Import Popover -->
-      <Transition name="liquid-pop-right">
-        <div v-if="isUrlImportOpen" class="url-import-popover">
-          <div class="popover-header">
-            <h4>从 URL 提取文章</h4>
-            <button @click="isUrlImportOpen = false" class="btn-close-popover" title="关闭">
-              <X size="14" />
-            </button>
-          </div>
-
-          <div class="url-import-tabs" role="tablist">
-            <button
-              type="button"
-              role="tab"
-              :aria-selected="urlImportMode === 'url'"
-              class="url-import-tab"
-              :class="{ 'is-active': urlImportMode === 'url' }"
-              :disabled="isExtracting"
-              @click="switchUrlImportMode('url')"
-            >
-              链接提取
-            </button>
-            <button
-              type="button"
-              role="tab"
-              :aria-selected="urlImportMode === 'html'"
-              class="url-import-tab"
-              :class="{ 'is-active': urlImportMode === 'html' }"
-              :disabled="isExtracting"
-              @click="switchUrlImportMode('html')"
-            >
-              源码导入
-            </button>
-          </div>
-
-          <div class="popover-body">
-            <template v-if="urlImportMode === 'url'">
-              <input
-                v-model="importUrl"
-                type="text"
-                placeholder="粘贴公众号、掘金、CSDN、知乎文章链接..."
-                @keyup.enter="startUrlExtraction"
-                :disabled="isExtracting"
-              />
-            </template>
-            <template v-else>
-              <textarea
-                v-model="importRawHtml"
-                rows="4"
-                class="url-import-html-textarea"
-                placeholder="在浏览器打开公众号文章，右键“查看网页源代码”全选复制并粘贴到此处，同样自动提取封面并转存图片到图床..."
-                :disabled="isExtracting"
-              />
-            </template>
-
-            <div class="url-import-options">
-              <label class="url-import-check">
-                <input type="checkbox" v-model="autoMigrateImages" :disabled="isExtracting" />
-                <span>自动转存正文图片与封面到我的图床</span>
-                <span class="url-import-storage-hint" :class="{ 'is-ready': storageSummary.enabled }">
-                  {{ storageSummary.enabled ? storageSummary.label : '未配置' }}
-                </span>
-              </label>
-              <label class="url-import-check">
-                <input type="checkbox" v-model="preserveOriginalLayout" :disabled="isExtracting" />
-                <span>保留原样排版（保留公众号配色、卡片与样式）</span>
-              </label>
-              <label class="url-import-check">
-                <input type="checkbox" v-model="insertCoverIntoDoc" :disabled="isExtracting" />
-                <span>提取后自动将封面图插入文档顶部</span>
-              </label>
-              <div v-if="autoMigrateImages && !storageSummary.enabled" class="url-import-inline-tip">
-                <span>尚未启用图床，将保留原图链接。</span>
-                <button
-                  type="button"
-                  class="url-import-link-btn"
-                  @click="isUrlImportOpen = false; emit('open-cloud-settings')"
-                >
-                  去配置图床
-                </button>
-              </div>
+      <!-- URL Import Popover (Teleported to body and anchored to toolbar) -->
+      <Teleport to="body">
+        <Transition name="liquid-pop-left">
+          <div
+            v-if="isUrlImportOpen"
+            ref="urlImportPopoverRef"
+            class="url-import-popover"
+            :class="{ 'is-narrow': urlImportLayout.isNarrow }"
+            :style="urlImportPopoverStyle"
+            role="dialog"
+            aria-label="从 URL 提取文章"
+          >
+            <div class="popover-header">
+              <h4>从 URL 提取文章</h4>
+              <button @click="isUrlImportOpen = false" class="btn-close-popover" title="关闭" aria-label="关闭">
+                <X size="15" />
+              </button>
             </div>
 
-            <div v-if="isExtracting" class="url-import-progress">
-              <div class="url-import-progress-text">{{ extractStageText || '正在提取文章...' }}</div>
-              <div class="url-import-progress-track">
-                <div
-                  class="url-import-progress-fill"
-                  :style="{ width: `${Math.max(8, extractProgressPercent)}%` }"
+            <div class="url-import-tabs" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                :aria-selected="urlImportMode === 'url'"
+                class="url-import-tab"
+                :class="{ 'is-active': urlImportMode === 'url' }"
+                :disabled="isExtracting"
+                @click="switchUrlImportMode('url')"
+              >
+                链接提取
+              </button>
+              <button
+                type="button"
+                role="tab"
+                :aria-selected="urlImportMode === 'html'"
+                class="url-import-tab"
+                :class="{ 'is-active': urlImportMode === 'html' }"
+                :disabled="isExtracting"
+                @click="switchUrlImportMode('html')"
+              >
+                源码导入
+              </button>
+            </div>
+
+            <div class="popover-body">
+              <template v-if="urlImportMode === 'url'">
+                <input
+                  v-model="importUrl"
+                  type="text"
+                  placeholder="粘贴公众号、掘金、CSDN、知乎文章链接..."
+                  @keyup.enter="startUrlExtraction"
+                  :disabled="isExtracting"
                 />
-              </div>
-            </div>
+              </template>
+              <template v-else>
+                <textarea
+                  v-model="importRawHtml"
+                  rows="4"
+                  class="url-import-html-textarea"
+                  placeholder="在浏览器打开公众号文章，右键“查看网页源代码”全选复制并粘贴到此处，同样自动提取封面并转存图片到图床..."
+                  :disabled="isExtracting"
+                />
+              </template>
 
-            <div v-if="extractError" class="url-import-alert" role="alert">
-              <AlertCircle size="14" class="url-import-alert-icon" />
-              <div class="url-import-alert-body">
-                <p>{{ extractError }}</p>
-                <div v-if="extractNeedsVerification" class="url-import-alert-actions">
-                  <span>建议安装 NiceMD 浏览器插件直接抓取，或复制文章网页源代码导入：</span>
+              <div class="url-import-options">
+                <label class="url-import-check">
+                  <input type="checkbox" v-model="autoMigrateImages" :disabled="isExtracting" />
+                  <span>自动转存正文图片与封面到我的图床</span>
+                  <span class="url-import-storage-hint" :class="{ 'is-ready': storageSummary.enabled }">
+                    {{ storageSummary.enabled ? storageSummary.label : '未配置' }}
+                  </span>
+                </label>
+                <label class="url-import-check">
+                  <input type="checkbox" v-model="preserveOriginalLayout" :disabled="isExtracting" />
+                  <span>保留原样排版（保留公众号配色、卡片与样式）</span>
+                </label>
+                <label class="url-import-check">
+                  <input type="checkbox" v-model="insertCoverIntoDoc" :disabled="isExtracting" />
+                  <span>提取后自动将封面图插入文档顶部</span>
+                </label>
+                <div v-if="autoMigrateImages && !storageSummary.enabled" class="url-import-inline-tip">
+                  <span>尚未启用图床，将保留原图链接。</span>
                   <button
                     type="button"
-                    class="url-import-fallback-btn"
-                    @click="switchUrlImportMode('html')"
+                    class="url-import-link-btn"
+                    @click="isUrlImportOpen = false; emit('open-cloud-settings')"
                   >
-                    切换到「源码导入」
+                    去配置图床
                   </button>
                 </div>
               </div>
-            </div>
 
-            <button
-              @click="startUrlExtraction"
-              class="btn-submit-url"
-              :disabled="isExtracting || (urlImportMode === 'url' ? !importUrl.trim() : !importRawHtml.trim())"
-            >
-              <span v-if="isExtracting">{{ extractStageText || '正在提取...' }}</span>
-              <span v-else>{{ urlImportMode === 'url' ? '立即提取' : '解析源码并转存图片' }}</span>
-            </button>
-
-            <!-- Extracted Cover & Migration Summary Card -->
-            <div v-if="extractedArticleResult && !isExtracting" class="url-import-result-card">
-              <div class="url-import-result-head">
-                <span class="url-import-result-badge">
-                  <Check size="12" />
-                  提取成功
-                </span>
-                <button type="button" class="url-import-link-btn" @click="resetForNextExtraction">
-                  提取下一篇
-                </button>
-              </div>
-
-              <div class="url-import-result-title" :title="extractedArticleResult.title">
-                {{ extractedArticleResult.title }}
-              </div>
-              <div class="url-import-result-meta">
-                <span v-if="extractedArticleResult.preserveLayout">模式：保留原样排版</span>
-                <span v-if="extractedArticleResult.author">作者：{{ extractedArticleResult.author }}</span>
-                <span v-if="extractedArticleResult.totalImages > 0">
-                  图片转存：{{ extractedArticleResult.migratedCount }}/{{ extractedArticleResult.totalImages }}
-                </span>
-              </div>
-
-              <div v-if="extractedArticleResult.coverUrl" class="url-import-cover-box">
-                <div class="url-import-cover-thumb-wrap">
-                  <img
-                    :src="extractedArticleResult.previewCoverUrl"
-                    alt="文章封面预览"
-                    class="url-import-cover-thumb"
-                    referrerpolicy="no-referrer"
+              <div v-if="isExtracting" class="url-import-progress">
+                <div class="url-import-progress-text">{{ extractStageText || '正在提取文章...' }}</div>
+                <div class="url-import-progress-track">
+                  <div
+                    class="url-import-progress-fill"
+                    :style="{ width: `${Math.max(8, extractProgressPercent)}%` }"
                   />
-                  <span class="url-import-cover-tag">
-                    {{ extractedArticleResult.coverMigrated ? '封面已存图床' : '原站封面' }}
+                </div>
+              </div>
+
+              <div v-if="extractError" class="url-import-alert" role="alert">
+                <AlertCircle size="14" class="url-import-alert-icon" />
+                <div class="url-import-alert-body">
+                  <p>{{ extractError }}</p>
+                  <div v-if="extractNeedsVerification" class="url-import-alert-actions">
+                    <span>建议安装 NiceMD 浏览器插件直接抓取，或复制文章网页源代码导入：</span>
+                    <button
+                      type="button"
+                      class="url-import-fallback-btn"
+                      @click="switchUrlImportMode('html')"
+                    >
+                      切换到「源码导入」
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                @click="startUrlExtraction"
+                class="btn-submit-url"
+                :disabled="isExtracting || (urlImportMode === 'url' ? !importUrl.trim() : !importRawHtml.trim())"
+              >
+                <span v-if="isExtracting">{{ extractStageText || '正在提取...' }}</span>
+                <span v-else>{{ urlImportMode === 'url' ? '立即提取' : '解析源码并转存图片' }}</span>
+              </button>
+
+              <!-- Extracted Cover & Migration Summary Card -->
+              <div v-if="extractedArticleResult && !isExtracting" class="url-import-result-card">
+                <div class="url-import-result-head">
+                  <span class="url-import-result-badge">
+                    <Check size="12" />
+                    提取成功
+                  </span>
+                  <button type="button" class="url-import-link-btn" @click="resetForNextExtraction">
+                    提取下一篇
+                  </button>
+                </div>
+
+                <div class="url-import-result-title" :title="extractedArticleResult.title">
+                  {{ extractedArticleResult.title }}
+                </div>
+                <div class="url-import-result-meta">
+                  <span v-if="extractedArticleResult.preserveLayout">模式：保留原样排版</span>
+                  <span v-if="extractedArticleResult.author">作者：{{ extractedArticleResult.author }}</span>
+                  <span v-if="extractedArticleResult.totalImages > 0">
+                    图片转存：{{ extractedArticleResult.migratedCount }}/{{ extractedArticleResult.totalImages }}
                   </span>
                 </div>
-                <div class="url-import-cover-actions">
-                  <button type="button" class="url-import-cover-btn" @click="insertExtractedCoverToTop">
-                    <Image size="12" />
-                    <span>插入文首</span>
-                  </button>
-                  <button type="button" class="url-import-cover-btn" @click="copyExtractedCoverUrl">
-                    <Copy size="12" />
-                    <span>复制链接</span>
-                  </button>
-                  <button type="button" class="url-import-cover-btn" @click="downloadExtractedCover">
-                    <Download size="12" />
-                    <span>下载封面</span>
-                  </button>
+
+                <div v-if="extractedArticleResult.coverUrl" class="url-import-cover-box">
+                  <div class="url-import-cover-thumb-wrap">
+                    <img
+                      :src="extractedArticleResult.previewCoverUrl"
+                      alt="文章封面预览"
+                      class="url-import-cover-thumb"
+                      referrerpolicy="no-referrer"
+                    />
+                    <span class="url-import-cover-tag">
+                      {{ extractedArticleResult.coverMigrated ? '封面已存图床' : '原站封面' }}
+                    </span>
+                  </div>
+                  <div class="url-import-cover-actions">
+                    <button type="button" class="url-import-cover-btn" @click="insertExtractedCoverToTop">
+                      <Image size="12" />
+                      <span>插入文首</span>
+                    </button>
+                    <button type="button" class="url-import-cover-btn" @click="copyExtractedCoverUrl">
+                      <Copy size="12" />
+                      <span>复制链接</span>
+                    </button>
+                    <button type="button" class="url-import-cover-btn" @click="downloadExtractedCover">
+                      <Download size="12" />
+                      <span>下载封面</span>
+                    </button>
+                  </div>
                 </div>
-              </div>
-              <div v-else class="url-import-no-cover">
-                该文章未提供封面图链接
+                <div v-else class="url-import-no-cover">
+                  该文章未提供封面图链接
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </Transition>
+        </Transition>
+      </Teleport>
       <!-- Inline Find Bar -->
       <Transition name="liquid-pop-right">
         <div v-if="showFindReplace" class="find-bar">
@@ -3915,8 +4015,7 @@ html.dark .find-input:focus {
 /* 触屏：查找输入 11px、URL 导入输入（无字号，走浏览器默认 ~13px）聚焦时
    iOS 会自动放大页面，提到 16px。 */
 @media (pointer: coarse) {
-  .find-input,
-  .url-import-popover input {
+  .find-input {
     font-size: 16px;
   }
 }
@@ -3931,496 +4030,7 @@ html.dark .find-input:focus {
   }
 }
 
-/* URL Import Popover styles */
-.url-import-popover {
-  position: absolute;
-  top: 56px;
-  right: 16px;
-  width: 376px;
-  max-height: calc(100vh - 110px);
-  overflow-y: auto;
-  background: var(--glass-popover-bg);
-  -webkit-backdrop-filter: var(--glass-popover-blur);
-  backdrop-filter: var(--glass-popover-blur);
-  border: 1px solid var(--glass-popover-border);
-  box-shadow: var(--glass-popover-shadow);
-  border-radius: 14px;
-  z-index: 100;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.url-import-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  padding: 3px;
-  border-radius: 9px;
-  background: var(--bg-app);
-  border: 1px solid var(--border-color);
-}
-
-.url-import-tab {
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 600;
-  padding: 5px 8px;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: background 0.16s ease, color 0.16s ease;
-  font-family: inherit;
-}
-
-.url-import-tab.is-active {
-  background: var(--bg-card, #ffffff);
-  color: var(--text-main);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
-}
-
-html.dark .url-import-tab.is-active,
-html[data-color-mode="dark"] .url-import-tab.is-active {
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.url-import-popover .url-import-html-textarea {
-  position: static;
-  top: auto;
-  left: auto;
-  width: 100%;
-  height: auto;
-  box-sizing: border-box;
-  padding: 9px 10px;
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  font-size: 12px;
-  line-height: 1.5;
-  background: var(--bg-app);
-  color: var(--text-main);
-  outline: none;
-  resize: vertical;
-  min-height: 88px;
-  max-height: 180px;
-  overflow-y: auto;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-}
-
-.url-import-popover .url-import-html-textarea:focus {
-  border-color: var(--accent-color);
-}
-
-.url-import-options {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  padding: 9px 10px;
-  border-radius: 8px;
-  background: var(--bg-app);
-  border: 1px solid var(--border-color);
-}
-
-.url-import-check {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 12px;
-  color: var(--text-main);
-  cursor: pointer;
-  user-select: none;
-}
-
-.url-import-check input[type="checkbox"] {
-  width: 14px;
-  height: 14px;
-  padding: 0;
-  margin: 0;
-  accent-color: var(--brand-primary, #111827);
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.url-import-storage-hint {
-  margin-left: auto;
-  font-size: 11px;
-  color: var(--text-muted);
-  font-weight: 500;
-}
-
-.url-import-storage-hint.is-ready {
-  color: #2f7d5b;
-}
-
-html.dark .url-import-storage-hint.is-ready,
-html[data-color-mode="dark"] .url-import-storage-hint.is-ready {
-  color: #6ee7b7;
-}
-
-.url-import-inline-tip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 11px;
-  color: var(--text-muted);
-  padding-top: 2px;
-}
-
-.url-import-link-btn {
-  border: none;
-  background: transparent;
-  color: var(--accent-color, #2563eb);
-  font-size: 11px;
-  font-weight: 600;
-  cursor: pointer;
-  padding: 0;
-  font-family: inherit;
-}
-
-.url-import-link-btn:hover {
-  text-decoration: underline;
-}
-
-.url-import-progress {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.url-import-progress-text {
-  font-size: 11.5px;
-  color: var(--text-muted);
-}
-
-.url-import-progress-track {
-  height: 5px;
-  border-radius: 999px;
-  background: var(--border-color);
-  overflow: hidden;
-}
-
-.url-import-progress-fill {
-  height: 100%;
-  border-radius: 999px;
-  background: var(--brand-primary, #111827);
-  transition: width 0.25s ease;
-}
-
-.url-import-alert {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 9px 10px;
-  border-radius: 8px;
-  background: rgba(220, 38, 38, 0.08);
-  border: 1px solid rgba(220, 38, 38, 0.22);
-  color: #b91c1c;
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-html.dark .url-import-alert,
-html[data-color-mode="dark"] .url-import-alert {
-  background: rgba(239, 68, 68, 0.14);
-  border-color: rgba(248, 113, 113, 0.28);
-  color: #fca5a5;
-}
-
-.url-import-alert-icon {
-  flex-shrink: 0;
-  margin-top: 2px;
-}
-
-.url-import-alert-body p {
-  margin: 0;
-}
-
-.url-import-alert-actions {
-  margin-top: 6px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 11.5px;
-  opacity: 0.92;
-}
-
-.url-import-fallback-btn {
-  align-self: flex-start;
-  border: 1px solid currentColor;
-  background: transparent;
-  color: inherit;
-  border-radius: 6px;
-  padding: 4px 9px;
-  font-size: 11.5px;
-  font-weight: 600;
-  cursor: pointer;
-  font-family: inherit;
-}
-
-.url-import-fallback-btn:hover {
-  background: rgba(220, 38, 38, 0.1);
-}
-
-.url-import-result-card {
-  margin-top: 2px;
-  padding: 11px;
-  border-radius: 10px;
-  border: 1px solid var(--border-color);
-  background: var(--bg-app);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.url-import-result-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.url-import-result-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 11.5px;
-  font-weight: 700;
-  color: #2f7d5b;
-}
-
-html.dark .url-import-result-badge,
-html[data-color-mode="dark"] .url-import-result-badge {
-  color: #6ee7b7;
-}
-
-.url-import-result-title {
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--text-main);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.url-import-result-meta {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-.url-import-cover-box {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.url-import-cover-thumb-wrap {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 2.35 / 1;
-  border-radius: 8px;
-  overflow: hidden;
-  border: 1px solid var(--border-color);
-  background: rgba(127, 127, 127, 0.08);
-}
-
-.url-import-cover-thumb {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.url-import-cover-tag {
-  position: absolute;
-  right: 6px;
-  bottom: 6px;
-  padding: 2px 6px;
-  border-radius: 5px;
-  font-size: 10.5px;
-  font-weight: 600;
-  background: rgba(17, 24, 39, 0.72);
-  color: #ffffff;
-  backdrop-filter: blur(4px);
-}
-
-.url-import-cover-actions {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-}
-
-.url-import-cover-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 6px 6px;
-  border-radius: 7px;
-  border: 1px solid var(--border-color);
-  background: var(--bg-card, #ffffff);
-  color: var(--text-main);
-  font-size: 11.5px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
-  font-family: inherit;
-}
-
-.url-import-cover-btn:hover {
-  border-color: var(--text-muted);
-}
-
-html.dark .url-import-cover-btn,
-html[data-color-mode="dark"] .url-import-cover-btn {
-  background: rgba(255, 255, 255, 0.06);
-}
-
-.url-import-no-cover {
-  font-size: 11.5px;
-  color: var(--text-muted);
-}
-
-/* 窄屏：定宽 320px + right:16px 在 320px 屏上会溢出左边缘 16px，改成左右贴边。 */
-@media (max-width: 640px) {
-  .url-import-popover {
-    left: 10px;
-    right: 10px;
-    width: auto;
-    background: var(--glass-popover-bg);
-    -webkit-backdrop-filter: var(--glass-popover-blur);
-    backdrop-filter: var(--glass-popover-blur);
-    border: 1px solid var(--glass-popover-border);
-    border-radius: var(--ios-radius-4xl);
-    box-shadow: var(--glass-popover-shadow);
-  }
-  .popover-body input {
-    height: 40px;
-    box-sizing: border-box;
-    border-radius: 12px;
-  }
-  .popover-body input:focus {
-    border-color: var(--brand-primary);
-    box-shadow: 0 0 0 3px var(--brand-primary-subtle);
-  }
-  .btn-submit-url {
-    height: 40px;
-    background: var(--btn-primary-bg);
-    color: #ffffff;
-    border-color: transparent;
-    box-shadow: var(--btn-primary-shadow);
-  }
-  html.dark .url-import-popover,
-  html[data-color-mode="dark"] .url-import-popover {
-    background: var(--glass-popover-bg);
-    border-color: var(--glass-popover-border);
-    box-shadow: var(--glass-popover-shadow);
-  }
-  html.dark .btn-submit-url,
-  html[data-color-mode="dark"] .btn-submit-url {
-    background: var(--btn-primary-bg);
-    color: #ffffff;
-    box-shadow: var(--btn-primary-shadow);
-  }
-}
-
-.popover-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.popover-header h4 {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 800;
-  color: var(--text-main);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.btn-close-popover {
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  color: var(--text-muted);
-  display: flex;
-  align-items: center;
-  padding: 2px;
-}
-
-.btn-close-popover:hover {
-  color: var(--text-main);
-}
-
-.popover-body {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.popover-body input {
-  padding: 10px;
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  font-size: 12px;
-  background: var(--bg-app);
-  color: var(--text-main);
-  outline: none;
-  font-family: inherit;
-}
-
-.popover-body input:focus {
-  border-color: var(--accent-color);
-}
-
-.btn-submit-url {
-  background: var(--btn-primary-bg);
-  color: var(--btn-primary-text);
-  border: 1px solid var(--btn-primary-border);
-  padding: 8px 14px;
-  border-radius: var(--btn-primary-radius, 9999px);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  box-shadow: var(--btn-primary-shadow);
-  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-  font-family: inherit;
-}
-
-.btn-submit-url:hover:not(:disabled) {
-  background: var(--btn-primary-hover);
-  transform: translateY(-1px);
-  box-shadow: var(--btn-primary-hover-shadow);
-}
-
-.btn-submit-url:active:not(:disabled) {
-  background: var(--btn-primary-active);
-  transform: translateY(0);
-}
-
-.btn-submit-url:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-  box-shadow: none;
-}
-
-html.dark .btn-submit-url {
-  background: var(--btn-primary-bg);
-  color: var(--btn-primary-text);
-  border-color: var(--btn-primary-border);
-}
-
-html.dark .btn-submit-url:hover:not(:disabled) {
-  background: var(--btn-primary-hover);
-}
-
-html.dark .btn-submit-url:hover:not(:disabled) {
-  background: var(--btn-primary-hover, #f4f4f5);
-}
-
+/* URL Import Popover styles moved to non-scoped <style> block for Teleport to body */
 /* Floating format bar styles moved to non-scoped <style> block for Teleport to body */
 
 /* Floating quick-scroll buttons */
@@ -5902,6 +5512,499 @@ html[data-color-mode="dark"] .table-picker-label {
 @media (prefers-reduced-motion: reduce) {
   .float-popover-panel {
     animation: none;
+  }
+}
+
+/* ── URL Import Popover (Teleported to body, anchored to toolbar & viewport-clamped) ── */
+.url-import-popover {
+  position: fixed;
+  z-index: 10005;
+  box-sizing: border-box;
+  background: var(--glass-popover-bg);
+  -webkit-backdrop-filter: var(--glass-popover-blur);
+  backdrop-filter: var(--glass-popover-blur);
+  border: 1px solid var(--glass-popover-border);
+  box-shadow: var(--glass-popover-shadow);
+  border-radius: 14px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+  font-family: var(--font-sans);
+}
+
+.url-import-popover .popover-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.url-import-popover .popover-header h4 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-main);
+  letter-spacing: -0.01em;
+}
+
+.url-import-popover .btn-close-popover {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.url-import-popover .btn-close-popover:hover {
+  background: rgba(15, 23, 42, 0.06);
+  color: var(--text-main);
+}
+
+html.dark .url-import-popover .btn-close-popover:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.url-import-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--bg-app);
+  border: 1px solid var(--border-color);
+  flex-shrink: 0;
+}
+
+.url-import-tab {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+  font-family: inherit;
+}
+
+.url-import-tab.is-active {
+  background: var(--bg-card, #ffffff);
+  color: var(--text-main);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+html.dark .url-import-tab.is-active,
+html[data-color-mode="dark"] .url-import-tab.is-active {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.url-import-popover .popover-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 1px;
+}
+
+.url-import-popover .popover-body > input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 11px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  font-size: 12.5px;
+  background: var(--bg-app);
+  color: var(--text-main);
+  outline: none;
+  font-family: inherit;
+  flex-shrink: 0;
+}
+
+.url-import-popover .popover-body > input:focus {
+  border-color: var(--brand-primary, var(--accent-color));
+}
+
+.url-import-popover .url-import-html-textarea {
+  position: static;
+  top: auto;
+  left: auto;
+  width: 100%;
+  height: auto;
+  box-sizing: border-box;
+  padding: 9px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  background: var(--bg-app);
+  color: var(--text-main);
+  outline: none;
+  resize: vertical;
+  min-height: 84px;
+  max-height: 160px;
+  overflow-y: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.url-import-popover .url-import-html-textarea:focus {
+  border-color: var(--brand-primary, var(--accent-color));
+}
+
+.url-import-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  background: var(--bg-app);
+  border: 1px solid var(--border-color);
+  flex-shrink: 0;
+}
+
+.url-import-check {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--text-main);
+  cursor: pointer;
+  user-select: none;
+}
+
+.url-import-check input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--brand-primary, #111827);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.url-import-storage-hint {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.url-import-storage-hint.is-ready {
+  color: #2f7d5b;
+}
+
+html.dark .url-import-storage-hint.is-ready,
+html[data-color-mode="dark"] .url-import-storage-hint.is-ready {
+  color: #6ee7b7;
+}
+
+.url-import-inline-tip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-muted);
+  padding-top: 2px;
+}
+
+.url-import-link-btn {
+  border: none;
+  background: transparent;
+  color: var(--accent-color, #2563eb);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+  font-family: inherit;
+  white-space: nowrap;
+}
+
+.url-import-link-btn:hover {
+  text-decoration: underline;
+}
+
+.url-import-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.url-import-progress-text {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.url-import-progress-track {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--border-color);
+  overflow: hidden;
+}
+
+.url-import-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--brand-primary, #111827);
+  transition: width 0.25s ease;
+}
+
+.url-import-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: rgba(220, 38, 38, 0.08);
+  border: 1px solid rgba(220, 38, 38, 0.22);
+  color: #b91c1c;
+  font-size: 12px;
+  line-height: 1.5;
+  flex-shrink: 0;
+}
+
+html.dark .url-import-alert,
+html[data-color-mode="dark"] .url-import-alert {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(248, 113, 113, 0.28);
+  color: #fca5a5;
+}
+
+.url-import-alert-icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.url-import-alert-body p {
+  margin: 0;
+}
+
+.url-import-alert-actions {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 11.5px;
+  opacity: 0.92;
+}
+
+.url-import-fallback-btn {
+  align-self: flex-start;
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  border-radius: 6px;
+  padding: 4px 9px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.url-import-fallback-btn:hover {
+  background: rgba(220, 38, 38, 0.1);
+}
+
+.url-import-popover .btn-submit-url {
+  flex-shrink: 0;
+  width: 100%;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  border: 1px solid var(--btn-primary-border);
+  padding: 9px 14px;
+  border-radius: var(--btn-primary-radius, 9999px);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--btn-primary-shadow);
+  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  font-family: inherit;
+}
+
+.url-import-popover .btn-submit-url:hover:not(:disabled) {
+  background: var(--btn-primary-hover);
+  transform: translateY(-1px);
+  box-shadow: var(--btn-primary-hover-shadow);
+}
+
+.url-import-popover .btn-submit-url:active:not(:disabled) {
+  background: var(--btn-primary-active);
+  transform: translateY(0);
+}
+
+.url-import-popover .btn-submit-url:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.url-import-result-card {
+  margin-top: 2px;
+  padding: 10px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-app);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.url-import-result-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.url-import-result-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #2f7d5b;
+}
+
+html.dark .url-import-result-badge,
+html[data-color-mode="dark"] .url-import-result-badge {
+  color: #6ee7b7;
+}
+
+.url-import-result-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.url-import-result-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.url-import-cover-box {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.url-import-cover-thumb-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2.35 / 1;
+  max-height: 142px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  background: rgba(127, 127, 127, 0.08);
+}
+
+.url-import-cover-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.url-import-cover-tag {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  background: rgba(17, 24, 39, 0.72);
+  color: #ffffff;
+  backdrop-filter: blur(4px);
+}
+
+.url-import-cover-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.url-import-cover-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 4px;
+  border-radius: 7px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card, #ffffff);
+  color: var(--text-main);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+  font-family: inherit;
+}
+
+.url-import-cover-btn:hover {
+  border-color: var(--text-muted);
+}
+
+html.dark .url-import-cover-btn,
+html[data-color-mode="dark"] .url-import-cover-btn {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.url-import-no-cover {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+@media (pointer: coarse) {
+  .url-import-popover .popover-body > input {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 640px), (max-height: 760px) {
+  .url-import-popover {
+    padding: 12px;
+    gap: 8px;
+  }
+  .url-import-popover .popover-body {
+    gap: 8px;
+  }
+  .url-import-popover .popover-body > input {
+    padding: 8px 10px;
+  }
+  .url-import-options {
+    padding: 8px 9px;
+    gap: 5px;
+  }
+  .url-import-cover-thumb-wrap {
+    max-height: 112px;
+  }
+  .url-import-result-card {
+    padding: 9px 10px;
+    gap: 6px;
   }
 }
 </style>

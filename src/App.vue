@@ -4290,7 +4290,14 @@ watch(customStyles, () => {
 
               <!-- Content & Media Insertion Group -->
               <div class="toolbar-btn-group">
-                <button @click="editorPanelRef?.toggleUrlImport()" class="btn-icon tb-ic-link hide-on-narrow" title="链接导入"><Link size="14.5" /></button>
+                <button
+                  @click="editorPanelRef?.toggleUrlImport($event.currentTarget)"
+                  class="btn-icon tb-ic-link hide-on-narrow"
+                  :class="{ 'is-active': Boolean(editorPanelRef?.isUrlImportOpen) }"
+                  title="链接导入"
+                >
+                  <Link size="14.5" />
+                </button>
                 <div class="export-trigger-container" ref="imageMenuRef">
                   <button
                     @click="toggleImageMenu"

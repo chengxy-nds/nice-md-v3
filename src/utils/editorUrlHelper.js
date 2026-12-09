@@ -269,3 +269,59 @@ export async function downloadUrlResource(url, fallbackName = '') {
     return { method: 'anchor', filename };
   }
 }
+
+/**
+ * Compute viewport-clamped fixed coordinates for the URL article extraction popover,
+ * anchored directly below the toolbar link button (or toolbar edge on narrow screens).
+ */
+export function computeUrlImportPopoverLayout({
+  viewportWidth = 1280,
+  viewportHeight = 800,
+  anchorRect = null,
+  toolbarRect = null
+} = {}) {
+  const vw = Math.max(280, Number(viewportWidth) || 1280);
+  const vh = Math.max(320, Number(viewportHeight) || 800);
+  const isNarrow = vw <= 640;
+
+  const hasAnchor = Boolean(anchorRect && anchorRect.width > 0 && anchorRect.height > 0);
+  const hasToolbar = Boolean(toolbarRect && toolbarRect.width > 0 && toolbarRect.height > 0);
+  const baseBottom = hasAnchor
+    ? anchorRect.bottom
+    : (hasToolbar ? toolbarRect.bottom : 48);
+
+  if (isNarrow) {
+    const marginX = 10;
+    const marginBottom = 10;
+    const width = Math.max(260, vw - marginX * 2);
+    const minViableHeight = Math.min(240, Math.max(180, vh - 80));
+    const top = Math.max(8, Math.min(Math.round(baseBottom + 6), Math.max(8, vh - minViableHeight - marginBottom)));
+    const maxHeight = Math.max(minViableHeight, vh - top - marginBottom);
+    return {
+      isNarrow: true,
+      top,
+      left: marginX,
+      width,
+      maxHeight
+    };
+  }
+
+  const marginX = 12;
+  const marginBottom = 14;
+  const width = Math.min(392, vw - marginX * 2);
+  const rawLeft = hasAnchor ? anchorRect.left : Math.round((vw - width) / 2);
+  const left = Math.max(marginX, Math.min(Math.round(rawLeft), vw - width - marginX));
+  const minViableHeight = Math.min(280, Math.max(200, vh - 80));
+  const rawTop = Math.max(8, Math.round(baseBottom + 8));
+  const top = Math.min(rawTop, Math.max(8, vh - minViableHeight - marginBottom));
+  const maxHeight = Math.max(minViableHeight, vh - top - marginBottom);
+
+  return {
+    isNarrow: false,
+    top,
+    left,
+    width,
+    maxHeight
+  };
+}
+
