@@ -56,10 +56,29 @@ test('package.json electron-builder config supports free macOS (.dmg/.zip) and W
   const dmgTarget = pkg.build.mac.target.find((t: any) => t.target === 'dmg');
   assert.ok(dmgTarget.arch.includes('arm64') && dmgTarget.arch.includes('x64'));
 
-  // Windows config
+  // Windows config & valid electron-builder artifactName macros
   assert.equal(pkg.build.win.icon, 'build/icon.ico');
   const winTargets = pkg.build.win.target.map((t: any) => t.target);
   assert.ok(winTargets.includes('nsis') && winTargets.includes('portable'));
+  assert.ok(pkg.build.nsis.artifactName, 'nsis.artifactName must be defined');
+  assert.ok(pkg.build.portable.artifactName, 'portable.artifactName must be defined');
+  assert.notEqual(pkg.build.nsis.artifactName, pkg.build.portable.artifactName);
+
+  const allowedMacros = new Set(['version', 'arch', 'ext', 'os', 'name', 'productName', 'channel']);
+  const artifactPatterns = [
+    pkg.build.mac.artifactName,
+    pkg.build.win.artifactName,
+    pkg.build.nsis.artifactName,
+    pkg.build.portable.artifactName,
+  ].filter(Boolean);
+  for (const pattern of artifactPatterns) {
+    for (const match of pattern.matchAll(/\$\{([^}]+)\}/g)) {
+      assert.ok(
+        allowedMacros.has(match[1]),
+        `Unsupported electron-builder macro \${${match[1]}} in "${pattern}"`
+      );
+    }
+  }
 });
 
 test('GitHub Actions desktop workflow triggers on push and supports free macOS + Windows builds', () => {

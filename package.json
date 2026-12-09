@@ -100,7 +100,6 @@
     },
     "win": {
       "icon": "build/icon.ico",
-      "artifactName": "EasyMD-${version}-win-${arch}-${target}.${ext}",
       "target": [
         {
           "target": "nsis",
@@ -117,12 +116,16 @@
       ]
     },
     "nsis": {
+      "artifactName": "EasyMD-${version}-win-${arch}-nsis.${ext}",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "EasyMD",
       "uninstallDisplayName": "EasyMD"
+    },
+    "portable": {
+      "artifactName": "EasyMD-${version}-win-${arch}-portable.${ext}"
     }
   },
   "dependencies": {
