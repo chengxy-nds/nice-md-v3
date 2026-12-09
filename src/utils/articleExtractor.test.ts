@@ -10,6 +10,8 @@ import {
   normalizeExtractedImageUrl,
   isWechatCaptchaPage,
   extractWechatMetadataFromRawHtml,
+  sanitizePreservedInlineStyle,
+  compactHtmlForMarkdownBlock,
 } from './articleExtractor.js';
 import {
   inferImageExtension,
@@ -133,6 +135,49 @@ test('decodeWechatEscapedString & normalizeExtractedImageUrl clean entities and 
   );
 });
 
+test('sanitizePreservedInlineStyle strips unsafe CSS, removes visibility:hidden, downgrades position:fixed, and collects bg images', () => {
+  const foundBg: string[] = [];
+  const rawStyle = [
+    'color: #6B8576',
+    'background-color: #F4F6F4',
+    'border-left: 3px solid #6B8576',
+    'visibility: hidden',
+    'opacity: 0',
+    'position: fixed',
+    'width: expression(alert(1))',
+    'behavior: url(xss.htc)',
+    'background-image: url("http://mmbiz.qpic.cn/mmbiz_png/bg1/0?wx_fmt=png&amp;from=appmsg")',
+  ].join('; ');
+
+  const cleaned = sanitizePreservedInlineStyle(rawStyle, 'https://mp.weixin.qq.com/', (u) => foundBg.push(u));
+  assert.ok(cleaned.includes('color: #6B8576'));
+  assert.ok(cleaned.includes('background-color: #F4F6F4'));
+  assert.ok(cleaned.includes('border-left: 3px solid #6B8576'));
+  assert.ok(cleaned.includes('position: relative'));
+  assert.ok(!/visibility\s*:\s*hidden/i.test(cleaned));
+  assert.ok(!/opacity\s*:\s*0\b/i.test(cleaned));
+  assert.ok(!/expression/i.test(cleaned));
+  assert.ok(!/behavior/i.test(cleaned));
+  assert.deepEqual(foundBg, ['https://mmbiz.qpic.cn/mmbiz_png/bg1/0?wx_fmt=png&from=appmsg']);
+  assert.ok(cleaned.includes('url("https://mmbiz.qpic.cn/mmbiz_png/bg1/0?wx_fmt=png&from=appmsg")'));
+});
+
+test('compactHtmlForMarkdownBlock eliminates blank lines and 4-space indentation that break marked HTML blocks', () => {
+  const indented = `
+    <section data-material="true">
+      <section style="color: #6B8576;">
+
+        <p>第一段</p>
+
+      </section>
+    </section>
+  `;
+  const compacted = compactHtmlForMarkdownBlock(indented);
+  assert.ok(!compacted.includes('\n\n'));
+  assert.ok(!/^[ ]{4}/m.test(compacted));
+  assert.equal(compacted, '<section data-material="true"><section style="color: #6B8576;"><p>第一段</p></section></section>');
+});
+
 test('inferImageExtension & buildImageFilename respect MIME type and WeChat wx_fmt param', () => {
   assert.equal(
     inferImageExtension('https://mmbiz.qpic.cn/mmbiz_png/abc/640?wx_fmt=png', ''),
@@ -146,11 +191,11 @@ test('inferImageExtension & buildImageFilename respect MIME type and WeChat wx_f
   assert.match(name, /^wx-cover-[a-z0-9]+-[a-z0-9]+\.gif$/);
 });
 
-test('replaceImageUrlsInMarkdown replaces exact WeChat query URLs cleanly', () => {
+test('replaceImageUrlsInMarkdown replaces exact WeChat query URLs cleanly across Markdown and preserved HTML', () => {
   const md = [
     '# 标题',
     '![图1](https://mmbiz.qpic.cn/mmbiz_jpg/aaa/640?wx_fmt=jpeg&from=appmsg)',
-    '![图2](https://mmbiz.qpic.cn/mmbiz_png/bbb/640?wx_fmt=png&amp;from=appmsg)',
+    '<section style="background-image: url(&quot;https://mmbiz.qpic.cn/mmbiz_png/bbb/640?wx_fmt=png&amp;from=appmsg&quot;)"><img src="https://mmbiz.qpic.cn/mmbiz_png/bbb/640?wx_fmt=png&amp;from=appmsg" /></section>',
   ].join('\n\n');
 
   const replaced = replaceImageUrlsInMarkdown(md, {
@@ -159,7 +204,8 @@ test('replaceImageUrlsInMarkdown replaces exact WeChat query URLs cleanly', () =
   });
 
   assert.ok(replaced.includes('![图1](https://oss.example.com/1.jpg)'));
-  assert.ok(replaced.includes('![图2](https://oss.example.com/2.png)'));
+  assert.ok(replaced.includes('src="https://oss.example.com/2.png"'));
+  assert.ok(replaced.includes('url(&quot;https://oss.example.com/2.png&quot;)'));
 });
 
 test('migrateArticleImages deduplicates cover & body URLs, reports progress, and tolerates single image failure', async () => {

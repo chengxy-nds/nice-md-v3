@@ -26,6 +26,7 @@ import DOMPurify from 'dompurify';
 
 const WECHAT_SANITIZE_CONFIG = {
   FORBID_TAGS: ['style', 'form', 'input', 'button', 'select', 'textarea', 'iframe', 'object', 'embed', 'link', 'meta', 'base', 'title'],
+  ADD_ATTR: ['referrerpolicy'],
 };
 
 export function sanitizeWeChatHtml(dirty) {

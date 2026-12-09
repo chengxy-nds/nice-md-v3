@@ -1,4 +1,5 @@
 import { htmlToMarkdown } from './htmlToMarkdown.js';
+import { sanitizeWeChatHtml } from './sanitizeHtml.js';
 import { logger } from './logger.js';
 
 /**
@@ -75,6 +76,142 @@ export function isWechatCaptchaPage(htmlString) {
   );
 }
 
+/**
+ * Sanitize inline CSS declarations for preserved WeChat/article layout HTML:
+ * - Drops dangerous CSS values (expression, javascript:, behavior, -moz-binding, @import)
+ * - Prevents position: fixed / sticky from overlaying the editor UI
+ * - Strips WeChat pre-hydration visibility: hidden / opacity: 0
+ * - Normalizes CSS url(...) background images and optionally collects them
+ * @param {string} styleText
+ * @param {string} [baseUrl]
+ * @param {(url: string) => void} [onImageUrl]
+ * @returns {string}
+ */
+function splitCssDeclarations(styleText) {
+  const result = [];
+  let current = '';
+  let quote = '';
+  let parenDepth = 0;
+
+  for (let i = 0; i < styleText.length; i++) {
+    const ch = styleText[i];
+    if (quote) {
+      current += ch;
+      if (ch === quote && styleText[i - 1] !== '\\') {
+        quote = '';
+      }
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      current += ch;
+    } else if (ch === '(') {
+      parenDepth++;
+      current += ch;
+    } else if (ch === ')') {
+      parenDepth = Math.max(0, parenDepth - 1);
+      current += ch;
+    } else if (ch === ';' && parenDepth === 0) {
+      if (current.trim()) result.push(current);
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  if (current.trim()) result.push(current);
+  return result;
+}
+
+export function sanitizePreservedInlineStyle(styleText, baseUrl = 'https://mp.weixin.qq.com/', onImageUrl = null) {
+  if (!styleText || typeof styleText !== 'string') return '';
+
+  const safeDeclarations = [];
+  const declarations = splitCssDeclarations(styleText);
+
+  for (const rawDecl of declarations) {
+    const colonIdx = rawDecl.indexOf(':');
+    if (colonIdx === -1) continue;
+
+    const prop = rawDecl.slice(0, colonIdx).trim().toLowerCase();
+    let val = rawDecl.slice(colonIdx + 1).trim();
+    if (!prop || !val) continue;
+
+    // Block unsafe CSS properties / legacy script execution vectors
+    if (
+      prop === 'behavior' ||
+      prop === '-moz-binding' ||
+      prop === 'content' && /url\s*\(/i.test(val)
+    ) {
+      continue;
+    }
+
+    const lowerVal = val.toLowerCase();
+    if (
+      /expression\s*\(/i.test(lowerVal) ||
+      /javascript\s*:/i.test(lowerVal) ||
+      /vbscript\s*:/i.test(lowerVal) ||
+      /data\s*:\s*text\/html/i.test(lowerVal) ||
+      /@import/i.test(lowerVal)
+    ) {
+      continue;
+    }
+
+    // Prevent WeChat pre-JS visibility: hidden or opacity: 0 from hiding content
+    if (prop === 'visibility' && /^hidden\b/i.test(val)) {
+      continue;
+    }
+    if (prop === 'opacity' && /^0(?:\.0+)?(?:\s*!important)?$/i.test(val)) {
+      continue;
+    }
+
+    // Never allow imported content to escape preview container via fixed/sticky positioning
+    if (prop === 'position' && /^(?:fixed|sticky)\b/i.test(val)) {
+      val = 'relative';
+    }
+
+    // Normalize background image URLs & collect remote images for OSS migration
+    if (/url\s*\(/i.test(val)) {
+      val = val.replace(/url\(\s*(["']?)([^"')]+)\1\s*\)/gi, (full, _quote, rawUrl) => {
+        const cleaned = rawUrl.trim();
+        if (!cleaned) return 'none';
+        if (/^(?:javascript|vbscript|data:text\/html)/i.test(cleaned)) {
+          return 'none';
+        }
+        if (/^data:image\//i.test(cleaned)) {
+          return full;
+        }
+        const normalized = normalizeExtractedImageUrl(cleaned, baseUrl);
+        if (!normalized) return 'none';
+        if (/^https?:\/\//i.test(normalized) && typeof onImageUrl === 'function') {
+          onImageUrl(normalized);
+        }
+        return `url("${normalized}")`;
+      });
+    }
+
+    safeDeclarations.push(`${prop}: ${val}`);
+  }
+
+  return safeDeclarations.join('; ');
+}
+
+/**
+ * Compact HTML so CommonMark / marked always treats it as a single intact HTML block
+ * (no blank lines that prematurely close HTML blocks, and no 4-space indented lines
+ * that could be misparsed as indented Markdown code blocks).
+ * @param {string} html
+ * @returns {string}
+ */
+export function compactHtmlForMarkdownBlock(html) {
+  if (!html || typeof html !== 'string') return '';
+  return html
+    .replace(/\r\n?/g, '\n')
+    .replace(/>\s*\n+\s*</g, '><')
+    .replace(/\n[ \t]*\n+/g, '\n')
+    .replace(/^[ \t]+/gm, '')
+    .trim();
+}
+
 function matchFirstGroup(source, patterns) {
   for (const regex of patterns) {
     const match = source.match(regex);
@@ -143,9 +280,11 @@ export function extractWechatMetadataFromRawHtml(htmlString, baseUrl = 'https://
 }
 
 /**
- * Parses article HTML string into clean Title, Cover Image, Image List, and Markdown.
+ * Parses article HTML string into clean Title, Cover Image, Image List, and Markdown
+ * (or sanitized preserved-layout HTML block when `options.preserveLayout === true`).
  * @param {string} htmlString - Raw page HTML
  * @param {string} [url] - Source article URL
+ * @param {{ preserveLayout?: boolean }} [options]
  * @returns {{
  *   platform: string,
  *   title: string,
@@ -153,11 +292,14 @@ export function extractWechatMetadataFromRawHtml(htmlString, baseUrl = 'https://
  *   digest: string,
  *   cover: string,
  *   images: string[],
+ *   preserveLayout: boolean,
  *   bodyMarkdown: string,
  *   markdown: string
  * }}
  */
-export function extractArticleFromHtml(htmlString, url = '') {
+export function extractArticleFromHtml(htmlString, url = '', options = {}) {
+  const preserveLayout = Boolean(options?.preserveLayout);
+
   if (!htmlString || typeof htmlString !== 'string' || !htmlString.trim()) {
     throw new Error('网页内容为空，无法提取文章。');
   }
@@ -187,7 +329,8 @@ export function extractArticleFromHtml(htmlString, url = '') {
     }
   }
 
-  const rawMeta = extractWechatMetadataFromRawHtml(htmlString, url || 'https://mp.weixin.qq.com/');
+  const baseUrl = url || 'https://mp.weixin.qq.com/';
+  const rawMeta = extractWechatMetadataFromRawHtml(htmlString, baseUrl);
   const looksLikeWechat =
     host.includes('mp.weixin.qq.com') ||
     Boolean(doc.querySelector('#js_content')) ||
@@ -283,13 +426,19 @@ export function extractArticleFromHtml(htmlString, url = '') {
     });
   }
 
-  // Clean scripts, styles, iframes, hidden blocks
+  // Clean scripts, styles, iframes, forms, hidden blocks
   cleanDOM
-    .querySelectorAll('script, style, iframe, noscript, .hidden, [style*="display: none"], [style*="display:none"]')
+    .querySelectorAll('script, style, iframe, noscript, object, embed, form, .hidden, [style*="display: none"], [style*="display:none"]')
     .forEach((el) => el.remove());
 
   const extractedImages = [];
   const seenImages = new Set();
+  const recordImage = (resolvedUrl) => {
+    if (/^https?:\/\//i.test(resolvedUrl) && !seenImages.has(resolvedUrl)) {
+      seenImages.add(resolvedUrl);
+      extractedImages.push(resolvedUrl);
+    }
+  };
 
   const images = cleanDOM.querySelectorAll('img');
   images.forEach((img) => {
@@ -301,7 +450,7 @@ export function extractArticleFromHtml(htmlString, url = '') {
       img.getAttribute('src') ||
       '';
 
-    const resolvedSrc = normalizeExtractedImageUrl(rawLazySrc, url || 'https://mp.weixin.qq.com/');
+    const resolvedSrc = normalizeExtractedImageUrl(rawLazySrc, baseUrl);
 
     // Skip empty / SVG placeholder / 1x1 tracking pixels
     const wAttr = Number(img.getAttribute('width') || 0);
@@ -318,11 +467,22 @@ export function extractArticleFromHtml(htmlString, url = '') {
     img.removeAttribute('data-original');
     img.removeAttribute('data-actualsrc');
     img.removeAttribute('_src');
+    img.removeAttribute('data-backw');
+    img.removeAttribute('data-backh');
+    img.removeAttribute('data-fail');
 
-    if (/^https?:\/\//i.test(resolvedSrc) && !seenImages.has(resolvedSrc)) {
-      seenImages.add(resolvedSrc);
-      extractedImages.push(resolvedSrc);
+    if (preserveLayout) {
+      img.setAttribute('referrerpolicy', 'no-referrer');
+      const existingStyle = img.getAttribute('style') || '';
+      const cleanedStyle = sanitizePreservedInlineStyle(existingStyle, baseUrl, recordImage);
+      // Ensure preserved images stay responsive inside preview & mobile viewports
+      const withResponsive = /max-width\s*:/i.test(cleanedStyle)
+        ? cleanedStyle
+        : (cleanedStyle ? `${cleanedStyle}; max-width: 100%; height: auto` : 'max-width: 100%; height: auto');
+      img.setAttribute('style', withResponsive);
     }
+
+    recordImage(resolvedSrc);
   });
 
   const links = cleanDOM.querySelectorAll('a');
@@ -330,7 +490,7 @@ export function extractArticleFromHtml(htmlString, url = '') {
     const rawHref = a.getAttribute('href');
     if (rawHref) {
       try {
-        const resolvedHref = new URL(rawHref, url || 'https://mp.weixin.qq.com/').href;
+        const resolvedHref = new URL(rawHref, baseUrl).href;
         if (/^https?:\/\//i.test(resolvedHref)) {
           a.setAttribute('href', resolvedHref);
         } else {
@@ -349,12 +509,63 @@ export function extractArticleFromHtml(htmlString, url = '') {
     '';
   const cover =
     rawMeta.cover ||
-    normalizeExtractedImageUrl(domOgImage, url || 'https://mp.weixin.qq.com/') ||
+    normalizeExtractedImageUrl(domOgImage, baseUrl) ||
     extractedImages[0] ||
     '';
 
-  const bodyMarkdown = htmlToMarkdown(cleanDOM.innerHTML);
   const safeTitle = (title || '未命名文章').replace(/\s+/g, ' ').trim();
+
+  if (preserveLayout) {
+    // Sanitize every element's inline style, collect background-image URLs for OSS migration,
+    // and strip IDs / event attributes / external class names that could clash with editor DOM.
+    cleanDOM.querySelectorAll('*').forEach((el) => {
+      el.removeAttribute('id');
+      // Remove any inline event handler attributes defensively before DOMPurify
+      for (const attr of Array.from(el.attributes)) {
+        if (/^on/i.test(attr.name) || attr.name === 'contenteditable') {
+          el.removeAttribute(attr.name);
+        }
+      }
+      const rawStyle = el.getAttribute('style');
+      if (rawStyle) {
+        const safeStyle = sanitizePreservedInlineStyle(rawStyle, baseUrl, recordImage);
+        if (safeStyle) {
+          el.setAttribute('style', safeStyle);
+        } else {
+          el.removeAttribute('style');
+        }
+      }
+    });
+
+    const rootStyle = sanitizePreservedInlineStyle(cleanDOM.getAttribute('style') || '', baseUrl, recordImage);
+    const wrapperStyle = [
+      'max-width: 100%',
+      'box-sizing: border-box',
+      'overflow-wrap: break-word',
+      'word-break: break-word',
+      rootStyle,
+    ]
+      .filter(Boolean)
+      .join('; ');
+
+    const rawPreservedHtml = `<section data-material="true" data-wechat-preserved="true" style="${wrapperStyle}">${cleanDOM.innerHTML}</section>`;
+    const sanitizedHtml = sanitizeWeChatHtml(rawPreservedHtml);
+    const compactBlock = compactHtmlForMarkdownBlock(sanitizedHtml);
+
+    return {
+      platform,
+      title: safeTitle,
+      author,
+      digest,
+      cover,
+      images: extractedImages,
+      preserveLayout: true,
+      bodyMarkdown: compactBlock,
+      markdown: `# ${safeTitle}\n\n${compactBlock}`,
+    };
+  }
+
+  const bodyMarkdown = htmlToMarkdown(cleanDOM.innerHTML);
   const startsWithSameHeading = bodyMarkdown.trimStart().startsWith(`# ${safeTitle}`);
   const markdown = startsWithSameHeading
     ? bodyMarkdown
@@ -367,6 +578,7 @@ export function extractArticleFromHtml(htmlString, url = '') {
     digest,
     cover,
     images: extractedImages,
+    preserveLayout: false,
     bodyMarkdown,
     markdown,
   };

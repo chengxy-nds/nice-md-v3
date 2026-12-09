@@ -2045,6 +2045,61 @@ html.dark .toast-deck-card {
   margin-bottom: 0.5em;
 }
 
+/* Preserve original WeChat layout containers extracted with "保留原样排版" */
+.wechat-body :deep([data-wechat-preserved="true"]) {
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+
+.wechat-body :deep([data-wechat-preserved="true"] p) {
+  margin: 0;
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.wechat-body :deep([data-wechat-preserved="true"] h1),
+.wechat-body :deep([data-wechat-preserved="true"] h2),
+.wechat-body :deep([data-wechat-preserved="true"] h3),
+.wechat-body :deep([data-wechat-preserved="true"] h4) {
+  margin: 0;
+  padding: 0;
+  text-align: inherit;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.wechat-body :deep([data-wechat-preserved="true"] blockquote) {
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  border-radius: 0;
+  font-size: inherit;
+}
+
+.wechat-body :deep([data-wechat-preserved="true"] img) {
+  max-width: 100%;
+  height: auto;
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
+  display: inline-block;
+  vertical-align: bottom;
+}
+
+.wechat-body :deep([data-wechat-preserved="true"] ul),
+.wechat-body :deep([data-wechat-preserved="true"] ol) {
+  padding-left: 1.25em;
+  margin: 0;
+}
+
+.wechat-body :deep([data-wechat-preserved="true"] li) {
+  margin-bottom: 0;
+}
+
 .wechat-body :deep(code) {
   font-family: monospace;
   font-size: var(--ct-code-size, 13px);

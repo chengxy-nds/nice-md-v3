@@ -280,6 +280,7 @@ const importUrl = ref('');
 const urlImportMode = ref('url'); // 'url' | 'html'
 const importRawHtml = ref('');
 const autoMigrateImages = ref(true);
+const preserveOriginalLayout = ref(false);
 const insertCoverIntoDoc = ref(false);
 const isExtracting = ref(false);
 const extractStageText = ref('');
@@ -333,7 +334,9 @@ const processExtractedArticleHtml = async (rawHtml, sourceUrl) => {
   extractProgressPercent.value = 25;
 
   const { extractArticleFromHtml } = await import('../utils/articleExtractor');
-  const extracted = extractArticleFromHtml(rawHtml, sourceUrl);
+  const extracted = extractArticleFromHtml(rawHtml, sourceUrl, {
+    preserveLayout: preserveOriginalLayout.value,
+  });
 
   let finalMarkdown = extracted.markdown;
   let finalCoverUrl = extracted.cover || '';
@@ -384,6 +387,7 @@ const processExtractedArticleHtml = async (rawHtml, sourceUrl) => {
     title: extracted.title,
     author: extracted.author,
     platform: extracted.platform,
+    preserveLayout: Boolean(extracted.preserveLayout),
     coverUrl: finalCoverUrl,
     originalCoverUrl: extracted.cover || '',
     coverMigrated,
@@ -3103,6 +3107,10 @@ defineExpose({ handleUndo, handleRedo, openFindReplace, closeFindReplace, handle
                 </span>
               </label>
               <label class="url-import-check">
+                <input type="checkbox" v-model="preserveOriginalLayout" :disabled="isExtracting" />
+                <span>保留原样排版（保留公众号配色、卡片与样式）</span>
+              </label>
+              <label class="url-import-check">
                 <input type="checkbox" v-model="insertCoverIntoDoc" :disabled="isExtracting" />
                 <span>提取后自动将封面图插入文档顶部</span>
               </label>
@@ -3170,6 +3178,7 @@ defineExpose({ handleUndo, handleRedo, openFindReplace, closeFindReplace, handle
                 {{ extractedArticleResult.title }}
               </div>
               <div class="url-import-result-meta">
+                <span v-if="extractedArticleResult.preserveLayout">模式：保留原样排版</span>
                 <span v-if="extractedArticleResult.author">作者：{{ extractedArticleResult.author }}</span>
                 <span v-if="extractedArticleResult.totalImages > 0">
                   图片转存：{{ extractedArticleResult.migratedCount }}/{{ extractedArticleResult.totalImages }}
