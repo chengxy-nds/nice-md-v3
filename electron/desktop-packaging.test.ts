@@ -1,9 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 
+const require = createRequire(import.meta.url);
 const ROOT = path.resolve(import.meta.dirname, '..');
 
 test('desktop icon assets exist with valid PNG, ICO, and ICNS headers', () => {
@@ -39,6 +42,7 @@ test('package.json electron-builder config supports free macOS (.dmg/.zip) and W
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   assert.equal(pkg.main, 'electron/main.cjs');
   assert.equal(pkg.build.productName, 'EasyMD');
+  assert.equal(pkg.build.electronVersion, '35.1.5');
   assert.equal(pkg.build.nsis.shortcutName, 'EasyMD');
   assert.ok(pkg.build.files.includes('api/lib/proxy-shared.js'), 'embedded proxy-shared.js must be packaged');
 
@@ -84,5 +88,26 @@ test('all Electron and build scripts pass Node syntax verification', () => {
   ];
   for (const relPath of scriptsToCheck) {
     execFileSync(process.execPath, ['--check', path.join(ROOT, relPath)], { stdio: 'pipe' });
+  }
+});
+
+test('generateIcons synthesizes valid PNG, ICO, and ICNS in a completely empty CI directory', () => {
+  const { generateIcons } = require('../scripts/generate-desktop-icons.cjs');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'easymd-ci-icons-'));
+  const emptyBuildDir = path.join(tmpDir, 'build');
+  try {
+    const { srcPngPath, icoPath, icnsPath } = generateIcons({ buildDir: emptyBuildDir });
+    assert.ok(fs.existsSync(srcPngPath), 'icon.png must be synthesized when absent');
+    assert.ok(fs.existsSync(icoPath), 'icon.ico must be generated');
+    assert.ok(fs.existsSync(icnsPath), 'icon.icns must be generated');
+    const png = fs.readFileSync(srcPngPath);
+    assert.equal(png.readUInt32BE(16), 1024);
+    assert.equal(png.readUInt32BE(20), 1024);
+    const icns = fs.readFileSync(icnsPath);
+    assert.equal(icns.subarray(0, 4).toString('ascii'), 'icns');
+    const ico = fs.readFileSync(icoPath);
+    assert.equal(ico.readUInt16LE(2), 1);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

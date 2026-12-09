@@ -40,6 +40,7 @@
   "build": {
     "appId": "com.easymd.app",
     "productName": "EasyMD",
+    "electronVersion": "35.1.5",
     "npmRebuild": false,
     "nodeGypRebuild": false,
     "asar": true,

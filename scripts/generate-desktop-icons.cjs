@@ -1,12 +1,11 @@
 /**
- * Pure-Node Desktop Icon Packager
+ * Pure-Node Desktop Icon Generator & Packager
  *
- * Reads `build/icon.png` (1024x1024 RGBA PNG) and generates:
- *   - `build/icon.ico`  (Windows multi-size icon: 16, 32, 48, 64, 128, 256 px)
+ * Generates crisp, anti-aliased EasyMD desktop icons with zero native or
+ * browser dependencies (works identically on macOS, Windows, and Linux CI):
+ *   - `build/icon.png`  (1024x1024 RGBA PNG — rendered automatically if absent)
+ *   - `build/icon.ico`  (Windows multi-size icon: 16, 24, 32, 48, 64, 128, 256 px)
  *   - `build/icon.icns` (macOS Apple ICNS: 16, 32, 64, 128, 256, 512, 1024 px)
- *
- * Zero external native image dependencies — works identically on macOS,
- * Windows, and Linux CI runners.
  */
 
 const fs = require('node:fs');
@@ -143,6 +142,179 @@ function decodePng(filePath) {
   return { width, height, rgba };
 }
 
+// ─── Pure-Node SDF Rasterizer for Official EasyMD Brand Icon (1024x1024) ─────
+
+function clamp(v, min, max) {
+  return v < min ? min : (v > max ? max : v);
+}
+
+function sdRoundedBox(px, py, cx, cy, hx, hy, r) {
+  const qx = Math.abs(px - cx) - hx + r;
+  const qy = Math.abs(py - cy) - hy + r;
+  const outX = qx > 0 ? qx : 0;
+  const outY = qy > 0 ? qy : 0;
+  const inside = Math.min(Math.max(qx, qy), 0);
+  return Math.hypot(outX, outY) + inside - r;
+}
+
+function sdSegment(px, py, ax, ay, bx, by) {
+  const pax = px - ax;
+  const pay = py - ay;
+  const bax = bx - ax;
+  const bay = by - ay;
+  const denom = bax * bax + bay * bay;
+  const h = denom > 0 ? clamp((pax * bax + pay * bay) / denom, 0, 1) : 0;
+  return Math.hypot(pax - bax * h, pay - bay * h);
+}
+
+function softShadowAlpha(dist, blurRadius, maxOpacity) {
+  if (dist <= 0) return maxOpacity;
+  if (dist >= blurRadius * 2.6) return 0;
+  // Smooth Gaussian-like falloff outside the shape boundary
+  const t = dist / blurRadius;
+  return maxOpacity * Math.exp(-0.5 * t * t);
+}
+
+/**
+ * Synthesize the official 1024x1024 EasyMD desktop icon (Editorial Ink Squircle
+ * + Warm Paper Sheet + Folded Corner + Markdown 'M' + Rule + Amber Cursor)
+ * directly in pure Node.js with smooth analytic anti-aliasing.
+ */
+function renderDefaultIconRgba(size = 1024) {
+  const rgba = Buffer.alloc(size * size * 4);
+  const invScale = 1024 / size;
+  const SQRT1_2 = Math.SQRT1_2;
+
+  // Gradient vector from (140, 100) to (884, 924)
+  const gx0 = 140;
+  const gy0 = 100;
+  const gdx = 884 - gx0;
+  const gdy = 924 - gy0;
+  const gLenSq = gdx * gdx + gdy * gdy;
+
+  for (let y = 0; y < size; y++) {
+    const py = (y + 0.5) * invScale;
+    for (let x = 0; x < size; x++) {
+      const px = (x + 0.5) * invScale;
+
+      // Accumulate premultiplied RGBA
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      let a = 0;
+
+      const over = (sr, sg, sb, sa) => {
+        if (sa <= 0.0005) return;
+        const inv = 1 - sa;
+        r = sr * sa + r * inv;
+        g = sg * sa + g * inv;
+        b = sb * sa + b * inv;
+        a = sa + a * inv;
+      };
+
+      // 1. Outer squircle soft drop shadow (dy=22, blur~24, opacity 0.30)
+      const dOuterShadow = sdRoundedBox(px, py - 22, 512, 512, 416, 416, 192);
+      const outerShadowA = softShadowAlpha(dOuterShadow, 26, 0.30);
+      if (outerShadowA > 0) {
+        over(9, 9, 11, outerShadowA);
+      }
+
+      // 2. Main Editorial Ink Squircle (96..928, rx=192)
+      const dOuter = sdRoundedBox(px, py, 512, 512, 416, 416, 192);
+      const outerCov = clamp(0.5 - dOuter / invScale, 0, 1);
+      if (outerCov > 0) {
+        const gt = clamp(((px - gx0) * gdx + (py - gy0) * gdy) / gLenSq, 0, 1);
+        const bgR = 39 + (17 - 39) * gt;
+        const bgG = 39 + (17 - 39) * gt;
+        const bgB = 42 + (19 - 42) * gt;
+        over(bgR, bgG, bgB, outerCov);
+
+        // 3. Subtle inner highlight stroke (104..920, rx=184, width=16, rgba(255,255,255,0.16))
+        const dStrokeBox = sdRoundedBox(px, py, 512, 512, 408, 408, 184);
+        const dStroke = Math.abs(dStrokeBox) - 8;
+        const strokeCov = clamp(0.5 - dStroke / invScale, 0, 1);
+        if (strokeCov > 0) {
+          over(255, 255, 255, strokeCov * 0.16 * outerCov);
+        }
+      }
+
+      // 4. Warm-Paper Sheet drop shadow (dy=18, blur~18, opacity 0.32)
+      const dPaperBoxShadow = sdRoundedBox(px, py - 18, 515.25, 524.5, 224.25, 292.5, 65);
+      const dPaperClipShadow = ((px - 583.5) - ((py - 18) - 232)) * SQRT1_2;
+      const dPaperShadow = Math.max(dPaperBoxShadow, dPaperClipShadow);
+      const paperShadowA = softShadowAlpha(dPaperShadow, 20, 0.32);
+      if (paperShadowA > 0 && outerCov > 0) {
+        over(9, 9, 11, paperShadowA * outerCov);
+      }
+
+      // 5. Crisp Warm-Paper Sheet (#FAF9F6)
+      const dPaperBox = sdRoundedBox(px, py, 515.25, 524.5, 224.25, 292.5, 65);
+      const dPaperClip = ((px - 583.5) - (py - 232)) * SQRT1_2;
+      const dPaper = Math.max(dPaperBox, dPaperClip);
+      const paperCov = clamp(0.5 - dPaper / invScale, 0, 1);
+      if (paperCov > 0) {
+        over(250, 249, 246, paperCov);
+
+        // 6. Folded Corner (#DDD9D0) — rounded BL corner (r=39) at (622.5, 349)
+        const dFoldLeft = 583.5 - px;
+        const dFoldBottom = py - 388;
+        let dFoldCorner;
+        if (px < 622.5 && py > 349) {
+          dFoldCorner = Math.hypot(px - 622.5, py - 349) - 39;
+        } else {
+          dFoldCorner = Math.max(dFoldLeft, dFoldBottom);
+        }
+        const dFold = Math.max(dFoldCorner, dPaperClip);
+        const foldCov = clamp(0.5 - dFold / invScale, 0, 1);
+        if (foldCov > 0) {
+          over(221, 217, 208, foldCov * paperCov);
+        }
+
+        // 7. Crisp Markdown 'M' (#18181B, stroke-width=54, round caps & joins)
+        if (px >= 330 && px <= 695 && py >= 415 && py <= 660) {
+          const dM1 = sdSegment(px, py, 369, 622, 369, 453);
+          const dM2 = sdSegment(px, py, 369, 453, 512, 570);
+          const dM3 = sdSegment(px, py, 512, 570, 655, 453);
+          const dM4 = sdSegment(px, py, 655, 453, 655, 622);
+          const dM = Math.min(dM1, dM2, dM3, dM4) - 27;
+          const mCov = clamp(0.5 - dM / invScale, 0, 1);
+          if (mCov > 0) {
+            over(24, 24, 27, mCov * paperCov);
+          }
+        }
+
+        // 8. Rule line (#D4D0C7, (388,706) -> (532,706), stroke-width=34)
+        if (px >= 360 && px <= 560 && py >= 680 && py <= 735) {
+          const dRule = sdSegment(px, py, 388, 706, 532, 706) - 17;
+          const ruleCov = clamp(0.5 - dRule / invScale, 0, 1);
+          if (ruleCov > 0) {
+            over(212, 208, 199, ruleCov * paperCov);
+          }
+        }
+
+        // 9. Subtle Amber Cursor (#B45309, x:570..612, y:661..751, rx=21)
+        if (px >= 560 && px <= 622 && py >= 650 && py <= 762) {
+          const dCursor = sdRoundedBox(px, py, 591, 706, 21, 45, 21);
+          const cursorCov = clamp(0.5 - dCursor / invScale, 0, 1);
+          if (cursorCov > 0) {
+            over(180, 83, 9, cursorCov * paperCov);
+          }
+        }
+      }
+
+      const idx = (y * size + x) * 4;
+      if (a > 0.001) {
+        rgba[idx] = clamp(Math.round(r / a), 0, 255);
+        rgba[idx + 1] = clamp(Math.round(g / a), 0, 255);
+        rgba[idx + 2] = clamp(Math.round(b / a), 0, 255);
+        rgba[idx + 3] = clamp(Math.round(a * 255), 0, 255);
+      }
+    }
+  }
+
+  return rgba;
+}
+
 /**
  * Area-averaging box filter downsampler (crisp, alias-free icons at small sizes).
  */
@@ -244,14 +416,27 @@ function buildIcns(entries) {
   return Buffer.concat([fileHeader, ...chunks]);
 }
 
-function generateIcons() {
-  const buildDir = path.resolve(__dirname, '../build');
+function generateIcons(options = {}) {
+  const buildDir = path.resolve(options.buildDir || path.resolve(__dirname, '../build'));
+  const forceRender = Boolean(options.forceRender);
+  fs.mkdirSync(buildDir, { recursive: true });
+
   const srcPngPath = path.join(buildDir, 'icon.png');
-  if (!fs.existsSync(srcPngPath)) {
-    throw new Error(`Missing source icon PNG at ${srcPngPath}`);
+  let width;
+  let height;
+  let rgba;
+
+  if (!forceRender && fs.existsSync(srcPngPath)) {
+    ({ width, height, rgba } = decodePng(srcPngPath));
+  } else {
+    width = 1024;
+    height = 1024;
+    rgba = renderDefaultIconRgba(1024);
+    const pngBuf = encodePng(width, height, rgba);
+    fs.writeFileSync(srcPngPath, pngBuf);
+    console.log(`[desktop-icons] Synthesized build/icon.png (${(pngBuf.length / 1024).toFixed(1)} KB)`);
   }
 
-  const { width, height, rgba } = decodePng(srcPngPath);
   const cache = new Map();
   const getPng = (size) => {
     if (!cache.has(size)) {
@@ -283,10 +468,13 @@ function generateIcons() {
 
   console.log(`[desktop-icons] Generated build/icon.ico (${(icoBuf.length / 1024).toFixed(1)} KB)`);
   console.log(`[desktop-icons] Generated build/icon.icns (${(icnsBuf.length / 1024).toFixed(1)} KB)`);
+
+  return { srcPngPath, icoPath, icnsPath };
 }
 
 if (require.main === module) {
-  generateIcons();
+  const forceRender = process.argv.includes('--force-render');
+  generateIcons({ forceRender });
 }
 
-module.exports = { generateIcons, buildIco, buildIcns };
+module.exports = { generateIcons, renderDefaultIconRgba, encodePng, buildIco, buildIcns };
