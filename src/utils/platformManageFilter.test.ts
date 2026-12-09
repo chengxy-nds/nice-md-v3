@@ -6,6 +6,7 @@ import {
   isPlatformShown,
   getManageCategoryLabel,
   filterAndPartitionManagePlatforms,
+  resolveUserEnabledMap,
 } from './platformManageFilter.js';
 
 const SAMPLE_PLATFORMS = [
@@ -30,6 +31,7 @@ test('isPlatformAvailable and isPlatformShown handle logged-in channels and zip-
   assert.equal(isPlatformAvailable(SAMPLE_PLATFORMS[6]), true);
   assert.equal(isPlatformShown(SAMPLE_PLATFORMS[6]), true);
   assert.equal(isPlatformAvailable(SAMPLE_PLATFORMS[7]), false);
+  assert.equal(isPlatformShown({ id: 'juejin', loginStatus: 'logged_in' }), false);
 });
 
 test('filterAndPartitionManagePlatforms partitions ready vs unlogged and preserves stable order', () => {
@@ -91,4 +93,24 @@ test('getManageCategoryLabel returns readable Chinese category labels', () => {
   assert.equal(getManageCategoryLabel({ category: 'tool' }), '本地工具');
   assert.equal(getManageCategoryLabel({ category: 'global' }), '海外平台');
   assert.equal(getManageCategoryLabel({ category: 'cms' }), '自建博客');
+});
+
+test('resolveUserEnabledMap enables zero channels by default and strips unlogged legacy defaults on migration', () => {
+  const fresh = resolveUserEnabledMap(SAMPLE_PLATFORMS);
+  assert.equal(Object.values(fresh).some(Boolean), false);
+
+  const migrated = resolveUserEnabledMap(SAMPLE_PLATFORMS, {
+    legacyMap: { wechat: true, zhihu: true, juejin: true, 'zip-download': false },
+  });
+  assert.equal(migrated.wechat, true);
+  assert.equal(migrated.juejin, true);
+  assert.equal(migrated.zhihu, false);
+  assert.equal(migrated['zip-download'], false);
+
+  const saved = resolveUserEnabledMap(SAMPLE_PLATFORMS, {
+    savedMap: { juejin: true, 'zip-download': true },
+  });
+  assert.equal(saved.juejin, true);
+  assert.equal(saved['zip-download'], true);
+  assert.equal(saved.wechat, false);
 });

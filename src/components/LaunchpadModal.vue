@@ -40,6 +40,7 @@ import {
   isPlatformShown,
   getManageCategoryLabel,
   filterAndPartitionManagePlatforms,
+  resolveUserEnabledMap,
 } from '../utils/platformManageFilter.js';
 
 const props = defineProps({
@@ -310,7 +311,7 @@ const platforms = ref([
     format: 'html',
     loginStatus: 'not_logged_in',
     selected: false,
-    enabled: true,
+    enabled: false,
     username: '',
     avatar: ''
   },
@@ -327,7 +328,7 @@ const platforms = ref([
     format: 'md',
     loginStatus: 'not_logged_in',
     selected: false,
-    enabled: true,
+    enabled: false,
     username: '',
     avatar: ''
   },
@@ -344,7 +345,7 @@ const platforms = ref([
     format: 'md',
     loginStatus: 'not_logged_in',
     selected: false,
-    enabled: true,
+    enabled: false,
     username: '',
     avatar: ''
   },
@@ -361,7 +362,7 @@ const platforms = ref([
     format: 'md',
     loginStatus: 'not_logged_in',
     selected: false,
-    enabled: true,
+    enabled: false,
     username: '',
     avatar: ''
   },
@@ -378,7 +379,7 @@ const platforms = ref([
     format: 'html',
     loginStatus: 'not_logged_in',
     selected: false,
-    enabled: true,
+    enabled: false,
     username: '',
     avatar: ''
   },
@@ -395,7 +396,7 @@ const platforms = ref([
     format: 'md',
     loginStatus: 'not_logged_in',
     selected: false,
-    enabled: true,
+    enabled: false,
     username: '',
     avatar: ''
   },
@@ -412,7 +413,7 @@ const platforms = ref([
     format: 'md',
     loginStatus: 'not_logged_in',
     selected: false,
-    enabled: true,
+    enabled: false,
     username: '',
     avatar: ''
   },
@@ -429,7 +430,7 @@ const platforms = ref([
     format: 'md',
     loginStatus: 'not_logged_in',
     selected: false,
-    enabled: true,
+    enabled: false,
     username: '',
     avatar: ''
   },
@@ -446,7 +447,7 @@ const platforms = ref([
     format: 'html',
     loginStatus: 'not_logged_in',
     selected: false,
-    enabled: true,
+    enabled: false,
     username: '',
     avatar: ''
   },
@@ -463,7 +464,7 @@ const platforms = ref([
     format: 'md',
     loginStatus: 'not_logged_in',
     selected: false,
-    enabled: true,
+    enabled: false,
     username: '',
     avatar: ''
   },
@@ -497,7 +498,7 @@ const platforms = ref([
     format: 'md',
     loginStatus: 'not_logged_in',
     selected: false,
-    enabled: true,
+    enabled: false,
     username: '',
     avatar: ''
   },
@@ -702,7 +703,7 @@ const platforms = ref([
     format: 'md',
     loginStatus: 'not_logged_in',
     selected: false,
-    enabled: true,
+    enabled: false,
     username: '',
     avatar: ''
   },
@@ -719,7 +720,7 @@ const platforms = ref([
     format: 'md',
     loginStatus: 'not_logged_in',
     selected: false,
-    enabled: true,
+    enabled: false,
     username: '',
     avatar: ''
   },
@@ -736,7 +737,7 @@ const platforms = ref([
     format: 'md',
     loginStatus: 'not_logged_in',
     selected: false,
-    enabled: true,
+    enabled: false,
     username: '',
     avatar: ''
   },
@@ -753,7 +754,7 @@ const platforms = ref([
     format: 'md',
     loginStatus: 'not_logged_in',
     selected: false,
-    enabled: true,
+    enabled: false,
     username: '',
     avatar: ''
   },
@@ -770,7 +771,7 @@ const platforms = ref([
     format: 'md',
     loginStatus: 'not_logged_in',
     selected: false,
-    enabled: true,
+    enabled: false,
     username: '',
     avatar: ''
   },
@@ -1048,7 +1049,7 @@ const platforms = ref([
     format: 'md',
     loginStatus: 'logged_in',
     selected: false,
-    enabled: true,
+    enabled: false,
     username: '本地下载',
     avatar: ''
   }
@@ -1056,7 +1057,7 @@ const platforms = ref([
 
 // ── Visible Filtered Platforms (Sorted: Logged-in platforms first, Unlogged-in platforms below) ──
 const visiblePlatforms = computed(() => {
-  const filtered = platforms.value.filter(p => p.enabled !== false);
+  const filtered = platforms.value.filter(p => p.enabled === true);
   return [...filtered].sort((a, b) => {
     const aLogged = a.loginStatus === 'logged_in' || a.id === 'zip-download';
     const bLogged = b.loginStatus === 'logged_in' || b.id === 'zip-download';
@@ -1110,7 +1111,8 @@ const showPlatformManageModal = ref(false);
 const manageTab = ref('all'); // 'all' | 'tech' | 'media' | 'global'
 const manageStatusFilter = ref('all'); // 'all' | 'logged_in' | 'enabled'
 const manageSearchQuery = ref('');
-const SAVED_ENABLED_KEY = 'nicemd_enabled_platforms_v2';
+const SAVED_ENABLED_KEY = 'nicemd_enabled_platforms_v3';
+const LEGACY_ENABLED_KEY = 'nicemd_enabled_platforms_v2';
 
 const manageView = computed(() =>
   filterAndPartitionManagePlatforms(platforms.value, {
@@ -1478,31 +1480,18 @@ watch(showPlatformManageModal, (isOpen) => {
   }
 });
 
-const resetDefaultPlatforms = () => {
-  soundEngine.playClick();
-  const defaultEnabledIds = [
-    'wechat', 'zhihu', 'juejin', 'csdn', 'baijiahao', 'bilibili', 'cnblogs', 
-    'weibo', 'yuque', 'segmentfault', 'infoq', 'tencentcloud', 
-    'nowcoder', 'aliyun', 'leetcode', 'zip-download'
-  ];
-  platforms.value.forEach(p => {
-    p.enabled = defaultEnabledIds.includes(p.id);
-  });
-  saveEnabledPlatforms();
-};
-
 const loadSavedEnabledPlatforms = () => {
   try {
-    const raw = localStorage.getItem(SAVED_ENABLED_KEY);
-    if (raw) {
-      const enabledMap = JSON.parse(raw);
-      platforms.value.forEach(p => {
-        if (enabledMap[p.id] !== undefined) {
-          p.enabled = enabledMap[p.id];
-        }
-      });
-    } else {
-      resetDefaultPlatforms();
+    const rawSaved = localStorage.getItem(SAVED_ENABLED_KEY);
+    const rawLegacy = !rawSaved ? localStorage.getItem(LEGACY_ENABLED_KEY) : null;
+    const savedMap = rawSaved ? JSON.parse(rawSaved) : null;
+    const legacyMap = rawLegacy ? JSON.parse(rawLegacy) : null;
+    const resolved = resolveUserEnabledMap(platforms.value, { savedMap, legacyMap });
+    platforms.value.forEach(p => {
+      p.enabled = resolved[p.id] === true;
+    });
+    if (!rawSaved && rawLegacy) {
+      saveEnabledPlatforms();
     }
   } catch (e) {
     logger.error('Failed to load saved platforms', e);
@@ -1513,7 +1502,7 @@ const saveEnabledPlatforms = () => {
   try {
     const enabledMap = {};
     platforms.value.forEach(p => {
-      enabledMap[p.id] = p.enabled !== false;
+      enabledMap[p.id] = p.enabled === true;
     });
     localStorage.setItem(SAVED_ENABLED_KEY, JSON.stringify(enabledMap));
   } catch (e) {
@@ -1762,7 +1751,7 @@ const checkAllLogins = async (arg = false) => {
     const idSet = new Set(platformIds);
     targetPlatforms = candidates.filter(p => idSet.has(p.id));
   } else if (scope === 'visible') {
-    targetPlatforms = candidates.filter(p => p.enabled !== false);
+    targetPlatforms = candidates.filter(p => p.enabled === true);
     if (targetPlatforms.length === 0) {
       targetPlatforms = candidates;
     }
@@ -1774,8 +1763,8 @@ const checkAllLogins = async (arg = false) => {
   targetPlatforms = [...targetPlatforms].sort((a, b) => {
     if (a.id === 'wechat' && b.id !== 'wechat') return -1;
     if (b.id === 'wechat' && a.id !== 'wechat') return 1;
-    const aEnabled = a.enabled !== false ? 1 : 0;
-    const bEnabled = b.enabled !== false ? 1 : 0;
+    const aEnabled = a.enabled === true ? 1 : 0;
+    const bEnabled = b.enabled === true ? 1 : 0;
     if (aEnabled !== bEnabled) return bEnabled - aEnabled;
     const aLogged = a.loginStatus === 'logged_in' ? 1 : 0;
     const bLogged = b.loginStatus === 'logged_in' ? 1 : 0;
@@ -2393,10 +2382,10 @@ const handleVisibilityChange = () => {
 
 onMounted(() => {
   initScheduledTime();
-  loadSavedEnabledPlatforms();
   loadOpenDraftsPref();
   loadCachedLogins(); // 立即载入本地缓存状态，打开 0ms 即时呈现
   loadCmsMetaLocal(); // 载入自建博客站点元数据（不含明文密码）
+  loadSavedEnabledPlatforms();
 
   window.addEventListener('message', handleBridgeMessage);
   window.addEventListener('focus', handleWindowFocus);
@@ -2694,14 +2683,11 @@ onUnmounted(() => {
             <div class="channels-empty-icon">
               <Layers size="20" />
             </div>
-            <div class="channels-empty-title">暂未开启任何分发渠道</div>
-            <p class="channels-empty-desc">前往渠道管理选择常用发布平台，或一键恢复默认配置</p>
+            <div class="channels-empty-title">暂未选择发布渠道</div>
+            <p class="channels-empty-desc">仅展示已开启的平台，请在渠道管理中选择</p>
             <div class="channels-empty-actions">
               <button type="button" class="btn-empty-primary" @click="showPlatformManageModal = true">
-                打开渠道管理
-              </button>
-              <button type="button" class="btn-empty-secondary" @click="resetDefaultPlatforms">
-                恢复默认渠道
+                选择渠道
               </button>
             </div>
           </div>
@@ -2783,13 +2769,6 @@ onUnmounted(() => {
         <div class="manage-modal-header">
           <div class="manage-header-titles">
             <h3 id="manage-modal-title" class="manage-modal-title">发布平台展示管理</h3>
-            <p class="manage-modal-summary">
-              <span>共 {{ manageView.totalCount }} 个渠道</span>
-              <span class="summary-sep" aria-hidden="true">·</span>
-              <span>已登录 {{ manageView.loggedInCount }}</span>
-              <span class="summary-sep" aria-hidden="true">·</span>
-              <span>已开启 {{ manageView.enabledCount }}</span>
-            </p>
           </div>
           <div class="manage-header-actions">
             <button 
@@ -2868,7 +2847,7 @@ onUnmounted(() => {
               @click="manageTab = cat.id"
             >
               <span>{{ cat.label }}</span>
-              <span class="manage-cat-num">{{ manageView.categoryCounts[cat.id] }}</span>
+              <span v-if="cat.id !== 'all'" class="manage-cat-num">{{ manageView.categoryCounts[cat.id] }}</span>
             </button>
           </div>
         </div>
@@ -2880,8 +2859,6 @@ onUnmounted(() => {
             <div class="manage-section-head">
               <div class="manage-section-title-group">
                 <h4 class="manage-section-title">已登录</h4>
-                <span class="manage-section-count">{{ manageView.ready.length }}</span>
-                <span class="manage-section-hint">点击卡片即可切换是否在发布面板展示</span>
               </div>
               <div class="manage-section-links">
                 <button type="button" class="manage-inline-link" @click="toggleReadyBatch(true)">全部开启</button>
@@ -2949,8 +2926,6 @@ onUnmounted(() => {
             <div class="manage-section-head">
               <div class="manage-section-title-group">
                 <h4 class="manage-section-title">未登录</h4>
-                <span class="manage-section-count">{{ manageView.unlogged.length }}</span>
-                <span class="manage-section-hint">登录后点击右上角刷新状态即可开启；自建博客点击卡片即可配置站点</span>
               </div>
             </div>
 
@@ -3017,14 +2992,9 @@ onUnmounted(() => {
 
         <div class="manage-modal-footer">
           <div class="manage-footer-status">
-            已开启 <strong>{{ manageView.enabledCount }}</strong> 个渠道
-            <span class="summary-sep" aria-hidden="true">·</span>
-            <span>切换即时生效</span>
+            <span>仅展示手动开启的渠道 · 切换即时生效</span>
           </div>
           <div class="manage-footer-right">
-            <button type="button" class="btn-manage-reset" @click="resetDefaultPlatforms">
-              恢复默认
-            </button>
             <button type="button" class="btn-manage-done" @click="showPlatformManageModal = false">
               完成
             </button>

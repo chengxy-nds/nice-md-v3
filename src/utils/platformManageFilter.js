@@ -23,7 +23,26 @@ export function isPlatformAvailable(plat) {
 }
 
 export function isPlatformShown(plat) {
-  return isPlatformAvailable(plat) && plat.enabled !== false;
+  return isPlatformAvailable(plat) && plat.enabled === true;
+}
+
+export function resolveUserEnabledMap(
+  platforms = [],
+  { savedMap = null, legacyMap = null } = {}
+) {
+  const result = {};
+  const list = Array.isArray(platforms) ? platforms : [];
+  for (const plat of list) {
+    if (!plat?.id) continue;
+    if (savedMap && typeof savedMap === 'object') {
+      result[plat.id] = savedMap[plat.id] === true;
+    } else if (legacyMap && typeof legacyMap === 'object') {
+      result[plat.id] = legacyMap[plat.id] === true && isPlatformAvailable(plat);
+    } else {
+      result[plat.id] = false;
+    }
+  }
+  return result;
 }
 
 export function matchesManageCategory(plat, category = 'all') {
@@ -83,7 +102,7 @@ export function filterAndPartitionManagePlatforms(
 
     if (isPlatformAvailable(plat)) {
       loggedInCount += 1;
-      if (plat.enabled !== false) enabledCount += 1;
+      if (plat.enabled === true) enabledCount += 1;
     }
   }
 
@@ -95,7 +114,7 @@ export function filterAndPartitionManagePlatforms(
     if (!matchesManageQuery(plat, query)) continue;
 
     const available = isPlatformAvailable(plat);
-    const shown = available && plat.enabled !== false;
+    const shown = available && plat.enabled === true;
 
     if (statusFilter === 'logged_in' && !available) continue;
     if (statusFilter === 'enabled' && !shown) continue;
