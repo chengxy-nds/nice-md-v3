@@ -389,7 +389,7 @@ export async function checkGithubReleaseUpdate(options: {
       const msg = res.status === 403
         ? 'GitHub API 请求频率受限，请稍后再试'
         : res.status === 404
-          ? '仓库暂无已发布的 Release 版本'
+          ? '无法读取 Release（仓库为私有或暂无已发布版本）'
           : `检查失败 (HTTP ${res.status})`;
       return {
         status: 'error',

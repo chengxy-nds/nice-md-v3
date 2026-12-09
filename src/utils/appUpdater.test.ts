@@ -126,3 +126,14 @@ test('checkGithubReleaseUpdate returns unconfigured when repoSlug is empty', asy
   });
   assert.equal(result.status, 'unconfigured');
 });
+
+test('checkGithubReleaseUpdate clarifies 404 may indicate a private repository', async () => {
+  const mockFetch = async () => new Response('Not Found', { status: 404 });
+  const result = await checkGithubReleaseUpdate({
+    currentVersion: '1.0.1',
+    repoSlug: 'chengxy-nds/nice-md-v3',
+    fetchImpl: mockFetch as typeof fetch,
+  });
+  assert.equal(result.status, 'error');
+  assert.ok(result.error?.includes('私有'));
+});

@@ -2313,36 +2313,39 @@ html[data-color-mode="dark"] .doc-theme-mini-swatch {
   opacity: 0.42;
 }
 
-.code-theme-mini-swatch {
-  width: 17px;
-  height: 17px;
-  border-radius: 4.5px;
-  display: inline-flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2.5px;
-  padding: 0 3.5px;
-  flex-shrink: 0;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
-  transition: transform 0.18s var(--ease-out);
+.workspace-toolbar .btn-icon.code-theme-icon-btn,
+.workspace-toolbar .btn-icon.mermaid-icon-btn {
+  color: #18181b;
 }
 
-.code-theme-mini-swatch.is-light {
-  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.14);
+.workspace-toolbar .btn-icon.code-theme-icon-btn:hover,
+.workspace-toolbar .btn-icon.mermaid-icon-btn:hover {
+  color: #09090b;
 }
 
-.code-theme-mini-swatch .swatch-line {
-  display: block;
-  height: 2px;
-  border-radius: 1px;
+.workspace-toolbar .btn-icon.code-theme-icon-btn.is-active,
+.workspace-toolbar .btn-icon.mermaid-icon-btn.is-active {
+  color: #09090b;
+  background: rgba(15, 23, 42, 0.08);
+  border-color: rgba(15, 23, 42, 0.09);
+  box-shadow: none;
 }
 
-.code-theme-mini-swatch .swatch-line.is-short {
-  width: 6px;
+html.dark .workspace-toolbar .btn-icon.code-theme-icon-btn,
+html.dark .workspace-toolbar .btn-icon.mermaid-icon-btn {
+  color: #f4f4f5;
 }
 
-.code-theme-mini-swatch .swatch-line.is-long {
-  width: 9px;
+html.dark .workspace-toolbar .btn-icon.code-theme-icon-btn:hover,
+html.dark .workspace-toolbar .btn-icon.mermaid-icon-btn:hover {
+  color: #ffffff;
+}
+
+html.dark .workspace-toolbar .btn-icon.code-theme-icon-btn.is-active,
+html.dark .workspace-toolbar .btn-icon.mermaid-icon-btn.is-active {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.16);
 }
 
 .dropdown-label-prefix {
@@ -2423,20 +2426,64 @@ html.dark .btn-toolbar-dropdown.is-active {
     0 0 0 2.5px rgba(244, 243, 239, 0.12);
 }
 
-.code-theme-popout,
 .doc-theme-popout {
   min-width: 218px;
-  max-height: 376px;
+  max-height: 440px;
   overflow-y: auto;
   padding: 6px;
   overscroll-behavior: contain;
 }
 
-.doc-theme-popout {
-  max-height: 440px;
+.code-theme-popout {
+  width: 196px;
+  min-width: 196px;
+  max-height: 336px;
+  padding: 0;
+  gap: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #ffffff;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  box-shadow: 0 8px 24px -4px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.05);
 }
 
-.code-theme-popout .popout-section-label,
+html.dark .code-theme-popout {
+  background: #1c1f26;
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 12px 28px -4px rgba(0, 0, 0, 0.5);
+}
+
+.header-popout-panel.mermaid-popout {
+  width: 168px;
+  min-width: 168px;
+}
+
+.code-theme-popout-header {
+  padding: 10px 14px 9px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #475569;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+  flex-shrink: 0;
+  user-select: none;
+}
+
+html.dark .code-theme-popout-header {
+  color: #94a3b8;
+  border-bottom-color: rgba(255, 255, 255, 0.09);
+}
+
+.code-theme-popout-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 6px 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .doc-theme-popout .popout-section-label {
   padding: 5px 8px 4px;
   font-size: 11px;
@@ -2462,11 +2509,35 @@ html.dark .btn-toolbar-dropdown.is-active {
   font-variant-numeric: tabular-nums;
 }
 
-.code-theme-option,
 .doc-theme-option {
   padding: 6px 8px;
   gap: 8px;
   box-shadow: none;
+}
+
+.header-popout-panel.code-theme-popout .code-theme-option {
+  padding: 7px 10px;
+  gap: 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 400;
+  color: #1f2937;
+  box-shadow: none;
+}
+
+html.dark .header-popout-panel.code-theme-popout .code-theme-option {
+  color: #e2e8f0;
+}
+
+.header-popout-panel.code-theme-popout .code-theme-option.is-active {
+  font-weight: 500;
+  color: #09090b;
+  background: rgba(15, 23, 42, 0.06);
+}
+
+html.dark .header-popout-panel.code-theme-popout .code-theme-option.is-active {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .code-theme-option-name,

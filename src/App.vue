@@ -30,7 +30,8 @@ import { defaultMarkdown } from './utils/defaultMarkdown';
 import { normalizeBackgroundTemplateId } from './utils/materialTemplates';
 import {
   MARKDOWN_SYNTAX_GROUPS,
-  filterMarkdownSyntaxCatalog
+  filterMarkdownSyntaxCatalog,
+  getMarkdownSyntaxById
 } from './utils/markdownSyntaxCatalog';
 import SyntaxPreviewDrawer from './components/SyntaxPreviewDrawer.vue';
 import HomeLandingView from './components/HomeLandingView.vue';
@@ -1555,6 +1556,7 @@ const showImportMenu = ref(false);
 const showExportMenu = ref(false);
 const showDocThemeMenu = ref(false);
 const showCodeThemeMenu = ref(false);
+const showMermaidMenu = ref(false);
 const showMoreMenu = ref(false);
 const moreMenuRef = ref(null);
 const moreMenuPanelRef = ref(null);
@@ -1570,6 +1572,8 @@ const importMenuRef = ref(null);
 const exportMenuRef = ref(null);
 const docThemeMenuRef = ref(null);
 const codeThemeMenuRef = ref(null);
+const mermaidMenuRef = ref(null);
+const mermaidDiagramVariants = getMarkdownSyntaxById('mermaid').variants;
 
 const filteredSyntaxGroups = computed(() => {
   const matched = filterMarkdownSyntaxCatalog(syntaxFilterQuery.value);
@@ -1671,6 +1675,7 @@ function closeAllToolbarMenus() {
   showExportMenu.value = false;
   showDocThemeMenu.value = false;
   showCodeThemeMenu.value = false;
+  showMermaidMenu.value = false;
   showMoreMenu.value = false;
   showImportSheet.value = false;
   showExportSheet.value = false;
@@ -1707,7 +1712,18 @@ function toggleCodeThemeMenu() {
   const next = !showCodeThemeMenu.value;
   closeAllToolbarMenus();
   showCodeThemeMenu.value = next;
-  if (showCodeThemeMenu.value) nextTick(() => anchorToolbarPopout(codeThemeMenuRef.value?.querySelector('.btn-toolbar-dropdown')));
+  if (showCodeThemeMenu.value) nextTick(() => anchorToolbarPopout(codeThemeMenuRef.value?.querySelector('.code-theme-icon-btn')));
+}
+function toggleMermaidMenu() {
+  const next = !showMermaidMenu.value;
+  closeAllToolbarMenus();
+  showMermaidMenu.value = next;
+  if (showMermaidMenu.value) nextTick(() => anchorToolbarPopout(mermaidMenuRef.value?.querySelector('.mermaid-icon-btn')));
+}
+function handleInsertMermaidDiagram(variant) {
+  if (!variant?.markdown) return;
+  showMermaidMenu.value = false;
+  handleInsertSyntaxSnippet({ markdown: variant.markdown });
 }
 
 function refreshImageStorageSummary() {
@@ -1722,6 +1738,7 @@ function toggleImageMenu() {
   showExportMenu.value = false;
   showDocThemeMenu.value = false;
   showCodeThemeMenu.value = false;
+  showMermaidMenu.value = false;
   showMoreMenu.value = false;
   showImportSheet.value = false;
   showExportSheet.value = false;
@@ -2081,6 +2098,9 @@ function handleToolbarDropdownPointerDown(e) {
   if (showCodeThemeMenu.value && codeThemeMenuRef.value && !codeThemeMenuRef.value.contains(e.target)) {
     showCodeThemeMenu.value = false;
   }
+  if (showMermaidMenu.value && mermaidMenuRef.value && !mermaidMenuRef.value.contains(e.target)) {
+    showMermaidMenu.value = false;
+  }
 }
 
 /* 排版主题面板的 mouseleave 本来是桌面端“鼠标移出就关”；窄屏下它是底部
@@ -2159,8 +2179,6 @@ function openCustomizerFromDocTheme() {
 const activeCodeThemeObj = computed(() =>
   codeThemes.find(ct => ct.id === currentCodeTheme.value) || codeThemes[0]
 );
-const darkCodeThemes = codeThemes.filter(ct => ct.dark);
-const lightCodeThemes = codeThemes.filter(ct => !ct.dark);
 
 function toggleExportMenu() {
   const next = !showExportMenu.value;
@@ -4337,6 +4355,60 @@ watch(customStyles, () => {
                 >
                   <LayoutGrid size="14.5" />
                 </button>
+                <div class="export-trigger-container hide-on-narrow" ref="mermaidMenuRef">
+                  <button
+                    type="button"
+                    @click="toggleMermaidMenu"
+                    class="btn-icon mermaid-icon-btn"
+                    :class="{ 'is-active': showMermaidMenu }"
+                    title="Mermaid 图表"
+                    aria-label="Mermaid 图表"
+                    :aria-expanded="showMermaidMenu"
+                    aria-haspopup="menu"
+                  >
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <rect x="9" y="3" width="6" height="5" rx="1" />
+                      <rect x="3" y="16" width="6" height="5" rx="1" />
+                      <rect x="15" y="16" width="6" height="5" rx="1" />
+                      <path d="M12 8v4" />
+                      <path d="M6 16v-2.5a1.5 1.5 0 0 1 1.5-1.5h9a1.5 1.5 0 0 1 1.5 1.5V16" />
+                    </svg>
+                  </button>
+                  <Transition name="liquid-pop-left">
+                    <div
+                      class="header-popout-panel align-left code-theme-popout mermaid-popout"
+                      v-if="showMermaidMenu"
+                      role="menu"
+                      aria-label="Mermaid 图表"
+                      :class="{ 'is-floating': isNarrowToolbar }"
+                      :style="isNarrowToolbar ? toolbarPopoutStyle : null"
+                    >
+                      <div class="code-theme-popout-header">Mermaid图表</div>
+                      <div class="code-theme-popout-list">
+                        <button
+                          v-for="item in mermaidDiagramVariants"
+                          :key="item.id"
+                          type="button"
+                          role="menuitem"
+                          class="popout-item code-theme-option"
+                          @click="handleInsertMermaidDiagram(item)"
+                        >
+                          <span class="code-theme-option-name">{{ item.label }}</span>
+                        </button>
+                      </div>
+                    </div>
+                  </Transition>
+                </div>
               </div>
 
               <span class="toolbar-sep hide-on-narrow"></span>
@@ -4658,92 +4730,59 @@ watch(customStyles, () => {
                 </Transition>
               </div>
 
-              <!-- Code Theme Dropdown -->
+              <!-- Code Theme Icon Dropdown -->
               <div class="export-trigger-container hide-on-narrow toolbar-code-theme-container" ref="codeThemeMenuRef">
                 <button
                   type="button"
-                  class="btn-toolbar-dropdown code-theme-dropdown-btn"
+                  class="btn-icon code-theme-icon-btn"
                   :class="{ 'is-active': showCodeThemeMenu }"
                   @click="toggleCodeThemeMenu"
-                  aria-label="切换代码块高亮主题"
+                  :title="'代码高亮样式：' + (activeCodeThemeObj?.name || 'MDNice 经典')"
+                  aria-label="代码高亮样式"
                   :aria-expanded="showCodeThemeMenu"
                   aria-haspopup="listbox"
                 >
-                  <span
-                    class="code-theme-mini-swatch"
-                    :class="{ 'is-light': !activeCodeThemeObj?.dark }"
-                    :style="{ backgroundColor: activeCodeThemeObj?.styles?.bg || '#282c34' }"
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
                     aria-hidden="true"
                   >
-                    <span
-                      class="swatch-line is-short"
-                      :style="{ backgroundColor: activeCodeThemeObj?.styles?.keyword || '#c678dd' }"
-                    ></span>
-                    <span
-                      class="swatch-line is-long"
-                      :style="{ backgroundColor: activeCodeThemeObj?.styles?.string || activeCodeThemeObj?.styles?.title || '#98c379' }"
-                    ></span>
-                  </span>
-                  <span class="dropdown-label-prefix">代码</span>
-                  <span class="dropdown-label-sep" aria-hidden="true"></span>
-                  <span class="dropdown-label-val">{{ activeCodeThemeObj?.name || 'MDNice 经典' }}</span>
-                  <ChevronDown size="12" class="dropdown-chevron" :class="{ 'is-open': showCodeThemeMenu }" />
+                    <path d="M9 8V4.8L15 3V8" />
+                    <path d="M7 12V8.6C7 8.27 7.27 8 7.6 8H16.4C16.73 8 17 8.27 17 8.6V12" />
+                    <rect x="4" y="12" width="16" height="8" rx="1.6" />
+                  </svg>
                 </button>
                 <Transition name="code-popout">
                   <div
                     class="header-popout-panel code-theme-popout"
                     v-if="showCodeThemeMenu"
                     role="listbox"
-                    aria-label="代码块高亮主题"
-                    @mouseleave="showCodeThemeMenu = false"
+                    aria-label="代码高亮样式"
                     :class="{ 'is-floating': isNarrowToolbar }"
                     :style="isNarrowToolbar ? toolbarPopoutStyle : null"
                   >
-                    <div class="popout-section-label">深色主题</div>
-                    <button
-                      v-for="ct in darkCodeThemes"
-                      :key="ct.id"
-                      type="button"
-                      role="option"
-                      :aria-selected="ct.id === currentCodeTheme"
-                      class="popout-item code-theme-option"
-                      :class="{ 'is-active': ct.id === currentCodeTheme }"
-                      @click="handleCodeThemeSelect(ct.id)"
-                    >
-                      <span
-                        class="code-theme-mini-swatch"
-                        :style="{ backgroundColor: ct.styles.bg }"
-                        aria-hidden="true"
+                    <div class="code-theme-popout-header">代码高亮样式</div>
+                    <div class="code-theme-popout-list">
+                      <button
+                        v-for="ct in codeThemes"
+                        :key="ct.id"
+                        type="button"
+                        role="option"
+                        :aria-selected="ct.id === currentCodeTheme"
+                        class="popout-item code-theme-option"
+                        :class="{ 'is-active': ct.id === currentCodeTheme }"
+                        @click="handleCodeThemeSelect(ct.id)"
                       >
-                        <span class="swatch-line is-short" :style="{ backgroundColor: ct.styles.keyword }"></span>
-                        <span class="swatch-line is-long" :style="{ backgroundColor: ct.styles.string || ct.styles.title }"></span>
-                      </span>
-                      <span class="code-theme-option-name">{{ ct.name }}</span>
-                      <Check v-if="ct.id === currentCodeTheme" size="13.5" class="code-theme-check" />
-                    </button>
-                    <div class="popout-divider"></div>
-                    <div class="popout-section-label">浅色主题</div>
-                    <button
-                      v-for="ct in lightCodeThemes"
-                      :key="ct.id"
-                      type="button"
-                      role="option"
-                      :aria-selected="ct.id === currentCodeTheme"
-                      class="popout-item code-theme-option"
-                      :class="{ 'is-active': ct.id === currentCodeTheme }"
-                      @click="handleCodeThemeSelect(ct.id)"
-                    >
-                      <span
-                        class="code-theme-mini-swatch is-light"
-                        :style="{ backgroundColor: ct.styles.bg }"
-                        aria-hidden="true"
-                      >
-                        <span class="swatch-line is-short" :style="{ backgroundColor: ct.styles.keyword }"></span>
-                        <span class="swatch-line is-long" :style="{ backgroundColor: ct.styles.string || ct.styles.title }"></span>
-                      </span>
-                      <span class="code-theme-option-name">{{ ct.name }}</span>
-                      <Check v-if="ct.id === currentCodeTheme" size="13.5" class="code-theme-check" />
-                    </button>
+                        <span class="code-theme-option-name">{{ ct.name }}</span>
+                        <Check v-if="ct.id === currentCodeTheme" size="13.5" class="code-theme-check" />
+                      </button>
+                    </div>
                   </div>
                 </Transition>
               </div>
