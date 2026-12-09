@@ -1177,6 +1177,46 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true; // async response
   }
 
+  // 6b. Fetch remote image binary via browser extension (bypasses CORS / WeChat hotlink)
+  if (message.type === 'FETCH_IMAGE') {
+    (async () => {
+      try {
+        const parsed = new URL(message.url);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+          sendResponse({ success: false, error: 'Unsupported image protocol' });
+          return;
+        }
+        const response = await fetch(parsed.href, { credentials: 'omit' });
+        if (!response.ok) {
+          sendResponse({ success: false, error: `HTTP ${response.status}` });
+          return;
+        }
+        const contentType = (response.headers.get('content-type') || 'image/jpeg').split(';')[0].trim();
+        const buf = await response.arrayBuffer();
+        if (buf.byteLength > 15 * 1024 * 1024) {
+          sendResponse({ success: false, error: 'Image too large (>15MB)' });
+          return;
+        }
+        const bytes = new Uint8Array(buf);
+        let binary = '';
+        const chunkSize = 0x8000;
+        for (let i = 0; i < bytes.length; i += chunkSize) {
+          binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+        }
+        sendResponse({
+          success: true,
+          base64: btoa(binary),
+          contentType,
+          finalUrl: response.url || parsed.href,
+        });
+      } catch (err) {
+        console.warn('[NiceMD Background] FETCH_IMAGE failed:', err.message);
+        sendResponse({ success: false, error: err.message });
+      }
+    })();
+    return true;
+  }
+
   // 7. Save extracted article and redirect to NiceMD editor
   if (message.type === 'EXTRACTED_ARTICLE_IMPORT') {
     const { title, markdown, html, sourceUrl } = message.payload;

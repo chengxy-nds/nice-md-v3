@@ -152,6 +152,28 @@ window.addEventListener('message', (event) => {
     }
   }
 
+  // 7b. Fetch Remote Image (bypass CORS / hotlink)
+  if (message.type === 'NICEMD_FETCH_IMAGE') {
+    const { requestId, url } = message;
+    const sent = safeSendMessage({ type: 'FETCH_IMAGE', url }, (response) => {
+      if (response) {
+        window.postMessage({
+          type: 'NICEMD_FETCH_IMAGE_RESPONSE',
+          requestId,
+          ...response,
+        }, '*');
+      }
+    });
+    if (!sent) {
+      window.postMessage({
+        type: 'NICEMD_FETCH_IMAGE_RESPONSE',
+        requestId,
+        success: false,
+        error: 'Extension context invalidated',
+      }, '*');
+    }
+  }
+
   // 8. Get Pending Import
   if (message.type === 'NICEMD_GET_PENDING_IMPORT') {
     const sent = safeSendMessage({ type: 'GET_PENDING_IMPORT' }, (response) => {

@@ -53,7 +53,9 @@ import {
   ZoomIn,
   ZoomOut,
   RotateCcw,
-  Crop
+  Crop,
+  Check,
+  AlertCircle
 } from '@lucide/vue';
 import { computeFormatEdit, FLOAT_BAR_TEXT_COLORS } from '../utils/editorFormatting';
 import { resolveClipboardPastePayload } from '../utils/editorPaste';
@@ -77,7 +79,17 @@ import { writeTextToClipboard } from '../utils/clipboard';
 import { detectUrlAtOffset, downloadUrlResource, getFastPreviewImageUrl } from '../utils/editorUrlHelper';
 import { fireConfetti } from '../utils/celebrate';
 import { htmlToMarkdown } from '../utils/htmlToMarkdown';
-import { isStorageEnabled, uploadToOSS } from '../utils/fileStorage';
+import {
+  getActiveStorageSummary,
+  initStorageDefaultIfAvailable,
+  isStorageEnabled,
+  uploadToOSS
+} from '../utils/fileStorage';
+import {
+  buildProxiedImageUrl,
+  fetchArticleHtmlMultiChannel,
+  migrateArticleImages
+} from '../utils/articleImageMigrator';
 import {
   EditorView,
   lineNumbers as cmLineNumbers,
@@ -265,68 +277,227 @@ const loadPreferences = () => {
 
 const isUrlImportOpen = ref(false);
 const importUrl = ref('');
+const urlImportMode = ref('url'); // 'url' | 'html'
+const importRawHtml = ref('');
+const autoMigrateImages = ref(true);
+const insertCoverIntoDoc = ref(false);
 const isExtracting = ref(false);
+const extractStageText = ref('');
+const extractProgressPercent = ref(0);
+const extractError = ref('');
+const extractNeedsVerification = ref(false);
+const storageSummary = ref(getActiveStorageSummary());
+const extractedArticleResult = ref(null);
 const showImportMenu = ref(false);
+
+const refreshStorageSummary = async () => {
+  await initStorageDefaultIfAvailable();
+  storageSummary.value = getActiveStorageSummary();
+};
+
+const resetUrlExtractFeedback = () => {
+  extractError.value = '';
+  extractNeedsVerification.value = false;
+  extractStageText.value = '';
+  extractProgressPercent.value = 0;
+};
 
 const toggleUrlImport = () => {
   soundEngine.playClick();
   isUrlImportOpen.value = !isUrlImportOpen.value;
+  if (isUrlImportOpen.value) {
+    resetUrlExtractFeedback();
+    void refreshStorageSummary();
+  }
+};
+
+const switchUrlImportMode = (mode) => {
+  urlImportMode.value = mode;
+  resetUrlExtractFeedback();
+};
+
+const buildMarkdownWithCoverAtTop = (markdown, coverUrl) => {
+  if (!coverUrl) return markdown;
+  const coverSnippet = `![文章封面](${coverUrl})`;
+  if (markdown.includes(coverUrl)) return markdown;
+  const lines = markdown.split('\n');
+  if (lines[0] && /^#\s+/.test(lines[0])) {
+    const rest = lines.slice(1).join('\n').replace(/^\n+/, '');
+    return `${lines[0]}\n\n${coverSnippet}\n\n${rest}`.trim();
+  }
+  return `${coverSnippet}\n\n${markdown}`.trim();
+};
+
+const processExtractedArticleHtml = async (rawHtml, sourceUrl) => {
+  extractStageText.value = '正在解析文章正文与封面...';
+  extractProgressPercent.value = 25;
+
+  const { extractArticleFromHtml } = await import('../utils/articleExtractor');
+  const extracted = extractArticleFromHtml(rawHtml, sourceUrl);
+
+  let finalMarkdown = extracted.markdown;
+  let finalCoverUrl = extracted.cover || '';
+  let coverMigrated = false;
+  let migratedCount = 0;
+  let totalImages = (extracted.images?.length || 0) + (extracted.cover && !extracted.images?.includes(extracted.cover) ? 1 : 0);
+  let failedCount = 0;
+  let skippedReason = null;
+
+  if (autoMigrateImages.value && totalImages > 0) {
+    extractStageText.value = `正在转存图片到图床 (0/${totalImages})...`;
+    extractProgressPercent.value = 35;
+
+    const mig = await migrateArticleImages({
+      markdown: extracted.markdown,
+      cover: extracted.cover,
+      images: extracted.images,
+      migrateToOss: true,
+      onProgress: (p) => {
+        extractStageText.value = `正在转存${p.currentRole === 'cover' ? '封面与' : ''}图片 (${p.completed}/${p.total})...`;
+        extractProgressPercent.value = 35 + Math.round((p.completed / Math.max(1, p.total)) * 60);
+      },
+    });
+
+    finalMarkdown = mig.markdown;
+    finalCoverUrl = mig.coverUrl;
+    coverMigrated = mig.coverMigrated;
+    migratedCount = mig.migrated;
+    totalImages = mig.total;
+    failedCount = mig.failed;
+    skippedReason = mig.skippedReason;
+    storageSummary.value = getActiveStorageSummary();
+  }
+
+  if (insertCoverIntoDoc.value && finalCoverUrl) {
+    finalMarkdown = buildMarkdownWithCoverAtTop(finalMarkdown, finalCoverUrl);
+  }
+
+  extractProgressPercent.value = 100;
+  editorText.value = finalMarkdown;
+  emit('update:modelValue', finalMarkdown);
+
+  const previewCoverUrl = finalCoverUrl
+    ? (coverMigrated ? finalCoverUrl : buildProxiedImageUrl(finalCoverUrl))
+    : '';
+
+  extractedArticleResult.value = {
+    title: extracted.title,
+    author: extracted.author,
+    platform: extracted.platform,
+    coverUrl: finalCoverUrl,
+    originalCoverUrl: extracted.cover || '',
+    coverMigrated,
+    previewCoverUrl,
+    migratedCount,
+    totalImages,
+    failedCount,
+    skippedReason,
+  };
+
+  if (skippedReason === 'storage-not-configured') {
+    emit('toast', '文章已提取（未配置图床，保留原图链接）');
+  } else if (migratedCount > 0) {
+    const failSuffix = failedCount > 0 ? `，${failedCount} 张保留原链` : '';
+    emit('toast', `文章提取完成：已转存 ${migratedCount}/${totalImages} 张图片至图床${failSuffix}`);
+  } else {
+    emit('toast', '文章提取完成');
+  }
+
+  soundEngine.playChime();
+  void fireConfetti({
+    particleCount: 70,
+    spread: 60,
+    origin: { y: 0.6 }
+  });
 };
 
 const startUrlExtraction = async () => {
+  resetUrlExtractFeedback();
+
+  if (urlImportMode.value === 'html') {
+    const rawHtml = importRawHtml.value.trim();
+    if (!rawHtml) {
+      extractError.value = '请先粘贴文章网页源码（HTML）';
+      return;
+    }
+    isExtracting.value = true;
+    soundEngine.playClick();
+    try {
+      await processExtractedArticleHtml(rawHtml, importUrl.value.trim() || 'https://mp.weixin.qq.com/');
+      importRawHtml.value = '';
+    } catch (err) {
+      extractError.value = err?.message || '解析源码失败，请确认粘贴的是完整的网页源码';
+    } finally {
+      isExtracting.value = false;
+    }
+    return;
+  }
+
   const url = importUrl.value.trim();
   if (!url) return;
 
   isExtracting.value = true;
+  extractStageText.value = '正在抓取文章页面...';
+  extractProgressPercent.value = 12;
   soundEngine.playClick();
 
-  const fetchUrlViaExtension = (targetUrl) => {
-    return new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => {
-        window.removeEventListener('message', handler);
-        reject(new Error('插件响应超时，请确认已安装并启用 NiceMD 极简发布助手插件'));
-      }, 5000);
-
-      const handler = (event) => {
-        if (event.source !== window) return;
-        if (!event.data || typeof event.data !== 'object') return;
-        if (event.data.type === 'NICEMD_FETCH_URL_RESPONSE') {
-          clearTimeout(timeout);
-          window.removeEventListener('message', handler);
-          resolve(event.data);
-        }
-      };
-      window.addEventListener('message', handler);
-      window.postMessage({ type: 'NICEMD_FETCH_URL', url: targetUrl }, '*');
-    });
-  };
-
   try {
-    const res = await fetchUrlViaExtension(url);
+    const res = await fetchArticleHtmlMultiChannel(url);
     if (res.success && res.html) {
-      const { extractArticleFromHtml } = await import('../utils/articleExtractor');
-      const extracted = extractArticleFromHtml(res.html, res.finalUrl || url);
-
-      editorText.value = extracted.markdown;
-      emit('update:modelValue', extracted.markdown);
-
-      isUrlImportOpen.value = false;
-      importUrl.value = '';
-
-      soundEngine.playChime();
-      void fireConfetti({
-        particleCount: 80,
-        spread: 60,
-        origin: { y: 0.6 }
-      });
+      await processExtractedArticleHtml(res.html, res.finalUrl || url);
+    } else if (res.needsVerification) {
+      extractNeedsVerification.value = true;
+      extractError.value = res.error || '微信触发了环境验证，无法直接通过云端抓取。';
     } else {
-      alert('提取失败: ' + (res.error || '无法获取网页内容'));
+      extractError.value = res.error || '提取失败，无法获取网页内容';
     }
   } catch (err) {
-    alert(err.message);
+    if (err?.code === 'WECHAT_CAPTCHA') {
+      extractNeedsVerification.value = true;
+    }
+    extractError.value = err?.message || '提取文章时发生异常';
   } finally {
     isExtracting.value = false;
   }
+};
+
+const insertExtractedCoverToTop = () => {
+  const coverUrl = extractedArticleResult.value?.coverUrl;
+  if (!coverUrl) return;
+  const updated = buildMarkdownWithCoverAtTop(editorText.value, coverUrl);
+  if (updated === editorText.value) {
+    emit('toast', '正文已包含该封面图');
+    return;
+  }
+  editorText.value = updated;
+  emit('update:modelValue', updated);
+  emit('toast', '已将封面图插入文档顶部');
+};
+
+const copyExtractedCoverUrl = async () => {
+  const coverUrl = extractedArticleResult.value?.coverUrl;
+  if (!coverUrl) return;
+  const ok = await writeTextToClipboard(coverUrl);
+  emit('toast', ok ? '已复制封面图链接' : '复制失败，请检查剪贴板权限');
+};
+
+const downloadExtractedCover = async () => {
+  const res = extractedArticleResult.value;
+  if (!res?.coverUrl) return;
+  const target = res.coverMigrated ? res.coverUrl : res.previewCoverUrl;
+  try {
+    const dl = await downloadUrlResource(target, `${res.title || 'wechat-cover'}.jpg`);
+    emit('toast', dl.method === 'anchor' ? '已开始下载封面图' : `已下载封面 ${dl.filename}`);
+  } catch {
+    emit('toast', '封面下载失败，可先复制链接后保存');
+  }
+};
+
+const resetForNextExtraction = () => {
+  extractedArticleResult.value = null;
+  importUrl.value = '';
+  importRawHtml.value = '';
+  resetUrlExtractFeedback();
 };
 
 // Update value and emit event
@@ -2873,26 +3044,169 @@ defineExpose({ handleUndo, handleRedo, openFindReplace, closeFindReplace, handle
         <div v-if="isUrlImportOpen" class="url-import-popover">
           <div class="popover-header">
             <h4>从 URL 提取文章</h4>
-            <button @click="isUrlImportOpen = false" class="btn-close-popover">
+            <button @click="isUrlImportOpen = false" class="btn-close-popover" title="关闭">
               <X size="14" />
             </button>
           </div>
-          <div class="popover-body">
-            <input 
-              v-model="importUrl" 
-              type="text" 
-              placeholder="粘贴微信、掘金、CSDN、知乎等文章链接..."
-              @keyup.enter="startUrlExtraction"
+
+          <div class="url-import-tabs" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              :aria-selected="urlImportMode === 'url'"
+              class="url-import-tab"
+              :class="{ 'is-active': urlImportMode === 'url' }"
               :disabled="isExtracting"
-            />
-            <button 
-              @click="startUrlExtraction" 
-              class="btn-submit-url"
-              :disabled="isExtracting || !importUrl.trim()"
+              @click="switchUrlImportMode('url')"
             >
-              <span v-if="isExtracting">正在提取...</span>
-              <span v-else>立即提取</span>
+              链接提取
             </button>
+            <button
+              type="button"
+              role="tab"
+              :aria-selected="urlImportMode === 'html'"
+              class="url-import-tab"
+              :class="{ 'is-active': urlImportMode === 'html' }"
+              :disabled="isExtracting"
+              @click="switchUrlImportMode('html')"
+            >
+              源码导入
+            </button>
+          </div>
+
+          <div class="popover-body">
+            <template v-if="urlImportMode === 'url'">
+              <input
+                v-model="importUrl"
+                type="text"
+                placeholder="粘贴公众号、掘金、CSDN、知乎文章链接..."
+                @keyup.enter="startUrlExtraction"
+                :disabled="isExtracting"
+              />
+            </template>
+            <template v-else>
+              <textarea
+                v-model="importRawHtml"
+                rows="4"
+                class="url-import-html-textarea"
+                placeholder="在浏览器打开公众号文章，右键“查看网页源代码”全选复制并粘贴到此处，同样自动提取封面并转存图片到图床..."
+                :disabled="isExtracting"
+              />
+            </template>
+
+            <div class="url-import-options">
+              <label class="url-import-check">
+                <input type="checkbox" v-model="autoMigrateImages" :disabled="isExtracting" />
+                <span>自动转存正文图片与封面到我的图床</span>
+                <span class="url-import-storage-hint" :class="{ 'is-ready': storageSummary.enabled }">
+                  {{ storageSummary.enabled ? storageSummary.label : '未配置' }}
+                </span>
+              </label>
+              <label class="url-import-check">
+                <input type="checkbox" v-model="insertCoverIntoDoc" :disabled="isExtracting" />
+                <span>提取后自动将封面图插入文档顶部</span>
+              </label>
+              <div v-if="autoMigrateImages && !storageSummary.enabled" class="url-import-inline-tip">
+                <span>尚未启用图床，将保留原图链接。</span>
+                <button
+                  type="button"
+                  class="url-import-link-btn"
+                  @click="isUrlImportOpen = false; emit('open-cloud-settings')"
+                >
+                  去配置图床
+                </button>
+              </div>
+            </div>
+
+            <div v-if="isExtracting" class="url-import-progress">
+              <div class="url-import-progress-text">{{ extractStageText || '正在提取文章...' }}</div>
+              <div class="url-import-progress-track">
+                <div
+                  class="url-import-progress-fill"
+                  :style="{ width: `${Math.max(8, extractProgressPercent)}%` }"
+                />
+              </div>
+            </div>
+
+            <div v-if="extractError" class="url-import-alert" role="alert">
+              <AlertCircle size="14" class="url-import-alert-icon" />
+              <div class="url-import-alert-body">
+                <p>{{ extractError }}</p>
+                <div v-if="extractNeedsVerification" class="url-import-alert-actions">
+                  <span>建议安装 NiceMD 浏览器插件直接抓取，或复制文章网页源代码导入：</span>
+                  <button
+                    type="button"
+                    class="url-import-fallback-btn"
+                    @click="switchUrlImportMode('html')"
+                  >
+                    切换到「源码导入」
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <button
+              @click="startUrlExtraction"
+              class="btn-submit-url"
+              :disabled="isExtracting || (urlImportMode === 'url' ? !importUrl.trim() : !importRawHtml.trim())"
+            >
+              <span v-if="isExtracting">{{ extractStageText || '正在提取...' }}</span>
+              <span v-else>{{ urlImportMode === 'url' ? '立即提取' : '解析源码并转存图片' }}</span>
+            </button>
+
+            <!-- Extracted Cover & Migration Summary Card -->
+            <div v-if="extractedArticleResult && !isExtracting" class="url-import-result-card">
+              <div class="url-import-result-head">
+                <span class="url-import-result-badge">
+                  <Check size="12" />
+                  提取成功
+                </span>
+                <button type="button" class="url-import-link-btn" @click="resetForNextExtraction">
+                  提取下一篇
+                </button>
+              </div>
+
+              <div class="url-import-result-title" :title="extractedArticleResult.title">
+                {{ extractedArticleResult.title }}
+              </div>
+              <div class="url-import-result-meta">
+                <span v-if="extractedArticleResult.author">作者：{{ extractedArticleResult.author }}</span>
+                <span v-if="extractedArticleResult.totalImages > 0">
+                  图片转存：{{ extractedArticleResult.migratedCount }}/{{ extractedArticleResult.totalImages }}
+                </span>
+              </div>
+
+              <div v-if="extractedArticleResult.coverUrl" class="url-import-cover-box">
+                <div class="url-import-cover-thumb-wrap">
+                  <img
+                    :src="extractedArticleResult.previewCoverUrl"
+                    alt="文章封面预览"
+                    class="url-import-cover-thumb"
+                    referrerpolicy="no-referrer"
+                  />
+                  <span class="url-import-cover-tag">
+                    {{ extractedArticleResult.coverMigrated ? '封面已存图床' : '原站封面' }}
+                  </span>
+                </div>
+                <div class="url-import-cover-actions">
+                  <button type="button" class="url-import-cover-btn" @click="insertExtractedCoverToTop">
+                    <Image size="12" />
+                    <span>插入文首</span>
+                  </button>
+                  <button type="button" class="url-import-cover-btn" @click="copyExtractedCoverUrl">
+                    <Copy size="12" />
+                    <span>复制链接</span>
+                  </button>
+                  <button type="button" class="url-import-cover-btn" @click="downloadExtractedCover">
+                    <Download size="12" />
+                    <span>下载封面</span>
+                  </button>
+                </div>
+              </div>
+              <div v-else class="url-import-no-cover">
+                该文章未提供封面图链接
+              </div>
+            </div>
           </div>
         </div>
       </Transition>
@@ -3593,7 +3907,9 @@ html.dark .find-input:focus {
   position: absolute;
   top: 56px;
   right: 16px;
-  width: 320px;
+  width: 376px;
+  max-height: calc(100vh - 110px);
+  overflow-y: auto;
   background: var(--glass-popover-bg);
   -webkit-backdrop-filter: var(--glass-popover-blur);
   backdrop-filter: var(--glass-popover-blur);
@@ -3605,6 +3921,337 @@ html.dark .find-input:focus {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.url-import-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--bg-app);
+  border: 1px solid var(--border-color);
+}
+
+.url-import-tab {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+  font-family: inherit;
+}
+
+.url-import-tab.is-active {
+  background: var(--bg-card, #ffffff);
+  color: var(--text-main);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+html.dark .url-import-tab.is-active,
+html[data-color-mode="dark"] .url-import-tab.is-active {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.url-import-popover .url-import-html-textarea {
+  position: static;
+  top: auto;
+  left: auto;
+  width: 100%;
+  height: auto;
+  box-sizing: border-box;
+  padding: 9px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  background: var(--bg-app);
+  color: var(--text-main);
+  outline: none;
+  resize: vertical;
+  min-height: 88px;
+  max-height: 180px;
+  overflow-y: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.url-import-popover .url-import-html-textarea:focus {
+  border-color: var(--accent-color);
+}
+
+.url-import-options {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: var(--bg-app);
+  border: 1px solid var(--border-color);
+}
+
+.url-import-check {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--text-main);
+  cursor: pointer;
+  user-select: none;
+}
+
+.url-import-check input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--brand-primary, #111827);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.url-import-storage-hint {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.url-import-storage-hint.is-ready {
+  color: #2f7d5b;
+}
+
+html.dark .url-import-storage-hint.is-ready,
+html[data-color-mode="dark"] .url-import-storage-hint.is-ready {
+  color: #6ee7b7;
+}
+
+.url-import-inline-tip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-muted);
+  padding-top: 2px;
+}
+
+.url-import-link-btn {
+  border: none;
+  background: transparent;
+  color: var(--accent-color, #2563eb);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+  font-family: inherit;
+}
+
+.url-import-link-btn:hover {
+  text-decoration: underline;
+}
+
+.url-import-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.url-import-progress-text {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.url-import-progress-track {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--border-color);
+  overflow: hidden;
+}
+
+.url-import-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--brand-primary, #111827);
+  transition: width 0.25s ease;
+}
+
+.url-import-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: rgba(220, 38, 38, 0.08);
+  border: 1px solid rgba(220, 38, 38, 0.22);
+  color: #b91c1c;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+html.dark .url-import-alert,
+html[data-color-mode="dark"] .url-import-alert {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(248, 113, 113, 0.28);
+  color: #fca5a5;
+}
+
+.url-import-alert-icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.url-import-alert-body p {
+  margin: 0;
+}
+
+.url-import-alert-actions {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 11.5px;
+  opacity: 0.92;
+}
+
+.url-import-fallback-btn {
+  align-self: flex-start;
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  border-radius: 6px;
+  padding: 4px 9px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.url-import-fallback-btn:hover {
+  background: rgba(220, 38, 38, 0.1);
+}
+
+.url-import-result-card {
+  margin-top: 2px;
+  padding: 11px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-app);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.url-import-result-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.url-import-result-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #2f7d5b;
+}
+
+html.dark .url-import-result-badge,
+html[data-color-mode="dark"] .url-import-result-badge {
+  color: #6ee7b7;
+}
+
+.url-import-result-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.url-import-result-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.url-import-cover-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.url-import-cover-thumb-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2.35 / 1;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  background: rgba(127, 127, 127, 0.08);
+}
+
+.url-import-cover-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.url-import-cover-tag {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  background: rgba(17, 24, 39, 0.72);
+  color: #ffffff;
+  backdrop-filter: blur(4px);
+}
+
+.url-import-cover-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.url-import-cover-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 6px;
+  border-radius: 7px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card, #ffffff);
+  color: var(--text-main);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+  font-family: inherit;
+}
+
+.url-import-cover-btn:hover {
+  border-color: var(--text-muted);
+}
+
+html.dark .url-import-cover-btn,
+html[data-color-mode="dark"] .url-import-cover-btn {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.url-import-no-cover {
+  font-size: 11.5px;
+  color: var(--text-muted);
 }
 
 /* 窄屏：定宽 320px + right:16px 在 320px 屏上会溢出左边缘 16px，改成左右贴边。 */

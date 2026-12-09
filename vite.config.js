@@ -3,7 +3,15 @@ import vue from '@vitejs/plugin-vue'
 
 import fs from 'node:fs'
 import path from 'node:path'
-import { resolveOssConfig, generateSignedUploadParams, resolveTidbConfig, isTidbCloudHost, isAllowedProxyHeader } from './api/lib/proxy-shared.js'
+import {
+  resolveOssConfig,
+  generateSignedUploadParams,
+  resolveTidbConfig,
+  isTidbCloudHost,
+  isAllowedProxyHeader,
+  fetchArticleHtml,
+  fetchArticleImage,
+} from './api/lib/proxy-shared.js'
 
 function resolveLocalDefaultOssConfig() {
   // Single implementation lives in api/lib/proxy-shared.js (item 9).
@@ -201,6 +209,90 @@ function createTidbProxyMiddleware() {
   };
 }
 
+function createArticleProxyMiddleware() {
+  return async (req, res, next) => {
+    const rawUrl = req.url || '';
+    const pathname = rawUrl.split('?')[0];
+    if (pathname !== '/api/article-proxy') {
+      next();
+      return;
+    }
+
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', '*');
+
+    if (req.method === 'OPTIONS') {
+      res.statusCode = 204;
+      res.end();
+      return;
+    }
+
+    if (req.method === 'GET') {
+      const parsed = new URL(rawUrl, 'http://localhost');
+      const action = parsed.searchParams.get('action') || '';
+      if (action === 'image') {
+        const targetUrl = parsed.searchParams.get('url') || '';
+        try {
+          const { bytes, contentType } = await fetchArticleImage(targetUrl);
+          res.statusCode = 200;
+          res.setHeader('Content-Type', contentType);
+          res.setHeader('Cache-Control', 'public, max-age=3600');
+          res.setHeader('X-Content-Type-Options', 'nosniff');
+          res.end(Buffer.from(bytes));
+        } catch (err) {
+          res.statusCode = err?.statusCode || 502;
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.end(JSON.stringify({ success: false, error: err?.message || '图片代理请求失败' }));
+        }
+        return;
+      }
+
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.end(JSON.stringify({ status: 'ok', supportsArticleProxy: true, supportsImageProxy: true }));
+      return;
+    }
+
+    if (req.method === 'POST') {
+      const chunks = [];
+      req.on('data', (chunk) => chunks.push(chunk));
+      req.on('end', async () => {
+        try {
+          const bodyStr = Buffer.concat(chunks).toString('utf8');
+          const body = bodyStr ? JSON.parse(bodyStr) : {};
+          const action = body?.action || 'fetch-html';
+          const targetUrl = body?.url || '';
+
+          if (action === 'fetch-image') {
+            const { bytes, contentType } = await fetchArticleImage(targetUrl);
+            res.statusCode = 200;
+            res.setHeader('Content-Type', contentType);
+            res.setHeader('Cache-Control', 'public, max-age=3600');
+            res.setHeader('X-Content-Type-Options', 'nosniff');
+            res.end(Buffer.from(bytes));
+            return;
+          }
+
+          const result = await fetchArticleHtml(targetUrl);
+          res.statusCode = 200;
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.end(JSON.stringify(result));
+        } catch (err) {
+          res.statusCode = err?.statusCode || 502;
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.end(JSON.stringify({ success: false, error: err?.message || '文章抓取失败' }));
+        }
+      });
+      return;
+    }
+
+    res.statusCode = 405;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.end(JSON.stringify({ success: false, error: 'Method Not Allowed' }));
+  };
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   base: process.env.ELECTRON_BUILD === '1' ? './' : '/',
@@ -225,10 +317,12 @@ export default defineConfig({
       configureServer(server) {
         server.middlewares.use(createOssProxyMiddleware());
         server.middlewares.use(createTidbProxyMiddleware());
+        server.middlewares.use(createArticleProxyMiddleware());
       },
       configurePreviewServer(server) {
         server.middlewares.use(createOssProxyMiddleware());
         server.middlewares.use(createTidbProxyMiddleware());
+        server.middlewares.use(createArticleProxyMiddleware());
       }
     }
   ],
