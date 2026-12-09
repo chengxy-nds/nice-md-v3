@@ -186,11 +186,38 @@ jobs:
           path: release-assets
           merge-multiple: true
 
-      - name: Inspect release files & compute checksums
+      - name: Inspect release files, compute checksums & write latest.json manifest
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
           ls -lh release-assets/
           cd release-assets && sha256sum * > SHA256SUMS.txt
           cat SHA256SUMS.txt
+          node -e "
+            const fs = require('node:fs');
+            const path = require('node:path');
+            const dir = path.resolve('release-assets');
+            const tag = process.env.RELEASE_TAG;
+            const version = process.env.RELEASE_VERSION;
+            const repo = process.env.GITHUB_REPOSITORY;
+            const files = fs.readdirSync(dir).filter(f => /\.(dmg|exe|zip)$/i.test(f)).sort();
+            const manifest = {
+              version,
+              tag,
+              name: 'EasyMD ' + tag,
+              publishedAt: new Date().toISOString(),
+              releaseUrl: 'https://github.com/' + repo + '/releases/tag/' + tag,
+              assets: files.map(name => ({
+                name,
+                size: fs.statSync(path.join(dir, name)).size,
+                browser_download_url: 'https://github.com/' + repo + '/releases/download/' + tag + '/' + encodeURIComponent(name)
+              }))
+            };
+            fs.writeFileSync(path.join(dir, 'latest.json'), JSON.stringify(manifest, null, 2) + '\n');
+            console.log('Generated latest.json:', JSON.stringify(manifest, null, 2));
+          "
 
       - name: Publish GitHub Release with Mac & Windows Installers
         uses: softprops/action-gh-release@v2

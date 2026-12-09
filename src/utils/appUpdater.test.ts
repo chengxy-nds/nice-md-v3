@@ -81,8 +81,51 @@ test('formatAssetDisplayLabel labels Mac and Windows installers concisely', () =
   );
 });
 
-test('checkGithubReleaseUpdate returns update-available when GitHub latest release is newer', async () => {
+test('checkGithubReleaseUpdate prefers rate-limit-free latest.json CDN manifest', async () => {
+  const calledUrls: string[] = [];
   const mockFetch = async (url: string) => {
+    calledUrls.push(url);
+    if (url.endsWith('/releases/latest/download/latest.json')) {
+      return new Response(
+        JSON.stringify({
+          version: '1.0.6',
+          tag: 'v1.0.6',
+          name: 'EasyMD v1.0.6',
+          publishedAt: '2026-12-09T05:00:00Z',
+          releaseUrl: 'https://github.com/alice/easymd/releases/tag/v1.0.6',
+          assets: [
+            {
+              name: 'EasyMD-1.0.6-win-x64-nsis.exe',
+              browser_download_url: 'https://github.com/alice/easymd/releases/download/v1.0.6/EasyMD-1.0.6-win-x64-nsis.exe',
+              size: 78_000_000,
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    return new Response('Should not hit api.github.com', { status: 500 });
+  };
+
+  const result = await checkGithubReleaseUpdate({
+    currentVersion: '1.0.3',
+    repoSlug: 'alice/easymd',
+    platform: 'win32',
+    arch: 'x64',
+    fetchImpl: mockFetch as typeof fetch,
+  });
+
+  assert.equal(result.status, 'update-available');
+  assert.equal(result.latestVersion, '1.0.6');
+  assert.equal(result.primaryAsset?.name, 'EasyMD-1.0.6-win-x64-nsis.exe');
+  assert.deepEqual(calledUrls, ['https://github.com/alice/easymd/releases/latest/download/latest.json']);
+});
+
+test('checkGithubReleaseUpdate returns update-available when GitHub latest release API is newer', async () => {
+  const mockFetch = async (url: string) => {
+    if (url.endsWith('/latest.json')) {
+      return new Response('Not Found', { status: 404 });
+    }
     assert.equal(url, 'https://api.github.com/repos/alice/easymd/releases/latest');
     return new Response(
       JSON.stringify({
@@ -117,6 +160,39 @@ test('checkGithubReleaseUpdate returns update-available when GitHub latest relea
   assert.equal(result.primaryAsset?.name, 'EasyMD-1.0.5-mac-arm64.dmg');
   assert.equal(result.publishedAt, '2026-12-09');
   assert.ok(result.notesSummary.includes('优化客户端同步稳定性'));
+});
+
+test('checkGithubReleaseUpdate bypasses 403 API rate limit via releases.atom feed', async () => {
+  const atomXml = `<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <entry>
+    <id>tag:github.com,2008:Repository/12345/v1.0.4</id>
+    <updated>2026-12-09T08:15:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://github.com/chengxy-nds/nice-md-v3/releases/tag/v1.0.4"/>
+    <title>EasyMD v1.0.4</title>
+  </entry>
+</feed>`;
+
+  const mockFetch = async (url: string) => {
+    if (url.endsWith('/latest.json')) return new Response('Not Found', { status: 404 });
+    if (url.startsWith('https://api.github.com/')) return new Response('API rate limit exceeded', { status: 403 });
+    if (url.endsWith('/releases.atom')) return new Response(atomXml, { status: 200 });
+    return new Response('Not Found', { status: 404 });
+  };
+
+  const result = await checkGithubReleaseUpdate({
+    currentVersion: '1.0.3',
+    repoSlug: 'chengxy-nds/nice-md-v3',
+    platform: 'win32',
+    arch: 'x64',
+    fetchImpl: mockFetch as typeof fetch,
+  });
+
+  assert.equal(result.status, 'update-available');
+  assert.equal(result.latestVersion, '1.0.4');
+  assert.equal(result.publishedAt, '2026-12-09');
+  assert.equal(result.primaryAsset?.name, 'EasyMD-1.0.4-win-x64-nsis.exe');
+  assert.match(result.primaryAsset?.browser_download_url || '', /\/releases\/download\/v1\.0\.4\/EasyMD-1\.0\.4-win-x64-nsis\.exe$/);
 });
 
 test('checkGithubReleaseUpdate returns unconfigured when repoSlug is empty', async () => {

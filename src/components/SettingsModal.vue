@@ -29,7 +29,10 @@ import {
   Lock,
   Monitor,
   Sun,
-  Moon
+  Moon,
+  FolderOpen,
+  HardDrive,
+  ExternalLink
 } from '@lucide/vue';
 import {
   APPEARANCE_MODE_OPTIONS,
@@ -164,6 +167,18 @@ import {
   mergeCustomPlatforms,
   mergeWithBuiltInPlatforms
 } from '../utils/customPlatforms';
+import { flushDesktopConfigBackup } from '../utils/desktopConfigBackup';
+import {
+  isDesktopLocalFolderSupported,
+  isLocalFolderSupported,
+  getLocalFolderConfig,
+  saveLocalFolderConfig,
+  clearLocalFolderConfig,
+  pickLocalStorageFolder,
+  syncWorkspaceToLocalFolder,
+  loadWorkspaceFromLocalFolder,
+  openConfiguredLocalFolder
+} from '../utils/localFolderStorage';
 
 const props = defineProps({
   isOpen: {
@@ -1301,16 +1316,15 @@ onMounted(() => {
     // Config saved
     if (event.data && event.data.type === 'NICEMD_SAVE_CONFIG_RESPONSE') {
       if (saveStatus.value !== 'saving') return;
+      clearSaveFallbackTimer();
       if (event.data.success) {
-        saveStatus.value = 'success';
-        soundEngine.playChime();
-        notifyToast(getCurrentSaveToastLabel(), 'success');
-        setTimeout(() => {
-          saveStatus.value = '';
-        }, 2000);
+        finishSaveSuccess();
       } else {
         saveStatus.value = 'error';
-        notifyToast('配置保存失败', 'error');
+        notifyToast(event.data.error || '配置保存失败', 'error');
+        setTimeout(() => {
+          if (saveStatus.value === 'error') saveStatus.value = '';
+        }, 2500);
       }
     }
     
@@ -1333,6 +1347,165 @@ const editorFontFamily = ref(initialEditorPrefs.fontFamilyKey);
 const editorFontSize = ref(initialEditorPrefs.fontSize);
 const editorFontSizeInput = ref(String(initialEditorPrefs.fontSizeNumber));
 const lineNumbers = ref(localStorage.getItem('nicemd_line_numbers') !== 'false');
+
+// ── Desktop window & local folder storage state ──
+const isElectronDesktop = computed(() => typeof window !== 'undefined' && Boolean(window.electronAPI?.isElectron));
+const closeToTray = ref(true);
+const localFolderSupported = computed(() => isLocalFolderSupported());
+const localFolderDesktopSupported = computed(() => isDesktopLocalFolderSupported());
+const localFolderConfig = ref(getLocalFolderConfig());
+const localFolderBusy = ref(false);
+const localFolderLastSavedText = computed(() => {
+  const ts = localFolderConfig.value?.lastSavedAt;
+  if (!ts) return '';
+  try {
+    return new Date(ts).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  } catch {
+    return '';
+  }
+});
+
+async function refreshDesktopAndLocalFolderState() {
+  localFolderConfig.value = getLocalFolderConfig();
+  if (isElectronDesktop.value && window.electronAPI?.getDesktopPrefs) {
+    try {
+      const res = await window.electronAPI.getDesktopPrefs();
+      if (res?.success && res.prefs) {
+        closeToTray.value = res.prefs.closeToTray !== false;
+      }
+    } catch {
+      // keep default
+    }
+  }
+}
+
+async function handleToggleCloseToTray(event) {
+  const checked = Boolean(event?.target?.checked);
+  closeToTray.value = checked;
+  soundEngine.playClick();
+  try {
+    localStorage.setItem('easymd_desktop_close_to_tray_v1', checked ? '1' : '0');
+    if (window.electronAPI?.setDesktopPrefs) {
+      await window.electronAPI.setDesktopPrefs({ closeToTray: checked });
+    }
+    notifyToast(checked ? '关闭窗口时将隐藏到系统托盘' : '关闭窗口时将直接退出软件', 'success');
+  } catch {
+    notifyToast('更新窗口关闭行为失败', 'error');
+  }
+}
+
+async function handlePickLocalFolder() {
+  if (localFolderBusy.value) return;
+  soundEngine.playClick();
+  localFolderBusy.value = true;
+  try {
+    const picked = await pickLocalStorageFolder();
+    localFolderConfig.value = picked.config;
+    if (picked.error) {
+      notifyToast(picked.error, 'warning');
+      return;
+    }
+    if (picked.canceled) return;
+    const syncRes = await syncWorkspaceToLocalFolder({
+      docs: loadDocuments(),
+      groups: loadGroups(),
+      customThemes: loadCustomThemes()
+    });
+    localFolderConfig.value = getLocalFolderConfig();
+    if (syncRes.success) {
+      soundEngine.playChime();
+      notifyToast(`已关联本地目录，并写入 ${syncRes.writtenCount || 0} 篇文档`, 'success');
+      void flushDesktopConfigBackup();
+    } else {
+      notifyToast(syncRes.error || '目录已选择，同步失败', 'warning');
+    }
+  } finally {
+    localFolderBusy.value = false;
+  }
+}
+
+async function handleSyncLocalFolderNow() {
+  if (localFolderBusy.value) return;
+  soundEngine.playClick();
+  localFolderBusy.value = true;
+  try {
+    const res = await syncWorkspaceToLocalFolder({
+      docs: loadDocuments(),
+      groups: loadGroups(),
+      customThemes: loadCustomThemes()
+    });
+    localFolderConfig.value = getLocalFolderConfig();
+    if (res.success) {
+      soundEngine.playChime();
+      notifyToast(`已保存 ${res.writtenCount || 0} 篇文档到本地目录`, 'success');
+    } else {
+      notifyToast(res.error || '写入本地目录失败', 'warning');
+    }
+  } finally {
+    localFolderBusy.value = false;
+  }
+}
+
+async function handleLoadFromLocalFolder() {
+  if (localFolderBusy.value) return;
+  soundEngine.playClick();
+  const ok = await showConfirm({
+    title: '从本地文件夹读取文档',
+    message: '将读取所选文件夹中的文档并同步到当前工作区，确认继续？',
+    confirmText: '开始读取'
+  });
+  if (!ok) return;
+  localFolderBusy.value = true;
+  try {
+    const res = await loadWorkspaceFromLocalFolder();
+    if (!res.success) {
+      notifyToast(res.error || '读取本地文件夹失败', 'warning');
+      return;
+    }
+    const docs = Array.isArray(res.docs) ? res.docs : [];
+    const groups = Array.isArray(res.groups) ? res.groups : [];
+    if (docs.length === 0) {
+      notifyToast('该文件夹中未找到可导入的 Markdown 文档', 'warning');
+      return;
+    }
+    saveDocuments(docs);
+    saveGroups(groups);
+    emit('sync-complete', { docs, groups });
+    soundEngine.playChime();
+    notifyToast(`已从本地目录读取 ${docs.length} 篇文档`, 'success');
+  } finally {
+    localFolderBusy.value = false;
+  }
+}
+
+async function handleOpenLocalFolder() {
+  soundEngine.playClick();
+  const res = await openConfiguredLocalFolder();
+  if (!res?.success && res?.error) {
+    notifyToast(res.error, 'warning');
+  }
+}
+
+function handleToggleLocalFolderAutoSave(event) {
+  const checked = Boolean(event?.target?.checked);
+  localFolderConfig.value = saveLocalFolderConfig({ autoSave: checked });
+  soundEngine.playClick();
+  notifyToast(checked ? '已开启编辑后自动写入本地文件夹' : '已关闭自动写入本地文件夹', 'success');
+  void flushDesktopConfigBackup();
+}
+
+async function handleClearLocalFolder() {
+  soundEngine.playClick();
+  const ok = await showConfirm({
+    title: '取消关联本地文件夹',
+    message: '仅解除关联，不会删除硬盘中已保存的 Markdown 文件。',
+    confirmText: '解除关联'
+  });
+  if (!ok) return;
+  localFolderConfig.value = clearLocalFolderConfig();
+  notifyToast('已取消本地文件夹关联', 'warning');
+  void flushDesktopConfigBackup();
+}
 
 const selectAppearanceMode = (mode) => {
   if (appearanceMode.value === mode) return;
@@ -1478,6 +1651,7 @@ watch(() => props.isOpen, (newVal) => {
       editorFontSize.value = editorPrefs.fontSize;
       editorFontSizeInput.value = String(editorPrefs.fontSizeNumber);
       lineNumbers.value = localStorage.getItem('nicemd_line_numbers') !== 'false';
+      void refreshDesktopAndLocalFolderState();
     } finally {
       setTimeout(() => {
         isHydratingGeneralSettings = false;
@@ -1509,7 +1683,32 @@ function getCurrentSaveToastLabel() {
   return plat?.name ? `已保存「${plat.name}」自建平台` : '配置已保存';
 }
 
+let saveFallbackTimer = null;
+let saveResetTimer = null;
+
+function clearSaveFallbackTimer() {
+  if (saveFallbackTimer) {
+    clearTimeout(saveFallbackTimer);
+    saveFallbackTimer = null;
+  }
+}
+
+function finishSaveSuccess() {
+  clearSaveFallbackTimer();
+  const toastMsg = getCurrentSaveToastLabel();
+  const toastType = (activeTab.value === 'cloud' || activeTab.value === 'neon') ? 'sync' : 'success';
+  saveStatus.value = 'success';
+  soundEngine.playChime();
+  notifyToast(toastMsg, toastType);
+  if (saveResetTimer) clearTimeout(saveResetTimer);
+  saveResetTimer = setTimeout(() => {
+    saveResetTimer = null;
+    if (saveStatus.value === 'success') saveStatus.value = '';
+  }, 1800);
+}
+
 const handleSave = async () => {
+  if (saveStatus.value === 'saving') return;
   soundEngine.playClick();
   commitFontSizeInput();
 
@@ -1526,47 +1725,61 @@ const handleSave = async () => {
   }
 
   saveStatus.value = 'saving';
+  clearSaveFallbackTimer();
 
-  if (storageConfig.value) {
-    saveStorageConfig(await prepareSecureSave('oss', { ...storageConfig.value }));
-  }
-  for (const id of ALL_CLOUD_PROVIDER_IDS) {
-    const cfg = cloudConfigs[id];
-    if (cfg) {
-      const secured = await prepareSecureSave(CLOUD_SYNC_PROVIDERS[id].secureId, { ...cfg });
-      CLOUD_PROVIDER_OPS[id].saveConfig(secured);
+  try {
+    if (storageConfig.value) {
+      saveStorageConfig(await prepareSecureSave('oss', { ...storageConfig.value }));
     }
-  }
-  refreshCredentialSecurity();
+    for (const id of ALL_CLOUD_PROVIDER_IDS) {
+      const cfg = cloudConfigs[id];
+      if (cfg) {
+        const secured = await prepareSecureSave(CLOUD_SYNC_PROVIDERS[id].secureId, { ...cfg });
+        CLOUD_PROVIDER_OPS[id].saveConfig(secured);
+      }
+    }
+    refreshCredentialSecurity();
 
-  const currentCustom = getActivePlatform();
-  if (currentCustom) {
-    currentCustom.updatedAt = Date.now();
-  }
-  const persistedCustomPlatforms = saveCustomPlatforms(customPlatforms.value);
-  customPlatforms.value = persistedCustomPlatforms;
-  if (currentCustom) {
-    const latest = persistedCustomPlatforms.find((p) => p.id === currentCustom.id);
-    if (latest) realtimeSyncCustomPlatform(latest);
-  }
+    const currentCustom = getActivePlatform();
+    if (currentCustom) {
+      currentCustom.updatedAt = Date.now();
+    }
+    const persistedCustomPlatforms = saveCustomPlatforms(customPlatforms.value);
+    customPlatforms.value = persistedCustomPlatforms;
+    if (currentCustom) {
+      const latest = persistedCustomPlatforms.find((p) => p.id === currentCustom.id);
+      if (latest) realtimeSyncCustomPlatform(latest);
+    }
 
-  if (isExtensionConnected.value) {
-    // Send built-in + custom platforms merged config to extension
-    const fullConfig = mergeWithBuiltInPlatforms(builtInPlatforms.value, persistedCustomPlatforms);
-    window.postMessage({
-      type: 'NICEMD_SAVE_CONFIG',
-      config: JSON.parse(JSON.stringify(fullConfig))
-    }, '*');
-  } else {
-    // Save locally if extension is not present
-    const toastMsg = getCurrentSaveToastLabel();
-    const toastType = (activeTab.value === 'cloud' || activeTab.value === 'neon') ? 'sync' : 'success';
+    // Flush all persistent settings to Electron userData disk mirror immediately
+    await flushDesktopConfigBackup();
+
+    if (isExtensionConnected.value) {
+      const fullConfig = mergeWithBuiltInPlatforms(builtInPlatforms.value, persistedCustomPlatforms);
+      window.postMessage({
+        type: 'NICEMD_SAVE_CONFIG',
+        config: JSON.parse(JSON.stringify(fullConfig))
+      }, '*');
+      // Guard against silent/unresponsive bridges so the button can never hang on "保存中..."
+      saveFallbackTimer = setTimeout(() => {
+        if (saveStatus.value === 'saving') {
+          finishSaveSuccess();
+        }
+      }, 900);
+    } else {
+      setTimeout(() => {
+        if (saveStatus.value === 'saving') {
+          finishSaveSuccess();
+        }
+      }, 220);
+    }
+  } catch (err) {
+    clearSaveFallbackTimer();
+    saveStatus.value = 'error';
+    notifyToast(err?.message || '配置保存失败', 'error');
     setTimeout(() => {
-      saveStatus.value = 'success';
-      soundEngine.playChime();
-      notifyToast(toastMsg, toastType);
-      setTimeout(() => { saveStatus.value = ''; }, 2000);
-    }, 300);
+      if (saveStatus.value === 'error') saveStatus.value = '';
+    }, 2500);
   }
 };
 
@@ -1986,6 +2199,118 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || Bo
               </div>
             </div>
           </section>
+
+          <section class="general-section">
+            <div class="general-section-label">本地存储</div>
+            <div class="general-group-card">
+              <div class="general-row general-row-local-folder">
+                <div class="general-row-info">
+                  <div class="general-row-title-line">
+                    <HardDrive :size="14" class="general-inline-icon" :class="{ 'is-active': localFolderConfig.enabled }" aria-hidden="true" />
+                    <span class="general-row-title">本地文件夹存储</span>
+                  </div>
+                  <p class="general-row-desc">
+                    <template v-if="localFolderConfig.enabled">
+                      <span class="local-folder-path" :title="localFolderConfig.folderPath">{{ localFolderConfig.folderPath || localFolderConfig.folderName }}</span>
+                      <span v-if="localFolderLastSavedText" class="local-folder-saved-at"> · 最近写入 {{ localFolderLastSavedText }}</span>
+                    </template>
+                    <template v-else>
+                      未配置云同步时，可将全部文档按分组导出为本地 Markdown 文件持续保存。
+                    </template>
+                  </p>
+                </div>
+                <div class="local-folder-actions">
+                  <button
+                    type="button"
+                    class="local-folder-btn is-primary"
+                    :disabled="localFolderBusy || !localFolderSupported"
+                    @click="handlePickLocalFolder"
+                  >
+                    <FolderOpen :size="13" aria-hidden="true" />
+                    <span>{{ localFolderConfig.enabled ? '更换目录' : '选择文件夹' }}</span>
+                  </button>
+                  <template v-if="localFolderConfig.enabled">
+                    <button
+                      type="button"
+                      class="local-folder-btn"
+                      :disabled="localFolderBusy"
+                      @click="handleSyncLocalFolderNow"
+                    >
+                      立即写入
+                    </button>
+                    <button
+                      type="button"
+                      class="local-folder-btn"
+                      :disabled="localFolderBusy"
+                      @click="handleLoadFromLocalFolder"
+                    >
+                      读取目录
+                    </button>
+                    <button
+                      v-if="localFolderDesktopSupported"
+                      type="button"
+                      class="local-folder-btn"
+                      :disabled="localFolderBusy"
+                      @click="handleOpenLocalFolder"
+                      aria-label="打开本地文件夹"
+                      title="在文件管理器中打开"
+                    >
+                      <ExternalLink :size="13" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      class="local-folder-btn is-danger"
+                      :disabled="localFolderBusy"
+                      @click="handleClearLocalFolder"
+                    >
+                      解除
+                    </button>
+                  </template>
+                </div>
+              </div>
+
+              <div v-if="localFolderConfig.enabled" class="general-row">
+                <div class="general-row-info">
+                  <div class="general-row-title-line">
+                    <span class="general-row-title">编辑后自动写入本地</span>
+                  </div>
+                  <p class="general-row-desc">文档或分组变更后自动更新该目录下的 `.md` 文件。</p>
+                </div>
+                <label class="modern-switch" title="切换自动写入本地目录">
+                  <input
+                    type="checkbox"
+                    aria-label="编辑后自动写入本地"
+                    :checked="localFolderConfig.autoSave"
+                    @change="handleToggleLocalFolderAutoSave"
+                  />
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+          </section>
+
+          <section v-if="isElectronDesktop" class="general-section">
+            <div class="general-section-label">桌面客户端</div>
+            <div class="general-group-card">
+              <div class="general-row">
+                <div class="general-row-info">
+                  <div class="general-row-title-line">
+                    <span class="general-row-title">关闭窗口时进入后台</span>
+                  </div>
+                  <p class="general-row-desc">点击关闭按钮隐藏到系统托盘，右键托盘图标可彻底退出。</p>
+                </div>
+                <label class="modern-switch" title="关闭窗口时隐藏到系统托盘">
+                  <input
+                    type="checkbox"
+                    aria-label="关闭窗口时进入后台"
+                    :checked="closeToTray"
+                    @change="handleToggleCloseToTray"
+                  />
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+          </section>
         </div>
 
         <!-- File Storage (图床) Settings -->
@@ -2175,6 +2500,12 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || Bo
 
             <!-- Right Configuration Workspace -->
             <div class="cloud-sync-main">
+              <div v-if="!currentCloudPanel.active" class="cloud-local-fallback-note">
+                <span>不想配置云同步？可直接使用本地文件夹保存全部 Markdown 文档。</span>
+                <button type="button" class="general-inline-action" @click="selectPlatform('general')">
+                  前往选择文件夹
+                </button>
+              </div>
               <!-- 1. Sync Status & Auto-Sync Control -->
               <div class="cloud-switch-card">
                 <div class="cloud-sync-state-row">
@@ -2639,8 +2970,9 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || Bo
 
       <div class="modal-footer">
         <div class="connection-status">
-          <span class="status-dot" :class="{ 'is-connected': isExtensionConnected }"></span>
-          <span>插件连接状态：{{ isExtensionConnected ? '已建立安全信道' : '离线 (本地模拟模式)' }}</span>
+          <span class="status-dot" :class="{ 'is-connected': isElectronDesktop || isExtensionConnected }"></span>
+          <span v-if="isElectronDesktop">桌面客户端已就绪 · 配置自动持久保存</span>
+          <span v-else>插件连接状态：{{ isExtensionConnected ? '已建立安全信道' : '离线 (本地模式)' }}</span>
         </div>
         
         <div class="footer-actions">
@@ -2649,11 +2981,11 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || Bo
             <span>恢复默认</span>
           </button>
           
-          <button @click="handleSave" class="btn-save-settings" :class="saveStatus">
+          <button @click="handleSave" class="btn-save-settings" :class="saveStatus" :disabled="saveStatus === 'saving'">
             <Save v-if="saveStatus !== 'success'" size="14" />
             <span v-if="saveStatus === ''">保存配置</span>
             <span v-else-if="saveStatus === 'saving'">保存中...</span>
-            <span v-else-if="saveStatus === 'success'">{{ activeTab === 'storage' ? '图床配置已保存 ✨' : (activeTab === 'cloud' || activeTab === 'neon') ? '云端配置已保存 ✨' : (isExtensionConnected ? '配置已同步到插件 ✨' : '配置已保存 ✨') }}</span>
+            <span v-else-if="saveStatus === 'success'">{{ activeTab === 'storage' ? '图床配置已保存' : (activeTab === 'cloud' || activeTab === 'neon') ? '云端配置已保存' : '配置已保存' }}</span>
             <span v-else-if="saveStatus === 'error'">保存失败</span>
           </button>
         </div>

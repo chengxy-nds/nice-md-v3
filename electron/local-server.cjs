@@ -15,6 +15,8 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
 const MAX_BODY_BYTES = 2 * 1024 * 1024; // 2 MB guard for proxy JSON payloads
+const DEFAULT_DESKTOP_PORT = 41789; // Fixed loopback port so localStorage/IndexedDB origin survives restarts & upgrades
+const DESKTOP_PORT_FALLBACK_SPAN = 12;
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -175,7 +177,11 @@ function resolveConfinedPath(distRoot, rawPathname) {
  */
 async function startLocalServer(options = {}) {
   const distDir = path.resolve(options.distDir || path.join(__dirname, '../dist'));
-  const desiredPort = Number.isInteger(options.port) ? options.port : 0;
+  const hasExplicitPort = Number.isInteger(options.port);
+  const desiredPort = hasExplicitPort ? options.port : 0;
+  const preferredPort = Number.isInteger(options.preferredPort) && options.preferredPort > 0
+    ? options.preferredPort
+    : 0;
   const envDirs = Array.isArray(options.envDirs) ? options.envDirs : [];
   const desktopHtmlFetcher = typeof options.desktopHtmlFetcher === 'function' ? options.desktopHtmlFetcher : null;
 
@@ -491,13 +497,35 @@ async function startLocalServer(options = {}) {
     }
   });
 
-  await new Promise((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(desiredPort, '127.0.0.1', () => {
-      server.removeListener('error', reject);
-      resolve();
+  const tryListen = (candidatePort) =>
+    new Promise((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(candidatePort, '127.0.0.1', () => {
+        server.removeListener('error', reject);
+        resolve();
+      });
     });
-  });
+
+  if (!hasExplicitPort && preferredPort > 0) {
+    let bound = false;
+    for (let offset = 0; offset < DESKTOP_PORT_FALLBACK_SPAN; offset++) {
+      try {
+        await tryListen(preferredPort + offset);
+        bound = true;
+        break;
+      } catch (err) {
+        if (err && err.code === 'EADDRINUSE') {
+          continue;
+        }
+        throw err;
+      }
+    }
+    if (!bound) {
+      await tryListen(0);
+    }
+  } else {
+    await tryListen(desiredPort);
+  }
 
   const addr = server.address();
   const port = typeof addr === 'object' && addr ? addr.port : desiredPort;
@@ -514,4 +542,5 @@ async function startLocalServer(options = {}) {
 module.exports = {
   startLocalServer,
   resolveConfinedPath,
+  DEFAULT_DESKTOP_PORT,
 };

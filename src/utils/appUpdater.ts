@@ -1,3 +1,5 @@
+import { desktopResilientFetch } from './desktopHttp.js';
+
 declare const __APP_VERSION__: string | undefined;
 declare const __APP_GITHUB_REPO__: string | undefined;
 
@@ -340,6 +342,110 @@ export function formatAssetDisplayLabel(asset: GithubAsset): string {
   return `${asset?.name || '安装包'}${suffix}`;
 }
 
+export function synthesizeReleaseAssets(repoSlug: string, tag: string): GithubAsset[] {
+  const cleanTag = String(tag || '').trim();
+  const version = cleanTag.replace(/^v/i, '');
+  if (!repoSlug || !version) return [];
+  const base = `https://github.com/${repoSlug}/releases/download/${encodeURIComponent(cleanTag)}`;
+  const names = [
+    `EasyMD-${version}-mac-arm64.dmg`,
+    `EasyMD-${version}-mac-x64.dmg`,
+    `EasyMD-${version}-mac-arm64.zip`,
+    `EasyMD-${version}-mac-x64.zip`,
+    `EasyMD-${version}-win-x64-nsis.exe`,
+    `EasyMD-${version}-win-x64-portable.exe`,
+  ];
+  return names.map((name) => ({
+    name,
+    browser_download_url: `${base}/${encodeURIComponent(name)}`,
+  }));
+}
+
+export function parseLatestManifestJson(raw: unknown, repoSlug: string): GithubRelease | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, any>;
+  const tag = String(obj.tag || obj.tag_name || (obj.version ? `v${String(obj.version).replace(/^v/i, '')}` : '')).trim();
+  if (!tag || !normalizeSemver(tag)) return null;
+  const assets = Array.isArray(obj.assets)
+    ? obj.assets
+        .filter((a) => a && typeof a.name === 'string' && typeof a.browser_download_url === 'string')
+        .map((a) => ({
+          name: a.name,
+          browser_download_url: a.browser_download_url,
+          size: typeof a.size === 'number' ? a.size : undefined,
+        }))
+    : [];
+  return {
+    tag_name: tag,
+    name: typeof obj.name === 'string' && obj.name.trim() ? obj.name.trim() : `EasyMD ${tag}`,
+    body: typeof obj.notes === 'string' ? obj.notes : (typeof obj.body === 'string' ? obj.body : ''),
+    html_url: typeof obj.releaseUrl === 'string' && obj.releaseUrl.trim()
+      ? obj.releaseUrl.trim()
+      : `https://github.com/${repoSlug}/releases/tag/${tag}`,
+    published_at: typeof obj.publishedAt === 'string'
+      ? obj.publishedAt
+      : (typeof obj.published_at === 'string' ? obj.published_at : ''),
+    assets: assets.length > 0 ? assets : synthesizeReleaseAssets(repoSlug, tag),
+  };
+}
+
+export function parseReleasesAtomFeed(xml: string, repoSlug: string): GithubRelease | null {
+  if (!xml || typeof xml !== 'string') return null;
+  const entries = xml.match(/<entry[\s\S]*?<\/entry>/gi) || [];
+  for (const entry of entries) {
+    const linkMatch =
+      entry.match(/<link[^>]+href=["']([^"']*\/releases\/tag\/([^"'/?#]+))["']/i) ||
+      entry.match(/<id>[^<]*\/Repository\/\d+\/([^<\s]+)<\/id>/i);
+    if (!linkMatch) continue;
+    const rawTag = decodeURIComponent((linkMatch[2] || linkMatch[1] || '').trim());
+    if (!rawTag || !normalizeSemver(rawTag)) continue;
+    const titleMatch = entry.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    const updatedMatch = entry.match(/<updated[^>]*>([\s\S]*?)<\/updated>/i);
+    const releaseName = titleMatch
+      ? titleMatch[1].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').trim()
+      : rawTag;
+    const publishedAt = updatedMatch ? updatedMatch[1].trim() : '';
+    return {
+      tag_name: rawTag,
+      name: releaseName || rawTag,
+      body: '',
+      html_url: `https://github.com/${repoSlug}/releases/tag/${encodeURIComponent(rawTag)}`,
+      published_at: publishedAt,
+      assets: synthesizeReleaseAssets(repoSlug, rawTag),
+    };
+  }
+  return null;
+}
+
+function buildSuccessUpdateResult(
+  release: GithubRelease,
+  repoSlug: string,
+  currentVersion: string,
+  platform: string,
+  arch: string
+): UpdateCheckResult {
+  const latestVersion = String(release.tag_name).replace(/^v/i, '');
+  const hasUpdate = isUpdateAvailable(currentVersion, release.tag_name);
+  const allAssets = Array.isArray(release.assets) && release.assets.length > 0
+    ? release.assets
+    : synthesizeReleaseAssets(repoSlug, release.tag_name);
+  const { primary, secondary } = selectInstallerAssets(allAssets, platform, arch);
+
+  return {
+    status: hasUpdate ? 'update-available' : 'up-to-date',
+    repoSlug,
+    currentVersion,
+    latestVersion,
+    releaseName: release.name || release.tag_name,
+    releaseUrl: release.html_url || `https://github.com/${repoSlug}/releases/tag/${release.tag_name}`,
+    publishedAt: formatPublishedDate(release.published_at),
+    notesSummary: extractReleaseNotesSummary(release.body),
+    primaryAsset: primary,
+    secondaryAssets: secondary,
+    allAssets,
+  };
+}
+
 export async function checkGithubReleaseUpdate(options: {
   currentVersion: string;
   repoSlug: string;
@@ -349,7 +455,9 @@ export async function checkGithubReleaseUpdate(options: {
 }): Promise<UpdateCheckResult> {
   const currentVersion = String(options.currentVersion || '1.0.0').replace(/^v/i, '');
   const repoSlug = parseGithubRepoSlug(options.repoSlug || '');
-  const fetchFn = options.fetchImpl || fetch;
+  const fetchFn = options.fetchImpl || (desktopResilientFetch as unknown as typeof fetch);
+  const platform = options.platform || '';
+  const arch = options.arch || '';
 
   if (!repoSlug) {
     return {
@@ -367,16 +475,36 @@ export async function checkGithubReleaseUpdate(options: {
     };
   }
 
-  const headers = {
+  // Tier 1: Rate-limit-free CDN release manifest (`latest.json` uploaded by CI)
+  try {
+    const manifestRes = await fetchFn(
+      `https://github.com/${repoSlug}/releases/latest/download/latest.json`,
+      { headers: { Accept: 'application/json' } }
+    );
+    if (manifestRes.ok) {
+      const json = await manifestRes.json().catch(() => null);
+      const manifestRelease = parseLatestManifestJson(json, repoSlug);
+      if (manifestRelease) {
+        return buildSuccessUpdateResult(manifestRelease, repoSlug, currentVersion, platform, arch);
+      }
+    }
+  } catch {
+    // Fall through to Tier 2 / Tier 3
+  }
+
+  // Tier 2: GitHub Releases REST API (rich release notes & exact sizes)
+  const apiHeaders = {
     Accept: 'application/vnd.github+json',
   };
+  let apiErrorStatus = 0;
+  let lastNetworkError = '';
 
   try {
     let release: GithubRelease | null = null;
-    let res = await fetchFn(`https://api.github.com/repos/${repoSlug}/releases/latest`, { headers });
+    let res = await fetchFn(`https://api.github.com/repos/${repoSlug}/releases/latest`, { headers: apiHeaders });
 
     if (res.status === 404) {
-      res = await fetchFn(`https://api.github.com/repos/${repoSlug}/releases?per_page=1`, { headers });
+      res = await fetchFn(`https://api.github.com/repos/${repoSlug}/releases?per_page=1`, { headers: apiHeaders });
       if (res.ok) {
         const list = (await res.json()) as GithubRelease[];
         release = Array.isArray(list) ? (list.find((r) => !r.draft) || null) : null;
@@ -385,81 +513,52 @@ export async function checkGithubReleaseUpdate(options: {
       release = (await res.json()) as GithubRelease;
     }
 
-    if (!res.ok) {
-      const msg = res.status === 403
-        ? 'GitHub API 请求频率受限，请稍后再试'
-        : res.status === 404
-          ? '无法读取 Release（仓库为私有或暂无已发布版本）'
-          : `检查失败 (HTTP ${res.status})`;
-      return {
-        status: 'error',
-        repoSlug,
-        currentVersion,
-        latestVersion: '',
-        releaseName: '',
-        releaseUrl: `https://github.com/${repoSlug}/releases`,
-        publishedAt: '',
-        notesSummary: '',
-        primaryAsset: null,
-        secondaryAssets: [],
-        allAssets: [],
-        error: msg,
-      };
+    if (res.ok && release && release.tag_name) {
+      return buildSuccessUpdateResult(release, repoSlug, currentVersion, platform, arch);
     }
-
-    if (!release || !release.tag_name) {
-      return {
-        status: 'error',
-        repoSlug,
-        currentVersion,
-        latestVersion: '',
-        releaseName: '',
-        releaseUrl: `https://github.com/${repoSlug}/releases`,
-        publishedAt: '',
-        notesSummary: '',
-        primaryAsset: null,
-        secondaryAssets: [],
-        allAssets: [],
-        error: '仓库暂无已发布的 Release 版本',
-      };
-    }
-
-    const latestVersion = String(release.tag_name).replace(/^v/i, '');
-    const hasUpdate = isUpdateAvailable(currentVersion, release.tag_name);
-    const allAssets = Array.isArray(release.assets) ? release.assets : [];
-    const { primary, secondary } = selectInstallerAssets(
-      allAssets,
-      options.platform || '',
-      options.arch || ''
-    );
-
-    return {
-      status: hasUpdate ? 'update-available' : 'up-to-date',
-      repoSlug,
-      currentVersion,
-      latestVersion,
-      releaseName: release.name || release.tag_name,
-      releaseUrl: release.html_url || `https://github.com/${repoSlug}/releases/tag/${release.tag_name}`,
-      publishedAt: formatPublishedDate(release.published_at),
-      notesSummary: extractReleaseNotesSummary(release.body),
-      primaryAsset: primary,
-      secondaryAssets: secondary,
-      allAssets,
-    };
+    apiErrorStatus = res.status;
   } catch (err: any) {
-    return {
-      status: 'error',
-      repoSlug,
-      currentVersion,
-      latestVersion: '',
-      releaseName: '',
-      releaseUrl: `https://github.com/${repoSlug}/releases`,
-      publishedAt: '',
-      notesSummary: '',
-      primaryAsset: null,
-      secondaryAssets: [],
-      allAssets: [],
-      error: err?.message ? `网络请求失败：${err.message}` : '网络请求失败，请检查网络连接',
-    };
+    lastNetworkError = err?.message || '';
   }
+
+  // Tier 3: Rate-limit-free public GitHub Releases Atom feed (bypasses 60/hr API 403 limit)
+  try {
+    const atomRes = await fetchFn(`https://github.com/${repoSlug}/releases.atom`, {
+      headers: { Accept: 'application/atom+xml, application/xml, text/xml' },
+    });
+    if (atomRes.ok) {
+      const xml = await atomRes.text();
+      const atomRelease = parseReleasesAtomFeed(xml, repoSlug);
+      if (atomRelease) {
+        return buildSuccessUpdateResult(atomRelease, repoSlug, currentVersion, platform, arch);
+      }
+    }
+  } catch (err: any) {
+    if (!lastNetworkError && err?.message) {
+      lastNetworkError = err.message;
+    }
+  }
+
+  const msg = apiErrorStatus === 403 || apiErrorStatus === 429
+    ? 'GitHub 访问受限，请稍后再试或点击「历史版本」手动下载'
+    : apiErrorStatus === 404
+      ? '无法读取 Release（仓库为私有或暂无已发布版本）'
+      : apiErrorStatus
+        ? `检查失败 (HTTP ${apiErrorStatus})`
+        : (lastNetworkError ? `网络请求失败：${lastNetworkError}` : '网络请求失败，请检查网络连接');
+
+  return {
+    status: 'error',
+    repoSlug,
+    currentVersion,
+    latestVersion: '',
+    releaseName: '',
+    releaseUrl: `https://github.com/${repoSlug}/releases`,
+    publishedAt: '',
+    notesSummary: '',
+    primaryAsset: null,
+    secondaryAssets: [],
+    allAssets: [],
+    error: msg,
+  };
 }

@@ -95,6 +95,7 @@ test('GitHub Actions desktop workflow triggers on push and supports free macOS +
   assert.match(wf, /--win nsis portable/);
   assert.match(wf, /node scripts\/resolve-next-version\.cjs/);
   assert.match(wf, /make_latest:\s*true/);
+  assert.match(wf, /latest\.json/);
   assert.match(wf, /VITE_GITHUB_REPO:\s*\$\{\{\s*github\.repository\s*\}\}/);
   assert.match(wf, /process\.env\.GITHUB_REPOSITORY/);
   assert.doesNotMatch(wf, /cache:\s*npm/, 'must not assume package-lock.json exists');
@@ -122,9 +123,21 @@ test('all Electron and build scripts pass Node syntax verification', () => {
   assert.match(mainSrc, /ipcMain\.handle\('nicemd-native-fetch'/);
   assert.match(mainSrc, /ipcMain\.handle\('nicemd-get-app-info'/);
   assert.match(mainSrc, /ipcMain\.handle\('nicemd-open-external'/);
+  assert.match(mainSrc, /ipcMain\.handle\('nicemd-read-desktop-config'/);
+  assert.match(mainSrc, /ipcMain\.handle\('nicemd-write-desktop-config'/);
+  assert.match(mainSrc, /ipcMain\.handle\('nicemd-get-desktop-prefs'/);
+  assert.match(mainSrc, /ipcMain\.handle\('nicemd-set-desktop-prefs'/);
+  assert.match(mainSrc, /ipcMain\.handle\('nicemd-pick-local-folder'/);
+  assert.match(mainSrc, /ipcMain\.handle\('nicemd-sync-local-folder'/);
+  assert.match(mainSrc, /ipcMain\.handle\('nicemd-load-local-folder'/);
+  assert.match(mainSrc, /DEFAULT_DESKTOP_PORT/);
+  assert.match(mainSrc, /requestSingleInstanceLock/);
+  assert.match(mainSrc, /new Tray\(/);
   assert.match(preloadSrc, /nativeFetch:\s*\(payload\)\s*=>\s*ipcRenderer\.invoke\('nicemd-native-fetch'/);
   assert.match(preloadSrc, /getAppInfo:\s*\(\)\s*=>\s*ipcRenderer\.invoke\('nicemd-get-app-info'\)/);
   assert.match(preloadSrc, /openExternal:\s*\(url\)\s*=>\s*ipcRenderer\.invoke\('nicemd-open-external'/);
+  assert.match(preloadSrc, /NICEMD_SAVE_CONFIG_RESPONSE/);
+  assert.match(preloadSrc, /NICEMD_GET_CONFIG_RESPONSE/);
 });
 
 test('computeNextVersion auto-increments release patch versions on every push and respects manual tags/bumps', () => {

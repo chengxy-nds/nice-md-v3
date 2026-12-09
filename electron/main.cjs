@@ -1,14 +1,17 @@
-const { app, BrowserWindow, Menu, shell, ipcMain, session, safeStorage, nativeTheme, net } = require('electron');
+const { app, BrowserWindow, Menu, Tray, nativeImage, dialog, shell, ipcMain, session, safeStorage, nativeTheme, net } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
 const { setupWebRequestRules, openLoginWindow, checkAllLogins } = require('./desktop-bridge.cjs');
-const { startLocalServer } = require('./local-server.cjs');
+const { startLocalServer, DEFAULT_DESKTOP_PORT } = require('./local-server.cjs');
 
 const isDev = process.env.NODE_ENV === 'development' || !app.isPackaged;
 const isMac = process.platform === 'darwin';
 
 let mainWindow = null;
+let tray = null;
+let isQuitting = false;
+let desktopPrefs = { closeToTray: true };
 let localServerInstance = null;
 let proxySharedPromise = null;
 
@@ -39,6 +42,148 @@ function resolveAppIconPath() {
     if (fs.existsSync(candidate)) return candidate;
   }
   return undefined;
+}
+
+function getDesktopConfigPath() {
+  return path.join(app.getPath('userData'), 'easymd-desktop-config.json');
+}
+
+function getDesktopPrefsPath() {
+  return path.join(app.getPath('userData'), 'easymd-desktop-prefs.json');
+}
+
+function readJsonFileSafe(filePath, fallback) {
+  try {
+    if (!fs.existsSync(filePath)) return fallback;
+    const raw = fs.readFileSync(filePath, 'utf8');
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeJsonFileAtomic(filePath, data) {
+  const dir = path.dirname(filePath);
+  fs.mkdirSync(dir, { recursive: true });
+  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), 'utf8');
+  fs.renameSync(tmpPath, filePath);
+}
+
+function loadDesktopPrefs() {
+  const saved = readJsonFileSafe(getDesktopPrefsPath(), {});
+  desktopPrefs = {
+    closeToTray: saved.closeToTray !== false,
+  };
+  return desktopPrefs;
+}
+
+function saveDesktopPrefs(next) {
+  desktopPrefs = {
+    ...desktopPrefs,
+    closeToTray: next?.closeToTray !== false,
+  };
+  try {
+    writeJsonFileAtomic(getDesktopPrefsPath(), desktopPrefs);
+  } catch {
+    // ignore disk errors
+  }
+  return desktopPrefs;
+}
+
+function resolveInsideFolder(rootDir, relativePath) {
+  if (!rootDir || !relativePath || typeof relativePath !== 'string') return null;
+  if (relativePath.includes('\0')) return null;
+  const normalized = relativePath.replace(/\\/g, '/').replace(/^\/+/, '');
+  const segments = normalized.split('/').filter(Boolean);
+  if (segments.length === 0 || segments.some((s) => s === '.' || s === '..')) return null;
+  const base = path.resolve(rootDir);
+  const full = path.resolve(base, ...segments);
+  if (full !== base && !full.startsWith(base + path.sep)) return null;
+  return full;
+}
+
+function scanMarkdownFilesInFolder(rootDir, currentDir = rootDir, depth = 0, out = []) {
+  if (depth > 3 || out.length >= 500) return out;
+  let entries;
+  try {
+    entries = fs.readdirSync(currentDir, { withFileTypes: true });
+  } catch {
+    return out;
+  }
+  for (const entry of entries) {
+    if (out.length >= 500) break;
+    if (entry.name.startsWith('.') || entry.name === 'node_modules') continue;
+    const full = path.join(currentDir, entry.name);
+    if (entry.isDirectory()) {
+      scanMarkdownFilesInFolder(rootDir, full, depth + 1, out);
+    } else if (entry.isFile() && /\.(md|markdown)$/i.test(entry.name)) {
+      try {
+        const stat = fs.statSync(full);
+        if (stat.size <= 5 * 1024 * 1024) {
+          out.push({
+            relativePath: path.relative(rootDir, full).replace(/\\/g, '/'),
+            content: fs.readFileSync(full, 'utf8'),
+            updatedAt: stat.mtimeMs || Date.now(),
+          });
+        }
+      } catch {
+        // skip unreadable file
+      }
+    }
+  }
+  return out;
+}
+
+function showMainWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createWindow().catch(() => {});
+    return;
+  }
+  if (mainWindow.isMinimized()) {
+    mainWindow.restore();
+  }
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+function quitApplication() {
+  isQuitting = true;
+  app.quit();
+}
+
+function createTray() {
+  if (tray) return tray;
+  const iconPath = resolveAppIconPath();
+  if (!iconPath) return null;
+  try {
+    const rawIcon = nativeImage.createFromPath(iconPath);
+    if (rawIcon.isEmpty()) return null;
+    const iconSize = isMac ? 18 : 16;
+    const trayIcon = rawIcon.resize({ width: iconSize, height: iconSize, quality: 'best' });
+    tray = new Tray(trayIcon);
+    tray.setToolTip('EasyMD');
+    const contextMenu = Menu.buildFromTemplate([
+      {
+        label: '显示 EasyMD',
+        click: () => showMainWindow(),
+      },
+      { type: 'separator' },
+      {
+        label: '退出 EasyMD',
+        click: () => quitApplication(),
+      },
+    ]);
+    tray.setContextMenu(contextMenu);
+    if (!isMac) {
+      tray.on('click', () => showMainWindow());
+    }
+    tray.on('double-click', () => showMainWindow());
+    return tray;
+  } catch {
+    return null;
+  }
 }
 
 function normalizeRepoSlug(raw) {
@@ -125,7 +270,7 @@ function buildApplicationMenu() {
               { role: 'hideOthers', label: '隐藏其他' },
               { role: 'unhide', label: '全部显示' },
               { type: 'separator' },
-              { role: 'quit', label: '退出 EasyMD' },
+              { label: '退出 EasyMD', accelerator: 'CmdOrCtrl+Q', click: () => quitApplication() },
             ],
           },
         ]
@@ -133,7 +278,10 @@ function buildApplicationMenu() {
     {
       label: '文件',
       submenu: [
-        isMac ? { role: 'close', label: '关闭窗口' } : { role: 'quit', label: '退出' },
+        isMac
+          ? { role: 'close', label: '隐藏窗口' }
+          : { label: '隐藏到托盘', accelerator: 'Ctrl+W', click: () => mainWindow?.hide() },
+        ...(isMac ? [] : [{ type: 'separator' }, { label: '退出 EasyMD', accelerator: 'Ctrl+Q', click: () => quitApplication() }]),
       ],
     },
     {
@@ -197,7 +345,7 @@ async function ensurePackagedLocalServer() {
   const envDirs = [app.getPath('userData'), path.join(__dirname, '..')];
   localServerInstance = await startLocalServer({
     distDir,
-    port: 0,
+    preferredPort: DEFAULT_DESKTOP_PORT,
     envDirs,
     desktopHtmlFetcher: fetchHtmlViaElectronNet,
   });
@@ -230,6 +378,14 @@ async function createWindow() {
     }
   });
 
+  // Hide to background / tray when user clicks close button unless explicitly quitting
+  mainWindow.on('close', (event) => {
+    if (!isQuitting && desktopPrefs.closeToTray !== false) {
+      event.preventDefault();
+      mainWindow.hide();
+    }
+  });
+
   // Open external links strictly over http/https in user's default system browser
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (isSafeHttpUrl(url)) {
@@ -249,8 +405,24 @@ async function createWindow() {
 
 app.setName('EasyMD');
 
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+if (!hasSingleInstanceLock) {
+  app.quit();
+}
+
+app.on('second-instance', () => {
+  showMainWindow();
+});
+
+app.on('before-quit', () => {
+  isQuitting = true;
+});
+
 app.whenReady().then(async () => {
+  if (!hasSingleInstanceLock) return;
+  loadDesktopPrefs();
   buildApplicationMenu();
+  createTray();
   setupWebRequestRules();
 
   nativeTheme.on('updated', () => {
@@ -522,22 +694,164 @@ app.whenReady().then(async () => {
     }
   });
 
+  // Persistent desktop config mirror inside userData (survives reinstalls & port changes)
+  ipcMain.handle('nicemd-read-desktop-config', () => {
+    const data = readJsonFileSafe(getDesktopConfigPath(), {});
+    return {
+      success: true,
+      data,
+      userDataPath: app.getPath('userData'),
+    };
+  });
+
+  ipcMain.handle('nicemd-write-desktop-config', (event, entries) => {
+    try {
+      if (!entries || typeof entries !== 'object') {
+        return { success: false, error: '无效配置数据' };
+      }
+      const existing = readJsonFileSafe(getDesktopConfigPath(), {});
+      const next = { ...existing };
+      for (const [k, v] of Object.entries(entries)) {
+        if (typeof k !== 'string' || !k) continue;
+        if (v === null || v === undefined) {
+          delete next[k];
+        } else if (typeof v === 'string') {
+          next[k] = v;
+        }
+      }
+      writeJsonFileAtomic(getDesktopConfigPath(), next);
+      return { success: true };
+    } catch (e) {
+      return { success: false, error: e?.message || '配置写入失败' };
+    }
+  });
+
+  ipcMain.handle('nicemd-get-desktop-prefs', () => {
+    return { success: true, prefs: loadDesktopPrefs() };
+  });
+
+  ipcMain.handle('nicemd-set-desktop-prefs', (event, nextPrefs) => {
+    return { success: true, prefs: saveDesktopPrefs(nextPrefs) };
+  });
+
+  // Native local folder storage IPCs
+  ipcMain.handle('nicemd-pick-local-folder', async () => {
+    const res = await dialog.showOpenDialog(mainWindow || undefined, {
+      title: '选择本地文档存储文件夹',
+      properties: ['openDirectory', 'createDirectory'],
+    });
+    if (res.canceled || !res.filePaths?.length) {
+      return { canceled: true, path: '' };
+    }
+    return { canceled: false, path: res.filePaths[0] };
+  });
+
+  ipcMain.handle('nicemd-open-local-folder', async (event, folderPath) => {
+    if (!folderPath || typeof folderPath !== 'string' || !fs.existsSync(folderPath)) {
+      return { success: false, error: '文件夹不存在' };
+    }
+    const errStr = await shell.openPath(folderPath);
+    return errStr ? { success: false, error: errStr } : { success: true };
+  });
+
+  ipcMain.handle('nicemd-sync-local-folder', async (event, payload = {}) => {
+    try {
+      const folderPath = typeof payload?.folderPath === 'string' ? payload.folderPath.trim() : '';
+      if (!folderPath) {
+        return { success: false, error: '未指定本地文件夹路径' };
+      }
+      fs.mkdirSync(folderPath, { recursive: true });
+      const stat = fs.statSync(folderPath);
+      if (!stat.isDirectory()) {
+        return { success: false, error: '目标路径不是文件夹' };
+      }
+
+      const files = Array.isArray(payload?.files) ? payload.files : [];
+      const metaDir = path.join(folderPath, '.easymd');
+      const manifestPath = path.join(metaDir, 'manifest.json');
+      const prevManifest = readJsonFileSafe(manifestPath, { files: [] });
+      const prevManagedSet = new Set(Array.isArray(prevManifest.files) ? prevManifest.files : []);
+      const nextManagedPaths = [];
+
+      let writtenCount = 0;
+      for (const item of files) {
+        const rel = typeof item?.relativePath === 'string' ? item.relativePath : '';
+        const content = typeof item?.content === 'string' ? item.content : '';
+        const absTarget = resolveInsideFolder(folderPath, rel);
+        if (!absTarget) continue;
+        fs.mkdirSync(path.dirname(absTarget), { recursive: true });
+        fs.writeFileSync(absTarget, content, 'utf8');
+        nextManagedPaths.push(rel);
+        writtenCount++;
+      }
+
+      // Clean up previously managed .md files that were renamed/deleted (never touch unrelated user files)
+      const nextSet = new Set(nextManagedPaths);
+      for (const oldRel of prevManagedSet) {
+        if (!nextSet.has(oldRel)) {
+          const oldAbs = resolveInsideFolder(folderPath, oldRel);
+          if (oldAbs && fs.existsSync(oldAbs)) {
+            try {
+              fs.unlinkSync(oldAbs);
+            } catch {
+              // ignore unlink error
+            }
+          }
+        }
+      }
+
+      const savedAt = Date.now();
+      fs.mkdirSync(metaDir, { recursive: true });
+      writeJsonFileAtomic(manifestPath, { files: nextManagedPaths, savedAt });
+      if (payload?.workspaceSnapshot && typeof payload.workspaceSnapshot === 'object') {
+        writeJsonFileAtomic(path.join(metaDir, 'workspace.json'), {
+          ...payload.workspaceSnapshot,
+          savedAt,
+        });
+      }
+
+      return { success: true, writtenCount, savedAt };
+    } catch (e) {
+      return { success: false, error: e?.message || '写入本地文件夹失败' };
+    }
+  });
+
+  ipcMain.handle('nicemd-load-local-folder', async (event, payload = {}) => {
+    try {
+      const folderPath = typeof payload?.folderPath === 'string' ? payload.folderPath.trim() : '';
+      if (!folderPath || !fs.existsSync(folderPath)) {
+        return { success: false, error: '本地文件夹不存在或已被移动' };
+      }
+      const stat = fs.statSync(folderPath);
+      if (!stat.isDirectory()) {
+        return { success: false, error: '目标路径不是文件夹' };
+      }
+      const snapshot = readJsonFileSafe(path.join(folderPath, '.easymd', 'workspace.json'), null);
+      const markdownFiles = scanMarkdownFilesInFolder(folderPath);
+      return { success: true, snapshot, markdownFiles };
+    } catch (e) {
+      return { success: false, error: e?.message || '读取本地文件夹失败' };
+    }
+  });
+
   await createWindow();
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      createWindow();
-    }
+    showMainWindow();
   });
 });
 
 app.on('window-all-closed', () => {
-  if (!isMac) {
+  if (isQuitting) {
     app.quit();
   }
 });
 
 app.on('will-quit', () => {
+  if (tray) {
+    tray.destroy();
+    tray = null;
+  }
   if (localServerInstance) {
     localServerInstance.close().catch(() => {});
     localServerInstance = null;

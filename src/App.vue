@@ -59,6 +59,11 @@ import {
   generateId
 } from './utils/docStorage';
 import { prependImportedRootDocument } from './utils/importedArticleDoc';
+import {
+  getLocalFolderConfig,
+  hasActiveLocalFolderSession,
+  syncWorkspaceToLocalFolder
+} from './utils/localFolderStorage';
 import { applyFolderDrop } from './utils/groupTreeOrder';
 import {
   shouldDeferDefaultSeed,
@@ -1498,8 +1503,40 @@ function triggerFullAutoSync() {
   }
 }
 
+let localFolderSyncTimer = null;
+
+function flushLocalFolderAutoSyncNow() {
+  if (localFolderSyncTimer) {
+    clearTimeout(localFolderSyncTimer);
+    localFolderSyncTimer = null;
+  }
+  const cfg = getLocalFolderConfig();
+  if (!cfg.enabled || !cfg.autoSave || !hasActiveLocalFolderSession()) return;
+  void syncWorkspaceToLocalFolder({
+    docs: documents.value,
+    groups: groups.value,
+    customThemes: loadCustomThemes()
+  });
+}
+
+function scheduleLocalFolderAutoSync() {
+  if (isApplyingSync) return;
+  const cfg = getLocalFolderConfig();
+  if (!cfg.enabled || !cfg.autoSave || !hasActiveLocalFolderSession()) return;
+  if (localFolderSyncTimer) clearTimeout(localFolderSyncTimer);
+  localFolderSyncTimer = setTimeout(() => {
+    localFolderSyncTimer = null;
+    void syncWorkspaceToLocalFolder({
+      docs: documents.value,
+      groups: groups.value,
+      customThemes: loadCustomThemes()
+    });
+  }, 1500);
+}
+
 watch([documents, groups], () => {
   triggerFullAutoSync();
+  scheduleLocalFolderAutoSync();
 }, { deep: true });
 
 // Listen for cloud config updates from Settings Modal
@@ -3519,6 +3556,9 @@ function maybeSyncOnForegroundReturn() {
       saveDocuments(documents.value);
       docLocalSaveState.value = 'saved';
       docLocalSavedAt.value = Date.now();
+    }
+    if (localFolderSyncTimer) {
+      flushLocalFolderAutoSyncNow();
     }
     void flushPendingRealtimeSync();
     void flushPendingAutoSync();

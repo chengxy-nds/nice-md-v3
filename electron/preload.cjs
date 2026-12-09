@@ -140,7 +140,17 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // AES-GCM in the renderer when unavailable (see secureCredentials.js).
   secureStorageAvailable: () => ipcRenderer.invoke('nicemd-secure-storage-available'),
   secureEncrypt: (plaintext) => ipcRenderer.invoke('nicemd-secure-encrypt', plaintext),
-  secureDecrypt: (data) => ipcRenderer.invoke('nicemd-secure-decrypt', data)
+  secureDecrypt: (data) => ipcRenderer.invoke('nicemd-secure-decrypt', data),
+  // Persistent userData config mirror & desktop preferences
+  readDesktopConfig: () => ipcRenderer.invoke('nicemd-read-desktop-config'),
+  writeDesktopConfig: (entries) => ipcRenderer.invoke('nicemd-write-desktop-config', entries),
+  getDesktopPrefs: () => ipcRenderer.invoke('nicemd-get-desktop-prefs'),
+  setDesktopPrefs: (prefs) => ipcRenderer.invoke('nicemd-set-desktop-prefs', prefs),
+  // Native local folder storage for Markdown documents & workspace snapshots
+  pickLocalFolder: () => ipcRenderer.invoke('nicemd-pick-local-folder'),
+  openLocalFolder: (folderPath) => ipcRenderer.invoke('nicemd-open-local-folder', folderPath),
+  syncLocalFolder: (payload) => ipcRenderer.invoke('nicemd-sync-local-folder', payload),
+  loadLocalFolder: (payload) => ipcRenderer.invoke('nicemd-load-local-folder', payload)
 });
 
 // Automatic Bridge: Bridge window.postMessage with Electron IPC & Publish Adapters
@@ -151,6 +161,40 @@ window.addEventListener('message', async (event) => {
   // 1. PING -> PONG
   if (message.type === 'NICEMD_PING') {
     window.postMessage({ type: 'NICEMD_PONG', version: '2.0.0 (EasyMD Desktop)' }, '*');
+    return;
+  }
+
+  // 1b. GET / SAVE CONFIG (prevent SettingsModal from hanging in Desktop mode)
+  if (message.type === 'NICEMD_GET_CONFIG') {
+    try {
+      const res = await ipcRenderer.invoke('nicemd-read-desktop-config');
+      const raw = res?.success ? res.data?.easymd_desktop_platform_config_v1 : null;
+      const parsed = typeof raw === 'string' && raw ? JSON.parse(raw) : null;
+      window.postMessage({
+        type: 'NICEMD_GET_CONFIG_RESPONSE',
+        success: true,
+        config: Array.isArray(parsed) ? parsed : null
+      }, '*');
+    } catch {
+      window.postMessage({ type: 'NICEMD_GET_CONFIG_RESPONSE', success: true, config: null }, '*');
+    }
+    return;
+  }
+
+  if (message.type === 'NICEMD_SAVE_CONFIG') {
+    try {
+      const serialized = JSON.stringify(Array.isArray(message.config) ? message.config : []);
+      await ipcRenderer.invoke('nicemd-write-desktop-config', {
+        easymd_desktop_platform_config_v1: serialized
+      });
+      window.postMessage({ type: 'NICEMD_SAVE_CONFIG_RESPONSE', success: true }, '*');
+    } catch (err) {
+      window.postMessage({
+        type: 'NICEMD_SAVE_CONFIG_RESPONSE',
+        success: false,
+        error: err?.message || '保存配置失败'
+      }, '*');
+    }
     return;
   }
 

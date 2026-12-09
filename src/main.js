@@ -9,17 +9,7 @@ import { ensureMarkdownExtensions } from './utils/markdownExtensions'
 import { injectThemeTypographyCss } from './utils/themeTypography'
 import { initGlobalTooltip } from './utils/globalTooltip'
 import { initAppearanceMode } from './utils/appearanceMode'
-
-initAppearanceMode();
-ensureMarkdownExtensions();
-
-// Inject per-theme markdown typography at the END of <head> so the
-// non-scoped [data-theme="..."] rules override the components' scoped
-// :deep() defaults (equal specificity → later source order wins).
-injectThemeTypographyCss();
-
-// Initialize sleek universal dark tooltip
-initGlobalTooltip();
+import { initDesktopConfigBackup } from './utils/desktopConfigBackup'
 
 // Recover gracefully if a dynamic chunk fails to preload after a dev/deploy reload
 window.addEventListener('vite:preloadError', (event) => {
@@ -31,4 +21,21 @@ window.addEventListener('vite:preloadError', (event) => {
   }
 });
 
-createApp(App).mount('#app')
+async function bootstrapApp() {
+  // Restore persisted desktop settings from Electron userData before UI initializes
+  await initDesktopConfigBackup();
+  initAppearanceMode();
+  ensureMarkdownExtensions();
+
+  // Inject per-theme markdown typography at the END of <head> so the
+  // non-scoped [data-theme="..."] rules override the components' scoped
+  // :deep() defaults (equal specificity → later source order wins).
+  injectThemeTypographyCss();
+
+  // Initialize sleek universal dark tooltip
+  initGlobalTooltip();
+
+  createApp(App).mount('#app');
+}
+
+void bootstrapApp();

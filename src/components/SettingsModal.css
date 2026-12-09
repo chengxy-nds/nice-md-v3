@@ -543,6 +543,106 @@ html[data-color-mode="dark"] .settings-sidebar {
   color: var(--text-muted);
 }
 
+.general-row-local-folder {
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+
+.local-folder-path {
+  display: inline-block;
+  max-width: 100%;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  color: var(--text-main);
+  word-break: break-all;
+}
+
+.local-folder-saved-at {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.local-folder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.local-folder-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-app);
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.local-folder-btn:hover:not(:disabled) {
+  background: var(--bg-hover, rgba(15, 23, 42, 0.05));
+  border-color: rgba(15, 23, 42, 0.22);
+}
+
+.local-folder-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.local-folder-btn.is-primary {
+  background: var(--text-main);
+  color: var(--bg-card, #ffffff);
+  border-color: var(--text-main);
+}
+
+.local-folder-btn.is-primary:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.local-folder-btn.is-danger:hover:not(:disabled) {
+  color: #dc2626;
+  border-color: rgba(220, 38, 38, 0.35);
+  background: rgba(220, 38, 38, 0.06);
+}
+
+.cloud-local-fallback-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 13px;
+  margin-bottom: 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-app);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+html.dark .local-folder-btn:hover:not(:disabled),
+html[data-color-mode="dark"] .local-folder-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+html.dark .local-folder-btn.is-primary,
+html[data-color-mode="dark"] .local-folder-btn.is-primary {
+  background: #f4f3ef;
+  color: #18181b;
+  border-color: #f4f3ef;
+}
+
 /* ── Appearance Theme Mode Segmented Control ── */
 .general-row-appearance {
   gap: 14px;

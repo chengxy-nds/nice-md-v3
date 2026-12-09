@@ -98,3 +98,28 @@ test('embedded local server serves static assets and enforces security on /api/*
     fs.rmSync(tmpDist, { recursive: true, force: true });
   }
 });
+
+test('startLocalServer binds preferredPort deterministically and falls back on EADDRINUSE', async () => {
+  const { DEFAULT_DESKTOP_PORT } = require('./local-server.cjs');
+  assert.equal(typeof DEFAULT_DESKTOP_PORT, 'number');
+  assert.ok(DEFAULT_DESKTOP_PORT >= 1024 && DEFAULT_DESKTOP_PORT <= 65535);
+
+  const tmpDist = fs.mkdtempSync(path.join(os.tmpdir(), 'easymd-desktop-port-'));
+  fs.writeFileSync(path.join(tmpDist, 'index.html'), '<!doctype html><title>Port Test</title>');
+
+  const basePort = 43821;
+  const first = await startLocalServer({ distDir: tmpDist, preferredPort: basePort });
+  let second: any = null;
+  try {
+    assert.equal(first.port, basePort);
+    assert.equal(first.origin, `http://127.0.0.1:${basePort}`);
+
+    second = await startLocalServer({ distDir: tmpDist, preferredPort: basePort });
+    assert.equal(second.port, basePort + 1);
+    assert.equal(second.origin, `http://127.0.0.1:${basePort + 1}`);
+  } finally {
+    if (second) await second.close();
+    await first.close();
+    fs.rmSync(tmpDist, { recursive: true, force: true });
+  }
+});
