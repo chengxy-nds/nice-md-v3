@@ -9,6 +9,7 @@ import {
 } from './syncTombstones.js';
 import { injectCachedSecrets, blankSecretsForSave } from './secureCredentials.js';
 import { logger } from './logger.js';
+import { desktopResilientFetch } from './desktopHttp.js';
 
 const TIDB_CONFIG_KEY = 'nicemd_tidb_sync_config_v1';
 const TIDB_LAST_SYNC_KEY = 'nicemd_tidb_last_sync_timestamp';
@@ -154,8 +155,8 @@ async function smartFetch(url, options = {}, isDefault = false) {
     }
   }
 
-  // 3. Fallback to native fetch
-  return await fetch(url, options);
+  // 3. Fallback to desktop-resilient native fetch
+  return await desktopResilientFetch(url, options);
 }
 
 function fetchViaExtensionBridge(url, options, timeoutMs = 2500) {

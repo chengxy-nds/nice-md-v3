@@ -41,6 +41,33 @@ function resolveAppIconPath() {
   return undefined;
 }
 
+function normalizeRepoSlug(raw) {
+  if (!raw || typeof raw !== 'string') return '';
+  let text = raw.trim();
+  if (!text) return '';
+  text = text.replace(/^git\+/, '').replace(/\.git$/i, '');
+  text = text.replace(/^https?:\/\/github\.com\//i, '').replace(/^git@github\.com:/i, '');
+  const parts = text.split('/').filter(Boolean);
+  if (parts.length < 2) return '';
+  const slug = `${parts[0]}/${parts[1]}`;
+  return /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(slug) ? slug : '';
+}
+
+function resolvePackagedRepositorySlug() {
+  if (process.env.GITHUB_REPOSITORY) {
+    const envSlug = normalizeRepoSlug(process.env.GITHUB_REPOSITORY);
+    if (envSlug) return envSlug;
+  }
+  try {
+    const pkgPath = path.join(__dirname, '../package.json');
+    const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+    const rawRepo = typeof pkg?.repository === 'string' ? pkg.repository : pkg?.repository?.url;
+    return normalizeRepoSlug(rawRepo || '');
+  } catch {
+    return '';
+  }
+}
+
 /**
  * Native desktop fetch using Electron's Chromium network stack + cookies.
  * Always validates against SSRF/local-network rules before sending any request.
@@ -262,6 +289,27 @@ app.whenReady().then(async () => {
     return { success: true };
   });
 
+  ipcMain.handle('nicemd-get-app-info', () => {
+    return {
+      version: app.getVersion() || '1.0.0',
+      platform: process.platform,
+      arch: process.arch,
+      repository: resolvePackagedRepositorySlug(),
+    };
+  });
+
+  ipcMain.handle('nicemd-open-external', async (event, rawUrl) => {
+    if (!isSafeHttpUrl(rawUrl)) {
+      return { success: false, error: '仅支持打开 http/https 链接' };
+    }
+    try {
+      await shell.openExternal(rawUrl.trim());
+      return { success: true };
+    } catch (e) {
+      return { success: false, error: e?.message || '无法打开外部链接' };
+    }
+  });
+
   ipcMain.handle('nicemd-fetch-url', async (event, url) => {
     return await fetchHtmlViaElectronNet(url);
   });
@@ -277,6 +325,140 @@ app.whenReady().then(async () => {
       };
     } catch (e) {
       return { success: false, error: e?.message || '图片拉取失败' };
+    }
+  });
+
+  const ALLOWED_NATIVE_METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS']);
+  const MAX_NATIVE_FETCH_BODY_BYTES = 110 * 1024 * 1024;
+  const STRIPPED_HOP_HEADERS = new Set([
+    'host',
+    'content-length',
+    'connection',
+    'accept-encoding',
+    'keep-alive',
+    'transfer-encoding',
+    'upgrade',
+  ]);
+
+  ipcMain.handle('nicemd-native-fetch', async (event, payload = {}) => {
+    let shared;
+    try {
+      shared = await loadProxyShared();
+    } catch (e) {
+      return { transportError: true, error: e?.message || 'Failed to load URL validator' };
+    }
+
+    const rawUrl = typeof payload?.url === 'string' ? payload.url.trim() : '';
+    const urlCheck = shared.validateExternalFetchUrl(rawUrl);
+    if (!urlCheck.ok) {
+      return { transportError: true, error: urlCheck.error || 'Unsafe target URL blocked' };
+    }
+
+    const method = String(payload?.method || 'GET').toUpperCase();
+    if (!ALLOWED_NATIVE_METHODS.has(method)) {
+      return { transportError: true, error: `Unsupported HTTP method: ${method}` };
+    }
+
+    const includeSessionCredentials = payload?.credentials === 'include';
+    const cleanHeaders = {};
+    if (payload?.headers && typeof payload.headers === 'object') {
+      for (const [k, v] of Object.entries(payload.headers)) {
+        if (!k || v === undefined || v === null) continue;
+        const lower = String(k).toLowerCase();
+        if (STRIPPED_HOP_HEADERS.has(lower)) continue;
+        if (!includeSessionCredentials && (lower === 'origin' || lower === 'referer' || lower === 'cookie')) {
+          continue;
+        }
+        cleanHeaders[k] = String(v);
+      }
+    }
+
+    let bodyBuf;
+    if (payload?.bodyBase64 && method !== 'GET' && method !== 'HEAD') {
+      bodyBuf = Buffer.from(String(payload.bodyBase64), 'base64');
+      if (bodyBuf.length > MAX_NATIVE_FETCH_BODY_BYTES) {
+        return { transportError: true, error: 'Request body exceeds 110 MB limit' };
+      }
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 30000);
+    try {
+      let res;
+      if (includeSessionCredentials) {
+        res = await net.fetch(urlCheck.url.href, {
+          method,
+          headers: cleanHeaders,
+          body: bodyBuf,
+          credentials: 'include',
+          redirect: 'follow',
+          signal: controller.signal,
+        });
+        const finalCheck = shared.validateExternalFetchUrl(res.url || urlCheck.url.href);
+        if (!finalCheck.ok) {
+          return { transportError: true, error: `Blocked unsafe redirect target: ${finalCheck.error}` };
+        }
+      } else {
+        let currentHref = urlCheck.url.href;
+        let redirectsLeft = 5;
+        while (true) {
+          res = await fetch(currentHref, {
+            method,
+            headers: cleanHeaders,
+            body: bodyBuf,
+            redirect: 'manual',
+            signal: controller.signal,
+          });
+          if ([301, 302, 303, 307, 308].includes(res.status) && redirectsLeft > 0) {
+            const loc = res.headers.get('location');
+            if (!loc) break;
+            let nextHref;
+            try {
+              nextHref = new URL(loc, currentHref).href;
+            } catch {
+              return { transportError: true, error: 'Invalid redirect URL' };
+            }
+            const nextCheck = shared.validateExternalFetchUrl(nextHref);
+            if (!nextCheck.ok) {
+              return { transportError: true, error: `Blocked unsafe redirect target: ${nextCheck.error}` };
+            }
+            currentHref = nextCheck.url.href;
+            redirectsLeft--;
+            if (res.status === 303) {
+              bodyBuf = undefined;
+            }
+            continue;
+          }
+          break;
+        }
+      }
+
+      const outHeaders = {};
+      if (res.headers && typeof res.headers.forEach === 'function') {
+        res.headers.forEach((value, key) => {
+          outHeaders[key] = value;
+        });
+      }
+
+      const emptyBody = method === 'HEAD' || res.status === 204 || res.status === 205 || res.status === 304;
+      const bodyBase64 = emptyBody
+        ? ''
+        : Buffer.from(await res.arrayBuffer()).toString('base64');
+
+      return {
+        ok: res.ok,
+        status: res.status,
+        statusText: res.statusText || '',
+        headers: outHeaders,
+        bodyBase64,
+      };
+    } catch (e) {
+      return {
+        transportError: true,
+        error: e?.name === 'AbortError' ? '请求超时 (30s)' : (e?.message || '桌面端网络请求失败'),
+      };
+    } finally {
+      clearTimeout(timer);
     }
   });
 

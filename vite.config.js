@@ -13,6 +13,39 @@ import {
   fetchArticleImage,
 } from './api/lib/proxy-shared.js'
 
+function normalizeGithubRepoSlug(raw) {
+  if (!raw || typeof raw !== 'string') return '';
+  let text = raw.trim();
+  if (!text) return '';
+  text = text.replace(/^git\+/, '').replace(/\.git$/i, '');
+  text = text.replace(/^https?:\/\/github\.com\//i, '').replace(/^git@github\.com:/i, '');
+  const parts = text.split('/').filter(Boolean);
+  if (parts.length < 2) return '';
+  const slug = `${parts[0]}/${parts[1]}`;
+  return /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(slug) ? slug : '';
+}
+
+function resolveBuildMetadata() {
+  try {
+    const pkgPath = path.resolve(__dirname, 'package.json');
+    const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+    const version = String(pkg?.version || '1.0.0').replace(/^v/i, '');
+    const rawRepo =
+      process.env.VITE_GITHUB_REPO ||
+      process.env.GITHUB_REPOSITORY ||
+      (typeof pkg?.repository === 'string' ? pkg.repository : pkg?.repository?.url) ||
+      '';
+    return {
+      version,
+      repoSlug: normalizeGithubRepoSlug(rawRepo),
+    };
+  } catch {
+    return { version: '1.0.0', repoSlug: '' };
+  }
+}
+
+const BUILD_METADATA = resolveBuildMetadata();
+
 function resolveLocalDefaultOssConfig() {
   // Single implementation lives in api/lib/proxy-shared.js (item 9).
   return resolveOssConfig({ ...process.env, ...loadEnv('development', process.cwd(), '') });
@@ -296,6 +329,10 @@ function createArticleProxyMiddleware() {
 // https://vite.dev/config/
 export default defineConfig({
   base: process.env.ELECTRON_BUILD === '1' ? './' : '/',
+  define: {
+    __APP_VERSION__: JSON.stringify(BUILD_METADATA.version),
+    __APP_GITHUB_REPO__: JSON.stringify(BUILD_METADATA.repoSlug),
+  },
   plugins: [
     vue(),
     {

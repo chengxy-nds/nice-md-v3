@@ -93,6 +93,13 @@ import {
 import { filterOutTombstonedEntities } from './utils/syncTombstones';
 import { getActiveStorageSummary, initStorageDefaultIfAvailable } from './utils/fileStorage';
 import { unlockSecureCredentials } from './utils/secureCredentials';
+import {
+  getDesktopAppInfo,
+  getSavedUpdateRepoOverride,
+  getBuildTimeAppVersion,
+  getBuildTimeRepoSlug,
+  checkGithubReleaseUpdate
+} from './utils/appUpdater';
 import { logger } from './utils/logger.js';
 
 function defineResilientAsyncComponent(loader, maxRetries = 4) {
@@ -129,6 +136,7 @@ function defineResilientAsyncComponent(loader, maxRetries = 4) {
 
 const LaunchpadModal = defineResilientAsyncComponent(() => import('./components/LaunchpadModal.vue'));
 const SettingsModal = defineResilientAsyncComponent(() => import('./components/SettingsModal.vue'));
+const UpdateModal = defineResilientAsyncComponent(() => import('./components/UpdateModal.vue'));
 const CoverCollageModal = defineResilientAsyncComponent(() => import('./components/CoverCollageModal.vue'));
 const DocHistoryModal = defineResilientAsyncComponent(() => import('./components/DocHistoryModal.vue'));
 const TemplateCenter = defineResilientAsyncComponent(() => import('./components/TemplateCenter.vue'));
@@ -3117,8 +3125,84 @@ function refreshGeneralSettings() {
 
 // Modal & panel state
 const isSettingsOpen = ref(false);
+const isUpdateModalOpen = ref(false);
 const isLaunchpadOpen = ref(false);
 const showThemePanel = ref(false);
+
+const isDesktopClient = computed(() => {
+  if (typeof window === 'undefined') return false;
+  if (window.electronAPI?.isElectron) return true;
+  try {
+    return new URLSearchParams(window.location.search).get('desktop') === '1';
+  } catch {
+    return false;
+  }
+});
+
+const appUpdateState = reactive({
+  status: 'idle',
+  hasUpdate: false,
+  checking: false,
+  currentVersion: getBuildTimeAppVersion(),
+  latestVersion: '',
+  repoSlug: getBuildTimeRepoSlug(),
+  platform: '',
+  arch: '',
+  result: null
+});
+
+let startupUpdateTimer = 0;
+
+async function runAppUpdateCheck({ silent = true } = {}) {
+  if (appUpdateState.checking) return;
+  appUpdateState.checking = true;
+  try {
+    const info = await getDesktopAppInfo();
+    const overrideRepo = getSavedUpdateRepoOverride();
+    const effectiveRepo = overrideRepo || info.repository || getBuildTimeRepoSlug();
+    appUpdateState.currentVersion = info.version || appUpdateState.currentVersion;
+    appUpdateState.platform = info.platform || '';
+    appUpdateState.arch = info.arch || '';
+    appUpdateState.repoSlug = effectiveRepo;
+
+    const checkResult = await checkGithubReleaseUpdate({
+      currentVersion: appUpdateState.currentVersion,
+      repoSlug: effectiveRepo,
+      platform: appUpdateState.platform,
+      arch: appUpdateState.arch
+    });
+
+    appUpdateState.result = checkResult;
+    appUpdateState.status = checkResult.status;
+    appUpdateState.latestVersion = checkResult.latestVersion || '';
+    appUpdateState.hasUpdate = checkResult.status === 'update-available';
+
+    if (!silent) {
+      if (checkResult.status === 'update-available') {
+        triggerAppToast(`发现新版本 v${checkResult.latestVersion}`, 'sync');
+      } else if (checkResult.status === 'up-to-date') {
+        triggerAppToast('当前已是最新版本');
+      } else if (checkResult.status === 'error' && checkResult.error) {
+        triggerAppToast(checkResult.error, 'warning');
+      }
+    }
+  } finally {
+    appUpdateState.checking = false;
+  }
+}
+
+function openUpdateModal() {
+  soundEngine.playClick();
+  isUpdateModalOpen.value = true;
+  if (appUpdateState.status === 'idle') {
+    void runAppUpdateCheck({ silent: true });
+  }
+}
+
+function handleUpdateRepoChanged(slug) {
+  appUpdateState.repoSlug = slug || getBuildTimeRepoSlug();
+  void runAppUpdateCheck({ silent: true });
+}
 
 // Mobile layout views state
 const mobileActiveView = ref('editor'); // 'editor' or 'preview'
@@ -3564,6 +3648,13 @@ onMounted(async () => {
     runImmediateCloudSync({ isBoot: true });
   }
 
+  // 5.5 Quiet desktop update check after startup settles
+  if (isDesktopClient.value) {
+    startupUpdateTimer = window.setTimeout(() => {
+      void runAppUpdateCheck({ silent: true });
+    }, 2200);
+  }
+
   // 6. Listen to messages from Chrome Assistant Extension
   window.addEventListener('message', (event) => {
     if (event.source !== window) return;
@@ -3633,6 +3724,7 @@ onUnmounted(() => {
   clearTimeout(docSwapEnterTimer);
   if (saveActiveDocTimer) clearTimeout(saveActiveDocTimer);
   clearTimeout(bootMinHoldTimer);
+  clearTimeout(startupUpdateTimer);
   cancelDeferredSnapshot();
   cancelIdlePrewarm();
   document.removeEventListener('mousedown', handleImageMenuPointerDown);
@@ -3862,10 +3954,14 @@ watch(customStyles, () => {
             :currentView="currentView"
             :docsOpen="sidebarVisible"
             :isCloudSyncing="isSidebarSyncing"
+            :showUpdateButton="isDesktopClient"
+            :isUpdateOpen="isUpdateModalOpen"
+            :updateInfo="appUpdateState"
             @go-home="currentView = 'home'"
             @open-templates="currentView = 'templates'"
             @open-materials="currentView = 'materials'"
             @open-settings="openSettings()"
+            @open-update="openUpdateModal"
             @toggle-docs="handleToggleDocs"
             @cloud-sync-action="handleSidebarCloudSync"
             @open-cloud-settings="openSettings('cloud')"
@@ -4746,6 +4842,15 @@ watch(customStyles, () => {
       @close="isSettingsOpen = false; settingsInitialTab = ''; refreshImageStorageSummary()"
       @sync-complete="handleSyncComplete"
       @toast="triggerAppToast"
+    />
+
+    <!-- Desktop Client Update Modal -->
+    <UpdateModal
+      :isOpen="isUpdateModalOpen"
+      :updateState="appUpdateState"
+      @close="isUpdateModalOpen = false"
+      @check-now="runAppUpdateCheck({ silent: false })"
+      @repo-updated="handleUpdateRepoChanged"
     />
 
     <!-- Document Version History & Diff Modal -->

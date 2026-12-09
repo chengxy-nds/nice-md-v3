@@ -6,6 +6,14 @@
 const { BrowserWindow, session, ipcMain, shell, net } = require('electron');
 const path = require('path');
 
+const {
+  shouldSkipWebRequestRewrite,
+  isCloudStorageOrDbHost,
+  getHeaderCaseInsensitive,
+  deleteHeaderCaseInsensitive,
+  normalizeCorsResponseHeaders,
+} = require('./cors-headers.cjs');
+
 let openLoginWindows = new Map();
 
 /**
@@ -15,9 +23,42 @@ function setupWebRequestRules() {
   const filter = {
     urls: ['*://*/*']
   };
+  const pendingRequestMeta = new Map();
+
+  const rememberRequestMeta = (id, meta) => {
+    if (pendingRequestMeta.size >= 2000) {
+      const oldestKey = pendingRequestMeta.keys().next().value;
+      if (oldestKey !== undefined) pendingRequestMeta.delete(oldestKey);
+    }
+    pendingRequestMeta.set(id, meta);
+  };
 
   session.defaultSession.webRequest.onBeforeSendHeaders(filter, async (details, callback) => {
     const { url, requestHeaders } = details;
+
+    // Capture the renderer's true Origin & preflight requested headers BEFORE
+    // platform-specific Origin/Referer rewrites overwrite `requestHeaders.Origin`.
+    const rawOriginHeader = getHeaderCaseInsensitive(requestHeaders, 'origin');
+    const originHeaderStr = Array.isArray(rawOriginHeader) ? rawOriginHeader[0] : rawOriginHeader;
+    const initiatorStr = (typeof details.initiator === 'string' && /^https?:\/\//i.test(details.initiator))
+      ? details.initiator
+      : '';
+    const originalOrigin = (typeof originHeaderStr === 'string' && /^https?:\/\//i.test(originHeaderStr))
+      ? originHeaderStr
+      : initiatorStr;
+    const rawReqHeaders = getHeaderCaseInsensitive(requestHeaders, 'access-control-request-headers');
+    const requestedHeaders = Array.isArray(rawReqHeaders)
+      ? rawReqHeaders.join(', ')
+      : (typeof rawReqHeaders === 'string' ? rawReqHeaders : '');
+
+    if (details.id !== undefined) {
+      rememberRequestMeta(details.id, { origin: originalOrigin, requestedHeaders });
+    }
+
+    if (shouldSkipWebRequestRewrite(url)) {
+      callback({ requestHeaders });
+      return;
+    }
 
     try {
       const u = new URL(url);
@@ -137,8 +178,9 @@ function setupWebRequestRules() {
         requestHeaders['Referer'] = 'https://substack.com/';
       }
 
-      // Auto-inject session cookies for cross-origin API calls from renderer
-      if (host !== 'localhost' && !host.startsWith('127.')) {
+      // Auto-inject session cookies for publishing platform calls from renderer,
+      // but never send unrelated cookies to cloud object storage / DB APIs.
+      if (host !== 'localhost' && !host.startsWith('127.') && !isCloudStorageOrDbHost(host)) {
         try {
           const cookies = await session.defaultSession.cookies.get({ url });
           if (cookies && cookies.length > 0) {
@@ -166,55 +208,80 @@ function setupWebRequestRules() {
   });
 
   session.defaultSession.webRequest.onHeadersReceived(filter, (details, callback) => {
-    const responseHeaders = details.responseHeaders || {};
-    
-    // 1. CORS headers
-    responseHeaders['access-control-allow-origin'] = ['*'];
-    responseHeaders['access-control-allow-credentials'] = ['true'];
-    responseHeaders['access-control-allow-headers'] = ['*'];
-    responseHeaders['access-control-allow-methods'] = ['GET, POST, PUT, DELETE, OPTIONS, PATCH'];
+    const meta = details.id !== undefined ? pendingRequestMeta.get(details.id) : undefined;
+    if (details.id !== undefined) {
+      pendingRequestMeta.delete(details.id);
+    }
 
-    // 2. Normalize and save Set-Cookie headers from third-party APIs
-    const setCookieHeaders = responseHeaders['set-cookie'] || responseHeaders['Set-Cookie'];
-    if (setCookieHeaders && Array.isArray(setCookieHeaders)) {
-      responseHeaders['set-cookie'] = setCookieHeaders.map(cookieStr => {
-        let modified = cookieStr;
-        if (/SameSite=Lax/i.test(modified)) {
-          modified = modified.replace(/SameSite=Lax/gi, 'SameSite=None; Secure');
-        } else if (/SameSite=Strict/i.test(modified)) {
-          modified = modified.replace(/SameSite=Strict/gi, 'SameSite=None; Secure');
-        } else if (!/SameSite=/i.test(modified)) {
-          modified = `${modified}; SameSite=None; Secure`;
-        }
-        return modified;
-      });
+    if (shouldSkipWebRequestRewrite(details.url)) {
+      callback({ responseHeaders: details.responseHeaders || {} });
+      return;
+    }
 
-      // Directly persist into Electron Session Cookie Store
-      setCookieHeaders.forEach(cookieStr => {
-        try {
-          const parts = cookieStr.split(';');
-          const [name, ...valParts] = parts[0].split('=');
-          const value = valParts.join('=');
-          if (name && value) {
-            const cookieData = {
-              url: details.url,
-              name: name.trim(),
-              value: value.trim(),
-              path: '/'
-            };
-            const domainPart = parts.find(p => p.trim().toLowerCase().startsWith('domain='));
-            if (domainPart) {
-              cookieData.domain = domainPart.split('=')[1].trim();
-            }
-            cookieData.secure = details.url.startsWith('https://');
-            cookieData.sameSite = 'no_restriction';
-            session.defaultSession.cookies.set(cookieData).catch(() => {});
+    let requestHostname = '';
+    try {
+      requestHostname = new URL(details.url).hostname;
+    } catch (e) {}
+
+    // 1. Deduplicate and normalize CORS headers cleanly (handles Aliyun/COS/Juejin etc.)
+    const responseHeaders = normalizeCorsResponseHeaders(
+      details.responseHeaders || {},
+      meta?.origin || '',
+      meta?.requestedHeaders || ''
+    );
+
+    // 2. Normalize and save Set-Cookie headers from third-party publishing APIs
+    if (!isCloudStorageOrDbHost(requestHostname)) {
+      const setCookieHeaders = getHeaderCaseInsensitive(responseHeaders, 'set-cookie');
+      if (setCookieHeaders && Array.isArray(setCookieHeaders)) {
+        deleteHeaderCaseInsensitive(responseHeaders, 'set-cookie');
+        responseHeaders['set-cookie'] = setCookieHeaders.map(cookieStr => {
+          let modified = cookieStr;
+          if (/SameSite=Lax/i.test(modified)) {
+            modified = modified.replace(/SameSite=Lax/gi, 'SameSite=None; Secure');
+          } else if (/SameSite=Strict/i.test(modified)) {
+            modified = modified.replace(/SameSite=Strict/gi, 'SameSite=None; Secure');
+          } else if (!/SameSite=/i.test(modified)) {
+            modified = `${modified}; SameSite=None; Secure`;
           }
-        } catch (e) {}
-      });
+          return modified;
+        });
+
+        // Directly persist into Electron Session Cookie Store
+        setCookieHeaders.forEach(cookieStr => {
+          try {
+            const parts = cookieStr.split(';');
+            const [name, ...valParts] = parts[0].split('=');
+            const value = valParts.join('=');
+            if (name && value) {
+              const cookieData = {
+                url: details.url,
+                name: name.trim(),
+                value: value.trim(),
+                path: '/'
+              };
+              const domainPart = parts.find(p => p.trim().toLowerCase().startsWith('domain='));
+              if (domainPart) {
+                cookieData.domain = domainPart.split('=')[1].trim();
+              }
+              cookieData.secure = details.url.startsWith('https://');
+              cookieData.sameSite = 'no_restriction';
+              session.defaultSession.cookies.set(cookieData).catch(() => {});
+            }
+          } catch (e) {}
+        });
+      }
     }
 
     callback({ responseHeaders });
+  });
+
+  session.defaultSession.webRequest.onCompleted(filter, (details) => {
+    if (details.id !== undefined) pendingRequestMeta.delete(details.id);
+  });
+
+  session.defaultSession.webRequest.onErrorOccurred(filter, (details) => {
+    if (details.id !== undefined) pendingRequestMeta.delete(details.id);
   });
 }
 

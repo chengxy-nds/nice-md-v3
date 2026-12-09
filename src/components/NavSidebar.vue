@@ -172,6 +172,29 @@
       </div>
 
       <button
+        v-if="showUpdateButton"
+        type="button"
+        class="nav-rail-btn nav-target nav-update-btn"
+        data-key="update"
+        :class="{
+          'is-active': isUpdateOpen,
+          'has-update': updateInfo?.hasUpdate,
+          'is-checking': updateInfo?.checking
+        }"
+        :aria-label="updateTooltipLabel"
+        @click="handleNavClick($event, 'open-update')"
+        @mouseenter="onButtonHover"
+        @focus="onButtonHover"
+      >
+        <span class="nav-btn-icon ic-update"><ArrowUpCircle size="18" stroke-width="1.7" /></span>
+        <span v-if="updateInfo?.hasUpdate" class="nav-update-dot" aria-hidden="true"></span>
+        <div class="nav-tooltip" role="tooltip">
+          <span class="nav-tooltip-label">{{ updateTooltipLabel }}</span>
+          <span v-if="updateTooltipMeta" class="nav-tooltip-meta">{{ updateTooltipMeta }}</span>
+        </div>
+      </button>
+
+      <button
         type="button" class="nav-rail-btn nav-target" data-key="settings"
         aria-label="设置"
         @click="handleNavClick($event, 'open-settings')"
@@ -195,7 +218,8 @@ import {
   RefreshCw,
   Upload,
   Download,
-  Check
+  Check,
+  ArrowUpCircle
 } from '@lucide/vue';
 import BrandLogo from './BrandLogo.vue';
 import ProviderIcon from './ProviderIcon.vue';
@@ -213,12 +237,24 @@ import {
 const props = defineProps({
   currentView: { type: String, default: 'editor' },
   docsOpen: { type: Boolean, default: false },
-  isCloudSyncing: { type: Boolean, default: false }
+  isCloudSyncing: { type: Boolean, default: false },
+  showUpdateButton: { type: Boolean, default: false },
+  isUpdateOpen: { type: Boolean, default: false },
+  updateInfo: {
+    type: Object,
+    default: () => ({
+      status: 'idle',
+      hasUpdate: false,
+      checking: false,
+      currentVersion: '',
+      latestVersion: ''
+    })
+  }
 });
 
 const emit = defineEmits([
   'go-home', 'open-templates', 'open-materials',
-  'open-settings', 'toggle-docs',
+  'open-settings', 'open-update', 'toggle-docs',
   'cloud-sync-action', 'open-cloud-settings'
 ]);
 
@@ -252,6 +288,23 @@ const syncTooltipMeta = computed(() => {
   if (props.isCloudSyncing) return '';
   if (!cloudSyncInfo.value.configured) return '点击配置';
   return formattedLastSyncTime.value || '已就绪';
+});
+
+const updateTooltipLabel = computed(() => {
+  if (props.updateInfo?.checking) return '正在检查更新';
+  if (props.updateInfo?.hasUpdate) return '发现新版本';
+  return '检查更新';
+});
+
+const updateTooltipMeta = computed(() => {
+  if (props.updateInfo?.checking) return '';
+  if (props.updateInfo?.hasUpdate && props.updateInfo?.latestVersion) {
+    return `v${props.updateInfo.latestVersion}`;
+  }
+  if (props.updateInfo?.currentVersion) {
+    return `v${props.updateInfo.currentVersion}`;
+  }
+  return '';
 });
 
 const syncMenuOptions = [
@@ -1047,6 +1100,41 @@ html.dark .nav-sync-item:hover .nav-sync-item-svg {
 }
 .nav-rail-btn:hover .ic-settings {
   animation: gearSpin 0.6s var(--ease-out);
+}
+
+/* 客户端升级按钮：新版本状态提示与轻盈上扬微动效 */
+.nav-update-btn.has-update {
+  color: #059669;
+}
+.nav-update-btn.has-update:hover {
+  color: #047857;
+}
+html.dark .nav-update-btn.has-update {
+  color: #34d399;
+}
+html.dark .nav-update-btn.has-update:hover {
+  color: #6ee7b7;
+}
+.nav-update-dot {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10b981;
+  border: 1.5px solid var(--bg-rail, #ffffff);
+  pointer-events: none;
+}
+html.dark .nav-update-dot {
+  border-color: #181817;
+}
+@keyframes updateLift {
+  0%, 100% { transform: translateY(0); }
+  45% { transform: translateY(-2.5px); }
+}
+.nav-rail-btn:hover .ic-update {
+  animation: updateLift 0.5s var(--ease-out);
 }
 
 /* ── 文字提示：滑过图标，右边浮出单行轻量液态玻璃胶囊 ── */

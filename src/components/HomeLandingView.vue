@@ -11,6 +11,10 @@ import {
 } from '@lucide/vue';
 import BrandLogo from './BrandLogo.vue';
 import { APPEARANCE_MODE_UPDATED_EVENT } from '../utils/appearanceMode';
+import {
+  PUBLISH_CHANNEL_CATEGORIES,
+  TOTAL_PUBLISH_CHANNEL_COUNT,
+} from '../utils/publishChannels';
 
 const emit = defineEmits([
   'enter-editor',
@@ -54,17 +58,17 @@ const studioPresets = [
     accent: '#0d9488',
     headingStyle: 'underline',
     underlineMode: 'solid',
-    title: '从零构建高性能富文本编译引擎',
+    title: '高性能富文本编译引擎',
     markdownLines: [
-      { kind: 'h1', text: '# 从零构建高性能富文本编译引擎' },
-      { kind: 'quote', text: '> 支持可视化自定义样式，采集与排版一次完成。' },
-      { kind: 'p', text: '通过 AST 解析与 `CSS 行内内联`，关键术语如 ==答案A== 在微信粘贴时依然稳固。' },
-      { kind: 'code', text: 'const html = compileToWeChatHtml(ast, customTheme);' },
+      { kind: 'h1', text: '# 高性能富文本编译引擎' },
+      { kind: 'quote', text: '> 自定义样式，采集与排版一次完成。' },
+      { kind: 'p', text: '通过 `CSS 行内内联`，重点如 ==核心术语== 粘贴至公众号稳固不走样。' },
+      { kind: 'code', text: 'compileToWeChatHtml(ast, customTheme);' },
     ],
-    excerptBefore: '自由调节标题、主题色与着重线，重点标注 ',
-    highlightText: '答案A',
-    excerptAfter: ' 在复制至公众号及 23+ 平台后依旧保持一致。',
-    codeSnippet: 'const html = compileToWeChatHtml(ast, customTheme);',
+    excerptBefore: '自由调节标题、主题色与强调线，',
+    highlightText: '核心术语',
+    excerptAfter: ` 在公众号及 ${TOTAL_PUBLISH_CHANNEL_COUNT} 个平台均保持一致。`,
+    codeSnippet: 'compileToWeChatHtml(ast, customTheme);',
   },
   {
     id: 'weekly',
@@ -73,17 +77,17 @@ const studioPresets = [
     accent: '#d97706',
     headingStyle: 'leftbar',
     underlineMode: 'dashed',
-    title: 'Q3 全网内容采集与分发流水线',
+    title: 'Q3 内容采集与分发流水线',
     markdownLines: [
-      { kind: 'h1', text: '# Q3 全网内容采集与分发流水线' },
-      { kind: 'quote', text: '> 粘贴公众号链接一键采集封面与配图，同步 23+ 渠道。' },
-      { kind: 'p', text: '支持保留原样排版或转为纯净 Markdown，图片自动转存自有图床。' },
-      { kind: 'code', text: 'syncDrafts({ targets: ["wechat", "zhihu", "juejin"] });' },
+      { kind: 'h1', text: '# Q3 内容采集与分发流水线' },
+      { kind: 'quote', text: `> 链接一键采集封面与正文，直发 ${TOTAL_PUBLISH_CHANNEL_COUNT} 个平台。` },
+      { kind: 'p', text: '支持保留原样排版或转纯净 Markdown，配图自动转存图床。' },
+      { kind: 'code', text: 'syncDrafts(["wechat", "zhihu", "juejin"]);' },
     ],
-    excerptBefore: '一键切换编辑部视觉规范，',
+    excerptBefore: '一键切换视觉规范，',
     highlightText: '虚线着重标记',
-    excerptAfter: ' 与多级卡片在手机明暗模式下都清晰易读。',
-    codeSnippet: 'syncDrafts({ targets: ["wechat", "zhihu", "juejin"] });',
+    excerptAfter: ' 在手机明暗模式下都清晰易读。',
+    codeSnippet: 'syncDrafts(["wechat", "zhihu", "juejin"]);',
   },
   {
     id: 'essay',
@@ -92,17 +96,17 @@ const studioPresets = [
     accent: '#334155',
     headingStyle: 'center',
     underlineMode: 'highlight',
-    title: '技术写作中的克制与视觉秩序',
+    title: '技术写作中的视觉秩序',
     markdownLines: [
-      { kind: 'h1', text: '# 技术写作中的克制与视觉秩序' },
-      { kind: 'quote', text: '> 好排版隐于文字之后，让读者专注论证本身。' },
-      { kind: 'p', text: '自定义字号、行高与留白比例，沉淀专属个人专栏视觉体系。' },
-      { kind: 'code', text: 'export const theme = { fontSize: 15, accent: "#334155" };' },
+      { kind: 'h1', text: '# 技术写作中的视觉秩序' },
+      { kind: 'quote', text: '> 好排版隐于文字之后，让读者专注内容。' },
+      { kind: 'p', text: '自定义字号、行高与留白，沉淀专属专栏风格。' },
+      { kind: 'code', text: 'export const theme = { fontSize: 15 };' },
     ],
-    excerptBefore: '克制的字距与行高设定，让 ',
-    highlightText: '长文核心观点',
-    excerptAfter: ' 在桌面端与手机暗色阅读环境中都维持舒适观感。',
-    codeSnippet: 'export const theme = { fontSize: 15, accent: "#334155" };',
+    excerptBefore: '克制的字距与行高，让 ',
+    highlightText: '核心观点',
+    excerptAfter: ' 在桌面与手机暗色下都舒适耐看。',
+    codeSnippet: 'export const theme = { fontSize: 15 };',
   },
 ];
 
@@ -193,50 +197,8 @@ const heroChannelLogos = [
   { id: 'yuque', name: '语雀', icon: '/svg/语雀.svg' },
 ];
 
-const channelCategories = [
-  {
-    name: '自媒体与主流专栏',
-    channels: [
-      { id: 'wechat', name: '微信公众号', icon: '/svg/微信.svg', tag: '无损富文本复制', desc: 'CSS 全行内编译，下划线、代码块与公式贴入即用' },
-      { id: 'zhihu', name: '知乎专栏', icon: '/svg/知乎.svg', tag: '公式与代码块', desc: '兼容知乎长文排版与专业技术内容渲染' },
-      { id: 'toutiao', name: '今日头条', icon: '/svg/今日头条.svg', tag: '静默草稿装载', desc: '自动填装标题、封面与正文至头条草稿箱' },
-      { id: 'baijiahao', name: '百家号', icon: '/svg/百家号.svg', tag: '搜索生态同步', desc: '同步内容至百度创作平台，保持段落与图片清晰' },
-      { id: 'jianshu', name: '简书', icon: '/svg/简书.svg', tag: 'Markdown 原生', desc: '保留简洁结构化语法，快速提交长文草稿' },
-      { id: 'bilibili', name: '哔哩哔哩专栏', icon: '/svg/哔哩哔哩.svg', tag: '图文长专栏', desc: '适配 B 站图文专栏样式与多图混排节奏' },
-      { id: 'weibo', name: '微博头条文章', icon: '/svg/微博.svg', tag: '社交长图排版', desc: '适应信息流阅读的紧凑段落与配图规范' },
-      { id: 'douban', name: '豆瓣日记', icon: '/svg/豆瓣网.svg', tag: '随笔与长评', desc: '适合书影音评论与长篇随笔的清晰排版输出' },
-    ],
-  },
-  {
-    name: '技术极客与开发者社区',
-    channels: [
-      { id: 'juejin', name: '稀土掘金', icon: '/svg/juejin.svg', tag: 'Markdown 直出', desc: '适配掘金技术专栏与代码高亮块结构' },
-      { id: 'csdn', name: 'CSDN 博客', icon: '/svg/csdn.svg', tag: '双模编辑器', desc: '自动装载博客正文并支持快速整理专栏分类' },
-      { id: 'cnblogs', name: '博客园', icon: '/svg/博客园.svg', tag: '纯技术随笔', desc: '保持经典极客社区代码块与引用清晰度' },
-      { id: 'segmentfault', name: '思否 SegmentFault', icon: '/svg/思否.svg', tag: '专栏与问答', desc: '针对工程实践与代码片段的友好排版' },
-      { id: 'oschina', name: '开源中国', icon: '/svg/开源中国.svg', tag: '开源资讯博客', desc: '适合开源项目发布与技术深度总结' },
-      { id: '51cto', name: '51CTO 博客', icon: '/svg/51.svg', tag: '企业架构实践', desc: '兼容系统架构图、表格与长段代码说明' },
-      { id: 'infoq', name: 'InfoQ 写作平台', icon: '/svg/infoq.svg', tag: '架构深度观察', desc: '满足工程团队分享与专业技术专栏标准' },
-      { id: 'imooc', name: '慕课网手记', icon: '/svg/慕课网.svg', tag: '实战教程沉淀', desc: '步骤清单与命令行示例直观呈现' },
-    ],
-  },
-  {
-    name: '云厂商与知识协作平台',
-    channels: [
-      { id: 'aliyun', name: '阿里云开发者', icon: '/svg/aliyun.svg', tag: '云原生实战', desc: '适配云架构实践指南与技术专题同步' },
-      { id: 'tencentcloud', name: '腾讯云开发者', icon: '/svg/tencentcloud.svg', tag: '开发者专栏', desc: '一键携带完整代码与图注同步至专栏草稿' },
-      { id: 'yuque', name: '语雀知识库', icon: '/svg/语雀.svg', tag: '结构化文档', desc: '兼容语雀文档层级、高亮提示块与目录结构' },
-      { id: 'nowcoder', name: '牛客网', icon: '/svg/nowcoder.svg', tag: '面经与笔记', desc: '保持面试复盘清单与算法解析清晰可读' },
-      { id: 'leetcode', name: '力扣 LeetCode', icon: '/svg/leetcode.svg', tag: '算法题解', desc: '公式、复杂度表格与多语言代码块完整保留' },
-      { id: 'woshipm', name: '人人都是产品经理', icon: '/svg/woshipm.svg', tag: '产品与运营', desc: '聚焦逻辑框架拆解与业务复盘图文呈现' },
-      { id: 'xueqiu', name: '雪球财经', icon: '/svg/xueqiu.svg', tag: '研报长文', desc: '数据对比表格与观点着重标注清晰呈现' },
-    ],
-  },
-];
-
-const totalChannelCount = computed(() =>
-  channelCategories.reduce((sum, c) => sum + c.channels.length, 0)
-);
+const channelCategories = PUBLISH_CHANNEL_CATEGORIES;
+const totalChannelCount = TOTAL_PUBLISH_CHANNEL_COUNT;
 
 function triggerFileUpload() {
   fileInputRef.value?.click();
@@ -335,7 +297,7 @@ onBeforeUnmount(() => {
           <button type="button" class="topbar-link" @click="emit('open-customizer')">样式编辑</button>
           <button type="button" class="topbar-link" @click="focusExtractEntry">文章采集</button>
           <button type="button" class="topbar-link" @click="emit('open-materials')">素材中心</button>
-          <button type="button" class="topbar-link" @click="scrollToChannels">{{ totalChannelCount }}+ 平台</button>
+          <button type="button" class="topbar-link" @click="scrollToChannels">{{ totalChannelCount }} 平台</button>
         </nav>
 
         <!-- Zone 3: Single primary action -->
@@ -353,14 +315,14 @@ onBeforeUnmount(() => {
         <div class="hero-grid">
           <!-- Left Column: Proposition + Dual-Mode Composer (Write / URL Extract) -->
           <div class="hero-copy-col">
-            <p class="hero-kicker">可视化自定义样式 · 公众号/网页文章采集 · {{ totalChannelCount }}+ 平台一键分发</p>
+            <p class="hero-kicker">自定义样式 · 文章采集 · {{ totalChannelCount }} 平台直发</p>
             <h1 class="hero-headline">
-              自由定制样式，
+              自定义排版，
               <br />
-              采集、一稿发全网。
+              一稿发全网。
             </h1>
             <p class="hero-subcopy">
-              可视化精调标题、主题色、字号、素材与 CSS 源码；粘贴公众号或网页链接一键采集正文与封面（图片自动转存自有图床），成稿直接同步至 {{ totalChannelCount }}+ 创作平台。
+              自由定制样式与 CSS，支持链接采集与图床转存，一键直发 {{ totalChannelCount }} 个平台。
             </p>
 
             <!-- Dual-Mode Entry Card: Quick Draft OR Article URL Extraction -->
@@ -390,7 +352,7 @@ onBeforeUnmount(() => {
                   </button>
                 </div>
                 <span class="composer-meta">
-                  {{ entryMode === 'write' ? '.md / .docx / 纯文本' : '公众号 / 网页链接' }}
+                  {{ entryMode === 'write' ? '.md / .docx' : '公众号 / 网页' }}
                 </span>
               </div>
 
@@ -401,7 +363,7 @@ onBeforeUnmount(() => {
                   class="composer-textarea"
                   rows="3"
                   aria-label="快速输入创作大纲或 Markdown 内容"
-                  placeholder="输入文章标题或 Markdown 片段，右侧实时联动样式预览……"
+                  placeholder="输入标题或 Markdown，右侧实时联动预览……"
                 ></textarea>
 
                 <div class="composer-footer">
@@ -448,15 +410,15 @@ onBeforeUnmount(() => {
                     type="url"
                     class="extract-url-input"
                     aria-label="粘贴微信公众号或网页文章链接"
-                    placeholder="粘贴 https://mp.weixin.qq.com/s/... 或任意网页文章链接"
+                    placeholder="粘贴公众号或网页文章链接"
                     @keydown.enter.prevent="handleStartExtract"
                   />
                   <div class="extract-options-row">
                     <label class="extract-check-label">
                       <input v-model="extractPreserveLayout" type="checkbox" />
-                      <span>保留公众号原样排版</span>
+                      <span>保留原样排版</span>
                     </label>
-                    <span class="extract-hint-text">自动提取封面并转存配图到图床</span>
+                    <span class="extract-hint-text">自动提取封面并转存配图</span>
                   </div>
                 </div>
 
@@ -466,11 +428,11 @@ onBeforeUnmount(() => {
                     class="btn-composer-ghost"
                     @click="emit('extract-url', { url: '', preserveLayout: extractPreserveLayout, autoStart: false })"
                   >
-                    <span>在编辑器中打开采集器</span>
+                    <span>打开采集器</span>
                   </button>
 
                   <button type="button" class="btn-composer-primary" @click="handleStartExtract">
-                    <span>立即采集文章</span>
+                    <span>开始采集</span>
                     <ArrowRight size="15" />
                   </button>
                 </div>
@@ -479,9 +441,9 @@ onBeforeUnmount(() => {
 
             <!-- Quiet unboxed proof line -->
             <div class="hero-proof-row">
-              <span class="proof-muted">一键分发 {{ totalChannelCount }}+ 平台</span>
+              <span class="proof-muted">支持 {{ totalChannelCount }} 平台</span>
               <span class="proof-sep" aria-hidden="true">·</span>
-              <span class="proof-text">微信公众号 · 知乎 · 稀土掘金 · CSDN · 头条 · 百家号 · 语雀</span>
+              <span class="proof-text">公众号 · 知乎 · 掘金 · CSDN · 头条 · 小红书 · 语雀</span>
               <span class="proof-sep" aria-hidden="true">·</span>
               <button type="button" class="proof-anchor" @click="scrollToChannels">
                 全部渠道
@@ -513,7 +475,7 @@ onBeforeUnmount(() => {
                   @click="emit('open-customizer')"
                 >
                   <Palette size="13" />
-                  <span>进入完整样式自定义</span>
+                  <span>完整样式编辑</span>
                 </button>
               </div>
 
@@ -609,7 +571,7 @@ onBeforeUnmount(() => {
               <div class="studio-panes">
                 <!-- Left Pane: Markdown Syntax -->
                 <div class="studio-pane studio-pane-source">
-                  <div class="pane-label">Markdown 源码</div>
+                  <div class="pane-label">Markdown</div>
                   <div v-if="promptText.trim()" class="source-code-block source-user-live">
                     <pre class="source-pre">{{ promptText }}</pre>
                   </div>
@@ -629,8 +591,8 @@ onBeforeUnmount(() => {
                 <!-- Right Pane: Compiled WeChat Rich Output -->
                 <div class="studio-pane studio-pane-preview">
                   <div class="pane-label">
-                    <span>实时自定义样式预览</span>
-                    <span class="pane-compat">明暗双模兼容</span>
+                    <span>实时预览</span>
+                    <span class="pane-compat">暗色兼容</span>
                   </div>
                   <article class="preview-sheet" :style="{ fontSize: `${activeFontSize}px` }">
                     <h2
@@ -689,7 +651,7 @@ onBeforeUnmount(() => {
                   <span class="studio-more-count">+{{ totalChannelCount - heroChannelLogos.length }} 平台</span>
                 </div>
                 <button type="button" class="studio-action-link" @click="emit('open-launchpad')">
-                  <span>一键多平台分发</span>
+                  <span>一键分发</span>
                   <ArrowRight size="13" />
                 </button>
               </div>
@@ -699,10 +661,10 @@ onBeforeUnmount(() => {
       </section>
 
       <!-- Workflow Architecture Section (Asymmetric 12-col Bento showcasing the 3 core pillars) -->
-      <section class="ld-workflow-section" aria-label="核心工作流">
+      <section class="ld-workflow-section" aria-label="核心能力">
         <div class="section-intro">
-          <p class="section-kicker">核心工作流</p>
-          <h2 class="section-heading">样式自由编辑、链接一键采集、全网 {{ totalChannelCount }}+ 平台直发</h2>
+          <p class="section-kicker">核心能力</p>
+          <h2 class="section-heading">样式可定制，文章能采集，成稿发全网</h2>
         </div>
 
         <div class="bento-grid">
@@ -711,20 +673,20 @@ onBeforeUnmount(() => {
               <span class="bento-index">01</span>
               <SlidersHorizontal size="18" class="bento-icon" />
             </div>
-            <h3 class="bento-title">可视化自定义样式编辑 &amp; 源码级 CSS 精调</h3>
+            <h3 class="bento-title">可视化样式自定义</h3>
             <p class="bento-desc">
-              每一级标题、引用框、正文行距、强调下划线、代码块皮肤、导读头卡与文末名片都可按需自由搭配；支持实时预览并保存专属主题，自动编译为公众号兼容的行内样式。
+              自由调节标题、配色、字号与 CSS 源码，实时编译为公众号行内样式，保存即复用。
             </p>
             <div class="bento-card-footer-row">
               <div class="bento-inline-meta">
-                <span>标题/字号/配色可视化调节</span>
+                <span>可视化调节</span>
                 <span aria-hidden="true">·</span>
-                <span>自定义 CSS</span>
+                <span>CSS 源码</span>
                 <span aria-hidden="true">·</span>
-                <span>微信无损行内内联</span>
+                <span>无损粘贴</span>
               </div>
               <button type="button" class="bento-text-cta" @click="emit('open-customizer')">
-                <span>打开样式自定义</span>
+                <span>样式自定义</span>
                 <ArrowRight size="14" />
               </button>
             </div>
@@ -736,15 +698,15 @@ onBeforeUnmount(() => {
               <Send size="18" class="bento-icon" />
             </div>
             <div class="bento-metric-row">
-              <span class="bento-metric">{{ totalChannelCount }}+</span>
-              <span class="bento-metric-unit">编辑完一键发布至主流创作平台</span>
+              <span class="bento-metric">{{ totalChannelCount }}</span>
+              <span class="bento-metric-unit">个创作平台一键分发</span>
             </div>
-            <h3 class="bento-title">全网多平台草稿自动同步</h3>
+            <h3 class="bento-title">多平台草稿同步</h3>
             <p class="bento-desc">
-              一稿写完，一键装载草稿至微信公众号、知乎、稀土掘金、CSDN、今日头条、百家号、语雀、InfoQ、B站专栏等平台，无需重复排版。
+              覆盖自媒体、技术社区、海外专栏与独立博客，一稿直达草稿箱。
             </p>
             <button type="button" class="bento-text-cta" @click="emit('open-launchpad')">
-              <span>打开多平台分发面板</span>
+              <span>打开分发面板</span>
               <ArrowRight size="14" />
             </button>
           </article>
@@ -754,20 +716,20 @@ onBeforeUnmount(() => {
               <span class="bento-index">03</span>
               <Link2 size="18" class="bento-icon" />
             </div>
-            <h3 class="bento-title">公众号与网页文章链接采集，图片自动转图床</h3>
+            <h3 class="bento-title">文章采集与图床转存</h3>
             <p class="bento-desc">
-              粘贴微信公众号（mp.weixin.qq.com）或外部网页链接，一键提取正文与封面图；支持切换「纯净 Markdown」或「保留原样排版」，并将文中图片批量转存到阿里云 OSS、Cloudflare R2 或 GitHub 图床，彻底告别防盗链。
+              粘贴公众号或网页链接一键提取正文与封面，支持保留原样排版，配图自动转存图床。
             </p>
             <div class="bento-card-footer-row">
               <div class="bento-inline-meta">
-                <span>封面原图提取</span>
+                <span>封面提取</span>
                 <span aria-hidden="true">·</span>
-                <span>保留原样排版</span>
+                <span>原样排版</span>
                 <span aria-hidden="true">·</span>
-                <span>图片自动转存图床</span>
+                <span>图床转存</span>
               </div>
               <button type="button" class="bento-text-cta" @click="focusExtractEntry">
-                <span>立即粘贴链接采集</span>
+                <span>立即采集</span>
                 <ArrowRight size="14" />
               </button>
             </div>
@@ -778,13 +740,13 @@ onBeforeUnmount(() => {
               <span class="bento-index">04</span>
               <Layers size="18" class="bento-icon" />
             </div>
-            <h3 class="bento-title">暗色兼容素材库与跨端云同步</h3>
+            <h3 class="bento-title">暗色素材库与云同步</h3>
             <p class="bento-desc">
-              内置 140+ 手机端暗色模式原生兼容的标题、金句、要点卡、时间轴与底纹素材；文稿默认本地实时落盘，可随时绑定云端数据库跨设备同步。
+              内置手机暗色兼容素材与精选模板，支持本地落盘与跨端云同步。
             </p>
             <div class="bento-dual-links">
               <button type="button" class="bento-text-cta" @click="emit('open-materials')">
-                <span>浏览素材中心</span>
+                <span>素材中心</span>
                 <ArrowRight size="14" />
               </button>
               <button type="button" class="bento-text-cta" @click="emit('open-templates')">
@@ -800,15 +762,15 @@ onBeforeUnmount(() => {
       <section id="supported-channels-section" class="channels-section">
         <div class="channels-header-row">
           <div class="section-intro">
-            <p class="section-kicker">多平台分发矩阵</p>
-            <h2 class="section-heading">编辑完成，一键发布至 {{ totalChannelCount }} 个主流创作与技术平台</h2>
+            <p class="section-kicker">发布渠道</p>
+            <h2 class="section-heading">支持 {{ totalChannelCount }} 个主流创作平台</h2>
           </div>
 
           <!-- Interactive Filter Segmented Tabs -->
           <div class="channels-tablist" role="tablist" aria-label="渠道分类筛选">
             <button
               v-for="(cat, idx) in channelCategories"
-              :key="cat.name"
+              :key="cat.key"
               type="button"
               role="tab"
               class="channels-tab-btn"
@@ -857,12 +819,12 @@ onBeforeUnmount(() => {
         <div class="footer-brand">
           <BrandLogo :size="22" />
           <span class="footer-wordmark">EASY MD</span>
-          <span class="footer-copy">© 2026 EASY MD · 样式自定义 · 文章采集 · 全网分发</span>
+          <span class="footer-copy">© 2026 EASY MD</span>
         </div>
 
         <nav class="footer-nav" aria-label="底部导航">
-          <button type="button" class="footer-nav-link" @click="emit('enter-editor')">排版工作台</button>
-          <button type="button" class="footer-nav-link" @click="emit('open-customizer')">样式自定义</button>
+          <button type="button" class="footer-nav-link" @click="emit('enter-editor')">工作台</button>
+          <button type="button" class="footer-nav-link" @click="emit('open-customizer')">样式编辑</button>
           <button type="button" class="footer-nav-link" @click="focusExtractEntry">文章采集</button>
           <button type="button" class="footer-nav-link" @click="emit('open-launchpad')">多平台分发</button>
           <button type="button" class="footer-nav-link" @click="emit('open-materials')">素材中心</button>

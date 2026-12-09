@@ -3,6 +3,7 @@
 import md5 from 'js-md5';
 import { injectCachedSecrets, blankSecretsForSave } from './secureCredentials.js';
 import { logger } from './logger.js';
+import { desktopResilientFetch } from './desktopHttp.js';
 
 const STORAGE_KEY = 'nicemd_file_storage';
 
@@ -308,7 +309,7 @@ async function uploadToCustomOSS(file, rawConfig) {
 
   let response;
   try {
-    response = await fetch(uploadUrl, {
+    response = await desktopResilientFetch(uploadUrl, {
       method: 'POST',
       body: formData,
     });
@@ -369,7 +370,7 @@ async function uploadToServerDefaultOSS(file) {
 
   let response;
   try {
-    response = await fetch(signData.uploadUrl, {
+    response = await desktopResilientFetch(signData.uploadUrl, {
       method: 'POST',
       body: formData,
     });
@@ -461,7 +462,7 @@ async function uploadToQiniu(file, config) {
   body.append('token', token);
   body.append('key', objectName);
   body.append('file', file, file.name || 'image');
-  const response = await fetch(uploadHosts[config.region] || uploadHosts.z0, { method: 'POST', body });
+  const response = await desktopResilientFetch(uploadHosts[config.region] || uploadHosts.z0, { method: 'POST', body });
   if (!response.ok) throw responseError('七牛云上传', response, await response.text().catch(() => ''));
   return buildPublicUrl(config.domain, 'upload.qiniup.com', objectName);
 }
@@ -484,7 +485,7 @@ async function uploadToUpyun(file, config) {
   body.append('policy', policy);
   body.append('authorization', `UPYUN ${config.operator.trim()}:${signature}`);
   body.append('file', file, file.name || 'image');
-  const response = await fetch(`https://v0.api.upyun.com/${encodeURIComponent(bucket)}`, { method: 'POST', body });
+  const response = await desktopResilientFetch(`https://v0.api.upyun.com/${encodeURIComponent(bucket)}`, { method: 'POST', body });
   if (!response.ok) throw responseError('又拍云上传', response, await response.text().catch(() => ''));
   return buildPublicUrl(config.domain, 'v0.api.upyun.com', objectName);
 }
@@ -510,7 +511,7 @@ async function uploadToHuaweiOBS(file, config) {
   body.append('signature', signature);
   body.append('content-type', file.type || 'application/octet-stream');
   body.append('file', file, file.name || 'image');
-  const response = await fetch(`https://${bucket}.${endpoint}/`, { method: 'POST', body });
+  const response = await desktopResilientFetch(`https://${bucket}.${endpoint}/`, { method: 'POST', body });
   if (!response.ok) throw responseError('华为云 OBS 上传', response, await response.text().catch(() => ''));
   return buildPublicUrl(config.domain, `${bucket}.${endpoint}`, objectName);
 }
@@ -543,7 +544,7 @@ async function uploadToS3Compatible(file, config) {
   const signingKey = await hmacBytes('SHA-256', serviceKey, 'aws4_request');
   const signature = bytesToHex(await hmacBytes('SHA-256', signingKey, stringToSign));
   const authorization = `AWS4-HMAC-SHA256 Credential=${config.accessKey.trim()}/${scope}, SignedHeaders=${signedHeaders}, Signature=${signature}`;
-  const response = await fetch(url, {
+  const response = await desktopResilientFetch(url, {
     method: 'PUT',
     headers: {
       Authorization: authorization,
@@ -573,7 +574,7 @@ async function uploadToGitHub(file, config) {
     content: arrayBufferToBase64(await file.arrayBuffer()),
   };
   if (config.branch?.trim()) body.branch = config.branch.trim();
-  const response = await fetch(apiUrl, {
+  const response = await desktopResilientFetch(apiUrl, {
     method: 'PUT',
     headers: {
       Accept: 'application/vnd.github+json',
@@ -592,7 +593,7 @@ async function uploadToGitHub(file, config) {
 }
 
 async function getGitHubRepository(config) {
-  const response = await fetch(`https://api.github.com/repos/${encodeURIComponent(config.owner.trim())}/${encodeURIComponent(config.repo.trim())}`, {
+  const response = await desktopResilientFetch(`https://api.github.com/repos/${encodeURIComponent(config.owner.trim())}/${encodeURIComponent(config.repo.trim())}`, {
     headers: {
       Accept: 'application/vnd.github+json',
       Authorization: `Bearer ${config.token.trim()}`,

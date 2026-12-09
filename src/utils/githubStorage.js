@@ -16,6 +16,7 @@ import {
 } from './syncTombstones.js';
 import { injectCachedSecrets, blankSecretsForSave } from './secureCredentials.js';
 import { logger } from './logger.js';
+import { desktopResilientFetch } from './desktopHttp.js';
 import {
   buildDocFilePathMap,
   ensureNestedGroupsForPath,
@@ -445,7 +446,7 @@ async function githubRequest(ctx, endpointPath, options = {}) {
 
   let res;
   try {
-    res = await fetch(url, {
+    res = await desktopResilientFetch(url, {
       ...options,
       headers,
       cache: 'no-store',

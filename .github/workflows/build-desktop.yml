@@ -34,8 +34,30 @@ permissions:
   contents: write
 
 jobs:
+  prepare:
+    name: 自动计算升级版本号
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      tag: ${{ steps.ver.outputs.tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Resolve next release version
+        id: ver
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/resolve-next-version.cjs
+
   build-mac:
     name: macOS 安装包 (.dmg / .zip 免费免签名版)
+    needs: prepare
     runs-on: macos-latest
     steps:
       - name: Checkout repository
@@ -49,12 +71,18 @@ jobs:
       - name: Install project dependencies
         run: npm install --no-audit --no-fund
 
+      - name: Apply upgraded release version & repo metadata (${{ needs.prepare.outputs.tag }})
+        run: |
+          npm version "${{ needs.prepare.outputs.version }}" --no-git-tag-version --allow-same-version
+          node -e "const fs=require('fs'),p=JSON.parse(fs.readFileSync('package.json','utf8'));if(process.env.GITHUB_REPOSITORY){p.repository='https://github.com/'+process.env.GITHUB_REPOSITORY;}fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n');"
+
       - name: Install Electron desktop packaging toolchain
         run: npm install --no-save --no-audit --no-fund electron@35.1.5 electron-builder@26.0.12
 
       - name: Sync publish adapters, icons & build frontend
         env:
           ELECTRON_BUILD: '1'
+          VITE_GITHUB_REPO: ${{ github.repository }}
         run: |
           node scripts/sync-adapters.cjs
           node scripts/generate-desktop-icons.cjs
@@ -91,6 +119,7 @@ jobs:
 
   build-windows:
     name: Windows 安装包 (NSIS .exe & 便携绿色版 .exe)
+    needs: prepare
     runs-on: windows-latest
     steps:
       - name: Checkout repository
@@ -104,6 +133,12 @@ jobs:
       - name: Install project dependencies
         run: npm install --no-audit --no-fund
 
+      - name: Apply upgraded release version & repo metadata (${{ needs.prepare.outputs.tag }})
+        shell: bash
+        run: |
+          npm version "${{ needs.prepare.outputs.version }}" --no-git-tag-version --allow-same-version
+          node -e "const fs=require('fs'),p=JSON.parse(fs.readFileSync('package.json','utf8'));if(process.env.GITHUB_REPOSITORY){p.repository='https://github.com/'+process.env.GITHUB_REPOSITORY;}fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n');"
+
       - name: Install Electron desktop packaging toolchain
         run: npm install --no-save --no-audit --no-fund electron@35.1.5 electron-builder@26.0.12
 
@@ -111,6 +146,7 @@ jobs:
         shell: bash
         env:
           ELECTRON_BUILD: '1'
+          VITE_GITHUB_REPO: ${{ github.repository }}
         run: |
           node scripts/sync-adapters.cjs
           node scripts/generate-desktop-icons.cjs
@@ -136,8 +172,8 @@ jobs:
           if-no-files-found: error
 
   release:
-    name: 发布至 GitHub Releases（自动挂安装包下载）
-    needs: [build-mac, build-windows]
+    name: 发布至 GitHub Releases (${{ needs.prepare.outputs.tag }})
+    needs: [prepare, build-mac, build-windows]
     if: >-
       startsWith(github.ref, 'refs/tags/v') ||
       github.event_name == 'push' ||
@@ -156,37 +192,23 @@ jobs:
           cd release-assets && sha256sum * > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - name: Determine release tag & title
-        id: meta
-        run: |
-          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            TAG="${GITHUB_REF#refs/tags/}"
-            echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-            echo "name=EasyMD ${TAG}" >> "$GITHUB_OUTPUT"
-            echo "prerelease=false" >> "$GITHUB_OUTPUT"
-          else
-            SHORT_SHA="${GITHUB_SHA::7}"
-            echo "tag=latest-desktop" >> "$GITHUB_OUTPUT"
-            echo "name=EasyMD 最新桌面版 (${SHORT_SHA})" >> "$GITHUB_OUTPUT"
-            echo "prerelease=true" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Publish GitHub Release with Mac & Windows Installers
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.meta.outputs.tag }}
-          name: ${{ steps.meta.outputs.name }}
-          prerelease: ${{ steps.meta.outputs.prerelease }}
-          make_latest: ${{ steps.meta.outputs.prerelease == 'false' && 'true' || 'false' }}
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          name: EasyMD ${{ needs.prepare.outputs.tag }}
+          prerelease: false
+          make_latest: true
+          generate_release_notes: true
           files: release-assets/*
           body: |
-            ## EasyMD 桌面客户端自动构建安装包（macOS & Windows）
+            ## EasyMD ${{ needs.prepare.outputs.tag }} 桌面客户端安装包（macOS & Windows）
 
             > 本次构建由 GitHub Actions 自动完成（提交：`${{ github.sha }}`）。
 
             ### macOS 安装包（免费无签名版，无需购买苹果开发者账号）
-            - **Apple Silicon（M1 / M2 / M3 / M4 芯片）**：下载 `EasyMD-*-mac-arm64.dmg`
-            - **Intel 芯片 Mac**：下载 `EasyMD-*-mac-x64.dmg`
+            - **Apple Silicon（M1 / M2 / M3 / M4 芯片）**：下载 `EasyMD-${{ needs.prepare.outputs.version }}-mac-arm64.dmg`
+            - **Intel 芯片 Mac**：下载 `EasyMD-${{ needs.prepare.outputs.version }}-mac-x64.dmg`
             - 双击打开 `.dmg`，将 **EasyMD** 拖入右侧「应用程序 (Applications)」文件夹。
             - **首次打开说明**：由于未使用 $99/年付费签名证书，首次打开若系统提示“无法验证开发者”或“应用已损坏”，请打开终端粘贴执行以下一行命令即可永久正常打开：
               ```bash
@@ -194,10 +216,10 @@ jobs:
               ```
 
             ### Windows 安装包
-            - **标准安装版（推荐）**：下载 `EasyMD-*-win-x64-nsis.exe`（可自选安装目录，自动创建桌面快捷方式）
-            - **免安装绿色版**：下载 `EasyMD-*-win-x64-portable.exe`（双击即用，无需安装）
+            - **标准安装版（推荐）**：下载 `EasyMD-${{ needs.prepare.outputs.version }}-win-x64-nsis.exe`（可自选安装目录，自动创建桌面快捷方式）
+            - **免安装绿色版**：下载 `EasyMD-${{ needs.prepare.outputs.version }}-win-x64-portable.exe`（双击即用，无需安装）
 
             ### 内置完整能力
             - 可视化自定义样式编辑 & 全套暗色兼容素材库
             - 公众号 / 网页文章链接采集（自动提取封面、转存图床、支持保留原样排版）
-            - 23+ 主流平台免浏览器插件一键分发草稿
+            - 43 个主流平台免浏览器插件一键分发草稿

@@ -20,6 +20,7 @@ import {
   encodeWorkspacePayload,
 } from './workspaceCompression';
 import { logger } from './logger.js';
+import { desktopResilientFetch } from './desktopHttp.js';
 
 export { recordOssTombstone };
 
@@ -254,7 +255,7 @@ async function readRemoteWorkspace(ctx) {
 
   let response;
   try {
-    response = await fetch(url, {
+    response = await desktopResilientFetch(url, {
       method: 'GET',
       cache: 'no-store',
     });
@@ -348,7 +349,7 @@ async function writeRemoteObject(ctx, objectKey, content, contentType = 'applica
   const uploadUrl = `https://${ctx.bucketHost}/`;
   let response;
   try {
-    response = await fetch(uploadUrl, {
+    response = await desktopResilientFetch(uploadUrl, {
       method: 'POST',
       body: formData,
     });

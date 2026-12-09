@@ -93,6 +93,10 @@ test('GitHub Actions desktop workflow triggers on push and supports free macOS +
   assert.match(wf, /--mac dmg zip --x64/);
   assert.doesNotMatch(wf, /--arm64\s+--x64/, 'must build macOS arm64 and x64 sequentially to prevent hdiutil /Volumes mount collision');
   assert.match(wf, /--win nsis portable/);
+  assert.match(wf, /node scripts\/resolve-next-version\.cjs/);
+  assert.match(wf, /make_latest:\s*true/);
+  assert.match(wf, /VITE_GITHUB_REPO:\s*\$\{\{\s*github\.repository\s*\}\}/);
+  assert.match(wf, /process\.env\.GITHUB_REPOSITORY/);
   assert.doesNotMatch(wf, /cache:\s*npm/, 'must not assume package-lock.json exists');
   assert.doesNotMatch(wf, /\bnpm ci\b/, 'must not fail when package-lock.json is absent');
 });
@@ -103,13 +107,60 @@ test('all Electron and build scripts pass Node syntax verification', () => {
     'electron/preload.cjs',
     'electron/local-server.cjs',
     'electron/desktop-bridge.cjs',
+    'electron/cors-headers.cjs',
     'scripts/build-desktop.cjs',
     'scripts/generate-desktop-icons.cjs',
     'scripts/sync-adapters.cjs',
+    'scripts/resolve-next-version.cjs',
   ];
   for (const relPath of scriptsToCheck) {
     execFileSync(process.execPath, ['--check', path.join(ROOT, relPath)], { stdio: 'pipe' });
   }
+
+  const mainSrc = fs.readFileSync(path.join(ROOT, 'electron/main.cjs'), 'utf8');
+  const preloadSrc = fs.readFileSync(path.join(ROOT, 'electron/preload.cjs'), 'utf8');
+  assert.match(mainSrc, /ipcMain\.handle\('nicemd-native-fetch'/);
+  assert.match(mainSrc, /ipcMain\.handle\('nicemd-get-app-info'/);
+  assert.match(mainSrc, /ipcMain\.handle\('nicemd-open-external'/);
+  assert.match(preloadSrc, /nativeFetch:\s*\(payload\)\s*=>\s*ipcRenderer\.invoke\('nicemd-native-fetch'/);
+  assert.match(preloadSrc, /getAppInfo:\s*\(\)\s*=>\s*ipcRenderer\.invoke\('nicemd-get-app-info'\)/);
+  assert.match(preloadSrc, /openExternal:\s*\(url\)\s*=>\s*ipcRenderer\.invoke\('nicemd-open-external'/);
+});
+
+test('computeNextVersion auto-increments release patch versions on every push and respects manual tags/bumps', () => {
+  const { computeNextVersion } = require('../scripts/resolve-next-version.cjs');
+
+  assert.deepEqual(
+    computeNextVersion({ packageVersion: '1.0.0', existingTags: [], ref: 'refs/heads/main' }),
+    { version: '1.0.1', tag: 'v1.0.1', fromTag: false }
+  );
+
+  assert.deepEqual(
+    computeNextVersion({
+      packageVersion: '1.0.0',
+      existingTags: ['v1.0.1', 'v1.0.2', 'v1.0.9', 'v1.0.10'],
+      ref: 'refs/heads/main',
+    }),
+    { version: '1.0.11', tag: 'v1.0.11', fromTag: false }
+  );
+
+  assert.deepEqual(
+    computeNextVersion({
+      packageVersion: '1.2.0',
+      existingTags: ['v1.0.10'],
+      ref: 'refs/heads/main',
+    }),
+    { version: '1.2.0', tag: 'v1.2.0', fromTag: false }
+  );
+
+  assert.deepEqual(
+    computeNextVersion({
+      packageVersion: '1.0.0',
+      existingTags: ['v1.0.10'],
+      ref: 'refs/tags/v2.0.0',
+    }),
+    { version: '2.0.0', tag: 'v2.0.0', fromTag: true }
+  );
 });
 
 test('generateIcons synthesizes valid PNG, ICO, and ICNS in a completely empty CI directory', () => {

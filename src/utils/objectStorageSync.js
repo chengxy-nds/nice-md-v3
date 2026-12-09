@@ -23,6 +23,7 @@ import {
   encodeWorkspacePayload,
 } from './workspaceCompression';
 import { logger } from './logger.js';
+import { desktopResilientFetch } from './desktopHttp.js';
 
 export { recordObjectStorageTombstone };
 
@@ -432,7 +433,7 @@ async function qiniuReadObject(cfg, objectKey) {
 
   let response;
   try {
-    response = await fetch(downloadUrl, { method: 'GET', cache: 'no-store' });
+    response = await desktopResilientFetch(downloadUrl, { method: 'GET', cache: 'no-store' });
   } catch (networkErr) {
     throw wrapNetworkError(PROVIDER_SPECS.qiniu, networkErr);
   }
@@ -464,7 +465,7 @@ async function qiniuWriteObject(cfg, objectKey, content, contentType = 'applicat
 
   let response;
   try {
-    response = await fetch(QINIU_UPLOAD_HOSTS[cfg.region] || QINIU_UPLOAD_HOSTS.z0, {
+    response = await desktopResilientFetch(QINIU_UPLOAD_HOSTS[cfg.region] || QINIU_UPLOAD_HOSTS.z0, {
       method: 'POST',
       body,
     });
@@ -485,7 +486,7 @@ async function upyunReadObject(cfg, objectKey) {
   const url = `${cleanDomain}/${encodeObjectKeyPath(objectKey)}?_t=${Date.now()}`;
   let response;
   try {
-    response = await fetch(url, { method: 'GET', cache: 'no-store' });
+    response = await desktopResilientFetch(url, { method: 'GET', cache: 'no-store' });
   } catch (networkErr) {
     throw wrapNetworkError(PROVIDER_SPECS.upyun, networkErr);
   }
@@ -523,7 +524,7 @@ async function upyunWriteObject(cfg, objectKey, content, contentType = 'applicat
 
   let response;
   try {
-    response = await fetch(`https://v0.api.upyun.com/${encodeURIComponent(bucket)}`, {
+    response = await desktopResilientFetch(`https://v0.api.upyun.com/${encodeURIComponent(bucket)}`, {
       method: 'POST',
       body,
     });
@@ -558,7 +559,7 @@ async function obsReadObject(cfg, objectKey) {
 
   let response;
   try {
-    response = await fetch(url, { method: 'GET', cache: 'no-store' });
+    response = await desktopResilientFetch(url, { method: 'GET', cache: 'no-store' });
   } catch (networkErr) {
     throw wrapNetworkError(PROVIDER_SPECS.obs, networkErr);
   }
@@ -598,7 +599,7 @@ async function obsWriteObject(cfg, objectKey, content, contentType = 'applicatio
 
   let response;
   try {
-    response = await fetch(`https://${host}/`, { method: 'POST', body });
+    response = await desktopResilientFetch(`https://${host}/`, { method: 'POST', body });
   } catch (networkErr) {
     throw wrapNetworkError(PROVIDER_SPECS.obs, networkErr);
   }
@@ -670,7 +671,7 @@ async function s3SignedFetch(cfg, method, objectKey, content = null, contentType
   }
 
   try {
-    return await fetch(url, {
+    return await desktopResilientFetch(url, {
       method,
       headers,
       body: content !== null && content !== undefined ? new Blob([payloadBytes], { type: contentType }) : undefined,
