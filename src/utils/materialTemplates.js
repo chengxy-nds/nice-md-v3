@@ -79,30 +79,30 @@ export const headingTemplates = [
     hasAutoNumber: true,
     hasCustomPrefix: true,
     defaultPrefix: 'TOP',
-    previewHtml: `<div style="text-align:center;"><div style="display:inline-block;text-align:left;"><div style="line-height:0;"><svg width="54" height="24" viewBox="0 0 80 34" fill="none" style="display:block;overflow:visible;"><rect x="22" y="23" width="6" height="11" fill="#ffffff" stroke="#0f172a" stroke-width="2"/><g transform="rotate(-5 26 15)"><path d="M 2 3 H 58 L 72 15 L 58 27 H 2 Z" fill="#6ee7b7" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/><text x="31" y="19.5" font-family="-apple-system, BlinkMacSystemFont, Arial, sans-serif" font-weight="800" font-size="13.5" fill="#0f172a" text-anchor="middle">TOP 1</text></g></svg></div><div style="display:inline-table;vertical-align:top;"><div style="display:table-row;"><div style="display:table-cell;vertical-align:top;width:23px;line-height:0;"><svg width="23" height="22" viewBox="0 0 36 32" fill="none" style="display:block;"><rect x="22" y="0" width="6" height="28" fill="#ffffff" stroke="#0f172a" stroke-width="2" rx="0.5"/></svg></div><div style="display:table-cell;vertical-align:middle;padding-left:4px;line-height:1.35;"><span style="font-size:14px;font-weight:800;color:#0f172a;">以简为序享从容</span><svg viewBox="0 0 14 14" width="11" height="11" fill="#0f172a" style="margin-left:3px;margin-bottom:1px;vertical-align:baseline;display:inline-block;"><path d="M 7 0 Q 7 7 14 7 Q 7 7 7 14 Q 7 7 0 7 Q 7 7 7 0 Z"/></svg></div></div></div></div></div>`,
+    previewHtml: `<div style="text-align:center;color:#0f172a;"><div style="display:inline-block;text-align:left;"><div style="line-height:0;"><svg width="54" height="24" viewBox="0 0 80 34" fill="none" style="display:block;overflow:visible;"><rect x="22" y="23" width="6" height="11" fill="rgba(148,163,184,0.22)" stroke="currentColor" stroke-width="2"/><g transform="rotate(-5 26 15)"><path d="M 2 3 H 58 L 72 15 L 58 27 H 2 Z" fill="#6ee7b7" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/><text x="31" y="19.5" font-family="-apple-system, BlinkMacSystemFont, Arial, sans-serif" font-weight="800" font-size="13.5" fill="#0f172a" text-anchor="middle">TOP 1</text></g></svg></div><div style="display:inline-table;vertical-align:top;"><div style="display:table-row;"><div style="display:table-cell;vertical-align:top;width:23px;line-height:0;"><svg width="23" height="22" viewBox="0 0 36 32" fill="none" style="display:block;"><rect x="22" y="0" width="6" height="28" fill="rgba(148,163,184,0.22)" stroke="currentColor" stroke-width="2" rx="0.5"/></svg></div><div style="display:table-cell;vertical-align:middle;padding-left:4px;line-height:1.35;color:#0f172a;"><span style="font-size:14px;font-weight:800;color:#0f172a;">以简为序享从容</span><svg viewBox="0 0 14 14" width="11" height="11" fill="currentColor" style="margin-left:3px;margin-bottom:1px;vertical-align:baseline;display:inline-block;"><path d="M 7 0 Q 7 7 14 7 Q 7 7 7 14 Q 7 7 0 7 Q 7 7 7 0 Z"/></svg></div></div></div></div></div>`,
     render: (title, index, options = {}) => {
       const prefix = options.prefix || 'TOP';
       const num = index !== undefined ? index : 1;
       const cleanTitle = (title || '').trim();
-      return `<section style="margin: 28px 0 22px; clear: both; box-sizing: border-box; text-align: center;" data-material="true">
-  <section style="display: inline-block; max-width: 100%; margin: 0 auto; text-align: left; box-sizing: border-box;">
-    <section style="line-height: 0;">
+      return `<section style="margin: 28px 0 22px; clear: both; box-sizing: border-box; text-align: center; color: #0f172a;" data-material="true">
+  <section style="display: inline-block; max-width: 100%; margin: 0 auto; text-align: left; box-sizing: border-box; color: #0f172a;">
+    <section style="line-height: 0; color: #0f172a;">
       <svg width="80" height="34" viewBox="0 0 80 34" fill="none" xmlns="http://www.w3.org/2000/svg" style="display: block; overflow: visible;">
-        <rect x="22" y="22" width="6" height="12" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
+        <rect x="22" y="22" width="6" height="12" fill="rgba(148,163,184,0.22)" stroke="currentColor" stroke-width="2"/>
         <g transform="rotate(-5 26 15)">
           <path d="M 2 3 H 58 L 72 15 L 58 27 H 2 Z" fill="#6ee7b7" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/>
           <text x="31" y="19.5" font-family="-apple-system, BlinkMacSystemFont, Arial, sans-serif" font-weight="800" font-size="13.5" fill="#0f172a" text-anchor="middle" letter-spacing="0.5">${prefix} ${num}</text>
         </g>
       </svg>
     </section>
-    <section style="display: inline-table; vertical-align: top; max-width: 100%; box-sizing: border-box;">
+    <section style="display: inline-table; vertical-align: top; max-width: 100%; box-sizing: border-box; color: #0f172a;">
       <section style="display: table-row;">
-        <section style="display: table-cell; vertical-align: top; width: 34px; line-height: 0;">
+        <section style="display: table-cell; vertical-align: top; width: 34px; line-height: 0; color: #0f172a;">
           <svg width="34" height="30" viewBox="0 0 34 30" fill="none" xmlns="http://www.w3.org/2000/svg" style="display: block;">
-            <rect x="22" y="0" width="6" height="27" fill="#ffffff" stroke="#0f172a" stroke-width="2" rx="0.5"/>
+            <rect x="22" y="0" width="6" height="27" fill="rgba(148,163,184,0.22)" stroke="currentColor" stroke-width="2" rx="0.5"/>
           </svg>
         </section>
-        <section style="display: table-cell; vertical-align: middle; padding-left: 4px; min-width: 0; word-break: break-word; text-align: left; line-height: 1.38;"><span style="display: inline; font-size: 18.5px; font-weight: 800; color: #0f172a; letter-spacing: 0.4px; line-height: 1.38; font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;">${cleanTitle}</span><svg viewBox="0 0 14 14" width="14" height="14" fill="#0f172a" style="margin-left: 5px; margin-bottom: 1px; vertical-align: baseline; display: inline-block;"><path d="M 7 0 Q 7 7 14 7 Q 7 7 7 14 Q 7 7 0 7 Q 7 7 7 0 Z"/></svg></section>
+        <section style="display: table-cell; vertical-align: middle; padding-left: 4px; min-width: 0; word-break: break-word; text-align: left; line-height: 1.38; color: #0f172a;"><span style="display: inline; font-size: 18.5px; font-weight: 800; color: #0f172a; letter-spacing: 0.4px; line-height: 1.38; font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;">${cleanTitle}</span><svg viewBox="0 0 14 14" width="14" height="14" fill="currentColor" style="margin-left: 5px; margin-bottom: 1px; vertical-align: baseline; display: inline-block;"><path d="M 7 0 Q 7 7 14 7 Q 7 7 7 14 Q 7 7 0 7 Q 7 7 7 0 Z"/></svg></section>
       </section>
     </section>
   </section>
@@ -117,15 +117,15 @@ export const headingTemplates = [
     styleCategory: 'fresh',
     hasAutoNumber: true,
     hasCustomPrefix: false,
-    previewHtml: `<div style="text-align: center; margin: 4px 0;"><div style="line-height: 1; margin-bottom: 2px;"><svg width="64" height="32" viewBox="0 0 84 44" fill="none" style="display: inline-block; vertical-align: middle; overflow: visible;"><path d="M 7 24 C 23 16, 53 12, 77 18 C 78.5 19.5, 78 23, 76 26 L 73 31 C 51 25, 23 28, 7 36 C 5.5 35, 5 32, 5.5 29 Z" fill="#fde047"/><text x="42" y="34" text-anchor="middle" fill="#0f172a" font-size="34" font-weight="900" font-family="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Arial Black', sans-serif" letter-spacing="-1">01</text></svg></div><div style="font-size: 14px; font-weight: 700; color: #0f172a; letter-spacing: 0.4px;">简单序号标题</div></div>`,
+    previewHtml: `<div style="text-align: center; margin: 4px 0; color: #0f172a;"><div style="line-height: 1; margin-bottom: 2px; color: #0f172a;"><svg width="64" height="32" viewBox="0 0 84 44" fill="none" style="display: inline-block; vertical-align: middle; overflow: visible;"><path d="M 7 24 C 23 16, 53 12, 77 18 C 78.5 19.5, 78 23, 76 26 L 73 31 C 51 25, 23 28, 7 36 C 5.5 35, 5 32, 5.5 29 Z" fill="rgba(250, 204, 21, 0.48)"/><text x="42" y="34" text-anchor="middle" fill="currentColor" font-size="34" font-weight="900" font-family="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Arial Black', sans-serif" letter-spacing="-1">01</text></svg></div><div style="font-size: 14px; font-weight: 700; color: #0f172a; letter-spacing: 0.4px;">简单序号标题</div></div>`,
     render: (title, index = 1) => {
       const indexPadded = String(index ?? 1).padStart(2, '0');
       const cleanTitle = String(title || '').trim();
-      return `<section style="margin: 28px 0 20px; text-align: center; clear: both; box-sizing: border-box;" data-material="true">
-  <section style="display: block; text-align: center; margin-bottom: 4px; line-height: 1;">
+      return `<section style="margin: 28px 0 20px; text-align: center; clear: both; box-sizing: border-box; color: #0f172a;" data-material="true">
+  <section style="display: block; text-align: center; margin-bottom: 4px; line-height: 1; color: #0f172a;">
     <svg width="84" height="44" viewBox="0 0 84 44" fill="none" style="display: inline-block; vertical-align: middle; overflow: visible;">
-      <path d="M 7 24 C 23 16, 53 12, 77 18 C 78.5 19.5, 78 23, 76 26 L 73 31 C 51 25, 23 28, 7 36 C 5.5 35, 5 32, 5.5 29 Z" fill="#fde047"/>
-      <text x="42" y="35" text-anchor="middle" fill="#0f172a" font-size="38" font-weight="900" font-family="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Arial Black', sans-serif" letter-spacing="-1">${indexPadded}</text>
+      <path d="M 7 24 C 23 16, 53 12, 77 18 C 78.5 19.5, 78 23, 76 26 L 73 31 C 51 25, 23 28, 7 36 C 5.5 35, 5 32, 5.5 29 Z" fill="rgba(250, 204, 21, 0.48)"/>
+      <text x="42" y="35" text-anchor="middle" fill="currentColor" font-size="38" font-weight="900" font-family="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Arial Black', sans-serif" letter-spacing="-1">${indexPadded}</text>
     </svg>
   </section>
   <section style="font-size: 16.5px; font-weight: 700; color: #0f172a; letter-spacing: 0.4px; line-height: 1.5; font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif; word-break: break-word; text-align: center;">${cleanTitle}</section>
@@ -140,13 +140,13 @@ export const headingTemplates = [
     styleCategory: 'fresh',
     hasAutoNumber: true,
     hasCustomPrefix: false,
-    previewHtml: `<div style="text-align: center; margin: 2px 0;"><div style="display: inline-block; width: 30px; height: 30px; border-radius: 50%; background-color: #fef3c7; background-image: linear-gradient(45deg, #ffffff 0%, #fffbeb 28%, #fef3c7 65%, #fde68a 100%); line-height: 30px; text-align: center; margin-bottom: 2px;"><span style="font-size: 16px; font-weight: 900; color: #18181b; line-height: 30px;">01</span></div><div style="font-size: 13px; font-weight: 700; color: #18181b;">简单通用标题</div><svg width="70" height="9" viewBox="0 0 96 12" fill="none" style="display: block; margin: 2px auto 0; overflow: visible;"><path d="M 8 10 C 20 9, 32 5.5, 42 3" stroke="#f59e0b" stroke-width="2.6" stroke-linecap="round"/><path d="M 50 10 C 64 9, 76 5.5, 88 3" stroke="#f59e0b" stroke-width="2.6" stroke-linecap="round"/></svg></div>`,
+    previewHtml: `<div style="text-align: center; margin: 2px 0;"><div style="display: inline-block; width: 30px; height: 30px; border-radius: 50%; background-color: #fef3c7; border: 1.5px solid rgba(245, 158, 11, 0.38); line-height: 28px; text-align: center; margin-bottom: 2px; box-sizing: border-box;"><span style="font-size: 15px; font-weight: 900; color: #18181b; line-height: 28px;">01</span></div><div style="font-size: 13px; font-weight: 700; color: #18181b;">简单通用标题</div><svg width="70" height="9" viewBox="0 0 96 12" fill="none" style="display: block; margin: 2px auto 0; overflow: visible;"><path d="M 8 10 C 20 9, 32 5.5, 42 3" stroke="#f59e0b" stroke-width="2.6" stroke-linecap="round"/><path d="M 50 10 C 64 9, 76 5.5, 88 3" stroke="#f59e0b" stroke-width="2.6" stroke-linecap="round"/></svg></div>`,
     render: (title, index = 1) => {
       const indexPadded = String(index ?? 1).padStart(2, '0');
       const cleanTitle = String(title || '').trim();
       return `<section style="margin: 26px 0 18px; text-align: center; clear: both; box-sizing: border-box;" data-material="true">
   <section style="display: inline-block; margin-bottom: 6px; line-height: 1;">
-    <section style="display: inline-block; width: 44px; height: 44px; border-radius: 50%; background-color: #fef3c7; background-image: linear-gradient(45deg, #ffffff 0%, #fffbeb 28%, #fef3c7 65%, #fde68a 100%); line-height: 44px; text-align: center; margin: 0 auto;"><span style="font-size: 25px; font-weight: 900; color: #18181b; font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Arial Black', sans-serif; letter-spacing: -0.5px; line-height: 44px; display: inline-block;">${indexPadded}</span></section>
+    <section style="display: inline-block; width: 44px; height: 44px; border-radius: 50%; background-color: #fef3c7; border: 1.5px solid rgba(245, 158, 11, 0.38); line-height: 41px; text-align: center; margin: 0 auto; box-sizing: border-box;"><span style="font-size: 24px; font-weight: 900; color: #18181b; font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Arial Black', sans-serif; letter-spacing: -0.5px; line-height: 41px; display: inline-block;">${indexPadded}</span></section>
   </section>
   <section style="display: block; text-align: center;">
     <span style="font-size: 16.5px; font-weight: 700; color: #18181b; letter-spacing: 0.4px; line-height: 1.45; font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif; display: inline-block; word-break: break-word;">${cleanTitle}</span>
@@ -166,19 +166,19 @@ export const headingTemplates = [
     styleCategory: 'tech',
     hasAutoNumber: false,
     hasCustomPrefix: false,
-    previewHtml: `<div style="text-align: center; margin: 4px 0;"><div style="display: inline-flex; align-items: stretch;"><svg width="10" height="28" viewBox="0 0 10 28" fill="none" style="margin-right: 4px; flex-shrink: 0;"><path d="M 9 1 H 2 V 27 H 9" stroke="#1e3a5f" stroke-width="1.6"/></svg><div style="background-color: #1e3a5f; background-image: linear-gradient(rgba(255, 255, 255, 0.11) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.11) 1px, transparent 1px); background-size: 8px 8px; padding: 5px 18px; color: #ffffff; font-size: 13.5px; font-weight: 700; letter-spacing: 1.2px; display: inline-block;">蓝图坐标标题</div><svg width="10" height="28" viewBox="0 0 10 28" fill="none" style="margin-left: 4px; flex-shrink: 0;"><path d="M 1 1 H 8 V 27 H 1" stroke="#1e3a5f" stroke-width="1.6"/></svg></div></div>`,
+    previewHtml: `<div style="text-align: center; margin: 4px 0;"><div style="display: inline-flex; align-items: stretch;"><svg width="10" height="28" viewBox="0 0 10 28" fill="none" style="margin-right: 4px; flex-shrink: 0;"><path d="M 9 1 H 2 V 27 H 9" stroke="#3b82f6" stroke-width="1.6"/></svg><div style="background-color: #1e3a5f; background-image: linear-gradient(rgba(255, 255, 255, 0.11) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.11) 1px, transparent 1px); background-size: 8px 8px; padding: 5px 18px; color: #ffffff; font-size: 13.5px; font-weight: 700; letter-spacing: 1.2px; display: inline-block;">蓝图坐标标题</div><svg width="10" height="28" viewBox="0 0 10 28" fill="none" style="margin-left: 4px; flex-shrink: 0;"><path d="M 1 1 H 8 V 27 H 1" stroke="#3b82f6" stroke-width="1.6"/></svg></div></div>`,
     render: (title) => {
       const cleanTitle = String(title || '').trim();
       return `<section style="margin: 28px 0 20px; text-align: center; clear: both; box-sizing: border-box;" data-material="true">
   <section style="display: inline-flex; align-items: stretch; max-width: 100%; box-sizing: border-box;">
     <svg width="12" height="38" viewBox="0 0 12 38" fill="none" style="margin-right: 5px; align-self: center; flex-shrink: 0; display: block;">
-      <path d="M 11 1 H 2 V 37 H 11" stroke="#1e3a5f" stroke-width="1.8"/>
+      <path d="M 11 1 H 2 V 37 H 11" stroke="#3b82f6" stroke-width="1.8"/>
     </svg>
     <section style="background-color: #1e3a5f; background-image: linear-gradient(rgba(255, 255, 255, 0.11) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.11) 1px, transparent 1px); background-size: 10px 10px; padding: 9px 26px; display: inline-block; box-sizing: border-box;">
       <span style="color: #ffffff; font-size: 16.5px; font-weight: 700; letter-spacing: 1.5px; line-height: 1.4; font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif; display: inline-block; word-break: break-word;">${cleanTitle}</span>
     </section>
     <svg width="12" height="38" viewBox="0 0 12 38" fill="none" style="margin-left: 5px; align-self: center; flex-shrink: 0; display: block;">
-      <path d="M 1 1 H 10 V 37 H 1" stroke="#1e3a5f" stroke-width="1.8"/>
+      <path d="M 1 1 H 10 V 37 H 1" stroke="#3b82f6" stroke-width="1.8"/>
     </svg>
   </section>
 </section>`;
@@ -192,7 +192,7 @@ export const headingTemplates = [
     styleCategory: 'fresh',
     hasAutoNumber: true,
     hasCustomPrefix: true,
-    previewHtml: `<div style="display:inline-flex;align-items:center;"><div style="background:#f5c249;border:1.5px solid #18181b;box-shadow:2.5px 2.5px 0px #18181b;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:900;color:#18181b;flex-shrink:0;margin-right:10px;">01</div><div style="display:flex;flex-direction:column;text-align:left;"><span style="font-size:14px;font-weight:800;color:#18181b;line-height:1.2;">简约标题</span><span style="font-size:9px;font-weight:700;color:#64748b;letter-spacing:1.2px;line-height:1.2;margin-top:2px;">CHAPTER 01</span></div></div>`,
+    previewHtml: `<div style="display:inline-flex;align-items:center;"><div style="background:#f5c249;border:1.5px solid #b45309;box-shadow:2.5px 2.5px 0px rgba(217,119,6,0.42);width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:900;color:#18181b;flex-shrink:0;margin-right:10px;">01</div><div style="display:flex;flex-direction:column;text-align:left;"><span style="font-size:14px;font-weight:800;color:#18181b;line-height:1.2;">简约标题</span><span style="font-size:9px;font-weight:700;color:#64748b;letter-spacing:1.2px;line-height:1.2;margin-top:2px;">CHAPTER 01</span></div></div>`,
     render: (title, index = 1, options = {}) => {
       const subTitle = options.prefix || options.subtitle || 'CHAPTER';
       const indexPadded = String(index ?? 1).padStart(2, '0');
@@ -201,7 +201,7 @@ export const headingTemplates = [
   <section style="display: inline-table; vertical-align: middle; max-width: 100%; box-sizing: border-box;">
     <section style="display: table-row;">
       <section style="display: table-cell; vertical-align: middle; width: 36px; padding-right: 12px; line-height: 1;">
-        <section style="background: #f5c249; border: 1.5px solid #18181b; -webkit-box-shadow: 3px 3px 0px #18181b; box-shadow: 3px 3px 0px #18181b; width: 32px; height: 32px; line-height: 29px; text-align: center; box-sizing: border-box;">
+        <section style="background: #f5c249; border: 1.5px solid #b45309; -webkit-box-shadow: 3px 3px 0px rgba(217, 119, 6, 0.42); box-shadow: 3px 3px 0px rgba(217, 119, 6, 0.42); width: 32px; height: 32px; line-height: 29px; text-align: center; box-sizing: border-box;">
           <span style="font-size: 16px; font-weight: 900; color: #18181b; font-family: -apple-system, BlinkMacSystemFont, Arial, sans-serif; display: block; line-height: 29px; font-variant-numeric: tabular-nums;">${indexPadded}</span>
         </section>
       </section>
@@ -222,11 +222,11 @@ export const headingTemplates = [
     styleCategory: 'fresh',
     hasAutoNumber: false,
     hasCustomPrefix: false,
-    previewHtml: `<div style="display:inline-block;background:#fff;border:1.5px solid #292524;border-radius:6px;box-shadow:3px 3px 0px #fed7aa;padding:4px 8px;text-align:center;"><div style="text-align:left;line-height:1;margin-bottom:2px;"><svg width="16" height="4" viewBox="0 0 20 5" style="display:block;"><circle cx="2.5" cy="2.5" r="2" fill="#d97706"/><circle cx="9.5" cy="2.5" r="2" fill="#f59e0b"/><circle cx="16.5" cy="2.5" r="2" fill="#fbbf24"/></svg></div><div style="padding:0 10px;font-size:13px;font-weight:800;color:#292524;">春日手账随记</div><div style="text-align:right;line-height:1;margin-top:2px;"><svg width="4" height="4" viewBox="0 0 5 5" style="display:inline-block;"><circle cx="2.5" cy="2.5" r="2" fill="#d97706"/></svg></div></div>`,
+    previewHtml: `<div style="display:inline-block;background:#fff;border:1.5px solid #292524;border-radius:6px;box-shadow:3px 3px 0px rgba(245,158,11,0.34);padding:4px 8px;text-align:center;"><div style="text-align:left;line-height:1;margin-bottom:2px;"><svg width="16" height="4" viewBox="0 0 20 5" style="display:block;"><circle cx="2.5" cy="2.5" r="2" fill="#d97706"/><circle cx="9.5" cy="2.5" r="2" fill="#f59e0b"/><circle cx="16.5" cy="2.5" r="2" fill="#fbbf24"/></svg></div><div style="padding:0 10px;font-size:13px;font-weight:800;color:#292524;">春日手账随记</div><div style="text-align:right;line-height:1;margin-top:2px;"><svg width="4" height="4" viewBox="0 0 5 5" style="display:inline-block;"><circle cx="2.5" cy="2.5" r="2" fill="#d97706"/></svg></div></div>`,
     render: (title) => {
       const cleanTitle = String(title || '').trim();
       return `<section style="margin: 26px 0 18px; text-align: center; clear: both; box-sizing: border-box;" data-material="true">
-  <section style="display: inline-block; background: #ffffff; border: 1.5px solid #292524; border-radius: 8px; -webkit-box-shadow: 4px 4px 0px #fed7aa; box-shadow: 4px 4px 0px #fed7aa; padding: 6px 10px; max-width: 100%; box-sizing: border-box; text-align: center;">
+  <section style="display: inline-block; background: #ffffff; border: 1.5px solid #292524; border-radius: 8px; -webkit-box-shadow: 4px 4px 0px rgba(245, 158, 11, 0.34); box-shadow: 4px 4px 0px rgba(245, 158, 11, 0.34); padding: 6px 10px; max-width: 100%; box-sizing: border-box; text-align: center;">
     <section style="text-align: left; line-height: 1; margin-bottom: 2px;">
       <svg width="20" height="5" viewBox="0 0 20 5" style="display: block;"><circle cx="2.5" cy="2.5" r="2" fill="#d97706"/><circle cx="10" cy="2.5" r="2" fill="#f59e0b"/><circle cx="17.5" cy="2.5" r="2" fill="#fbbf24"/></svg>
     </section>
@@ -401,7 +401,7 @@ export const headingTemplates = [
     styleCategory: 'fresh',
     hasAutoNumber: true,
     hasCustomPrefix: false,
-    previewHtml: `<div style="display:flex;align-items:center;"><div style="background:#059669;color:#fff;font-size:10px;font-weight:bold;padding:2px 5px;border-radius:4px;box-shadow:2px 2px 0 #065f46;margin-right:6px;flex-shrink:0;">02</div><span style="font-size:12px;font-weight:bold;color:#064e3b;">突破认知瓶颈</span></div>`,
+    previewHtml: `<div style="display:flex;align-items:center;"><div style="background:#059669;color:#fff;font-size:10px;font-weight:bold;padding:2px 5px;border-radius:4px;box-shadow:2px 2px 0 rgba(16,185,129,0.38);margin-right:6px;flex-shrink:0;">02</div><span style="font-size:12px;font-weight:bold;color:#064e3b;">突破认知瓶颈</span></div>`,
     render: (title, index = 1) => {
       const indexPadded = String(index ?? 1).padStart(2, '0');
       const cleanTitle = String(title || '').trim();
@@ -409,7 +409,7 @@ export const headingTemplates = [
   <section style="display: inline-table; vertical-align: middle; text-align: left; max-width: 100%; box-sizing: border-box;">
     <section style="display: table-row;">
       <section style="display: table-cell; vertical-align: middle; width: 36px; line-height: 1;">
-        <section style="background: #059669; color: #ffffff; font-weight: 800; font-size: 15px; width: 34px; height: 30px; line-height: 30px; text-align: center; border-radius: 6px; -webkit-box-shadow: 3px 3px 0px #065f46; box-shadow: 3px 3px 0px #065f46; font-variant-numeric: tabular-nums;">${indexPadded}</section>
+        <section style="background: #059669; color: #ffffff; font-weight: 800; font-size: 15px; width: 34px; height: 30px; line-height: 30px; text-align: center; border-radius: 6px; -webkit-box-shadow: 3px 3px 0px rgba(16, 185, 129, 0.38); box-shadow: 3px 3px 0px rgba(16, 185, 129, 0.38); font-variant-numeric: tabular-nums;">${indexPadded}</section>
       </section>
       <section style="display: table-cell; vertical-align: middle; padding-left: 11px;">
         <span style="font-size: 17px; font-weight: 700; color: #064e3b; letter-spacing: 0.4px; line-height: 1.4; word-break: break-word; display: block;">${cleanTitle}</span>
@@ -865,13 +865,13 @@ export const quoteTemplates = [
     description: '清透浅蓝卡片搭配底部对话小尖角，轻盈清晰',
     tag: '对话气泡',
     styleCategory: 'fresh',
-    previewHtml: `<div style="text-align: left;"><div style="background: #f4f8ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 9px 12px; color: #1e3a8a; font-size: 12px; line-height: 1.6;">把时间投入在值得的事情上，把精力留给长期有复利的方向。</div><div style="padding-left: 18px; line-height: 0;"><svg width="14" height="8" viewBox="0 0 14 8" fill="none" style="display: block;"><path d="M1 0 L6.5 7 L13 0 Z" fill="#f4f8ff"/><path d="M1 0 L6.5 7 L13 0" stroke="#bfdbfe" stroke-width="1.2" stroke-linejoin="round"/></svg></div></div>`,
+    previewHtml: `<div style="text-align: left;"><div style="background: #f4f8ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 9px 12px; color: #1e3a8a; font-size: 12px; line-height: 1.6;">把时间投入在值得的事情上，把精力留给长期有复利的方向。</div><div style="padding-left: 18px; line-height: 0;"><svg width="14" height="8" viewBox="0 0 14 8" fill="none" style="display: block;"><path d="M1 0 L6.5 7 L13 0 Z" fill="rgba(59, 130, 246, 0.14)"/><path d="M1 0 L6.5 7 L13 0" stroke="rgba(59, 130, 246, 0.45)" stroke-width="1.2" stroke-linejoin="round"/></svg></div></div>`,
     render: (content) => `<section style="margin: 22px 0; box-sizing: border-box;" data-material="true">
   <section style="background: #f4f8ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 15px 19px; color: #1e3a8a; font-size: 14.5px; line-height: 1.8; word-break: break-word; box-sizing: border-box;">
     ${content}
   </section>
   <section style="padding-left: 24px; line-height: 0;">
-    <svg width="16" height="9" viewBox="0 0 16 9" fill="none" style="display: block;"><path d="M1 0 L7.5 8 L15 0 Z" fill="#f4f8ff"/><path d="M1 0 L7.5 8 L15 0" stroke="#bfdbfe" stroke-width="1.2" stroke-linejoin="round"/></svg>
+    <svg width="16" height="9" viewBox="0 0 16 9" fill="none" style="display: block;"><path d="M1 0 L7.5 8 L15 0 Z" fill="rgba(59, 130, 246, 0.14)"/><path d="M1 0 L7.5 8 L15 0" stroke="rgba(59, 130, 246, 0.45)" stroke-width="1.2" stroke-linejoin="round"/></svg>
   </section>
 </section>`
   },
@@ -881,11 +881,11 @@ export const quoteTemplates = [
     description: '温润米纸底色搭配右上折角纹理，适合随笔与摘录',
     tag: '便签风',
     styleCategory: 'fresh',
-    previewHtml: `<div style="background: #fdfbf2; border: 1px solid #e8dfc5; border-radius: 6px; overflow: hidden; color: #451a03; font-size: 12px; line-height: 1.6;"><div style="display: flex; justify-content: space-between; align-items: flex-start;"><div style="padding: 9px 10px 9px 12px; flex: 1;">生活原本沉闷，但跑起来就有风。</div><svg width="18" height="18" viewBox="0 0 22 22" style="display: block; flex-shrink: 0;"><polygon points="0,0 22,22 0,22" fill="#efe4c6"/><polygon points="0,0 22,0 22,22" fill="#f8f3e3"/></svg></div></div>`,
+    previewHtml: `<div style="background: #fdfbf2; border: 1px solid #e8dfc5; border-radius: 6px; overflow: hidden; color: #451a03; font-size: 12px; line-height: 1.6;"><div style="display: flex; justify-content: space-between; align-items: flex-start;"><div style="padding: 9px 10px 9px 12px; flex: 1;">生活原本沉闷，但跑起来就有风。</div><svg width="18" height="18" viewBox="0 0 22 22" style="display: block; flex-shrink: 0;"><polygon points="0,0 22,22 0,22" fill="rgba(180, 140, 74, 0.34)"/><polygon points="0,0 22,0 22,22" fill="rgba(180, 140, 74, 0.14)"/></svg></div></div>`,
     render: (content) => `<blockquote style="margin: 22px 0; padding: 0; background: #fdfbf2; border: 1px solid #e8dfc5; border-radius: 8px; overflow: hidden; box-sizing: border-box;" data-material="true">
   <section style="display: flex; align-items: flex-start; justify-content: space-between;">
     <section style="flex: 1; min-width: 0; padding: 16px 14px 16px 20px; color: #451a03; font-size: 14.5px; line-height: 1.8; word-break: break-word;">${content}</section>
-    <svg width="22" height="22" viewBox="0 0 22 22" style="display: block; flex-shrink: 0;"><polygon points="0,0 22,22 0,22" fill="#e9dcb8"/><polygon points="0,0 22,0 22,22" fill="#f6f0dc"/></svg>
+    <svg width="22" height="22" viewBox="0 0 22 22" style="display: block; flex-shrink: 0;"><polygon points="0,0 22,22 0,22" fill="rgba(180, 140, 74, 0.36)"/><polygon points="0,0 22,0 22,22" fill="rgba(180, 140, 74, 0.14)"/></svg>
   </section>
 </blockquote>`
   },
@@ -1067,10 +1067,10 @@ export const calloutTemplates = [
     tag: '要点组合卡',
     tags: ['要点总结', '结构卡片', '卡片'],
     styleCategory: 'business',
-    previewHtml: `<div style="border: 1px solid #cbd5e1; border-radius: 8px; overflow: hidden; font-size: 11.5px; background: #ffffff;"><div style="background: #f1f5f9; padding: 6px 10px; border-bottom: 1px solid #e2e8f0; font-weight: 700; color: #0f172a; display: flex; align-items: center;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" style="margin-right: 5px; flex-shrink: 0;"><path d="M5 4h14v17l-7-4-7 4V4Z" stroke="#0f172a" stroke-width="1.8" stroke-linejoin="round"/></svg><span>本章核心要点</span></div><div style="padding: 8px 10px; color: #334155; line-height: 1.55;">保持演进式架构，按业务体量稳步拆分。</div></div>`,
+    previewHtml: `<div style="border: 1px solid #cbd5e1; border-radius: 8px; overflow: hidden; font-size: 11.5px; background: #ffffff;"><div style="background: #f1f5f9; padding: 6px 10px; border-bottom: 1px solid #e2e8f0; font-weight: 700; color: #0f172a; display: flex; align-items: center;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" style="margin-right: 5px; flex-shrink: 0;"><path d="M5 4h14v17l-7-4-7 4V4Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>本章核心要点</span></div><div style="padding: 8px 10px; color: #334155; line-height: 1.55;">保持演进式架构，按业务体量稳步拆分。</div></div>`,
     render: (content, titleText) => `<section style="margin: 22px 0; border: 1px solid #cbd5e1; border-radius: 10px; overflow: hidden; background: #ffffff; box-sizing: border-box;" data-material="true" data-tag="callout">
-  <section style="padding: 11px 18px; background: #f1f5f9; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center;">
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="margin-right: 8px; flex-shrink: 0; display: block;"><path d="M5 4h14v17l-7-4-7 4V4Z" stroke="#0f172a" stroke-width="1.8" stroke-linejoin="round"/></svg>
+  <section style="padding: 11px 18px; background: #f1f5f9; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; color: #0f172a;">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="margin-right: 8px; flex-shrink: 0; display: block;"><path d="M5 4h14v17l-7-4-7 4V4Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
     <span style="font-size: 14px; font-weight: 800; color: #0f172a; word-break: break-word;">${titleText || '本章核心要点'}</span>
   </section>
   <section style="padding: 15px 18px; color: #334155; font-size: 14px; line-height: 1.75; word-break: break-word;">${content}</section>
@@ -1511,13 +1511,13 @@ export const dividerTemplates = [
     description: '左右半圆票券缺口 + 居中剪刀徽记 + 对称虚线轨道',
     tag: '虚线剪刀',
     styleCategory: 'minimal',
-    previewHtml: `<div style="display: flex; align-items: center;"><svg width="7" height="14" viewBox="0 0 8 16" fill="none" style="flex-shrink:0;"><path d="M0 1 A7 7 0 0 1 0 15" stroke="#94a3b8" stroke-width="1.5" fill="#f1f5f9"/></svg><div style="flex:1;border-top:1.5px dashed #cbd5e1;margin:0 5px;"></div><svg width="13" height="13" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><circle cx="6" cy="6" r="2.5" stroke="#64748b" stroke-width="1.8"/><circle cx="6" cy="18" r="2.5" stroke="#64748b" stroke-width="1.8"/><path d="M20 4 8.2 15.8M14.5 14.5 20 20M8.2 8.2 12 12" stroke="#64748b" stroke-width="1.8" stroke-linecap="round"/></svg><div style="flex:1;border-top:1.5px dashed #cbd5e1;margin:0 5px;"></div><svg width="7" height="14" viewBox="0 0 8 16" fill="none" style="flex-shrink:0;"><path d="M8 1 A7 7 0 0 0 8 15" stroke="#94a3b8" stroke-width="1.5" fill="#f1f5f9"/></svg></div>`,
+    previewHtml: `<div style="display: flex; align-items: center;"><svg width="7" height="14" viewBox="0 0 8 16" fill="none" style="flex-shrink:0;"><path d="M0 1 A7 7 0 0 1 0 15" stroke="#94a3b8" stroke-width="1.5" fill="none"/></svg><div style="flex:1;border-top:1.5px dashed #cbd5e1;margin:0 5px;"></div><svg width="13" height="13" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><circle cx="6" cy="6" r="2.5" stroke="#94a3b8" stroke-width="1.8"/><circle cx="6" cy="18" r="2.5" stroke="#94a3b8" stroke-width="1.8"/><path d="M20 4 8.2 15.8M14.5 14.5 20 20M8.2 8.2 12 12" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round"/></svg><div style="flex:1;border-top:1.5px dashed #cbd5e1;margin:0 5px;"></div><svg width="7" height="14" viewBox="0 0 8 16" fill="none" style="flex-shrink:0;"><path d="M8 1 A7 7 0 0 0 8 15" stroke="#94a3b8" stroke-width="1.5" fill="none"/></svg></div>`,
     render: () => `<section style="margin: 28px auto; width: 100%; display: flex; align-items: center; box-sizing: border-box; clear: both;" data-material="true">
-  <svg width="9" height="16" viewBox="0 0 9 16" fill="none" style="display: block; flex-shrink: 0;"><path d="M0 1 A7 7 0 0 1 0 15" stroke="#94a3b8" stroke-width="1.4" fill="#f1f5f9"/></svg>
+  <svg width="9" height="16" viewBox="0 0 9 16" fill="none" style="display: block; flex-shrink: 0;"><path d="M0 1 A7 7 0 0 1 0 15" stroke="#94a3b8" stroke-width="1.4" fill="none"/></svg>
   <section style="flex: 1; height: 0; border-top: 1.5px dashed #cbd5e1; margin: 0 8px; font-size: 0; line-height: 0;"></section>
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="display: block; flex-shrink: 0;"><circle cx="6" cy="6" r="2.5" stroke="#64748b" stroke-width="1.8"/><circle cx="6" cy="18" r="2.5" stroke="#64748b" stroke-width="1.8"/><path d="M20 4 8.2 15.8M14.5 14.5 20 20M8.2 8.2 12 12" stroke="#64748b" stroke-width="1.8" stroke-linecap="round"/></svg>
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="display: block; flex-shrink: 0;"><circle cx="6" cy="6" r="2.5" stroke="#94a3b8" stroke-width="1.8"/><circle cx="6" cy="18" r="2.5" stroke="#94a3b8" stroke-width="1.8"/><path d="M20 4 8.2 15.8M14.5 14.5 20 20M8.2 8.2 12 12" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round"/></svg>
   <section style="flex: 1; height: 0; border-top: 1.5px dashed #cbd5e1; margin: 0 8px; font-size: 0; line-height: 0;"></section>
-  <svg width="9" height="16" viewBox="0 0 9 16" fill="none" style="display: block; flex-shrink: 0;"><path d="M9 1 A7 7 0 0 0 9 15" stroke="#94a3b8" stroke-width="1.4" fill="#f1f5f9"/></svg>
+  <svg width="9" height="16" viewBox="0 0 9 16" fill="none" style="display: block; flex-shrink: 0;"><path d="M9 1 A7 7 0 0 0 9 15" stroke="#94a3b8" stroke-width="1.4" fill="none"/></svg>
 </section>`
   },
   {
@@ -1540,11 +1540,11 @@ export const dividerTemplates = [
     description: '两端淡出渐变细线 + 居中对称四芒星',
     tag: '星芒分割',
     styleCategory: 'minimal',
-    previewHtml: `<div style="display: flex; align-items: center;"><div style="flex: 1; height: 1px; background-image: linear-gradient(90deg, transparent, #cbd5e1);"></div><svg width="34" height="10" viewBox="0 0 42 12" fill="none" style="margin: 0 8px; flex-shrink: 0;"><path d="M6 2 Q6 6 10 6 Q6 6 6 10 Q6 6 2 6 Q6 6 6 2 Z" fill="#94a3b8"/><path d="M21 0 Q21 6 27 6 Q21 6 21 12 Q21 6 15 6 Q21 6 21 0 Z" fill="#475569"/><path d="M36 2 Q36 6 40 6 Q36 6 36 10 Q36 6 32 6 Q36 6 36 2 Z" fill="#94a3b8"/></svg><div style="flex: 1; height: 1px; background-image: linear-gradient(90deg, #cbd5e1, transparent);"></div></div>`,
+    previewHtml: `<div style="display: flex; align-items: center;"><div style="flex: 1; height: 1px; background-image: linear-gradient(90deg, transparent, rgba(148, 163, 184, 0.55));"></div><svg width="34" height="10" viewBox="0 0 42 12" fill="none" style="margin: 0 8px; flex-shrink: 0;"><path d="M6 2 Q6 6 10 6 Q6 6 6 10 Q6 6 2 6 Q6 6 6 2 Z" fill="#94a3b8"/><path d="M21 0 Q21 6 27 6 Q21 6 21 12 Q21 6 15 6 Q21 6 21 0 Z" fill="#64748b"/><path d="M36 2 Q36 6 40 6 Q36 6 36 10 Q36 6 32 6 Q36 6 36 2 Z" fill="#94a3b8"/></svg><div style="flex: 1; height: 1px; background-image: linear-gradient(90deg, rgba(148, 163, 184, 0.55), transparent);"></div></div>`,
     render: () => `<section style="margin: 30px 0; display: flex; align-items: center; justify-content: center; clear: both;" data-material="true">
-  <section style="flex: 1; height: 1px; background-image: linear-gradient(90deg, transparent, #cbd5e1);"></section>
-  <svg width="42" height="12" viewBox="0 0 42 12" fill="none" style="margin: 0 14px; flex-shrink: 0; display: block;"><path d="M6 2 Q6 6 10 6 Q6 6 6 10 Q6 6 2 6 Q6 6 6 2 Z" fill="#94a3b8"/><path d="M21 0 Q21 6 27 6 Q21 6 21 12 Q21 6 15 6 Q21 6 21 0 Z" fill="#475569"/><path d="M36 2 Q36 6 40 6 Q36 6 36 10 Q36 6 32 6 Q36 6 36 2 Z" fill="#94a3b8"/></svg>
-  <section style="flex: 1; height: 1px; background-image: linear-gradient(90deg, #cbd5e1, transparent);"></section>
+  <section style="flex: 1; height: 1px; background-image: linear-gradient(90deg, transparent, rgba(148, 163, 184, 0.55));"></section>
+  <svg width="42" height="12" viewBox="0 0 42 12" fill="none" style="margin: 0 14px; flex-shrink: 0; display: block;"><path d="M6 2 Q6 6 10 6 Q6 6 6 10 Q6 6 2 6 Q6 6 6 2 Z" fill="#94a3b8"/><path d="M21 0 Q21 6 27 6 Q21 6 21 12 Q21 6 15 6 Q21 6 21 0 Z" fill="#64748b"/><path d="M36 2 Q36 6 40 6 Q36 6 36 10 Q36 6 32 6 Q36 6 36 2 Z" fill="#94a3b8"/></svg>
+  <section style="flex: 1; height: 1px; background-image: linear-gradient(90deg, rgba(148, 163, 184, 0.55), transparent);"></section>
 </section>`
   },
   {
@@ -1628,11 +1628,11 @@ export const dividerTemplates = [
     description: '双侧柔和浅绿渐隐细线 + 居中对称草木嫩叶 SVG',
     tag: '小清新',
     styleCategory: 'fresh',
-    previewHtml: `<div style="display:flex;align-items:center;"><div style="flex:1;height:1px;background-image:linear-gradient(90deg,transparent,#86efac);"></div><svg width="26" height="14" viewBox="0 0 28 14" fill="none" style="margin:0 8px;flex-shrink:0;"><path d="M14 12 C14 7, 10 4, 4 4 C6 9, 10 11, 14 12 Z" stroke="#15803d" stroke-width="1.4" fill="#dcfce7" stroke-linejoin="round"/><path d="M14 12 C14 7, 18 4, 24 4 C22 9, 18 11, 14 12 Z" stroke="#15803d" stroke-width="1.4" fill="#dcfce7" stroke-linejoin="round"/></svg><div style="flex:1;height:1px;background-image:linear-gradient(90deg,#86efac,transparent);"></div></div>`,
+    previewHtml: `<div style="display:flex;align-items:center;"><div style="flex:1;height:1px;background-image:linear-gradient(90deg,transparent,rgba(74,222,128,0.6));"></div><svg width="26" height="14" viewBox="0 0 28 14" fill="none" style="margin:0 8px;flex-shrink:0;"><path d="M14 12 C14 7, 10 4, 4 4 C6 9, 10 11, 14 12 Z" stroke="#16a34a" stroke-width="1.4" fill="rgba(34,197,94,0.2)" stroke-linejoin="round"/><path d="M14 12 C14 7, 18 4, 24 4 C22 9, 18 11, 14 12 Z" stroke="#16a34a" stroke-width="1.4" fill="rgba(34,197,94,0.2)" stroke-linejoin="round"/></svg><div style="flex:1;height:1px;background-image:linear-gradient(90deg,rgba(74,222,128,0.6),transparent);"></div></div>`,
     render: () => `<section style="margin: 28px auto; width: 100%; display: flex; align-items: center; justify-content: center; clear: both;" data-material="true">
-  <section style="flex: 1; height: 1px; background-image: linear-gradient(90deg, transparent, #86efac);"></section>
-  <svg width="28" height="14" viewBox="0 0 28 14" fill="none" style="margin: 0 12px; flex-shrink: 0; display: block;"><path d="M14 12 C14 7, 10 4, 4 4 C6 9, 10 11, 14 12 Z" stroke="#15803d" stroke-width="1.4" fill="#dcfce7" stroke-linejoin="round"/><path d="M14 12 C14 7, 18 4, 24 4 C22 9, 18 11, 14 12 Z" stroke="#15803d" stroke-width="1.4" fill="#dcfce7" stroke-linejoin="round"/></svg>
-  <section style="flex: 1; height: 1px; background-image: linear-gradient(90deg, #86efac, transparent);"></section>
+  <section style="flex: 1; height: 1px; background-image: linear-gradient(90deg, transparent, rgba(74, 222, 128, 0.6));"></section>
+  <svg width="28" height="14" viewBox="0 0 28 14" fill="none" style="margin: 0 12px; flex-shrink: 0; display: block;"><path d="M14 12 C14 7, 10 4, 4 4 C6 9, 10 11, 14 12 Z" stroke="#16a34a" stroke-width="1.4" fill="rgba(34, 197, 94, 0.2)" stroke-linejoin="round"/><path d="M14 12 C14 7, 18 4, 24 4 C22 9, 18 11, 14 12 Z" stroke="#16a34a" stroke-width="1.4" fill="rgba(34, 197, 94, 0.2)" stroke-linejoin="round"/></svg>
+  <section style="flex: 1; height: 1px; background-image: linear-gradient(90deg, rgba(74, 222, 128, 0.6), transparent);"></section>
 </section>`
   },
   {
@@ -1693,10 +1693,10 @@ export const dividerTemplates = [
     description: '居中镂空波尔多细菱印 + 淡樱细线，克制优雅的法式画册分节线',
     tag: '法式画报',
     styleCategory: 'atelier',
-    previewHtml: `<div style="display:flex;align-items:center;margin:6px 0;"><div style="flex:1;height:1px;background-color:#e6cfd5;"></div><svg width="24" height="10" viewBox="0 0 24 10" fill="none" style="margin:0 10px;flex-shrink:0;"><circle cx="3" cy="5" r="1.1" fill="#c99aa7"/><polygon points="12,1.2 15.8,5 12,8.8 8.2,5" stroke="#7c2d42" stroke-width="1"/><circle cx="21" cy="5" r="1.1" fill="#c99aa7"/></svg><div style="flex:1;height:1px;background-color:#e6cfd5;"></div></div>`,
+    previewHtml: `<div style="display:flex;align-items:center;margin:6px 0;"><div style="flex:1;height:1px;background-color:#e6cfd5;"></div><svg width="24" height="10" viewBox="0 0 24 10" fill="none" style="margin:0 10px;flex-shrink:0;"><circle cx="3" cy="5" r="1.1" fill="#c99aa7"/><polygon points="12,1.2 15.8,5 12,8.8 8.2,5" stroke="#b04a63" stroke-width="1.1"/><circle cx="21" cy="5" r="1.1" fill="#c99aa7"/></svg><div style="flex:1;height:1px;background-color:#e6cfd5;"></div></div>`,
     render: () => `<section style="margin: 30px auto; width: 100%; display: flex; align-items: center; justify-content: center; clear: both; box-sizing: border-box;" data-material="true">
   <section style="flex: 1; height: 1px; background-color: #e6cfd5;"></section>
-  <svg width="26" height="10" viewBox="0 0 26 10" fill="none" style="margin: 0 14px; flex-shrink: 0; display: block;"><circle cx="3" cy="5" r="1.2" fill="#c99aa7"/><polygon points="13,1.2 16.8,5 13,8.8 9.2,5" stroke="#7c2d42" stroke-width="1"/><circle cx="23" cy="5" r="1.2" fill="#c99aa7"/></svg>
+  <svg width="26" height="10" viewBox="0 0 26 10" fill="none" style="margin: 0 14px; flex-shrink: 0; display: block;"><circle cx="3" cy="5" r="1.2" fill="#c99aa7"/><polygon points="13,1.2 16.8,5 13,8.8 9.2,5" stroke="#b04a63" stroke-width="1.1"/><circle cx="23" cy="5" r="1.2" fill="#c99aa7"/></svg>
   <section style="flex: 1; height: 1px; background-color: #e6cfd5;"></section>
 </section>`
   },
@@ -1706,10 +1706,10 @@ export const dividerTemplates = [
     description: '苔青极细实线衔接双层和风菱印，清雅沉静的日式茶书章节隔断',
     tag: '京都茶室',
     styleCategory: 'atelier',
-    previewHtml: `<div style="display:flex;align-items:center;margin:6px 0;"><div style="flex:1;height:1px;background-color:#c6d0c8;"></div><svg width="20" height="11" viewBox="0 0 22 12" fill="none" style="margin:0 10px;flex-shrink:0;"><polygon points="11,1 16,6 11,11 6,6" stroke="#355949" stroke-width="1.1"/><polygon points="11,4 13,6 11,8 9,6" fill="#355949"/></svg><div style="flex:1;height:1px;background-color:#c6d0c8;"></div></div>`,
+    previewHtml: `<div style="display:flex;align-items:center;margin:6px 0;"><div style="flex:1;height:1px;background-color:#c6d0c8;"></div><svg width="20" height="11" viewBox="0 0 22 12" fill="none" style="margin:0 10px;flex-shrink:0;"><polygon points="11,1 16,6 11,11 6,6" stroke="#4b7a65" stroke-width="1.1"/><polygon points="11,4 13,6 11,8 9,6" fill="#4b7a65"/></svg><div style="flex:1;height:1px;background-color:#c6d0c8;"></div></div>`,
     render: () => `<section style="margin: 30px auto; width: 100%; display: flex; align-items: center; justify-content: center; clear: both; box-sizing: border-box;" data-material="true">
   <section style="flex: 1; height: 1px; background-color: #c6d0c8;"></section>
-  <svg width="22" height="12" viewBox="0 0 22 12" fill="none" style="margin: 0 14px; flex-shrink: 0; display: block;"><polygon points="11,1 16,6 11,11 6,6" stroke="#355949" stroke-width="1.1"/><polygon points="11,4 13,6 11,8 9,6" fill="#355949"/></svg>
+  <svg width="22" height="12" viewBox="0 0 22 12" fill="none" style="margin: 0 14px; flex-shrink: 0; display: block;"><polygon points="11,1 16,6 11,11 6,6" stroke="#4b7a65" stroke-width="1.1"/><polygon points="11,4 13,6 11,8 9,6" fill="#4b7a65"/></svg>
   <section style="flex: 1; height: 1px; background-color: #c6d0c8;"></section>
 </section>`
   }
@@ -1750,11 +1750,11 @@ export const listTemplates = [
     tag: '时间轴',
     styleCategory: 'business',
     hasAutoNumber: true,
-    previewHtml: `<div style="font-size:12px;color:#1e293b;"><div style="display:flex;align-items:stretch;"><div style="width:14px;margin-right:8px;background-image:linear-gradient(90deg,transparent 6px,#bfdbfe 6px,#bfdbfe 8px,transparent 8px);display:flex;justify-content:center;"><svg width="10" height="10" viewBox="0 0 12 12" style="margin-top:4px;"><circle cx="6" cy="6" r="4" fill="#ffffff" stroke="#2563eb" stroke-width="2.2"/></svg></div><div style="padding-bottom:6px;">节点一：方案评审</div></div><div style="display:flex;align-items:stretch;"><div style="width:14px;margin-right:8px;display:flex;justify-content:center;"><svg width="10" height="10" viewBox="0 0 12 12" style="margin-top:4px;"><circle cx="6" cy="6" r="4" fill="#ffffff" stroke="#2563eb" stroke-width="2.2"/></svg></div><div>节点二：开发上线</div></div></div>`,
+    previewHtml: `<div style="font-size:12px;color:#1e293b;"><div style="display:flex;align-items:stretch;"><div style="width:14px;margin-right:8px;background-image:linear-gradient(90deg,transparent 6px,rgba(59,130,246,0.35) 6px,rgba(59,130,246,0.35) 8px,transparent 8px);display:flex;justify-content:center;"><svg width="10" height="10" viewBox="0 0 12 12" style="margin-top:4px;"><circle cx="6" cy="6" r="4" fill="rgba(37,99,235,0.16)" stroke="#2563eb" stroke-width="2.2"/></svg></div><div style="padding-bottom:6px;">节点一：方案评审</div></div><div style="display:flex;align-items:stretch;"><div style="width:14px;margin-right:8px;display:flex;justify-content:center;"><svg width="10" height="10" viewBox="0 0 12 12" style="margin-top:4px;"><circle cx="6" cy="6" r="4" fill="rgba(37,99,235,0.16)" stroke="#2563eb" stroke-width="2.2"/></svg></div><div>节点二：开发上线</div></div></div>`,
     render: (itemHtml, index = 1) => `<li style="list-style: none; margin: 0; padding: 0;" data-material="true">
   <section style="display: flex; align-items: stretch;">
-    <section style="width: 16px; flex-shrink: 0; margin-right: 12px; background-image: linear-gradient(90deg, transparent 7px, #bfdbfe 7px, #bfdbfe 9px, transparent 9px); display: flex; justify-content: center; align-items: flex-start;">
-      <svg width="12" height="12" viewBox="0 0 12 12" style="margin-top: 6px; flex-shrink: 0; display: block;"><circle cx="6" cy="6" r="4.2" fill="#ffffff" stroke="#2563eb" stroke-width="2.2"/></svg>
+    <section style="width: 16px; flex-shrink: 0; margin-right: 12px; background-image: linear-gradient(90deg, transparent 7px, rgba(59, 130, 246, 0.35) 7px, rgba(59, 130, 246, 0.35) 9px, transparent 9px); display: flex; justify-content: center; align-items: flex-start;">
+      <svg width="12" height="12" viewBox="0 0 12 12" style="margin-top: 6px; flex-shrink: 0; display: block;"><circle cx="6" cy="6" r="4.2" fill="rgba(37, 99, 235, 0.16)" stroke="#2563eb" stroke-width="2.2"/></svg>
     </section>
     <section style="flex: 1; min-width: 0; padding-bottom: 14px; font-size: 14.5px; color: #1e293b; line-height: 1.75; word-break: break-word;">${itemHtml}</section>
   </section>
@@ -1780,11 +1780,11 @@ export const listTemplates = [
     description: '细线植物嫩叶 SVG 项目符号，温润自然不花哨',
     tag: '小清新',
     styleCategory: 'fresh',
-    previewHtml: `<div style="font-size:12px;color:#14532d;"><div style="display:flex;align-items:center;margin-bottom:4px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" style="margin-right:6px;flex-shrink:0;"><path d="M19 5C11 5 6 10 5 19C14 18 19 13 19 5Z" fill="#dcfce7" stroke="#15803d" stroke-width="1.8" stroke-linejoin="round"/><path d="M5 19L13 11" stroke="#15803d" stroke-width="1.6" stroke-linecap="round"/></svg><span>保持段落呼吸感与留白</span></div><div style="display:flex;align-items:center;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" style="margin-right:6px;flex-shrink:0;"><path d="M19 5C11 5 6 10 5 19C14 18 19 13 19 5Z" fill="#dcfce7" stroke="#15803d" stroke-width="1.8" stroke-linejoin="round"/><path d="M5 19L13 11" stroke="#15803d" stroke-width="1.6" stroke-linecap="round"/></svg><span>突出核心结论与层级</span></div></div>`,
+    previewHtml: `<div style="font-size:12px;color:#14532d;"><div style="display:flex;align-items:center;margin-bottom:4px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" style="margin-right:6px;flex-shrink:0;"><path d="M19 5C11 5 6 10 5 19C14 18 19 13 19 5Z" fill="rgba(34,197,94,0.2)" stroke="#16a34a" stroke-width="1.8" stroke-linejoin="round"/><path d="M5 19L13 11" stroke="#16a34a" stroke-width="1.6" stroke-linecap="round"/></svg><span>保持段落呼吸感与留白</span></div><div style="display:flex;align-items:center;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" style="margin-right:6px;flex-shrink:0;"><path d="M19 5C11 5 6 10 5 19C14 18 19 13 19 5Z" fill="rgba(34,197,94,0.2)" stroke="#16a34a" stroke-width="1.8" stroke-linejoin="round"/><path d="M5 19L13 11" stroke="#16a34a" stroke-width="1.6" stroke-linecap="round"/></svg><span>突出核心结论与层级</span></div></div>`,
     render: (itemHtml) => {
       return `<li style="list-style: none; margin-bottom: 10px; padding: 0;" data-material="true">
   <section style="display: flex; align-items: flex-start;">
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="margin-top: 5px; margin-right: 9px; flex-shrink: 0; display: block;"><path d="M19 5C11 5 6 10 5 19C14 18 19 13 19 5Z" fill="#dcfce7" stroke="#15803d" stroke-width="1.8" stroke-linejoin="round"/><path d="M5 19L13 11" stroke="#15803d" stroke-width="1.6" stroke-linecap="round"/></svg>
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="margin-top: 5px; margin-right: 9px; flex-shrink: 0; display: block;"><path d="M19 5C11 5 6 10 5 19C14 18 19 13 19 5Z" fill="rgba(34, 197, 94, 0.2)" stroke="#16a34a" stroke-width="1.8" stroke-linejoin="round"/><path d="M5 19L13 11" stroke="#16a34a" stroke-width="1.6" stroke-linecap="round"/></svg>
     <section style="flex: 1; min-width: 0; font-size: 14.5px; line-height: 1.75; color: #1e293b; word-break: break-word;">${itemHtml}</section>
   </section>
 </li>`;
@@ -1796,11 +1796,11 @@ export const listTemplates = [
     description: '素白细框卡片 + 松绿圆形对勾图标，逐条核验清晰明了',
     tag: '待办清单',
     styleCategory: 'fresh',
-    previewHtml: `<div style="font-size:12px;color:#1e293b;background:#ffffff;border:1px solid #e2e8f0;padding:6px 10px;border-radius:6px;display:flex;align-items:center;"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" style="margin-right:7px;flex-shrink:0;"><circle cx="10" cy="10" r="8.5" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/><path d="M6.5 10.2 9 12.6 13.8 7.6" stroke="#059669" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>已完成标题层级核验</span></div>`,
+    previewHtml: `<div style="font-size:12px;color:#1e293b;background:#ffffff;border:1px solid #e2e8f0;padding:6px 10px;border-radius:6px;display:flex;align-items:center;"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" style="margin-right:7px;flex-shrink:0;"><circle cx="10" cy="10" r="8.5" fill="rgba(16,185,129,0.14)" stroke="#059669" stroke-width="1.5"/><path d="M6.5 10.2 9 12.6 13.8 7.6" stroke="#059669" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>已完成标题层级核验</span></div>`,
     render: (itemHtml) => {
       return `<li style="list-style: none; margin-bottom: 8px; padding: 0;" data-material="true">
   <section style="padding: 10px 14px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; display: flex; align-items: flex-start; box-sizing: border-box;">
-    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" style="margin-top: 3px; margin-right: 10px; flex-shrink: 0; display: block;"><circle cx="10" cy="10" r="8.5" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/><path d="M6.5 10.2 9 12.6 13.8 7.6" stroke="#059669" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" style="margin-top: 3px; margin-right: 10px; flex-shrink: 0; display: block;"><circle cx="10" cy="10" r="8.5" fill="rgba(16, 185, 129, 0.14)" stroke="#059669" stroke-width="1.5"/><path d="M6.5 10.2 9 12.6 13.8 7.6" stroke="#059669" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
     <section style="flex: 1; min-width: 0; font-size: 14.5px; line-height: 1.7; color: #1e293b; word-break: break-word;">${itemHtml}</section>
   </section>
 </li>`;
@@ -1814,11 +1814,11 @@ export const listTemplates = [
     tags: ['时间轴', '里程碑', '流程'],
     styleCategory: 'business',
     hasAutoNumber: true,
-    previewHtml: `<div style="font-size:11.5px;"><div style="display:flex;align-items:stretch;margin-bottom:5px;"><div style="width:12px;margin-right:8px;background-image:linear-gradient(90deg,transparent 5px,#cbd5e1 5px,#cbd5e1 7px,transparent 7px);display:flex;justify-content:center;"><svg width="8" height="8" viewBox="0 0 8 8" style="margin-top:6px;"><circle cx="4" cy="4" r="3.5" fill="#0f172a"/></svg></div><div style="flex:1;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:5px 8px;color:#1e293b;"><strong>阶段一：</strong>架构解耦与接口规范</div></div><div style="display:flex;align-items:stretch;"><div style="width:12px;margin-right:8px;display:flex;justify-content:center;"><svg width="8" height="8" viewBox="0 0 8 8" style="margin-top:6px;"><circle cx="4" cy="4" r="3.5" fill="#059669"/></svg></div><div style="flex:1;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:5px 8px;color:#1e293b;"><strong>阶段二：</strong>缓存优化与容量提升</div></div></div>`,
+    previewHtml: `<div style="font-size:11.5px;"><div style="display:flex;align-items:stretch;margin-bottom:5px;"><div style="width:12px;margin-right:8px;background-image:linear-gradient(90deg,transparent 5px,rgba(148,163,184,0.45) 5px,rgba(148,163,184,0.45) 7px,transparent 7px);display:flex;justify-content:center;"><svg width="8" height="8" viewBox="0 0 8 8" style="margin-top:6px;"><circle cx="4" cy="4" r="3.5" fill="#3b82f6"/></svg></div><div style="flex:1;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:5px 8px;color:#1e293b;"><strong>阶段一：</strong>架构解耦与接口规范</div></div><div style="display:flex;align-items:stretch;"><div style="width:12px;margin-right:8px;display:flex;justify-content:center;"><svg width="8" height="8" viewBox="0 0 8 8" style="margin-top:6px;"><circle cx="4" cy="4" r="3.5" fill="#059669"/></svg></div><div style="flex:1;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:5px 8px;color:#1e293b;"><strong>阶段二：</strong>缓存优化与容量提升</div></div></div>`,
     render: (itemHtml, index = 1) => `<li style="list-style: none; margin: 0; padding: 0;" data-material="true">
   <section style="display: flex; align-items: stretch;">
-    <section style="width: 14px; flex-shrink: 0; margin-right: 12px; background-image: linear-gradient(90deg, transparent 6px, #cbd5e1 6px, #cbd5e1 8px, transparent 8px); display: flex; justify-content: center; align-items: flex-start;">
-      <svg width="10" height="10" viewBox="0 0 10 10" style="margin-top: 12px; flex-shrink: 0; display: block;"><circle cx="5" cy="5" r="4" fill="${index % 2 === 1 ? '#0f172a' : '#059669'}"/></svg>
+    <section style="width: 14px; flex-shrink: 0; margin-right: 12px; background-image: linear-gradient(90deg, transparent 6px, rgba(148, 163, 184, 0.45) 6px, rgba(148, 163, 184, 0.45) 8px, transparent 8px); display: flex; justify-content: center; align-items: flex-start;">
+      <svg width="10" height="10" viewBox="0 0 10 10" style="margin-top: 12px; flex-shrink: 0; display: block;"><circle cx="5" cy="5" r="4" fill="${index % 2 === 1 ? '#3b82f6' : '#059669'}"/></svg>
     </section>
     <section style="flex: 1; min-width: 0; padding-bottom: 10px;">
       <section style="padding: 10px 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 14px; color: #1e293b; line-height: 1.7; word-break: break-word;">${itemHtml}</section>
@@ -2914,13 +2914,13 @@ export const backgroundTemplates = [
     description: '20px 细腻纸面方格，克制耐看，适合长文精读',
     tag: '推荐',
     styleCategory: 'minimal',
-    bgImage: 'linear-gradient(90deg, rgba(15, 23, 42, 0.06) 1px, transparent 1px), linear-gradient(0deg, rgba(15, 23, 42, 0.06) 1px, transparent 1px)',
+    bgImage: 'linear-gradient(90deg, rgba(128, 138, 154, 0.14) 1px, transparent 1px), linear-gradient(0deg, rgba(128, 138, 154, 0.14) 1px, transparent 1px)',
     bgSize: '20px 20px, 20px 20px',
     bgPosition: '0 0, 0 0',
-    previewHtml: `<div style="background-color:#ffffff;background-image:linear-gradient(90deg, rgba(15,23,42,0.07) 1px, transparent 1px), linear-gradient(0deg, rgba(15,23,42,0.07) 1px, transparent 1px);background-size:14px 14px;border:1px solid #e2e8f0;border-radius:6px;height:36px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#1e293b;font-weight:600;">20px 经典网格</div>`,
+    previewHtml: `<div style="background-color:#ffffff;background-image:linear-gradient(90deg, rgba(128,138,154,0.16) 1px, transparent 1px), linear-gradient(0deg, rgba(128,138,154,0.16) 1px, transparent 1px);background-size:14px 14px;border:1px solid #e2e8f0;border-radius:6px;height:36px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#1e293b;font-weight:600;">20px 经典网格</div>`,
     render: (options = {}) => {
       const bg = options.backgroundColor || '#ffffff';
-      return `<section style="margin: 20px 0; padding: 22px 20px; background-color: ${bg}; background-image: linear-gradient(90deg, rgba(15, 23, 42, 0.06) 1px, transparent 1px), linear-gradient(0deg, rgba(15, 23, 42, 0.06) 1px, transparent 1px); background-size: 20px 20px, 20px 20px; border: 1px solid #e2e8f0; border-radius: 10px;" data-material="true"><p style="margin:0;font-size:14px;color:#1e293b;">经典淡雅网格内容区域</p></section>`;
+      return `<section style="margin: 20px 0; padding: 22px 20px; background-color: ${bg}; background-image: linear-gradient(90deg, rgba(128, 138, 154, 0.14) 1px, transparent 1px), linear-gradient(0deg, rgba(128, 138, 154, 0.14) 1px, transparent 1px); background-size: 20px 20px, 20px 20px; border: 1px solid #e2e8f0; border-radius: 10px;" data-material="true"><p style="margin:0;font-size:14px;color:#1e293b;">经典淡雅网格内容区域</p></section>`;
     }
   },
   {
@@ -2930,13 +2930,13 @@ export const backgroundTemplates = [
     tag: '波点矩阵',
     tags: ['波点矩阵', '现代设计', '科技感', '爆款'],
     styleCategory: 'business',
-    bgImage: 'radial-gradient(rgba(15, 23, 42, 0.11) 1.25px, transparent 1.25px)',
+    bgImage: 'radial-gradient(rgba(128, 138, 154, 0.22) 1.25px, transparent 1.25px)',
     bgSize: '18px 18px',
     bgPosition: '0 0',
-    previewHtml: `<div style="background-color:#ffffff;background-image:radial-gradient(rgba(15,23,42,0.13) 1.25px, transparent 1.25px);background-size:12px 12px;border:1px solid #e2e8f0;border-radius:6px;height:36px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#1e293b;font-weight:600;">波点矩阵</div>`,
+    previewHtml: `<div style="background-color:#ffffff;background-image:radial-gradient(rgba(128,138,154,0.24) 1.25px, transparent 1.25px);background-size:12px 12px;border:1px solid #e2e8f0;border-radius:6px;height:36px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#1e293b;font-weight:600;">波点矩阵</div>`,
     render: (options = {}) => {
       const bg = options.backgroundColor || '#ffffff';
-      return `<section style="margin: 20px 0; padding: 22px 20px; background-color: ${bg}; background-image: radial-gradient(rgba(15, 23, 42, 0.11) 1.25px, transparent 1.25px); background-size: 18px 18px; border: 1px solid #e2e8f0; border-radius: 10px;" data-material="true"><p style="margin:0;font-size:14px;color:#1e293b;">波点矩阵排版内容区域</p></section>`;
+      return `<section style="margin: 20px 0; padding: 22px 20px; background-color: ${bg}; background-image: radial-gradient(rgba(128, 138, 154, 0.22) 1.25px, transparent 1.25px); background-size: 18px 18px; border: 1px solid #e2e8f0; border-radius: 10px;" data-material="true"><p style="margin:0;font-size:14px;color:#1e293b;">波点矩阵排版内容区域</p></section>`;
     }
   },
   {
@@ -2946,13 +2946,13 @@ export const backgroundTemplates = [
     tag: '坐标纸',
     tags: ['坐标纸', '工程', '严谨', '极客'],
     styleCategory: 'tech',
-    bgImage: 'linear-gradient(90deg, rgba(15, 23, 42, 0.055) 1px, transparent 1px), linear-gradient(0deg, rgba(15, 23, 42, 0.055) 1px, transparent 1px)',
+    bgImage: 'linear-gradient(90deg, rgba(128, 138, 154, 0.13) 1px, transparent 1px), linear-gradient(0deg, rgba(128, 138, 154, 0.13) 1px, transparent 1px)',
     bgSize: '10px 10px, 10px 10px',
     bgPosition: '0 0, 0 0',
-    previewHtml: `<div style="background-color:#ffffff;background-image:linear-gradient(90deg, rgba(15,23,42,0.065) 1px, transparent 1px), linear-gradient(0deg, rgba(15,23,42,0.065) 1px, transparent 1px);background-size:8px 8px;border:1px solid #e2e8f0;border-radius:6px;height:36px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#1e293b;font-weight:600;">10px 坐标纸</div>`,
+    previewHtml: `<div style="background-color:#ffffff;background-image:linear-gradient(90deg, rgba(128,138,154,0.15) 1px, transparent 1px), linear-gradient(0deg, rgba(128,138,154,0.15) 1px, transparent 1px);background-size:8px 8px;border:1px solid #e2e8f0;border-radius:6px;height:36px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#1e293b;font-weight:600;">10px 坐标纸</div>`,
     render: (options = {}) => {
       const bg = options.backgroundColor || '#ffffff';
-      return `<section style="margin: 20px 0; padding: 22px 20px; background-color: ${bg}; background-image: linear-gradient(90deg, rgba(15, 23, 42, 0.055) 1px, transparent 1px), linear-gradient(0deg, rgba(15, 23, 42, 0.055) 1px, transparent 1px); background-size: 10px 10px, 10px 10px; border: 1px solid #e2e8f0; border-radius: 10px;" data-material="true"><p style="margin:0;font-size:14px;color:#0f172a;">密集坐标格内容区域</p></section>`;
+      return `<section style="margin: 20px 0; padding: 22px 20px; background-color: ${bg}; background-image: linear-gradient(90deg, rgba(128, 138, 154, 0.13) 1px, transparent 1px), linear-gradient(0deg, rgba(128, 138, 154, 0.13) 1px, transparent 1px); background-size: 10px 10px, 10px 10px; border: 1px solid #e2e8f0; border-radius: 10px;" data-material="true"><p style="margin:0;font-size:14px;color:#0f172a;">密集坐标格内容区域</p></section>`;
     }
   },
   {
@@ -2962,13 +2962,13 @@ export const backgroundTemplates = [
     tag: '极简斜纹',
     tags: ['斜纹', '纸质感', '高级'],
     styleCategory: 'minimal',
-    bgImage: 'repeating-linear-gradient(45deg, rgba(15, 23, 42, 0.045) 0px, rgba(15, 23, 42, 0.045) 1px, transparent 1px, transparent 11px)',
+    bgImage: 'repeating-linear-gradient(45deg, rgba(128, 138, 154, 0.12) 0px, rgba(128, 138, 154, 0.12) 1px, transparent 1px, transparent 11px)',
     bgSize: 'auto',
     bgPosition: '0 0',
-    previewHtml: `<div style="background-color:#ffffff;background-image:repeating-linear-gradient(45deg, rgba(15,23,42,0.055) 0, rgba(15,23,42,0.055) 1px, transparent 1px, transparent 9px);border:1px solid #e2e8f0;border-radius:6px;height:36px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#1e293b;font-weight:600;">45° 极简斜纹</div>`,
+    previewHtml: `<div style="background-color:#ffffff;background-image:repeating-linear-gradient(45deg, rgba(128,138,154,0.14) 0, rgba(128,138,154,0.14) 1px, transparent 1px, transparent 9px);border:1px solid #e2e8f0;border-radius:6px;height:36px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#1e293b;font-weight:600;">45° 极简斜纹</div>`,
     render: (options = {}) => {
       const bg = options.backgroundColor || '#ffffff';
-      return `<section style="margin: 20px 0; padding: 22px 20px; background-color: ${bg}; background-image: repeating-linear-gradient(45deg, rgba(15, 23, 42, 0.045) 0px, rgba(15, 23, 42, 0.045) 1px, transparent 1px, transparent 11px); border: 1px solid #e2e8f0; border-radius: 10px;" data-material="true"><p style="margin:0;font-size:14px;color:#334155;">优雅斜纹排版内容区域</p></section>`;
+      return `<section style="margin: 20px 0; padding: 22px 20px; background-color: ${bg}; background-image: repeating-linear-gradient(45deg, rgba(128, 138, 154, 0.12) 0px, rgba(128, 138, 154, 0.12) 1px, transparent 1px, transparent 11px); border: 1px solid #e2e8f0; border-radius: 10px;" data-material="true"><p style="margin:0;font-size:14px;color:#334155;">优雅斜纹排版内容区域</p></section>`;
     }
   },
   {
@@ -2978,13 +2978,13 @@ export const backgroundTemplates = [
     tag: '信笺横格',
     tags: ['信笺', '横格', '手账'],
     styleCategory: 'fresh',
-    bgImage: 'repeating-linear-gradient(180deg, transparent 0, transparent 27px, rgba(15, 23, 42, 0.075) 28px)',
+    bgImage: 'repeating-linear-gradient(180deg, transparent 0, transparent 27px, rgba(128, 138, 154, 0.17) 28px)',
     bgSize: '100% 28px',
     bgPosition: '0 0',
-    previewHtml: `<div style="background-color:#fcfbf8;background-image:repeating-linear-gradient(180deg, transparent 0, transparent 11px, rgba(15,23,42,0.08) 12px);background-size:100% 12px;border:1px solid #e7e5e4;border-radius:6px;height:36px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#44403c;font-weight:600;">信笺横格</div>`,
+    previewHtml: `<div style="background-color:#fcfbf8;background-image:repeating-linear-gradient(180deg, transparent 0, transparent 11px, rgba(128,138,154,0.18) 12px);background-size:100% 12px;border:1px solid #e7e5e4;border-radius:6px;height:36px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#44403c;font-weight:600;">信笺横格</div>`,
     render: (options = {}) => {
       const bg = options.backgroundColor || '#fcfbf8';
-      return `<section style="margin: 20px 0; padding: 22px 20px; background-color: ${bg}; background-image: repeating-linear-gradient(180deg, transparent 0, transparent 27px, rgba(15, 23, 42, 0.075) 28px); background-size: 100% 28px; border: 1px solid #e7e5e4; border-radius: 10px;" data-material="true"><p style="margin:0;font-size:14px;color:#334155;">信笺横格排版内容区域</p></section>`;
+      return `<section style="margin: 20px 0; padding: 22px 20px; background-color: ${bg}; background-image: repeating-linear-gradient(180deg, transparent 0, transparent 27px, rgba(128, 138, 154, 0.17) 28px); background-size: 100% 28px; border: 1px solid #e7e5e4; border-radius: 10px;" data-material="true"><p style="margin:0;font-size:14px;color:#334155;">信笺横格排版内容区域</p></section>`;
     }
   },
   {
@@ -2994,13 +2994,13 @@ export const backgroundTemplates = [
     tag: '蓝调科技',
     tags: ['蓝图', '科技', '蓝调'],
     styleCategory: 'tech',
-    bgImage: 'linear-gradient(rgba(37, 99, 235, 0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(37, 99, 235, 0.08) 1px, transparent 1px)',
+    bgImage: 'linear-gradient(rgba(59, 130, 246, 0.14) 1px, transparent 1px), linear-gradient(90deg, rgba(59, 130, 246, 0.14) 1px, transparent 1px)',
     bgSize: '24px 24px, 24px 24px',
     bgPosition: '0 0, 0 0',
-    previewHtml: `<div style="background-color:#f8fafc;background-image:linear-gradient(rgba(37,99,235,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(37,99,235,0.1) 1px, transparent 1px);background-size:14px 14px;border:1px solid #dbeafe;border-radius:6px;height:36px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#1d4ed8;font-weight:600;">蓝调方阵</div>`,
+    previewHtml: `<div style="background-color:#f8fafc;background-image:linear-gradient(rgba(59,130,246,0.16) 1px, transparent 1px), linear-gradient(90deg, rgba(59,130,246,0.16) 1px, transparent 1px);background-size:14px 14px;border:1px solid #dbeafe;border-radius:6px;height:36px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#1d4ed8;font-weight:600;">蓝调方阵</div>`,
     render: (options = {}) => {
       const bg = options.backgroundColor || '#f8fafc';
-      return `<section style="margin: 20px 0; padding: 22px 20px; background-color: ${bg}; background-image: linear-gradient(rgba(37, 99, 235, 0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(37, 99, 235, 0.08) 1px, transparent 1px); background-size: 24px 24px, 24px 24px; border: 1px solid #dbeafe; border-radius: 10px;" data-material="true"><p style="margin:0;font-size:14px;color:#1e3a8a;">工程蓝图方阵排版内容区域</p></section>`;
+      return `<section style="margin: 20px 0; padding: 22px 20px; background-color: ${bg}; background-image: linear-gradient(rgba(59, 130, 246, 0.14) 1px, transparent 1px), linear-gradient(90deg, rgba(59, 130, 246, 0.14) 1px, transparent 1px); background-size: 24px 24px, 24px 24px; border: 1px solid #dbeafe; border-radius: 10px;" data-material="true"><p style="margin:0;font-size:14px;color:#1e3a8a;">工程蓝图方阵排版内容区域</p></section>`;
     }
   },
   {
@@ -3010,13 +3010,13 @@ export const backgroundTemplates = [
     tag: '星位矩阵',
     tags: ['十字', '矩阵', '留白'],
     styleCategory: 'minimal',
-    bgImage: 'radial-gradient(ellipse 4px 0.85px at center, rgba(15, 23, 42, 0.22) 0%, rgba(15, 23, 42, 0.22) 95%, transparent 100%), radial-gradient(ellipse 0.85px 4px at center, rgba(15, 23, 42, 0.22) 0%, rgba(15, 23, 42, 0.22) 95%, transparent 100%)',
+    bgImage: 'radial-gradient(ellipse 4px 0.85px at center, rgba(128, 138, 154, 0.34) 0%, rgba(128, 138, 154, 0.34) 95%, transparent 100%), radial-gradient(ellipse 0.85px 4px at center, rgba(128, 138, 154, 0.34) 0%, rgba(128, 138, 154, 0.34) 95%, transparent 100%)',
     bgSize: '24px 24px',
     bgPosition: '0 0',
-    previewHtml: `<div style="background-color:#ffffff;background-image:radial-gradient(ellipse 3.5px 0.85px at center, rgba(15,23,42,0.24) 0%, rgba(15,23,42,0.24) 95%, transparent 100%), radial-gradient(ellipse 0.85px 3.5px at center, rgba(15,23,42,0.24) 0%, rgba(15,23,42,0.24) 95%, transparent 100%);background-size:16px 16px;border:1px solid #e2e8f0;border-radius:6px;height:36px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#334155;font-weight:600;">微十字星位</div>`,
+    previewHtml: `<div style="background-color:#ffffff;background-image:radial-gradient(ellipse 3.5px 0.85px at center, rgba(128,138,154,0.36) 0%, rgba(128,138,154,0.36) 95%, transparent 100%), radial-gradient(ellipse 0.85px 3.5px at center, rgba(128,138,154,0.36) 0%, rgba(128,138,154,0.36) 95%, transparent 100%);background-size:16px 16px;border:1px solid #e2e8f0;border-radius:6px;height:36px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#334155;font-weight:600;">微十字星位</div>`,
     render: (options = {}) => {
       const bg = options.backgroundColor || '#ffffff';
-      return `<section style="margin: 20px 0; padding: 22px 20px; background-color: ${bg}; background-image: radial-gradient(ellipse 4px 0.85px at center, rgba(15, 23, 42, 0.22) 0%, rgba(15, 23, 42, 0.22) 95%, transparent 100%), radial-gradient(ellipse 0.85px 4px at center, rgba(15, 23, 42, 0.22) 0%, rgba(15, 23, 42, 0.22) 95%, transparent 100%); background-position: 0 0; background-size: 24px 24px; border: 1px solid #e2e8f0; border-radius: 10px;" data-material="true"><p style="margin:0;font-size:14px;color:#334155;">微十字矩阵排版内容区域</p></section>`;
+      return `<section style="margin: 20px 0; padding: 22px 20px; background-color: ${bg}; background-image: radial-gradient(ellipse 4px 0.85px at center, rgba(128, 138, 154, 0.34) 0%, rgba(128, 138, 154, 0.34) 95%, transparent 100%), radial-gradient(ellipse 0.85px 4px at center, rgba(128, 138, 154, 0.34) 0%, rgba(128, 138, 154, 0.34) 95%, transparent 100%); background-position: 0 0; background-size: 24px 24px; border: 1px solid #e2e8f0; border-radius: 10px;" data-material="true"><p style="margin:0;font-size:14px;color:#334155;">微十字矩阵排版内容区域</p></section>`;
     }
   },
   // ── 高定大刊 · 背景纸面新批次（五大设计流派）──

@@ -13,9 +13,14 @@
     "preview": "vite preview",
     "extension:zip": "node scripts/package-extension.cjs",
     "electron:dev": "concurrently -k \"cross-env DISABLE_HMR=false vite --port=3000\" \"wait-on tcp:3000 && electron .\"",
-    "electron:build": "cross-env ELECTRON_BUILD=1 vite build && electron-builder --win",
-    "electron:build:dir": "cross-env ELECTRON_BUILD=1 vite build && electron-builder --win --dir",
-    "electron:build:portable": "cross-env ELECTRON_BUILD=1 vite build && electron-builder --win portable",
+    "electron:icons": "node scripts/generate-desktop-icons.cjs",
+    "electron:build": "node scripts/build-desktop.cjs win",
+    "electron:build:win": "node scripts/build-desktop.cjs win",
+    "electron:build:dir": "node scripts/build-desktop.cjs win-dir",
+    "electron:build:portable": "node scripts/build-desktop.cjs win-portable",
+    "electron:build:mac": "node scripts/build-desktop.cjs mac",
+    "electron:build:mac:arm64": "node scripts/build-desktop.cjs mac-arm64",
+    "electron:build:mac:x64": "node scripts/build-desktop.cjs mac-x64",
     "lint": "eslint src/",
     "format": "prettier --check \"src/**/*.{js,vue}\" \"api/**/*.js\" \"electron/**/*.{cjs,js}\" \"scripts/**/*.cjs\" vite.config.js eslint.config.js"
   },
@@ -39,13 +44,62 @@
     "nodeGypRebuild": false,
     "asar": true,
     "directories": {
+      "buildResources": "build",
       "output": "dist_electron"
     },
     "files": [
       "dist/**/*",
-      "electron/**/*"
+      "electron/**/*",
+      "!electron/**/*.test.*",
+      "api/lib/proxy-shared.js",
+      "build/icon.png"
     ],
+    "mac": {
+      "icon": "build/icon.icns",
+      "category": "public.app-category.productivity",
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "artifactName": "EasyMD-${version}-mac-${arch}.${ext}",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ]
+    },
+    "dmg": {
+      "title": "EasyMD ${version}",
+      "contents": [
+        {
+          "x": 140,
+          "y": 180
+        },
+        {
+          "x": 400,
+          "y": 180,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ],
+      "window": {
+        "width": 540,
+        "height": 360
+      }
+    },
     "win": {
+      "icon": "build/icon.ico",
+      "artifactName": "EasyMD-${version}-win-${arch}-${target}.${ext}",
       "target": [
         {
           "target": "nsis",
@@ -66,7 +120,8 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "NiceMD"
+      "shortcutName": "EasyMD",
+      "uninstallDisplayName": "EasyMD"
     }
   },
   "dependencies": {

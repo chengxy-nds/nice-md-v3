@@ -492,14 +492,21 @@ function openLoginWindow(mainWindow, { url, platformId }) {
       if (res && res.loggedIn === true) {
         if (!hasAutoClosed) {
           hasAutoClosed = true;
-          const detectedUser = res.username || res.userId || '创作者';
+          const detectedUser = String(res.username || res.userId || '创作者');
+          const safeDetectedUserJson = JSON.stringify(detectedUser);
           loginWin.webContents.executeJavaScript(`
             (function() {
               window.onbeforeunload = null;
               const hint = document.getElementById('nicemd-login-status-hint');
               const btn = document.getElementById('nicemd-login-complete-btn');
-              if (hint) hint.innerHTML = '<b style="color:#4ade80;">🎉 登录成功（${detectedUser}）！3秒后自动关闭...</b>';
-              if (btn) { btn.style.background = '#16a34a'; btn.innerText = '🎉 登录成功 (立即关闭)'; }
+              if (hint) {
+                hint.textContent = '';
+                const b = document.createElement('b');
+                b.style.color = '#4ade80';
+                b.textContent = '🎉 登录成功（' + ${safeDetectedUserJson} + '）！3秒后自动关闭...';
+                hint.appendChild(b);
+              }
+              if (btn) { btn.style.background = '#16a34a'; btn.textContent = '🎉 登录成功 (立即关闭)'; }
             })();
           `).catch(() => {});
 

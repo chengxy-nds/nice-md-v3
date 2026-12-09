@@ -1,0 +1,88 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+
+const ROOT = path.resolve(import.meta.dirname, '..');
+
+test('desktop icon assets exist with valid PNG, ICO, and ICNS headers', () => {
+  const pngPath = path.join(ROOT, 'build/icon.png');
+  const icoPath = path.join(ROOT, 'build/icon.ico');
+  const icnsPath = path.join(ROOT, 'build/icon.icns');
+
+  assert.ok(fs.existsSync(pngPath), 'build/icon.png should exist');
+  assert.ok(fs.existsSync(icoPath), 'build/icon.ico should exist');
+  assert.ok(fs.existsSync(icnsPath), 'build/icon.icns should exist');
+
+  const png = fs.readFileSync(pngPath);
+  assert.deepEqual(
+    Array.from(png.subarray(0, 8)),
+    [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
+    'build/icon.png must have valid PNG signature'
+  );
+  assert.equal(png.readUInt32BE(16), 1024, 'build/icon.png width should be 1024');
+  assert.equal(png.readUInt32BE(20), 1024, 'build/icon.png height should be 1024');
+
+  const ico = fs.readFileSync(icoPath);
+  assert.equal(ico.readUInt16LE(0), 0, 'ICO reserved header must be 0');
+  assert.equal(ico.readUInt16LE(2), 1, 'ICO type must be 1');
+  assert.ok(ico.readUInt16LE(4) >= 6, 'ICO should pack at least 6 resolutions');
+
+  const icns = fs.readFileSync(icnsPath);
+  assert.equal(icns.subarray(0, 4).toString('ascii'), 'icns', 'ICNS magic must be "icns"');
+  assert.equal(icns.readUInt32BE(4), icns.length, 'ICNS total length header must match file size');
+  assert.ok(icns.includes(Buffer.from('ic10')), 'ICNS must include 1024px ic10 retina chunk');
+});
+
+test('package.json electron-builder config supports free macOS (.dmg/.zip) and Windows (.exe)', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  assert.equal(pkg.main, 'electron/main.cjs');
+  assert.equal(pkg.build.productName, 'EasyMD');
+  assert.equal(pkg.build.nsis.shortcutName, 'EasyMD');
+  assert.ok(pkg.build.files.includes('api/lib/proxy-shared.js'), 'embedded proxy-shared.js must be packaged');
+
+  // Free macOS config: identity must be explicitly null, no hardenedRuntime / gatekeeperAssess
+  assert.equal(pkg.build.mac.identity, null);
+  assert.equal(pkg.build.mac.hardenedRuntime, false);
+  assert.equal(pkg.build.mac.gatekeeperAssess, false);
+  assert.equal(pkg.build.mac.icon, 'build/icon.icns');
+  const macTargets = pkg.build.mac.target.map((t: any) => t.target);
+  assert.ok(macTargets.includes('dmg') && macTargets.includes('zip'));
+  const dmgTarget = pkg.build.mac.target.find((t: any) => t.target === 'dmg');
+  assert.ok(dmgTarget.arch.includes('arm64') && dmgTarget.arch.includes('x64'));
+
+  // Windows config
+  assert.equal(pkg.build.win.icon, 'build/icon.ico');
+  const winTargets = pkg.build.win.target.map((t: any) => t.target);
+  assert.ok(winTargets.includes('nsis') && winTargets.includes('portable'));
+});
+
+test('GitHub Actions desktop workflow triggers on push and supports free macOS + Windows builds', () => {
+  const wf = fs.readFileSync(path.join(ROOT, '.github/workflows/build-desktop.yml'), 'utf8');
+  assert.match(wf, /on:\s*[\r\n]+\s+push:/);
+  assert.match(wf, /branches:/);
+  assert.match(wf, /main/);
+  assert.match(wf, /runs-on:\s*macos-latest/);
+  assert.match(wf, /runs-on:\s*windows-latest/);
+  assert.match(wf, /CSC_IDENTITY_AUTO_DISCOVERY:\s*'false'/);
+  assert.match(wf, /--mac dmg zip/);
+  assert.match(wf, /--win nsis portable/);
+  assert.doesNotMatch(wf, /cache:\s*npm/, 'must not assume package-lock.json exists');
+  assert.doesNotMatch(wf, /\bnpm ci\b/, 'must not fail when package-lock.json is absent');
+});
+
+test('all Electron and build scripts pass Node syntax verification', () => {
+  const scriptsToCheck = [
+    'electron/main.cjs',
+    'electron/preload.cjs',
+    'electron/local-server.cjs',
+    'electron/desktop-bridge.cjs',
+    'scripts/build-desktop.cjs',
+    'scripts/generate-desktop-icons.cjs',
+    'scripts/sync-adapters.cjs',
+  ];
+  for (const relPath of scriptsToCheck) {
+    execFileSync(process.execPath, ['--check', path.join(ROOT, relPath)], { stdio: 'pipe' });
+  }
+});

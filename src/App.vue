@@ -955,6 +955,24 @@ async function handleFillSample() {
   soundEngine.playChime();
 }
 
+function handleHomeOpenCustomizer() {
+  currentView.value = 'editor';
+  nextTick(() => {
+    showThemePanel.value = true;
+  });
+}
+
+function handleHomeExtractUrl(payload) {
+  ensureActiveDoc();
+  currentView.value = 'editor';
+  mobileActiveView.value = 'editor';
+  nextTick(() => {
+    window.setTimeout(() => {
+      editorPanelRef.value?.openUrlImportWith?.(payload || {});
+    }, 80);
+  });
+}
+
 function handleCreateFromTemplate({ title, content, themeId } = {}) {
   if (!content) return;
   soundEngine.playChime();
@@ -3753,6 +3771,8 @@ watch(customStyles, () => {
         }
         currentView = 'editor';
       }"
+      @open-customizer="handleHomeOpenCustomizer"
+      @extract-url="handleHomeExtractUrl"
       @open-templates="currentView = 'templates'"
       @open-materials="currentView = 'materials'"
       @open-launchpad="isLaunchpadOpen = true"

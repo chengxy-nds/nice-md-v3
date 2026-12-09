@@ -111,7 +111,7 @@ function detectDarkColorMode() {
 }
 
 const isDarkMode = ref(detectDarkColorMode());
-const shouldAdaptDarkPreview = computed(() => isDarkMode.value && !props.isWeChatMode);
+const shouldAdaptDarkPreview = computed(() => isDarkMode.value);
 let darkModeObserver = null;
 
 function syncDarkModeState() {
@@ -2221,8 +2221,9 @@ html[data-color-mode="dark"] .preview-body.is-wechat-wrapper {
 
 html.dark .preview-content-frame.wechat-phone-frame,
 html[data-color-mode="dark"] .preview-content-frame.wechat-phone-frame {
-  border-color: #334155;
-  box-shadow: 0 0 60px rgba(0, 0, 0, 0.5);
+  background: #191919;
+  border-color: #2f3746;
+  box-shadow: 0 0 60px rgba(0, 0, 0, 0.55);
 }
 
 .standard-screen-scroll {
@@ -2257,6 +2258,12 @@ html[data-color-mode="dark"] .preview-content-frame.wechat-phone-frame {
   user-select: none;
 }
 
+html.dark .phone-status-bar,
+html[data-color-mode="dark"] .phone-status-bar {
+  color: #e5e7eb;
+  background: #191919;
+}
+
 .phone-screen-scroll {
   flex: 1;
   min-height: 0;
@@ -2265,6 +2272,12 @@ html[data-color-mode="dark"] .preview-content-frame.wechat-phone-frame {
   scrollbar-width: thin;
   display: flex;
   flex-direction: column;
+}
+
+html.dark .phone-screen-scroll,
+html[data-color-mode="dark"] .phone-screen-scroll {
+  background: #191919;
+  color: #e2e8f0;
 }
 
 .phone-article-header {
@@ -2279,6 +2292,11 @@ html[data-color-mode="dark"] .preview-content-frame.wechat-phone-frame {
   max-width: 100% !important;
   box-sizing: border-box !important;
   overflow: hidden !important;
+}
+
+html.dark .phone-article-header,
+html[data-color-mode="dark"] .phone-article-header {
+  border-bottom-color: rgba(255, 255, 255, 0.08) !important;
 }
 
 .wechat-body {
@@ -2401,6 +2419,11 @@ html.dark .phone-empty-title {
   white-space: normal !important;
 }
 
+html.dark .phone-title,
+html[data-color-mode="dark"] .phone-title {
+  color: #f1f5f9 !important;
+}
+
 .phone-meta {
   display: flex !important;
   align-items: center !important;
@@ -2410,9 +2433,19 @@ html.dark .phone-empty-title {
   background: transparent !important;
 }
 
+html.dark .phone-meta,
+html[data-color-mode="dark"] .phone-meta {
+  color: #8b95a5 !important;
+}
+
 .phone-author {
   color: #576b95 !important;
   font-weight: 600 !important;
+}
+
+html.dark .phone-author,
+html[data-color-mode="dark"] .phone-author {
+  color: #7d96c8 !important;
 }
 
 .phone-article-footer {
@@ -2429,6 +2462,13 @@ html.dark .phone-empty-title {
   user-select: none;
 }
 
+html.dark .phone-article-footer,
+html[data-color-mode="dark"] .phone-article-footer {
+  background: #191919;
+  border-top-color: rgba(255, 255, 255, 0.08);
+  color: #7b8698;
+}
+
 .phone-home-indicator {
   height: 1.25rem;
   background: #ffffff;
@@ -2438,12 +2478,22 @@ html.dark .phone-empty-title {
   flex-shrink: 0;
 }
 
+html.dark .phone-home-indicator,
+html[data-color-mode="dark"] .phone-home-indicator {
+  background: #191919;
+}
+
 .phone-home-indicator::after {
   content: '';
   width: 7.5rem;
   height: 0.25rem;
   background: #cbd5e1;
   border-radius: 0.125rem;
+}
+
+html.dark .phone-home-indicator::after,
+html[data-color-mode="dark"] .phone-home-indicator::after {
+  background: rgba(255, 255, 255, 0.22);
 }
 
 /* 真机上去框：手机（或粗指针设备）上看微信预览，屏幕里再套一部假手机

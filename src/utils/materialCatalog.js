@@ -512,8 +512,8 @@ export const materials = [
     description: '清晰编号三行要点对照，适合总结核心原则与避坑建议',
     tags: ['要点总结', '彩色色块', '卡片'],
     html: `<section style="margin: 22px 0; border: 1px solid #cbd5e1; border-radius: 10px; overflow: hidden; background: #ffffff; box-sizing: border-box;" data-material="true" data-tag="callout">
-  <div style="background: #f8fafc; padding: 11px 18px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center;">
-    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" style="margin-right: 8px; flex-shrink: 0; display: block;"><circle cx="10" cy="10" r="7.5" stroke="#0f172a" stroke-width="1.6"/><circle cx="10" cy="10" r="2.5" fill="#0f172a"/></svg>
+  <div style="background: #f8fafc; padding: 11px 18px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; color: #0f172a;">
+    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" style="margin-right: 8px; flex-shrink: 0; display: block;"><circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="10" r="2.5" fill="currentColor"/></svg>
     <span style="font-size: 14px; font-weight: 700; color: #0f172a; letter-spacing: 0.3px;">本章核心避坑指南</span>
   </div>
   <div style="padding: 14px 16px;">
@@ -1083,7 +1083,7 @@ export const materials = [
     tags: ['快捷键', 'KBD', '键盘', '效率', '工具'],
     html: `<section style="margin: 20px 0; padding: 13px 18px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; box-sizing: border-box;" data-material="true">
   <span style="display: inline-flex; align-items: center; font-size: 13.5px; font-weight: 600; color: #0f172a; margin-right: 12px;">
-    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" style="margin-right: 8px; flex-shrink: 0; display: block;"><rect x="2" y="4.5" width="16" height="11" rx="2.2" stroke="#475569" stroke-width="1.5"/><path d="M5.5 8.5h1M9.5 8.5h1M13.5 8.5h1M6 12h8" stroke="#475569" stroke-width="1.5" stroke-linecap="round"/></svg>
+    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" style="margin-right: 8px; flex-shrink: 0; display: block;"><rect x="2" y="4.5" width="16" height="11" rx="2.2" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 8.5h1M9.5 8.5h1M13.5 8.5h1M6 12h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
     <span>切换专注预览模式</span>
   </span>
   <div style="display: inline-flex; align-items: center;">

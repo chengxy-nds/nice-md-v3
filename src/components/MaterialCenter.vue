@@ -22,9 +22,25 @@ import { materials } from '../utils/materialCatalog';
 import { soundEngine } from '../utils/synthAudio';
 import { fireConfetti } from '../utils/celebrate';
 import { sanitizeWeChatHtml } from '../utils/sanitizeHtml';
+import { adaptInlineHtmlStylesForDarkPreview } from '../utils/darkPreviewContrast';
+import { APPEARANCE_MODE_UPDATED_EVENT } from '../utils/appearanceMode';
 import { logger } from '../utils/logger.js';
 
 const emit = defineEmits(['back-to-editor', 'insert-material', 'apply-background']);
+
+function detectDarkColorMode() {
+  if (typeof document === 'undefined' || !document.documentElement) return false;
+  return (
+    document.documentElement.classList.contains('dark') ||
+    document.documentElement.getAttribute('data-color-mode') === 'dark'
+  );
+}
+
+const isDarkMode = ref(detectDarkColorMode());
+let darkModeObserver = null;
+function syncDarkModeState() {
+  isDarkMode.value = detectDarkColorMode();
+}
 
 const searchQuery = ref('');
 const activeCategory = ref('all');
@@ -67,13 +83,20 @@ const visibleCount = ref(PAGE_SIZE);
 const visibleMaterials = computed(() => filteredMaterials.value.slice(0, visibleCount.value));
 
 const sanitizedHtmlCache = new Map();
+const darkAdaptedHtmlCache = new Map();
 function getSanitizedHtml(mat) {
   let html = sanitizedHtmlCache.get(mat.id);
   if (html === undefined) {
     html = sanitizeWeChatHtml(mat.html);
     sanitizedHtmlCache.set(mat.id, html);
   }
-  return html;
+  if (!isDarkMode.value) return html;
+  let darkHtml = darkAdaptedHtmlCache.get(mat.id);
+  if (darkHtml === undefined) {
+    darkHtml = adaptInlineHtmlStylesForDarkPreview(html);
+    darkAdaptedHtmlCache.set(mat.id, darkHtml);
+  }
+  return darkHtml;
 }
 
 watch(filteredMaterials, () => {
@@ -97,9 +120,26 @@ function setupLoadMoreObserver() {
   loadMoreObserver.observe(el);
 }
 watch(loadMoreSentinel, setupLoadMoreObserver);
-onMounted(setupLoadMoreObserver);
+onMounted(() => {
+  setupLoadMoreObserver();
+  syncDarkModeState();
+  if (typeof MutationObserver !== 'undefined' && document.documentElement) {
+    darkModeObserver = new MutationObserver(syncDarkModeState);
+    darkModeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class', 'data-color-mode'],
+    });
+  }
+  if (typeof window !== 'undefined') {
+    window.addEventListener(APPEARANCE_MODE_UPDATED_EVENT, syncDarkModeState);
+  }
+});
 onUnmounted(() => {
   if (loadMoreObserver) loadMoreObserver.disconnect();
+  if (darkModeObserver) darkModeObserver.disconnect();
+  if (typeof window !== 'undefined') {
+    window.removeEventListener(APPEARANCE_MODE_UPDATED_EVENT, syncDarkModeState);
+  }
 });
 
 function resetFilters() {
@@ -1340,12 +1380,20 @@ html[data-color-mode="dark"] .mc-card:hover {
   box-shadow: 0 16px 32px -12px rgba(0, 0, 0, 0.42);
 }
 
-/* 素材本体面向公众号白纸排版，暗色模式下保持干净白纸展面 */
+/* 暗色模式下使用真实微信深色画布 (#191919) 预演手机端暗色效果 */
 html.dark .mc-card-preview,
 html[data-color-mode="dark"] .mc-card-preview,
 html.dark .mc-render-stage,
 html[data-color-mode="dark"] .mc-render-stage {
-  background: #FFFFFF;
+  background: #191919;
+  color: #E2E8F0;
+}
+
+html.dark .mc-preview-trigger,
+html[data-color-mode="dark"] .mc-preview-trigger {
+  background: rgba(30, 35, 46, 0.9);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #E2E8F0;
 }
 
 html.dark .mc-card-footer,
@@ -1385,8 +1433,9 @@ html[data-color-mode="dark"] .mc-preview-modal-content {
 
 html.dark .mc-preview-modal-render,
 html[data-color-mode="dark"] .mc-preview-modal-render {
-  background: #FFFFFF;
-  border-color: rgba(255, 255, 255, 0.12);
+  background: #191919;
+  color: #E2E8F0;
+  border-color: rgba(255, 255, 255, 0.1);
 }
 
 html.dark .mc-modal-secondary,

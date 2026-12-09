@@ -1,18 +1,21 @@
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
+import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue';
 import {
   Upload,
   ArrowRight,
-  FileCode2,
+  SlidersHorizontal,
+  Link2,
   Layers,
   Send,
-  ShieldCheck,
+  Palette,
 } from '@lucide/vue';
 import BrandLogo from './BrandLogo.vue';
 import { APPEARANCE_MODE_UPDATED_EVENT } from '../utils/appearanceMode';
 
 const emit = defineEmits([
   'enter-editor',
+  'open-customizer',
+  'extract-url',
   'open-templates',
   'open-materials',
   'open-launchpad',
@@ -20,67 +23,95 @@ const emit = defineEmits([
   'insert-sample',
 ]);
 
+// Hero entry composer state: 'write' | 'extract'
+const entryMode = ref('write');
 const promptText = ref('');
+const extractUrlText = ref('');
+const extractPreserveLayout = ref(true);
+const extractInputRef = ref(null);
 const fileInputRef = ref(null);
 const selectedCategoryIndex = ref(0);
 const activePresetId = ref('tech');
+
+// Live interactive style customizer state inside Hero Workbench
+const styleColorSwatches = [
+  { id: 'teal', name: '松石青', hex: '#0d9488' },
+  { id: 'cobalt', name: '钴蓝', hex: '#2563eb' },
+  { id: 'amber', name: '琥珀金', hex: '#d97706' },
+  { id: 'crimson', name: '朱砂红', hex: '#dc2626' },
+  { id: 'slate', name: '曜石墨', hex: '#334155' },
+];
+const activeAccentHex = ref('#0d9488');
+const activeHeadingStyle = ref('underline'); // 'underline' | 'leftbar' | 'center'
+const activeUnderlineMode = ref('solid'); // 'solid' | 'dashed' | 'highlight'
+const activeFontSize = ref(14); // 13 | 14 | 15
 
 const studioPresets = [
   {
     id: 'tech',
     label: '技术专栏',
-    themeLabel: '曜石极客 · 公众号兼容',
+    themeLabel: '曜石极客 · 自定义样式',
     accent: '#0d9488',
-    underlineStyle: 'border-bottom: 2px solid #0d9488; padding-bottom: 2px; font-weight: 600;',
+    headingStyle: 'underline',
+    underlineMode: 'solid',
     title: '从零构建高性能富文本编译引擎',
     markdownLines: [
       { kind: 'h1', text: '# 从零构建高性能富文本编译引擎' },
-      { kind: 'quote', text: '> 一次写作，全网渠道保持像素级排版一致。' },
+      { kind: 'quote', text: '> 支持可视化自定义样式，采集与排版一次完成。' },
       { kind: 'p', text: '通过 AST 解析与 `CSS 行内内联`，关键术语如 ==答案A== 在微信粘贴时依然稳固。' },
-      { kind: 'code', text: 'const html = compileToWeChatHtml(ast, theme);' },
+      { kind: 'code', text: 'const html = compileToWeChatHtml(ast, customTheme);' },
     ],
-    excerptBefore: '通过 AST 解析与样式内联，重点标注 ',
+    excerptBefore: '自由调节标题、主题色与着重线，重点标注 ',
     highlightText: '答案A',
-    excerptAfter: ' 在复制至公众号编辑器后依旧保留边框与字色。',
-    codeSnippet: 'const html = compileToWeChatHtml(ast, theme);',
+    excerptAfter: ' 在复制至公众号及 23+ 平台后依旧保持一致。',
+    codeSnippet: 'const html = compileToWeChatHtml(ast, customTheme);',
   },
   {
     id: 'weekly',
     label: '产品周报',
-    themeLabel: '琥珀编辑部 · 公众号兼容',
-    accent: '#b45309',
-    underlineStyle: 'border-bottom: 2px dashed #d97706; padding-bottom: 2px; font-weight: 600;',
-    title: 'Q3 内容分发流水线迭代纪要',
+    themeLabel: '琥珀编辑部 · 自定义样式',
+    accent: '#d97706',
+    headingStyle: 'leftbar',
+    underlineMode: 'dashed',
+    title: 'Q3 全网内容采集与分发流水线',
     markdownLines: [
-      { kind: 'h1', text: '# Q3 内容分发流水线迭代纪要' },
-      { kind: 'quote', text: '> 覆盖公众号、知乎与掘金 23 个核心创作渠道。' },
-      { kind: 'p', text: '本周上线样式直出器，重点修复下划线与代码块高亮兼容问题。' },
+      { kind: 'h1', text: '# Q3 全网内容采集与分发流水线' },
+      { kind: 'quote', text: '> 粘贴公众号链接一键采集封面与配图，同步 23+ 渠道。' },
+      { kind: 'p', text: '支持保留原样排版或转为纯净 Markdown，图片自动转存自有图床。' },
       { kind: 'code', text: 'syncDrafts({ targets: ["wechat", "zhihu", "juejin"] });' },
     ],
-    excerptBefore: '本周上线全渠道排版直出器，',
+    excerptBefore: '一键切换编辑部视觉规范，',
     highlightText: '虚线着重标记',
-    excerptAfter: ' 与多级列表缩进在移动端阅读器中保持完全一致。',
+    excerptAfter: ' 与多级卡片在手机明暗模式下都清晰易读。',
     codeSnippet: 'syncDrafts({ targets: ["wechat", "zhihu", "juejin"] });',
   },
   {
     id: 'essay',
     label: '深度长文',
-    themeLabel: '素笺人文 · 公众号兼容',
+    themeLabel: '素笺人文 · 自定义样式',
     accent: '#334155',
-    underlineStyle: 'border-bottom: 2px dotted #475569; padding-bottom: 2px; font-weight: 600;',
-    title: '技术写作中的克制与信息密度',
+    headingStyle: 'center',
+    underlineMode: 'highlight',
+    title: '技术写作中的克制与视觉秩序',
     markdownLines: [
-      { kind: 'h1', text: '# 技术写作中的克制与信息密度' },
+      { kind: 'h1', text: '# 技术写作中的克制与视觉秩序' },
       { kind: 'quote', text: '> 好排版隐于文字之后，让读者专注论证本身。' },
-      { kind: 'p', text: '删去冗余装饰，以清晰层级与留白构建阅读节奏。' },
-      { kind: 'code', text: 'export const layout = { measure: "68ch", leading: 1.75 };' },
+      { kind: 'p', text: '自定义字号、行高与留白比例，沉淀专属个人专栏视觉体系。' },
+      { kind: 'code', text: 'export const theme = { fontSize: 15, accent: "#334155" };' },
     ],
     excerptBefore: '克制的字距与行高设定，让 ',
     highlightText: '长文核心观点',
-    excerptAfter: ' 在不同分辨率屏幕下维持稳定的阅读呼吸感。',
-    codeSnippet: 'export const layout = { measure: "68ch", leading: 1.75 };',
+    excerptAfter: ' 在桌面端与手机暗色阅读环境中都维持舒适观感。',
+    codeSnippet: 'export const theme = { fontSize: 15, accent: "#334155" };',
   },
 ];
+
+function selectStudioPreset(preset) {
+  activePresetId.value = preset.id;
+  activeAccentHex.value = preset.accent;
+  activeHeadingStyle.value = preset.headingStyle;
+  activeUnderlineMode.value = preset.underlineMode;
+}
 
 const activePreset = computed(
   () => studioPresets.find((p) => p.id === activePresetId.value) || studioPresets[0]
@@ -100,13 +131,66 @@ const livePreviewBody = computed(() => {
   return lines || raw;
 });
 
+const liveHeadingComputedStyle = computed(() => {
+  const accent = activeAccentHex.value;
+  if (activeHeadingStyle.value === 'leftbar') {
+    return {
+      borderBottom: 'none',
+      borderLeft: `3.5px solid ${accent}`,
+      paddingLeft: '10px',
+      paddingBottom: '0px',
+      textAlign: 'left',
+    };
+  }
+  if (activeHeadingStyle.value === 'center') {
+    return {
+      borderBottom: `1.5px solid ${accent}`,
+      borderLeft: 'none',
+      paddingLeft: '0px',
+      paddingBottom: '8px',
+      textAlign: 'center',
+    };
+  }
+  return {
+    borderBottom: `2px solid ${accent}`,
+    borderLeft: 'none',
+    paddingLeft: '0px',
+    paddingBottom: '8px',
+    textAlign: 'left',
+  };
+});
+
+const liveUnderlineComputedStyle = computed(() => {
+  const accent = activeAccentHex.value;
+  if (activeUnderlineMode.value === 'dashed') {
+    return {
+      borderBottom: `2px dashed ${accent}`,
+      paddingBottom: '2px',
+      fontWeight: 600,
+    };
+  }
+  if (activeUnderlineMode.value === 'highlight') {
+    return {
+      background: `color-mix(in srgb, ${accent} 18%, transparent)`,
+      borderBottom: `1.5px solid ${accent}`,
+      padding: '1px 4px',
+      borderRadius: '3px',
+      fontWeight: 600,
+    };
+  }
+  return {
+    borderBottom: `2px solid ${accent}`,
+    paddingBottom: '2px',
+    fontWeight: 600,
+  };
+});
+
 const heroChannelLogos = [
   { id: 'wechat', name: '微信公众号', icon: '/svg/微信.svg' },
   { id: 'zhihu', name: '知乎', icon: '/svg/知乎.svg' },
   { id: 'juejin', name: '稀土掘金', icon: '/svg/juejin.svg' },
   { id: 'csdn', name: 'CSDN', icon: '/svg/csdn.svg' },
   { id: 'yuque', name: '语雀', icon: '/svg/语雀.svg' },
-  { id: 'infoq', name: 'InfoQ', icon: '/svg/infoq.svg' },
 ];
 
 const channelCategories = [
@@ -150,6 +234,10 @@ const channelCategories = [
   },
 ];
 
+const totalChannelCount = computed(() =>
+  channelCategories.reduce((sum, c) => sum + c.channels.length, 0)
+);
+
 function triggerFileUpload() {
   fileInputRef.value?.click();
 }
@@ -164,6 +252,24 @@ function handleFileChange(e) {
 
 function handleStartCreate() {
   emit('enter-editor', promptText.value);
+}
+
+function handleStartExtract() {
+  const url = extractUrlText.value.trim();
+  emit('extract-url', {
+    url,
+    preserveLayout: extractPreserveLayout.value,
+    autoMigrate: true,
+    autoStart: Boolean(url),
+  });
+}
+
+function focusExtractEntry() {
+  entryMode.value = 'extract';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  nextTick(() => {
+    extractInputRef.value?.focus();
+  });
 }
 
 function scrollToChannels() {
@@ -226,10 +332,10 @@ onBeforeUnmount(() => {
 
         <!-- Zone 2: Single-line navigation links -->
         <nav class="topbar-nav" aria-label="主导航">
-          <button type="button" class="topbar-link" @click="scrollToChannels">支持渠道</button>
-          <button type="button" class="topbar-link" @click="emit('open-templates')">精选模板</button>
+          <button type="button" class="topbar-link" @click="emit('open-customizer')">样式编辑</button>
+          <button type="button" class="topbar-link" @click="focusExtractEntry">文章采集</button>
           <button type="button" class="topbar-link" @click="emit('open-materials')">素材中心</button>
-          <button type="button" class="topbar-link" @click="emit('open-launchpad')">多平台分发</button>
+          <button type="button" class="topbar-link" @click="scrollToChannels">{{ totalChannelCount }}+ 平台</button>
         </nav>
 
         <!-- Zone 3: Single primary action -->
@@ -245,73 +351,137 @@ onBeforeUnmount(() => {
       <!-- Hero Split Viewport -->
       <section class="ld-hero-section">
         <div class="hero-grid">
-          <!-- Left Column: Proposition + Integrated Composer -->
+          <!-- Left Column: Proposition + Dual-Mode Composer (Write / URL Extract) -->
           <div class="hero-copy-col">
-            <p class="hero-kicker">Markdown 排版编译 · 多平台草稿同步</p>
+            <p class="hero-kicker">可视化自定义样式 · 公众号/网页文章采集 · {{ totalChannelCount }}+ 平台一键分发</p>
             <h1 class="hero-headline">
-              写好一篇文章，
+              自由定制样式，
               <br />
-              全网无损排版。
+              采集、一稿发全网。
             </h1>
             <p class="hero-subcopy">
-              专注 Markdown 纯粹写作，自动将主题样式编译为微信公众号及主流平台兼容的行内富文本，并一键装载至常用创作平台。
+              可视化精调标题、主题色、字号、素材与 CSS 源码；粘贴公众号或网页链接一键采集正文与封面（图片自动转存自有图床），成稿直接同步至 {{ totalChannelCount }}+ 创作平台。
             </p>
 
-            <!-- Integrated Writing Entry Card (Single-elevation surface) -->
+            <!-- Dual-Mode Entry Card: Quick Draft OR Article URL Extraction -->
             <div class="composer-surface">
               <div class="composer-head">
-                <span class="composer-title">快速草稿入口</span>
-                <span class="composer-meta">支持 .md / .docx / 纯文本</span>
-              </div>
-
-              <textarea
-                v-model="promptText"
-                class="composer-textarea"
-                rows="4"
-                aria-label="快速输入创作大纲或 Markdown 内容"
-                placeholder="输入文章标题或 Markdown 片段，点击右侧进入工作台即可开始排版……"
-              ></textarea>
-
-              <div class="composer-footer">
-                <div class="composer-secondary-actions">
-                  <input
-                    ref="fileInputRef"
-                    type="file"
-                    accept=".md,.markdown,.docx,.txt"
-                    class="hidden-file-input"
-                    aria-label="导入本地文档"
-                    @change="handleFileChange"
-                  />
+                <div class="composer-mode-tabs" role="tablist" aria-label="入口模式切换">
                   <button
                     type="button"
-                    class="btn-composer-ghost"
-                    @click="triggerFileUpload"
-                    title="导入 Markdown / Word / TXT 文档"
+                    role="tab"
+                    class="composer-mode-btn"
+                    :class="{ 'is-active': entryMode === 'write' }"
+                    :aria-selected="entryMode === 'write'"
+                    @click="entryMode = 'write'"
                   >
-                    <Upload size="14" />
-                    <span>导入文档</span>
+                    快速写稿
                   </button>
                   <button
                     type="button"
-                    class="btn-composer-ghost"
-                    @click="emit('insert-sample'); emit('enter-editor');"
+                    role="tab"
+                    class="composer-mode-btn"
+                    :class="{ 'is-active': entryMode === 'extract' }"
+                    :aria-selected="entryMode === 'extract'"
+                    @click="entryMode = 'extract'"
                   >
-                    <span>示例文档</span>
+                    <Link2 size="13" />
+                    <span>文章采集</span>
                   </button>
                 </div>
-
-                <button type="button" class="btn-composer-primary" @click="handleStartCreate">
-                  <span>进入编辑器</span>
-                  <ArrowRight size="15" />
-                </button>
+                <span class="composer-meta">
+                  {{ entryMode === 'write' ? '.md / .docx / 纯文本' : '公众号 / 网页链接' }}
+                </span>
               </div>
+
+              <!-- Mode A: Quick Write -->
+              <template v-if="entryMode === 'write'">
+                <textarea
+                  v-model="promptText"
+                  class="composer-textarea"
+                  rows="3"
+                  aria-label="快速输入创作大纲或 Markdown 内容"
+                  placeholder="输入文章标题或 Markdown 片段，右侧实时联动样式预览……"
+                ></textarea>
+
+                <div class="composer-footer">
+                  <div class="composer-secondary-actions">
+                    <input
+                      ref="fileInputRef"
+                      type="file"
+                      accept=".md,.markdown,.docx,.txt"
+                      class="hidden-file-input"
+                      aria-label="导入本地文档"
+                      @change="handleFileChange"
+                    />
+                    <button
+                      type="button"
+                      class="btn-composer-ghost"
+                      @click="triggerFileUpload"
+                      title="导入 Markdown / Word / TXT 文档"
+                    >
+                      <Upload size="14" />
+                      <span>导入文档</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="btn-composer-ghost"
+                      @click="emit('insert-sample'); emit('enter-editor');"
+                    >
+                      <span>示例文档</span>
+                    </button>
+                  </div>
+
+                  <button type="button" class="btn-composer-primary" @click="handleStartCreate">
+                    <span>进入编辑器</span>
+                    <ArrowRight size="15" />
+                  </button>
+                </div>
+              </template>
+
+              <!-- Mode B: Article URL Extraction -->
+              <template v-else>
+                <div class="extract-input-wrap">
+                  <input
+                    ref="extractInputRef"
+                    v-model="extractUrlText"
+                    type="url"
+                    class="extract-url-input"
+                    aria-label="粘贴微信公众号或网页文章链接"
+                    placeholder="粘贴 https://mp.weixin.qq.com/s/... 或任意网页文章链接"
+                    @keydown.enter.prevent="handleStartExtract"
+                  />
+                  <div class="extract-options-row">
+                    <label class="extract-check-label">
+                      <input v-model="extractPreserveLayout" type="checkbox" />
+                      <span>保留公众号原样排版</span>
+                    </label>
+                    <span class="extract-hint-text">自动提取封面并转存配图到图床</span>
+                  </div>
+                </div>
+
+                <div class="composer-footer">
+                  <button
+                    type="button"
+                    class="btn-composer-ghost"
+                    @click="emit('extract-url', { url: '', preserveLayout: extractPreserveLayout, autoStart: false })"
+                  >
+                    <span>在编辑器中打开采集器</span>
+                  </button>
+
+                  <button type="button" class="btn-composer-primary" @click="handleStartExtract">
+                    <span>立即采集文章</span>
+                    <ArrowRight size="15" />
+                  </button>
+                </div>
+              </template>
             </div>
 
             <!-- Quiet unboxed proof line -->
             <div class="hero-proof-row">
-              <span class="proof-muted">兼容平台</span>
+              <span class="proof-muted">一键分发 {{ totalChannelCount }}+ 平台</span>
               <span class="proof-sep" aria-hidden="true">·</span>
-              <span class="proof-text">微信公众号 · 知乎 · 稀土掘金 · CSDN · 语雀 · InfoQ</span>
+              <span class="proof-text">微信公众号 · 知乎 · 稀土掘金 · CSDN · 头条 · 百家号 · 语雀</span>
               <span class="proof-sep" aria-hidden="true">·</span>
               <button type="button" class="proof-anchor" @click="scrollToChannels">
                 全部渠道
@@ -319,7 +489,7 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <!-- Right Column: Live Split Studio Workbench Showcase -->
+          <!-- Right Column: Live Interactive Style Customizer + Split Preview Workbench -->
           <div class="hero-studio-col">
             <div class="studio-frame">
               <div class="studio-toolbar">
@@ -332,12 +502,108 @@ onBeforeUnmount(() => {
                     class="studio-tab-btn"
                     :class="{ 'is-active': activePresetId === preset.id }"
                     :aria-selected="activePresetId === preset.id"
-                    @click="activePresetId = preset.id"
+                    @click="selectStudioPreset(preset)"
                   >
                     {{ preset.label }}
                   </button>
                 </div>
-                <span class="studio-mode-caption">{{ activePreset.themeLabel }}</span>
+                <button
+                  type="button"
+                  class="studio-customizer-link"
+                  @click="emit('open-customizer')"
+                >
+                  <Palette size="13" />
+                  <span>进入完整样式自定义</span>
+                </button>
+              </div>
+
+              <!-- Live Style Customizer Bar (Interactive Right Inside Hero) -->
+              <div class="studio-style-bar" aria-label="实时样式自定义体验条">
+                <div class="style-control-group">
+                  <span class="style-control-label">主题色</span>
+                  <div class="style-swatches">
+                    <button
+                      v-for="swatch in styleColorSwatches"
+                      :key="swatch.id"
+                      type="button"
+                      class="style-swatch-btn"
+                      :class="{ 'is-active': activeAccentHex === swatch.hex }"
+                      :style="{ '--swatch': swatch.hex }"
+                      :title="`切换主题色：${swatch.name}`"
+                      :aria-label="`切换主题色：${swatch.name}`"
+                      :aria-pressed="activeAccentHex === swatch.hex"
+                      @click="activeAccentHex = swatch.hex"
+                    ></button>
+                  </div>
+                </div>
+
+                <div class="style-divider" aria-hidden="true"></div>
+
+                <div class="style-control-group">
+                  <span class="style-control-label">标题</span>
+                  <div class="style-mini-seg">
+                    <button
+                      type="button"
+                      class="mini-seg-btn"
+                      :class="{ 'is-active': activeHeadingStyle === 'underline' }"
+                      @click="activeHeadingStyle = 'underline'"
+                    >底线</button>
+                    <button
+                      type="button"
+                      class="mini-seg-btn"
+                      :class="{ 'is-active': activeHeadingStyle === 'leftbar' }"
+                      @click="activeHeadingStyle = 'leftbar'"
+                    >左标</button>
+                    <button
+                      type="button"
+                      class="mini-seg-btn"
+                      :class="{ 'is-active': activeHeadingStyle === 'center' }"
+                      @click="activeHeadingStyle = 'center'"
+                    >居中</button>
+                  </div>
+                </div>
+
+                <div class="style-divider" aria-hidden="true"></div>
+
+                <div class="style-control-group">
+                  <span class="style-control-label">强调</span>
+                  <div class="style-mini-seg">
+                    <button
+                      type="button"
+                      class="mini-seg-btn"
+                      :class="{ 'is-active': activeUnderlineMode === 'solid' }"
+                      @click="activeUnderlineMode = 'solid'"
+                    >实线</button>
+                    <button
+                      type="button"
+                      class="mini-seg-btn"
+                      :class="{ 'is-active': activeUnderlineMode === 'dashed' }"
+                      @click="activeUnderlineMode = 'dashed'"
+                    >虚线</button>
+                    <button
+                      type="button"
+                      class="mini-seg-btn"
+                      :class="{ 'is-active': activeUnderlineMode === 'highlight' }"
+                      @click="activeUnderlineMode = 'highlight'"
+                    >荧光</button>
+                  </div>
+                </div>
+
+                <div class="style-divider" aria-hidden="true"></div>
+
+                <div class="style-control-group">
+                  <span class="style-control-label">字号</span>
+                  <div class="style-mini-seg">
+                    <button
+                      v-for="sz in [13, 14, 15]"
+                      :key="sz"
+                      type="button"
+                      class="mini-seg-btn"
+                      :class="{ 'is-active': activeFontSize === sz }"
+                      @click="activeFontSize = sz"
+                    >{{ sz }}</button>
+                  </div>
+                </div>
               </div>
 
               <div class="studio-panes">
@@ -363,13 +629,13 @@ onBeforeUnmount(() => {
                 <!-- Right Pane: Compiled WeChat Rich Output -->
                 <div class="studio-pane studio-pane-preview">
                   <div class="pane-label">
-                    <span>行内样式直出预览</span>
-                    <span class="pane-compat">span 兼容</span>
+                    <span>实时自定义样式预览</span>
+                    <span class="pane-compat">明暗双模兼容</span>
                   </div>
-                  <article class="preview-sheet">
+                  <article class="preview-sheet" :style="{ fontSize: `${activeFontSize}px` }">
                     <h2
                       class="preview-sheet-title"
-                      :style="{ borderBottomColor: activePreset.accent }"
+                      :style="liveHeadingComputedStyle"
                     >
                       {{ livePreviewTitle }}
                     </h2>
@@ -378,11 +644,14 @@ onBeforeUnmount(() => {
                       {{ livePreviewBody }}
                     </p>
                     <template v-else>
-                      <blockquote class="preview-sheet-quote">
+                      <blockquote
+                        class="preview-sheet-quote"
+                        :style="{ borderLeftColor: activeAccentHex }"
+                      >
                         {{ activePreset.markdownLines[1].text.replace(/^>\s*/, '') }}
                       </blockquote>
                       <p class="preview-sheet-para">
-                        {{ activePreset.excerptBefore }}<span :style="activePreset.underlineStyle">{{ activePreset.highlightText }}</span>{{ activePreset.excerptAfter }}
+                        {{ activePreset.excerptBefore }}<span :style="liveUnderlineComputedStyle">{{ activePreset.highlightText }}</span>{{ activePreset.excerptAfter }}
                       </p>
                       <div class="preview-sheet-code">
                         <div class="code-chrome" aria-hidden="true">
@@ -397,27 +666,30 @@ onBeforeUnmount(() => {
 
               <!-- Studio bottom live ecosystem strip -->
               <div class="studio-bottom-bar">
-                <div class="studio-logos">
-                  <button
-                    v-for="logo in heroChannelLogos"
-                    :key="logo.id"
-                    type="button"
-                    class="studio-logo-btn"
-                    :title="`分发至${logo.name}`"
-                    :aria-label="`分发至${logo.name}`"
-                    @click="emit('open-launchpad')"
-                  >
-                    <img
-                      :src="logo.icon"
-                      :alt="logo.name"
-                      referrerpolicy="no-referrer"
-                      class="studio-logo-img"
-                    />
-                    <span>{{ logo.name }}</span>
-                  </button>
+                <div class="studio-logos-wrap">
+                  <div class="studio-logos">
+                    <button
+                      v-for="logo in heroChannelLogos"
+                      :key="logo.id"
+                      type="button"
+                      class="studio-logo-btn"
+                      :title="`分发至${logo.name}`"
+                      :aria-label="`分发至${logo.name}`"
+                      @click="emit('open-launchpad')"
+                    >
+                      <img
+                        :src="logo.icon"
+                        :alt="logo.name"
+                        referrerpolicy="no-referrer"
+                        class="studio-logo-img"
+                      />
+                      <span>{{ logo.name }}</span>
+                    </button>
+                  </div>
+                  <span class="studio-more-count">+{{ totalChannelCount - heroChannelLogos.length }} 平台</span>
                 </div>
                 <button type="button" class="studio-action-link" @click="emit('open-launchpad')">
-                  <span>一键同步</span>
+                  <span>一键多平台分发</span>
                   <ArrowRight size="13" />
                 </button>
               </div>
@@ -426,28 +698,35 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
-      <!-- Workflow Architecture Section (Asymmetric 12-col Bento) -->
+      <!-- Workflow Architecture Section (Asymmetric 12-col Bento showcasing the 3 core pillars) -->
       <section class="ld-workflow-section" aria-label="核心工作流">
         <div class="section-intro">
-          <p class="section-kicker">排版与分发引擎</p>
-          <h2 class="section-heading">从 Markdown 草稿到全网成稿，去除繁琐中间步骤</h2>
+          <p class="section-kicker">核心工作流</p>
+          <h2 class="section-heading">样式自由编辑、链接一键采集、全网 {{ totalChannelCount }}+ 平台直发</h2>
         </div>
 
         <div class="bento-grid">
           <article class="bento-card bento-span-7">
             <div class="bento-card-head">
               <span class="bento-index">01</span>
-              <FileCode2 size="18" class="bento-icon" />
+              <SlidersHorizontal size="18" class="bento-icon" />
             </div>
-            <h3 class="bento-title">微信公众号行内样式无损编译</h3>
+            <h3 class="bento-title">可视化自定义样式编辑 &amp; 源码级 CSS 精调</h3>
             <p class="bento-desc">
-              自动展开 CSS 变量并将所有样式精确写入元素行内属性，同步转译下划线、波浪着重线与代码块高亮，避免粘贴到公众平台后格式丢失。
+              每一级标题、引用框、正文行距、强调下划线、代码块皮肤、导读头卡与文末名片都可按需自由搭配；支持实时预览并保存专属主题，自动编译为公众号兼容的行内样式。
             </p>
-            <div class="bento-inline-spec">
-              <span>转译规范：</span>
-              <code>&lt;span style="border-bottom: ..."&gt;</code>
-              <span aria-hidden="true">·</span>
-              <span>零外部依赖</span>
+            <div class="bento-card-footer-row">
+              <div class="bento-inline-meta">
+                <span>标题/字号/配色可视化调节</span>
+                <span aria-hidden="true">·</span>
+                <span>自定义 CSS</span>
+                <span aria-hidden="true">·</span>
+                <span>微信无损行内内联</span>
+              </div>
+              <button type="button" class="bento-text-cta" @click="emit('open-customizer')">
+                <span>打开样式自定义</span>
+                <ArrowRight size="14" />
+              </button>
             </div>
           </article>
 
@@ -457,55 +736,61 @@ onBeforeUnmount(() => {
               <Send size="18" class="bento-icon" />
             </div>
             <div class="bento-metric-row">
-              <span class="bento-metric">23+</span>
-              <span class="bento-metric-unit">内置内容分发渠道</span>
+              <span class="bento-metric">{{ totalChannelCount }}+</span>
+              <span class="bento-metric-unit">编辑完一键发布至主流创作平台</span>
             </div>
-            <h3 class="bento-title">多平台草稿自动同步</h3>
+            <h3 class="bento-title">全网多平台草稿自动同步</h3>
             <p class="bento-desc">
-              关联浏览器扩展后，一键打开并填装知乎、掘金、CSDN、头条、InfoQ 等平台编辑器草稿，无需逐个复制调整。
+              一稿写完，一键装载草稿至微信公众号、知乎、稀土掘金、CSDN、今日头条、百家号、语雀、InfoQ、B站专栏等平台，无需重复排版。
             </p>
             <button type="button" class="bento-text-cta" @click="emit('open-launchpad')">
-              <span>打开分发面板</span>
+              <span>打开多平台分发面板</span>
               <ArrowRight size="14" />
             </button>
           </article>
 
-          <article class="bento-card bento-span-5">
+          <article class="bento-card bento-span-7">
             <div class="bento-card-head">
               <span class="bento-index">03</span>
-              <Layers size="18" class="bento-icon" />
+              <Link2 size="18" class="bento-icon" />
             </div>
-            <h3 class="bento-title">主题系统与视觉素材库</h3>
+            <h3 class="bento-title">公众号与网页文章链接采集，图片自动转图床</h3>
             <p class="bento-desc">
-              内置多套文章主题、Mac 代码配色与开头导读 / 文末名片组件，支持可视化调节与源码级 CSS 自定义。
+              粘贴微信公众号（mp.weixin.qq.com）或外部网页链接，一键提取正文与封面图；支持切换「纯净 Markdown」或「保留原样排版」，并将文中图片批量转存到阿里云 OSS、Cloudflare R2 或 GitHub 图床，彻底告别防盗链。
             </p>
-            <div class="bento-dual-links">
-              <button type="button" class="bento-text-cta" @click="emit('open-templates')">
-                <span>浏览精选模板</span>
-                <ArrowRight size="14" />
-              </button>
-              <button type="button" class="bento-text-cta" @click="emit('open-materials')">
-                <span>素材中心</span>
+            <div class="bento-card-footer-row">
+              <div class="bento-inline-meta">
+                <span>封面原图提取</span>
+                <span aria-hidden="true">·</span>
+                <span>保留原样排版</span>
+                <span aria-hidden="true">·</span>
+                <span>图片自动转存图床</span>
+              </div>
+              <button type="button" class="bento-text-cta" @click="focusExtractEntry">
+                <span>立即粘贴链接采集</span>
                 <ArrowRight size="14" />
               </button>
             </div>
           </article>
 
-          <article class="bento-card bento-span-7">
+          <article class="bento-card bento-span-5">
             <div class="bento-card-head">
               <span class="bento-index">04</span>
-              <ShieldCheck size="18" class="bento-icon" />
+              <Layers size="18" class="bento-icon" />
             </div>
-            <h3 class="bento-title">本地优先编辑与多端云同步</h3>
+            <h3 class="bento-title">暗色兼容素材库与跨端云同步</h3>
             <p class="bento-desc">
-              所有文稿、历史快照、自定义主题与自建分发平台配置默认即时保存于本地，支持随时绑定 TiDB、Neon 或 GitHub 仓库实现跨设备加密备份。
+              内置 140+ 手机端暗色模式原生兼容的标题、金句、要点卡、时间轴与底纹素材；文稿默认本地实时落盘，可随时绑定云端数据库跨设备同步。
             </p>
-            <div class="bento-inline-spec">
-              <span>实时本地落盘</span>
-              <span aria-hidden="true">·</span>
-              <span>历史版本回溯</span>
-              <span aria-hidden="true">·</span>
-              <span>自定义渠道扩展</span>
+            <div class="bento-dual-links">
+              <button type="button" class="bento-text-cta" @click="emit('open-materials')">
+                <span>浏览素材中心</span>
+                <ArrowRight size="14" />
+              </button>
+              <button type="button" class="bento-text-cta" @click="emit('open-templates')">
+                <span>精选模板</span>
+                <ArrowRight size="14" />
+              </button>
             </div>
           </article>
         </div>
@@ -515,8 +800,8 @@ onBeforeUnmount(() => {
       <section id="supported-channels-section" class="channels-section">
         <div class="channels-header-row">
           <div class="section-intro">
-            <p class="section-kicker">分发矩阵</p>
-            <h2 class="section-heading">覆盖全网主流写作与技术社区</h2>
+            <p class="section-kicker">多平台分发矩阵</p>
+            <h2 class="section-heading">编辑完成，一键发布至 {{ totalChannelCount }} 个主流创作与技术平台</h2>
           </div>
 
           <!-- Interactive Filter Segmented Tabs -->
@@ -572,13 +857,14 @@ onBeforeUnmount(() => {
         <div class="footer-brand">
           <BrandLogo :size="22" />
           <span class="footer-wordmark">EASY MD</span>
-          <span class="footer-copy">© 2026 EASY MD · 让优质内容自由流动</span>
+          <span class="footer-copy">© 2026 EASY MD · 样式自定义 · 文章采集 · 全网分发</span>
         </div>
 
         <nav class="footer-nav" aria-label="底部导航">
           <button type="button" class="footer-nav-link" @click="emit('enter-editor')">排版工作台</button>
+          <button type="button" class="footer-nav-link" @click="emit('open-customizer')">样式自定义</button>
+          <button type="button" class="footer-nav-link" @click="focusExtractEntry">文章采集</button>
           <button type="button" class="footer-nav-link" @click="emit('open-launchpad')">多平台分发</button>
-          <button type="button" class="footer-nav-link" @click="emit('open-templates')">精选模板</button>
           <button type="button" class="footer-nav-link" @click="emit('open-materials')">素材中心</button>
         </nav>
       </div>
@@ -744,7 +1030,11 @@ onBeforeUnmount(() => {
 .topbar-primary-btn:focus-visible,
 .btn-composer-ghost:focus-visible,
 .btn-composer-primary:focus-visible,
+.composer-mode-btn:focus-visible,
 .studio-tab-btn:focus-visible,
+.studio-customizer-link:focus-visible,
+.style-swatch-btn:focus-visible,
+.mini-seg-btn:focus-visible,
 .channels-tab-btn:focus-visible,
 .channel-row-card:focus-visible,
 .bento-text-cta:focus-visible {
@@ -791,14 +1081,14 @@ onBeforeUnmount(() => {
 
 /* ─── Hero Split Section ─── */
 .ld-hero-section {
-  padding: 52px 0 68px;
+  padding: 46px 0 60px;
   text-align: left;
 }
 
 .hero-grid {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  gap: 36px;
+  gap: 32px;
   align-items: stretch;
 }
 
@@ -812,7 +1102,7 @@ onBeforeUnmount(() => {
 }
 
 .hero-kicker {
-  margin: 0 0 14px;
+  margin: 0 0 12px;
   font-size: 13px;
   font-weight: 600;
   color: var(--ld-accent);
@@ -821,33 +1111,33 @@ onBeforeUnmount(() => {
 }
 
 .hero-headline {
-  margin: 0 0 16px;
-  font-size: clamp(2.25rem, 3.6vw, 3.2rem);
+  margin: 0 0 14px;
+  font-size: clamp(2.15rem, 3.35vw, 3rem);
   font-weight: 700;
   line-height: 1.18;
-  letter-spacing: -0.012em;
+  letter-spacing: -0.015em;
   color: var(--ld-ink);
   text-align: left;
   text-wrap: balance;
 }
 
 .hero-subcopy {
-  margin: 0 0 26px;
-  font-size: 15px;
+  margin: 0 0 22px;
+  font-size: 14.5px;
   line-height: 1.68;
   color: var(--ld-ink-secondary);
-  max-width: 48ch;
+  max-width: 50ch;
   text-align: left;
 }
 
-/* Integrated Composer Surface */
+/* Integrated Dual-Mode Composer Surface */
 .composer-surface {
   width: 100%;
   box-sizing: border-box;
   background: var(--ld-surface);
   border: 1px solid var(--ld-border);
   border-radius: 14px;
-  padding: 16px;
+  padding: 14px 16px 16px;
   box-shadow: var(--ld-shadow-card);
   display: flex;
   flex-direction: column;
@@ -859,12 +1149,44 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  flex-wrap: wrap;
 }
 
-.composer-title {
-  font-size: 13px;
-  font-weight: 600;
+.composer-mode-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--ld-surface-muted);
+  border: 1px solid var(--ld-border);
+}
+
+.composer-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: none;
+  background: transparent;
+  padding: 5px 11px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ld-ink-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.composer-mode-btn:hover:not(.is-active) {
   color: var(--ld-ink);
+}
+
+.composer-mode-btn.is-active {
+  background: var(--ld-surface);
+  color: var(--ld-ink);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 
 .composer-meta {
@@ -875,12 +1197,12 @@ onBeforeUnmount(() => {
 
 .composer-textarea {
   width: 100%;
-  min-height: 92px;
+  min-height: 88px;
   resize: vertical;
   border-radius: 10px;
   border: 1px solid var(--ld-border);
   background: var(--ld-surface-muted);
-  padding: 12px 14px;
+  padding: 11px 13px;
   color: var(--ld-ink);
   font-family: 'JetBrains Mono', 'PingFang SC', ui-monospace, monospace;
   font-size: 13px;
@@ -890,12 +1212,68 @@ onBeforeUnmount(() => {
   transition: border-color 160ms ease, background-color 160ms ease;
 }
 
-.composer-textarea:focus {
+.composer-textarea:focus,
+.extract-url-input:focus {
   border-color: var(--ld-accent);
   background: var(--ld-surface);
 }
 
-.composer-textarea::placeholder {
+.composer-textarea::placeholder,
+.extract-url-input::placeholder {
+  color: var(--ld-ink-muted);
+}
+
+.extract-input-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.extract-url-input {
+  width: 100%;
+  height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--ld-border);
+  background: var(--ld-surface-muted);
+  padding: 0 13px;
+  color: var(--ld-ink);
+  font-family: 'JetBrains Mono', 'PingFang SC', ui-monospace, monospace;
+  font-size: 13px;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.extract-options-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-height: 28px;
+}
+
+.extract-check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ld-ink-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.extract-check-label input[type='checkbox'] {
+  accent-color: var(--ld-accent);
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  cursor: pointer;
+}
+
+.extract-hint-text {
+  font-size: 12px;
   color: var(--ld-ink-muted);
 }
 
@@ -962,18 +1340,18 @@ onBeforeUnmount(() => {
 }
 
 .hero-proof-row {
-  margin-top: 18px;
+  margin-top: 16px;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 7px;
   font-size: 12.5px;
   color: var(--ld-ink-muted);
 }
 
 .proof-muted {
   color: var(--ld-ink-secondary);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .proof-sep {
@@ -996,7 +1374,7 @@ onBeforeUnmount(() => {
   text-underline-offset: 3px;
 }
 
-/* ─── Right Column: Interactive Split Workbench Frame ─── */
+/* ─── Right Column: Interactive Style Customizer + Split Workbench Frame ─── */
 .hero-studio-col {
   min-width: 0;
   display: flex;
@@ -1018,9 +1396,10 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 16px;
+  padding: 10px 16px;
   border-bottom: 1px solid var(--ld-border);
   background: var(--ld-surface-muted);
+  flex-wrap: wrap;
 }
 
 .studio-tabs {
@@ -1056,24 +1435,127 @@ onBeforeUnmount(() => {
   font-weight: 600;
 }
 
-.studio-mode-caption {
-  font-size: 12px;
+.studio-customizer-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  padding: 4px 2px;
+  color: var(--ld-accent);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.studio-customizer-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Live Interactive Custom Style Control Bar */
+.studio-style-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  padding: 9px 16px;
+  border-bottom: 1px solid var(--ld-border);
+  background: var(--ld-surface);
+}
+
+.style-control-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.style-control-label {
+  font-size: 11.5px;
+  font-weight: 600;
   color: var(--ld-ink-muted);
   white-space: nowrap;
+}
+
+.style-swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.style-swatch-btn {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  background: var(--swatch);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+.style-swatch-btn:hover {
+  transform: scale(1.12);
+}
+
+.style-swatch-btn.is-active {
+  box-shadow: 0 0 0 2px var(--ld-surface), 0 0 0 3.5px var(--swatch);
+}
+
+.style-divider {
+  width: 1px;
+  height: 14px;
+  background: var(--ld-border-strong);
+}
+
+.style-mini-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--ld-surface-muted);
+}
+
+.mini-seg-btn {
+  border: none;
+  background: transparent;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ld-ink-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.mini-seg-btn:hover:not(.is-active) {
+  color: var(--ld-ink);
+}
+
+.mini-seg-btn.is-active {
+  background: var(--ld-surface);
+  color: var(--ld-ink);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 
 .studio-panes {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
-  min-height: 312px;
+  grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.12fr);
+  min-height: 294px;
 }
 
 .studio-pane {
-  padding: 16px 18px;
+  padding: 15px 17px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 11px;
   min-width: 0;
 }
 
@@ -1150,35 +1632,36 @@ onBeforeUnmount(() => {
 .preview-sheet {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  font-size: 13.5px;
+  gap: 11px;
   line-height: 1.72;
   color: var(--ld-ink);
+  transition: font-size 150ms ease;
 }
 
 .preview-sheet-title {
   margin: 0;
-  padding-bottom: 8px;
-  font-size: 16px;
+  font-size: 1.16em;
   font-weight: 700;
   line-height: 1.35;
-  border-bottom: 2px solid var(--ld-accent);
   color: var(--ld-ink);
+  transition: border-color 150ms ease, padding 150ms ease;
 }
 
 .preview-sheet-quote {
   margin: 0;
   padding: 8px 12px;
-  border-radius: 6px;
+  border-radius: 0 6px 6px 0;
   background: var(--ld-surface-muted);
   border: 1px solid var(--ld-border);
-  font-size: 12.5px;
+  border-left-width: 3px;
+  font-size: 0.9em;
   color: var(--ld-ink-secondary);
+  transition: border-left-color 150ms ease;
 }
 
 .preview-sheet-para {
   margin: 0;
-  font-size: 13px;
+  font-size: 0.94em;
   color: var(--ld-ink-secondary);
 }
 
@@ -1216,12 +1699,21 @@ onBeforeUnmount(() => {
   background: var(--ld-surface-muted);
 }
 
+.studio-logos-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
 .studio-logos {
   display: flex;
   align-items: center;
   gap: 6px;
   overflow-x: auto;
   scrollbar-width: none;
+  min-width: 0;
 }
 
 .studio-logos::-webkit-scrollbar {
@@ -1231,13 +1723,13 @@ onBeforeUnmount(() => {
 .studio-logo-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 9px;
+  gap: 5px;
+  padding: 4px 8px;
   border-radius: 6px;
   border: 1px solid var(--ld-border);
   background: var(--ld-surface);
   color: var(--ld-ink-secondary);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
@@ -1251,12 +1743,21 @@ onBeforeUnmount(() => {
 }
 
 .studio-logo-img {
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
   object-fit: contain;
   border-radius: 3px;
   background: #ffffff;
   padding: 1px;
+}
+
+.studio-more-count {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ld-ink-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
 }
 
 .studio-action-link {
@@ -1301,7 +1802,7 @@ onBeforeUnmount(() => {
 
 .section-heading {
   margin: 0;
-  font-size: clamp(1.5rem, 2.4vw, 2rem);
+  font-size: clamp(1.5rem, 2.35vw, 2rem);
   font-weight: 700;
   letter-spacing: -0.01em;
   line-height: 1.28;
@@ -1387,22 +1888,24 @@ onBeforeUnmount(() => {
   color: var(--ld-ink-secondary);
 }
 
-.bento-inline-spec {
+.bento-card-footer-row {
   margin-top: auto;
   padding-top: 12px;
   border-top: 1px solid var(--ld-border);
   display: flex;
   align-items: center;
+  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--ld-ink-muted);
+  gap: 10px 16px;
 }
 
-.bento-inline-spec code {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 11.5px;
-  color: var(--ld-ink-secondary);
+.bento-inline-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--ld-ink-muted);
 }
 
 .bento-dual-links {
@@ -1427,6 +1930,10 @@ onBeforeUnmount(() => {
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
+}
+
+.bento-card-footer-row .bento-text-cta {
+  margin-top: 0;
 }
 
 .bento-text-cta:hover {
@@ -1669,7 +2176,7 @@ onBeforeUnmount(() => {
   }
 
   .ld-hero-section {
-    padding: 28px 0 40px;
+    padding: 26px 0 40px;
   }
 
   .studio-panes {
@@ -1679,6 +2186,10 @@ onBeforeUnmount(() => {
   .studio-pane-source {
     border-right: none;
     border-bottom: 1px solid var(--ld-border);
+  }
+
+  .style-divider {
+    display: none;
   }
 
   .bento-span-7,
@@ -1700,7 +2211,10 @@ onBeforeUnmount(() => {
   .topbar-primary-btn,
   .btn-composer-ghost,
   .btn-composer-primary,
+  .composer-mode-btn,
   .studio-tab-btn,
+  .style-swatch-btn,
+  .mini-seg-btn,
   .studio-logo-btn,
   .channels-tab-btn,
   .channel-row-card {

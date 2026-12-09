@@ -8,15 +8,15 @@ export const buildTripleLikeFooter = (tip = '如果这篇内容对你有帮助')
   <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
     <tbody><tr>
       <td style="width: 33.33%; padding: 8px 4px; border-right: 1px solid #e2e8f0; color: #334155; font-size: 13px; font-weight: 600; text-align: center;">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="display: block; margin: 0 auto 5px;"><path d="M7 10v11M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z" stroke="#334155" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="display: block; margin: 0 auto 5px;"><path d="M7 10v11M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span style="display: block;">点赞支持</span>
       </td>
       <td style="width: 33.33%; padding: 8px 4px; border-right: 1px solid #e2e8f0; color: #334155; font-size: 13px; font-weight: 600; text-align: center;">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="display: block; margin: 0 auto 5px;"><path d="M12 3l2.2 5.6L20 11l-5.8 2.4L12 19l-2.2-5.6L4 11l5.8-2.4L12 3z" stroke="#334155" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="display: block; margin: 0 auto 5px;"><path d="M12 3l2.2 5.6L20 11l-5.8 2.4L12 19l-2.2-5.6L4 11l5.8-2.4L12 3z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
         <span style="display: block;">点亮在看</span>
       </td>
       <td style="width: 33.33%; padding: 8px 4px; color: #334155; font-size: 13px; font-weight: 600; text-align: center;">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="display: block; margin: 0 auto 5px;"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 6l-4-4-4 4M12 2v13" stroke="#334155" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="display: block; margin: 0 auto 5px;"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 6l-4-4-4 4M12 2v13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span style="display: block;">转发分享</span>
       </td>
     </tr></tbody>

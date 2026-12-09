@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   checkLogins: (platforms) => ipcRenderer.invoke('nicemd-check-logins', platforms),
   openLoginWindow: (url, platformId) => ipcRenderer.invoke('nicemd-open-login-window', { url, platformId }),
   fetchUrl: (url) => ipcRenderer.invoke('nicemd-fetch-url', url),
+  fetchImage: (url) => ipcRenderer.invoke('nicemd-fetch-image', url),
   getCookie: (url, name, domain) => ipcRenderer.invoke('nicemd-get-cookie', { url, name, domain }),
   // Item 4: OS secure storage (safeStorage) for credentials; falls back to
   // AES-GCM in the renderer when unavailable (see secureCredentials.js).
@@ -33,7 +34,7 @@ window.addEventListener('message', async (event) => {
 
   // 1. PING -> PONG
   if (message.type === 'NICEMD_PING') {
-    window.postMessage({ type: 'NICEMD_PONG', version: '2.0.0 (NiceMD Desktop)' }, '*');
+    window.postMessage({ type: 'NICEMD_PONG', version: '2.0.0 (EasyMD Desktop)' }, '*');
     return;
   }
 
@@ -100,7 +101,7 @@ window.addEventListener('message', async (event) => {
         }, '*');
       }
     } catch (err) {
-      console.error(`[NiceMD Desktop Publish Error - ${platform}]`, err);
+      console.error(`[EasyMD Desktop Publish Error - ${platform}]`, err);
       window.postMessage({
         type: 'NICEMD_PUBLISH_RESPONSE',
         success: false,
@@ -111,13 +112,25 @@ window.addEventListener('message', async (event) => {
     return;
   }
 
-  // 5. FETCH URL (CORS bypass)
+  // 5. FETCH URL (CORS bypass with SSRF guard in main process)
   if (message.type === 'NICEMD_FETCH_URL') {
     try {
       const res = await ipcRenderer.invoke('nicemd-fetch-url', message.url);
       window.postMessage({ type: 'NICEMD_FETCH_URL_RESPONSE', ...res }, '*');
     } catch (err) {
       window.postMessage({ type: 'NICEMD_FETCH_URL_RESPONSE', success: false, error: err.message }, '*');
+    }
+    return;
+  }
+
+  // 6. FETCH IMAGE (WeChat/remote image binary fetch for OSS migration)
+  if (message.type === 'NICEMD_FETCH_IMAGE') {
+    const requestId = message.requestId;
+    try {
+      const res = await ipcRenderer.invoke('nicemd-fetch-image', message.url);
+      window.postMessage({ type: 'NICEMD_FETCH_IMAGE_RESPONSE', requestId, ...res }, '*');
+    } catch (err) {
+      window.postMessage({ type: 'NICEMD_FETCH_IMAGE_RESPONSE', requestId, success: false, error: err.message }, '*');
     }
     return;
   }

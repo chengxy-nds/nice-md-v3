@@ -33,9 +33,11 @@ test('adaptTextColorForDarkPreview preserves already-light colors and lifts dark
   assert.ok(relativeLuminance(parseCssColor(liftedForest)!) > 0.4);
 });
 
-test('adaptBorderColorForDarkPreview softens harsh light-gray borders in dark mode', () => {
+test('adaptBorderColorForDarkPreview softens harsh light-gray and pastel borders in dark mode', () => {
   assert.equal(adaptBorderColorForDarkPreview('#d8dee4'), 'rgba(255, 255, 255, 0.14)');
   assert.equal(adaptBorderColorForDarkPreview('#dfe2e5', true), 'rgba(255, 255, 255, 0.28)');
+  const pastelBlue = adaptBorderColorForDarkPreview('#bfdbfe');
+  assert.ok(pastelBlue.startsWith('rgba(') && pastelBlue.endsWith('0.32)'), `Expected translucent pastel blue border, got ${pastelBlue}`);
 });
 
 test('adaptCssForDarkPreview transforms customCss dark text and harsh borders while preserving !important', () => {
@@ -52,12 +54,15 @@ test('adaptCssForDarkPreview transforms customCss dark text and harsh borders wh
   assert.ok(output.includes('!important'), 'Must preserve !important priority');
 });
 
-test('adaptInlineHtmlStylesForDarkPreview lifts dark inline text while preserving <pre> and opaque material cards', () => {
+test('adaptInlineHtmlStylesForDarkPreview adapts pastel/neutral material cards, preserves vivid badges and <pre>', () => {
   const html = [
     '<section id="nice" style="background-color: #ffffff; color: #1f2328;">',
     '<h1 style="color: #24292e; border-bottom: 1px solid #eaecef;">RRCS 文档</h1>',
     '<blockquote style="border-left: 3px solid #d0d7de; color: #57606a;"><p style="color: #57606a;"><strong style="color: #1f2328;">说明：</strong>内容</p></blockquote>',
-    '<section data-material="true" style="background: #fefce8; color: #854d0e;"><p style="color: #854d0e;">保留亮色卡片</p></section>',
+    '<section data-material="true" style="background: #fefce8; border: 1px solid #fde68a; color: #854d0e;"><p style="color: #854d0e;">暖黄提示卡片</p></section>',
+    '<section data-material="true" style="background: #ffffff; border: 1px solid #e2e8f0;"><p style="color: #0f172a;">素白卡片</p></section>',
+    '<section data-material="true"><span style="background: #f5c249; color: #18181b;"><span style="color: #18181b;">01</span></span></section>',
+    '<section data-material="true" style="height: 2.5px; background: #0f172a;"></section>',
     '<pre style="background-color: #282c34; color: #abb2bf;"><code style="color: #1f2328;">const x = 1;</code></pre>',
     '</section>',
   ].join('');
@@ -70,10 +75,32 @@ test('adaptInlineHtmlStylesForDarkPreview lifts dark inline text while preservin
   assert.ok(!adapted.includes('color: #57606a'));
   assert.ok(adapted.includes('border-left: 3px solid rgba(255, 255, 255, 0.28)'));
 
-  // Opaque light material card keeps its light bg and dark ink intact
-  assert.ok(adapted.includes('background: #fefce8; color: #854d0e;'));
-  assert.ok(adapted.includes('<p style="color: #854d0e;">保留亮色卡片</p>'));
+  // Pastel material card converts to hue-preserving dark translucent surface and lifts ink
+  assert.ok(!adapted.includes('background: #fefce8'), 'Pastel yellow card bg should adapt for dark canvas');
+  assert.ok(!adapted.includes('color: #854d0e'), 'Dark brown ink inside adapted pastel card should lift');
+
+  // White material card converts to elevated dark card and lifts ink
+  assert.ok(adapted.includes('background: rgba(255, 255, 255, 0.05)'));
+  assert.ok(!adapted.includes('color: #0f172a'));
+
+  // Vivid bright badge keeps its vivid yellow bg AND dark ink inside it
+  assert.ok(adapted.includes('background: #f5c249; color: #18181b;'));
+  assert.ok(adapted.includes('<span style="color: #18181b;">01</span>'));
+
+  // Thin dark horizontal rule lifts to visible translucent light rule
+  assert.ok(adapted.includes('height: 2.5px; background: rgba(255, 255, 255, 0.34)'));
 
   // <pre> code block stays completely untouched
   assert.ok(adapted.includes('<code style="color: #1f2328;">const x = 1;</code>'));
+});
+
+test('adaptInlineHtmlStylesForDarkPreview adapts dark neutral SVG icons while keeping vivid-backdrop SVGs intact', () => {
+  const darkIconSvg = '<svg width="16" height="16"><path d="M0 0h16" stroke="#0f172a"/></svg>';
+  const signpostSvg = '<svg width="80" height="34"><path fill="#6ee7b7" stroke="#0f172a"/><text fill="#0f172a">TOP 1</text></svg>';
+
+  const adaptedIcon = adaptInlineHtmlStylesForDarkPreview(darkIconSvg);
+  assert.ok(!adaptedIcon.includes('stroke="#0f172a"'), 'Dark neutral SVG stroke should lift in dark mode');
+
+  const adaptedSignpost = adaptInlineHtmlStylesForDarkPreview(signpostSvg);
+  assert.ok(adaptedSignpost.includes('fill="#0f172a"'), 'Dark text on vivid #6ee7b7 SVG shape must stay dark');
 });

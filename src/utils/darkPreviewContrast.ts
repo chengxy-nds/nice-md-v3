@@ -114,7 +114,7 @@ function rgbToHsl(r: number, g: number, b: number): { h: number; s: number; l: n
   return { h: h * 360, s, l };
 }
 
-function hslToHex(h: number, s: number, l: number): string {
+function hslToRgb(h: number, s: number, l: number): { r: number; g: number; b: number } {
   const hue = ((h % 360) + 360) % 360;
   const c = (1 - Math.abs(2 * l - 1)) * s;
   const x = c * (1 - Math.abs(((hue / 60) % 2) - 1));
@@ -137,8 +137,17 @@ function hslToHex(h: number, s: number, l: number): string {
     rp = c; gp = 0; bp = x;
   }
 
-  const hex = (v: number) => clamp(Math.round((v + m) * 255), 0, 255).toString(16).padStart(2, '0');
-  return `#${hex(rp)}${hex(gp)}${hex(bp)}`;
+  return {
+    r: clamp(Math.round((rp + m) * 255), 0, 255),
+    g: clamp(Math.round((gp + m) * 255), 0, 255),
+    b: clamp(Math.round((bp + m) * 255), 0, 255),
+  };
+}
+
+function hslToHex(h: number, s: number, l: number): string {
+  const { r, g, b } = hslToRgb(h, s, l);
+  const hex = (v: number) => v.toString(16).padStart(2, '0');
+  return `#${hex(r)}${hex(g)}${hex(b)}`;
 }
 
 function rgbChroma(r: number, g: number, b: number): number {
@@ -146,8 +155,20 @@ function rgbChroma(r: number, g: number, b: number): number {
 }
 
 /**
- * Lift low-luminance ink colors so they remain crisp and legible on the
- * breathable Charcoal Slate dark preview canvas (#252A36).
+ * Identify vivid mid-bright accent badges (e.g. #f5c249, #fde047, #6ee7b7, #fbbf24)
+ * that should stay vivid in dark mode and preserve dark ink inside them for contrast.
+ */
+export function isVividBrightAccentColor(parsed: RgbaColor): boolean {
+  if (!parsed || parsed.a < 0.7) return false;
+  const lum = relativeLuminance(parsed);
+  const chroma = rgbChroma(parsed.r, parsed.g, parsed.b);
+  const { s } = rgbToHsl(parsed.r, parsed.g, parsed.b);
+  return chroma >= 0.36 && s >= 0.55 && lum >= 0.44 && lum <= 0.86;
+}
+
+/**
+ * Lift low-luminance ink colors so they remain crisp and legible on dark preview canvases
+ * (#191919 WeChat dark mode and #252A36 Charcoal Slate desktop preview).
  */
 export function adaptTextColorForDarkPreview(rawColor: string): string {
   const parsed = parseCssColor(rawColor);
@@ -179,23 +200,42 @@ export function adaptTextColorForDarkPreview(rawColor: string): string {
 }
 
 /**
- * Adapt bright light-paper backgrounds inside preview blocks to subtle dark surfaces.
+ * Adapt bright light-paper backgrounds inside preview blocks and material cards
+ * to refined dark surfaces (neutral slate or hue-preserving translucent dark tints).
  */
 export function adaptSurfaceBgForDarkPreview(rawColor: string, isRootSurface = false): string {
   const parsed = parseCssColor(rawColor);
   if (!parsed || parsed.a < 0.05) return rawColor;
 
+  // Vivid mid-bright accent badges stay vivid so badges/tags keep visual identity
+  if (!isRootSurface && isVividBrightAccentColor(parsed)) {
+    return rawColor;
+  }
+
   const lum = relativeLuminance(parsed);
   if (lum < 0.62) return rawColor;
 
-  if (isRootSurface || lum > 0.94) {
-    return isRootSurface ? 'transparent' : 'rgba(255, 255, 255, 0.045)';
+  if (isRootSurface) {
+    return 'transparent';
   }
-  return 'rgba(255, 255, 255, 0.055)';
+
+  const chroma = rgbChroma(parsed.r, parsed.g, parsed.b);
+  const { h, s } = rgbToHsl(parsed.r, parsed.g, parsed.b);
+
+  // Neutral white / off-white / light slate card surfaces
+  if (chroma < 0.07 || s < 0.14) {
+    return lum > 0.94 ? 'rgba(255, 255, 255, 0.05)' : 'rgba(255, 255, 255, 0.07)';
+  }
+
+  // Tinted pastel paper surfaces (e.g. #f4f8ff, #fefce8, #fff5f5, #f2fbf6, #faf6f7)
+  // -> preserve their hue as a tasteful translucent dark tint
+  const tint = hslToRgb(h, clamp(s * 0.85, 0.42, 0.78), 0.56);
+  const alpha = parsed.a < 0.9 ? clamp(parsed.a * 0.25, 0.08, 0.22) : 0.14;
+  return `rgba(${tint.r}, ${tint.g}, ${tint.b}, ${alpha})`;
 }
 
 /**
- * Soften bright white/light-gray borders or horizontal dividers so they don't glare in dark mode.
+ * Soften bright white/light-gray/pastel borders or horizontal dividers so they don't glare in dark mode.
  */
 export function adaptBorderColorForDarkPreview(rawColor: string, isAccentBar = false): string {
   const parsed = parseCssColor(rawColor);
@@ -209,9 +249,15 @@ export function adaptBorderColorForDarkPreview(rawColor: string, isAccentBar = f
   if (isNeutral && lum > 0.45) {
     return isAccentBar ? 'rgba(255, 255, 255, 0.28)' : 'rgba(255, 255, 255, 0.14)';
   }
-  // Very dark borders (#000, #1f2328) -> subtle light edge
+  // Very dark borders (#000, #1f2328, #0f172a) -> subtle light edge
   if (isNeutral && lum < 0.08) {
-    return isAccentBar ? 'rgba(255, 255, 255, 0.32)' : 'rgba(255, 255, 255, 0.16)';
+    return isAccentBar ? 'rgba(255, 255, 255, 0.34)' : 'rgba(255, 255, 255, 0.2)';
+  }
+  // Tinted pastel borders (e.g. #bfdbfe, #fed7aa, #fecaca, #bbf7d0, #dfd3bf) -> translucent hue border
+  if (!isNeutral && lum > 0.62) {
+    const { h, s } = rgbToHsl(parsed.r, parsed.g, parsed.b);
+    const tint = hslToRgb(h, clamp(s * 0.85, 0.42, 0.78), 0.62);
+    return `rgba(${tint.r}, ${tint.g}, ${tint.b}, ${isAccentBar ? 0.46 : 0.32})`;
   }
   // Dark saturated brand border -> lift slightly
   if (lum < 0.14 && !isNeutral) {
@@ -226,7 +272,18 @@ function adaptBorderShorthand(value: string, isAccentBar = false): string {
   return value.replace(COLOR_TOKEN_REGEX, (token) => adaptBorderColorForDarkPreview(token, isAccentBar));
 }
 
-function adaptStyleDeclarations(declBlock: string, options: { isRoot?: boolean; isBlockquote?: boolean; isDivider?: boolean } = {}): string {
+function extractInlineBgColor(styleAttr: string): RgbaColor | null {
+  const bgMatch = /(?:^|;)\s*background(?:-color)?\s*:\s*([^;]+)/i.exec(styleAttr);
+  if (!bgMatch) return null;
+  const raw = bgMatch[1].replace(/\s*!important\s*$/i, '').trim();
+  if (/url\(|gradient\(/i.test(raw)) return null;
+  return parseCssColor(raw);
+}
+
+function adaptStyleDeclarations(
+  declBlock: string,
+  options: { isRoot?: boolean; isBlockquote?: boolean; isDivider?: boolean; preserveDarkInk?: boolean } = {}
+): string {
   if (!declBlock) return declBlock;
   return declBlock
     .split(';')
@@ -243,10 +300,10 @@ function adaptStyleDeclarations(declBlock: string, options: { isRoot?: boolean; 
       let nextVal = cleanVal;
 
       if (prop === 'color') {
-        nextVal = adaptTextColorForDarkPreview(cleanVal);
+        nextVal = options.preserveDarkInk ? cleanVal : adaptTextColorForDarkPreview(cleanVal);
       } else if (prop === 'background-color' || (prop === 'background' && !/url\(|gradient\(/i.test(cleanVal))) {
         nextVal = options.isDivider
-          ? adaptBorderColorForDarkPreview(cleanVal, false)
+          ? adaptBorderColorForDarkPreview(cleanVal, true)
           : adaptSurfaceBgForDarkPreview(cleanVal, Boolean(options.isRoot));
       } else if (
         prop === 'border-color' ||
@@ -273,8 +330,33 @@ function adaptStyleDeclarations(declBlock: string, options: { isRoot?: boolean; 
 }
 
 /**
+ * Adapt decorative inline SVGs (not Mermaid diagrams) so dark neutral strokes/fills
+ * remain visible on dark backgrounds without touching SVGs that contain vivid light badges.
+ */
+function adaptDecorativeSvgForDarkPreview(svgBlock: string): string {
+  // Keep Mermaid / chart diagrams untouched
+  if (/aria-roledescription|id\s*=\s*["']mermaid|class\s*=\s*["'][^"']*(?:flowchart|mermaid)/i.test(svgBlock)) {
+    return svgBlock;
+  }
+  // If the SVG paints its own vivid bright surface (e.g. mint signpost, yellow highlight), keep inner dark text untouched
+  if (/fill\s*=\s*["'](?:#6ee7b7|#fde047|#f5c249|#fef3c7|#fbbf24)/i.test(svgBlock)) {
+    return svgBlock;
+  }
+  return svgBlock.replace(/\b(fill|stroke)\s*=\s*(["'])([^"']+)\2/gi, (full, attr: string, quote: string, val: string) => {
+    const parsed = parseCssColor(val);
+    if (!parsed || parsed.a < 0.08) return full;
+    const lum = relativeLuminance(parsed);
+    const chroma = rgbChroma(parsed.r, parsed.g, parsed.b);
+    if (lum < 0.20 && chroma < 0.14) {
+      return `${attr}=${quote}${adaptTextColorForDarkPreview(val)}${quote}`;
+    }
+    return full;
+  });
+}
+
+/**
  * Transform injected custom theme CSS so light-mode custom themes remain crisp and
- * readable when rendered on the dark desktop preview canvas.
+ * readable when rendered on dark preview canvases.
  */
 export function adaptCssForDarkPreview(css: string): string {
   if (!css || typeof css !== 'string') return '';
@@ -291,34 +373,30 @@ export function adaptCssForDarkPreview(css: string): string {
   });
 }
 
-function hasOpaqueLightBackground(styleAttr: string): boolean {
-  const bgMatch = /(?:^|;)\s*background(?:-color)?\s*:\s*([^;]+)/i.exec(styleAttr);
-  if (!bgMatch) return false;
-  const raw = bgMatch[1].replace(/\s*!important\s*$/i, '').trim();
-  if (/gradient\(/i.test(raw)) return true;
-  const parsed = parseCssColor(raw);
-  return Boolean(parsed && parsed.a >= 0.45 && relativeLuminance(parsed) >= 0.55);
-}
-
 /**
- * Adapt compiled WeChat inline HTML styles for dark desktop preview readability ONLY.
+ * Adapt compiled WeChat inline HTML styles and decorative material blocks for dark preview readability.
  * Never mutates source markdown or WeChat export output.
- * Preserves syntax-highlighted code blocks (<pre>/data-code-block) and decorative
- * material cards that carry their own opaque light card background.
+ * Preserves syntax-highlighted code blocks (<pre>/data-code-block) and dark ink inside vivid accent badges.
  */
 export function adaptInlineHtmlStylesForDarkPreview(html: string): string {
   if (!html || typeof html !== 'string') return '';
 
-  // Split around <pre ...>...</pre> and <svg ...>...</svg> so code blocks & diagrams stay pristine
+  // Split around <pre ...>...</pre> and <svg ...>...</svg>
   const protectedBlockRegex = /(<pre\b[\s\S]*?<\/pre>|<svg\b[\s\S]*?<\/svg>)/gi;
   const segments = html.split(protectedBlockRegex);
+
+  // Track depth inside elements with vivid bright accent backgrounds so dark ink inside stays dark
+  let vividBadgeDepth = 0;
 
   return segments
     .map((segment, idx) => {
       // Odd indices are matched <pre> / <svg> blocks
-      if (idx % 2 === 1) return segment;
-
-      let materialCardDepth = 0;
+      if (idx % 2 === 1) {
+        if (/^<svg\b/i.test(segment)) {
+          return adaptDecorativeSvgForDarkPreview(segment);
+        }
+        return segment;
+      }
 
       return segment.replace(/<(\/?)([a-zA-Z][a-zA-Z0-9-]*)([^>]*)>/g, (fullTag, slash: string, tagName: string, attrs: string) => {
         const tag = tagName.toLowerCase();
@@ -326,23 +404,23 @@ export function adaptInlineHtmlStylesForDarkPreview(html: string): string {
         const isSelfClosing = /\/\s*$/.test(attrs) || tag === 'hr' || tag === 'br' || tag === 'img' || tag === 'input';
 
         if (isClosing) {
-          if (materialCardDepth > 0) materialCardDepth--;
+          if (vividBadgeDepth > 0) vividBadgeDepth--;
           return fullTag;
         }
 
         const isCodeBlockAttr = /data-code-block\s*=\s*["']true["']/i.test(attrs) || /code-snippet__fix/i.test(attrs);
-        const isMaterial = /data-material\s*=\s*["']true["']|material-block/i.test(attrs);
         const styleMatch = /\bstyle\s*=\s*(["'])([\s\S]*?)\1/i.exec(attrs);
 
-        // If entering a decorative material card with its own opaque light background, keep it intact
-        if (materialCardDepth > 0) {
-          if (!isSelfClosing) materialCardDepth++;
-          return fullTag;
-        }
+        const bgColor = styleMatch ? extractInlineBgColor(styleMatch[2]) : null;
+        const entersVividBadge = Boolean(bgColor && isVividBrightAccentColor(bgColor));
+        const inVividBadge = vividBadgeDepth > 0 || entersVividBadge;
 
-        if (isMaterial && styleMatch && hasOpaqueLightBackground(styleMatch[2])) {
-          if (!isSelfClosing) materialCardDepth = 1;
-          return fullTag;
+        if (!isSelfClosing) {
+          if (vividBadgeDepth > 0) {
+            vividBadgeDepth++;
+          } else if (entersVividBadge) {
+            vividBadgeDepth = 1;
+          }
         }
 
         if (isCodeBlockAttr || !styleMatch) {
@@ -353,9 +431,15 @@ export function adaptInlineHtmlStylesForDarkPreview(html: string): string {
         const originalStyle = styleMatch[2];
         const isRootSection = tag === 'section' && /\bid\s*=\s*["']nice["']/i.test(attrs);
         const isBlockquote = tag === 'blockquote' || /data-tag\s*=\s*["']blockquote["']/i.test(attrs);
+        const isThinDivider =
+          tag === 'hr' ||
+          (/\bheight\s*:\s*(?:[0-3](?:\.\d+)?|4)px\b/i.test(originalStyle) && !/\bpadding\s*:/i.test(originalStyle));
+
         const adaptedStyle = adaptStyleDeclarations(originalStyle, {
           isRoot: isRootSection,
           isBlockquote,
+          isDivider: isThinDivider,
+          preserveDarkInk: inVividBadge,
         });
 
         if (adaptedStyle === originalStyle) return fullTag;

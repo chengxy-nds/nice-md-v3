@@ -1,0 +1,44 @@
+<svg viewBox="0 0 1024 1024" width="1024" height="1024" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="easymd-bg" x1="140" y1="100" x2="884" y2="924" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#27272A" />
+      <stop offset="100%" stop-color="#111113" />
+    </linearGradient>
+    <filter id="easymd-icon-shadow" x="64" y="64" width="896" height="920" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="22" stdDeviation="24" flood-color="#09090B" flood-opacity="0.32" />
+    </filter>
+    <filter id="easymd-paper-shadow" x="210" y="180" width="604" height="720" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#09090B" flood-opacity="0.32" />
+    </filter>
+  </defs>
+
+  <!-- macOS & Windows safe-margin squircle (832x832 centered in 1024x1024) -->
+  <g filter="url(#easymd-icon-shadow)">
+    <rect x="96" y="96" width="832" height="832" rx="192" fill="url(#easymd-bg)" />
+    <rect x="104" y="104" width="816" height="816" rx="184" stroke="rgba(255, 255, 255, 0.16)" stroke-width="16" />
+  </g>
+
+  <!-- Crisp Warm-Paper Sheet -->
+  <g filter="url(#easymd-paper-shadow)">
+    <path
+      d="M356 232H583.5L739.5 388V752C739.5 787.899 710.399 817 674.5 817H356C320.101 817 291 787.899 291 752V297C291 261.101 320.101 232 356 232Z"
+      fill="#FAF9F6"
+    />
+  </g>
+
+  <!-- Folded Corner -->
+  <path d="M583.5 232V349C583.5 370.539 600.961 388 622.5 388H739.5L583.5 232Z" fill="#DDD9D0" />
+
+  <!-- Crisp Markdown 'M' -->
+  <path
+    d="M369 622V453L512 570L655 453V622"
+    stroke="#18181B"
+    stroke-width="54"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Rule + Subtle Amber Cursor -->
+  <path d="M388 706H532" stroke="#D4D0C7" stroke-width="34" stroke-linecap="round" />
+  <rect x="570" y="661" width="42" height="90" rx="21" fill="#B45309" />
+</svg>

@@ -3,6 +3,8 @@ import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue';
 import { X, Check, Search, ChevronDown } from '@lucide/vue';
 import { getMaterialTemplatesForKey, normalizeBackgroundTemplateId, styleCategories, styleCategoryMap } from '../utils/materialTemplates';
 import { sanitizeWeChatHtml } from '../utils/sanitizeHtml';
+import { adaptInlineHtmlStylesForDarkPreview } from '../utils/darkPreviewContrast';
+import { APPEARANCE_MODE_UPDATED_EVENT } from '../utils/appearanceMode';
 
 const props = defineProps({
   visible: {
@@ -117,14 +119,43 @@ watch(
   { immediate: true }
 );
 
+function detectDarkColorMode() {
+  if (typeof document === 'undefined' || !document.documentElement) return false;
+  return (
+    document.documentElement.classList.contains('dark') ||
+    document.documentElement.getAttribute('data-color-mode') === 'dark'
+  );
+}
+
+const isDarkMode = ref(detectDarkColorMode());
+let darkModeObserver = null;
+function syncDarkModeState() {
+  isDarkMode.value = detectDarkColorMode();
+}
+
 function handleWindowKeydown(e) {
   if (e.key === 'Escape' && props.visible) {
     emit('close');
   }
 }
 
-onMounted(() => window.addEventListener('keydown', handleWindowKeydown));
-onUnmounted(() => window.removeEventListener('keydown', handleWindowKeydown));
+onMounted(() => {
+  window.addEventListener('keydown', handleWindowKeydown);
+  syncDarkModeState();
+  if (typeof MutationObserver !== 'undefined' && document.documentElement) {
+    darkModeObserver = new MutationObserver(syncDarkModeState);
+    darkModeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class', 'data-color-mode'],
+    });
+  }
+  window.addEventListener(APPEARANCE_MODE_UPDATED_EVENT, syncDarkModeState);
+});
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleWindowKeydown);
+  if (darkModeObserver) darkModeObserver.disconnect();
+  window.removeEventListener(APPEARANCE_MODE_UPDATED_EVENT, syncDarkModeState);
+});
 
 function getRenderHtml(item) {
   if (item.id === 'none') {
@@ -178,6 +209,11 @@ function getRenderHtml(item) {
     if (rendered) return rendered;
   }
   return item.previewHtml || '';
+}
+
+function getDisplayHtml(item) {
+  const safeHtml = sanitizeWeChatHtml(getRenderHtml(item));
+  return isDarkMode.value ? adaptInlineHtmlStylesForDarkPreview(safeHtml) : safeHtml;
 }
 
 function handleSelect(templateId) {
@@ -308,7 +344,7 @@ function hasPrefixOption(id) {
             </span>
 
             <!-- High-Fidelity Material Canvas -->
-            <div class="stream-material-canvas" v-html="sanitizeWeChatHtml(getRenderHtml(item))"></div>
+            <div class="stream-material-canvas" v-html="getDisplayHtml(item)"></div>
 
             <!-- Bottom-Right "应用此样式" Action Button on Hover (Only for non-selected items) -->
             <div v-if="normalizedCurrentMaterialId !== item.id" class="stream-apply-btn-wrap">
@@ -928,27 +964,28 @@ html[data-color-mode="dark"] .drawer-materials-stream {
 
 html.dark .stream-material-row,
 html[data-color-mode="dark"] .stream-material-row {
-  background: #FFFFFF;
-  border-color: rgba(255, 255, 255, 0.12);
+  background: #191919;
+  color: #E2E8F0;
+  border-color: rgba(255, 255, 255, 0.1);
 }
 
 html.dark .stream-material-row:hover,
 html[data-color-mode="dark"] .stream-material-row:hover {
-  background: #FFFFFF;
-  border-color: #CBD5E1;
+  background: #20242D;
+  border-color: rgba(255, 255, 255, 0.22);
 }
 
 html.dark .stream-material-row.is-selected,
 html[data-color-mode="dark"] .stream-material-row.is-selected {
-  background: #FFFFFF;
-  border-color: #F1F5F9;
-  box-shadow: 0 0 0 2px rgba(241, 245, 249, 0.35);
+  background: #1F242E;
+  border-color: #60A5FA;
+  box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.28);
 }
 
 html.dark .row-selected-pill,
 html[data-color-mode="dark"] .row-selected-pill {
-  background: #0F172A;
-  color: #FFFFFF;
+  background: #F1F5F9;
+  color: #0F172A;
 }
 
 html.dark .stream-material-canvas,
@@ -956,19 +993,20 @@ html[data-color-mode="dark"] .stream-material-canvas {
   background: transparent;
   border: none;
   box-shadow: none;
+  color: #E2E8F0;
 }
 
 html.dark .stream-apply-btn,
 html[data-color-mode="dark"] .stream-apply-btn {
-  background: #0F172A;
-  color: #FFFFFF;
-  border-color: rgba(255, 255, 255, 0.18);
+  background: #F1F5F9;
+  color: #0F172A;
+  border-color: #F1F5F9;
 }
 
 html.dark .stream-apply-btn:hover,
 html[data-color-mode="dark"] .stream-apply-btn:hover {
-  background: #1E293B;
-  border-color: #1E293B;
-  color: #FFFFFF;
+  background: #FFFFFF;
+  border-color: #FFFFFF;
+  color: #0F172A;
 }
 </style>

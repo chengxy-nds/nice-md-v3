@@ -312,6 +312,26 @@ const toggleUrlImport = () => {
   }
 };
 
+const openUrlImportWith = (options = {}) => {
+  isUrlImportOpen.value = true;
+  urlImportMode.value = 'url';
+  resetUrlExtractFeedback();
+  void refreshStorageSummary();
+  if (typeof options.preserveLayout === 'boolean') {
+    preserveOriginalLayout.value = options.preserveLayout;
+  }
+  if (typeof options.autoMigrate === 'boolean') {
+    autoMigrateImages.value = options.autoMigrate;
+  }
+  const targetUrl = typeof options.url === 'string' ? options.url.trim() : '';
+  if (targetUrl) {
+    importUrl.value = targetUrl;
+    if (options.autoStart !== false) {
+      void startUrlExtraction();
+    }
+  }
+};
+
 const switchUrlImportMode = (mode) => {
   urlImportMode.value = mode;
   resetUrlExtractFeedback();
@@ -2355,7 +2375,7 @@ onUnmounted(() => {
   editorStateCache.clear();
 });
 
-defineExpose({ handleUndo, handleRedo, openFindReplace, closeFindReplace, handleImageUpload, toggleUrlImport, triggerFileInput, clearContent, insertTextAtCursor, openCropper: handleStartCrop })
+defineExpose({ handleUndo, handleRedo, openFindReplace, closeFindReplace, handleImageUpload, toggleUrlImport, openUrlImportWith, triggerFileInput, clearContent, insertTextAtCursor, openCropper: handleStartCrop })
 </script>
 
 <template>
