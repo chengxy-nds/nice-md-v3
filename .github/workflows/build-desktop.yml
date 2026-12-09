@@ -65,13 +65,17 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
           ELECTRON_BUILDER_ALLOW_UNRESOLVED_DEPENDENCIES: 'true'
         run: |
+          # Avoid macOS Spotlight locking newly mounted DMG volumes during hdiutil detach
+          sudo mdutil -a -i off || true
           ARCH_CHOICE="${{ github.event.inputs.mac_arch || 'both' }}"
           if [ "$ARCH_CHOICE" = "arm64" ]; then
             npx electron-builder --mac dmg zip --arm64 --publish never
           elif [ "$ARCH_CHOICE" = "x64" ]; then
             npx electron-builder --mac dmg zip --x64 --publish never
           else
-            npx electron-builder --mac dmg zip --arm64 --x64 --publish never
+            # Build arm64 and x64 sequentially so their DMG mounts never collide on /Volumes/EasyMD
+            npx electron-builder --mac dmg zip --arm64 --publish never
+            npx electron-builder --mac dmg zip --x64 --publish never
           fi
           ls -lh dist_electron/*.dmg dist_electron/*.zip
 

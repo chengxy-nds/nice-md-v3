@@ -89,7 +89,9 @@ test('GitHub Actions desktop workflow triggers on push and supports free macOS +
   assert.match(wf, /runs-on:\s*macos-latest/);
   assert.match(wf, /runs-on:\s*windows-latest/);
   assert.match(wf, /CSC_IDENTITY_AUTO_DISCOVERY:\s*'false'/);
-  assert.match(wf, /--mac dmg zip/);
+  assert.match(wf, /--mac dmg zip --arm64/);
+  assert.match(wf, /--mac dmg zip --x64/);
+  assert.doesNotMatch(wf, /--arm64\s+--x64/, 'must build macOS arm64 and x64 sequentially to prevent hdiutil /Volumes mount collision');
   assert.match(wf, /--win nsis portable/);
   assert.doesNotMatch(wf, /cache:\s*npm/, 'must not assume package-lock.json exists');
   assert.doesNotMatch(wf, /\bnpm ci\b/, 'must not fail when package-lock.json is absent');

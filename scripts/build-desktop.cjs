@@ -67,20 +67,24 @@ function ensureIcons() {
   }
 }
 
-function resolveBuilderArgs(mode) {
+function resolveBuilderBatches(mode) {
   switch (mode) {
     case 'win':
-      return ['--win', 'nsis', 'portable', '--x64'];
+      return [['--win', 'nsis', 'portable', '--x64']];
     case 'win-portable':
-      return ['--win', 'portable', '--x64'];
+      return [['--win', 'portable', '--x64']];
     case 'win-dir':
-      return ['--win', '--dir', '--x64'];
+      return [['--win', '--dir', '--x64']];
     case 'mac':
-      return ['--mac', 'dmg', 'zip', '--arm64', '--x64'];
+      // Run arm64 and x64 sequentially so DMG hdiutil mounts never collide on /Volumes
+      return [
+        ['--mac', 'dmg', 'zip', '--arm64'],
+        ['--mac', 'dmg', 'zip', '--x64'],
+      ];
     case 'mac-arm64':
-      return ['--mac', 'dmg', 'zip', '--arm64'];
+      return [['--mac', 'dmg', 'zip', '--arm64']];
     case 'mac-x64':
-      return ['--mac', 'dmg', 'zip', '--x64'];
+      return [['--mac', 'dmg', 'zip', '--x64']];
     default:
       throw new Error(`Unsupported target mode: ${mode}`);
   }
@@ -113,15 +117,17 @@ function main() {
   ensureElectronToolchain();
 
   // 5. Run electron-builder (free unsigned / ad-hoc mode on macOS)
-  const builderArgs = resolveBuilderArgs(mode);
+  const batches = resolveBuilderBatches(mode);
   const builderEnv = {
     // Disable paid code-signing auto-discovery so macOS builds cleanly for FREE
     CSC_IDENTITY_AUTO_DISCOVERY: 'false',
     ELECTRON_BUILDER_ALLOW_UNRESOLVED_DEPENDENCIES: 'true',
   };
 
-  console.log(`\n[desktop-build] Packaging EasyMD (${mode})...\n`);
-  runStep('npx', ['electron-builder', ...builderArgs, '--publish', 'never'], builderEnv);
+  for (const builderArgs of batches) {
+    console.log(`\n[desktop-build] Packaging EasyMD (${mode}: ${builderArgs.join(' ')})...\n`);
+    runStep('npx', ['electron-builder', ...builderArgs, '--publish', 'never'], builderEnv);
+  }
 
   console.log('\n✅ 打包完成！安装包已输出至 dist_electron/ 目录。');
   if (isMacTarget) {
@@ -135,4 +141,4 @@ if (require.main === module) {
   main();
 }
 
-module.exports = { resolveBuilderArgs, VALID_MODES };
+module.exports = { resolveBuilderBatches, VALID_MODES };
