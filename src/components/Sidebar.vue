@@ -26,7 +26,7 @@ import {
   ChevronsUpDown,
   ChevronsDownUp
 } from '@lucide/vue';
-import { showConfirm } from '../utils/confirmDialog';
+import { showConfirm, showConfirmActions } from '../utils/confirmDialog';
 import { attachCompactDragGhost } from '../utils/dragGhost';
 import {
   isGroupOrDescendant,
@@ -34,6 +34,10 @@ import {
   computeGroupExpansionState,
   applyGroupExpansionAction
 } from '../utils/groupTreeOrder';
+import {
+  hasExternalFilesInDataTransfer,
+  readDroppedMarkdownFiles
+} from '../utils/sidebarFileDrop';
 import SidebarDocItem from './SidebarDocItem.vue';
 
 onMounted(() => {
@@ -77,7 +81,7 @@ const emit = defineEmits([
   'open-templates', 'open-materials', 'open-doc-history', 'go-home',
   'duplicate-doc', 'toggle-pin', 'copy-doc-title',
   'cloud-sync-action', 'open-cloud-settings', 'swipe-close', 'close-drawer',
-  'width-change', 'resize-state'
+  'width-change', 'resize-state', 'import-dropped-files'
 ]);
 
 // ── Search, Filter & Sort State ──
@@ -517,15 +521,39 @@ function confirmRenameGroup() {
 
 async function handleDeleteGroup(group) {
   const hasChildren = childGroupsOf(group.id).length > 0;
-  const ok = await showConfirm({
+  const docCount = totalDocsInGroupTree(group.id);
+
+  if (docCount === 0) {
+    const ok = await showConfirm({
+      title: '删除文件夹',
+      message: hasChildren
+        ? `确定要删除「${group.name}」及其子文件夹吗？`
+        : `确定要删除「${group.name}」吗？`,
+      confirmText: '删除',
+      danger: true
+    });
+    if (ok) emit('delete-group', { id: group.id, deleteDocs: false });
+    return;
+  }
+
+  const choice = await showConfirmActions({
     title: '删除文件夹',
     message: hasChildren
-      ? `确定要删除「${group.name}」及其所有子文件夹吗？其中的文档将移至根目录。`
-      : `确定要删除「${group.name}」吗？文件夹内的文档将移至根目录。`,
-    confirmText: '删除',
-    danger: true
+      ? `「${group.name}」及子文件夹内含 ${docCount} 篇文档。仅删文件夹会将文档移至根目录，连同删除会将文档移入回收站。`
+      : `「${group.name}」内含 ${docCount} 篇文档。仅删文件夹会将文档移至根目录，连同删除会将文档移入回收站。`,
+    cancelText: '取消',
+    danger: true,
+    actions: [
+      { label: '仅删文件夹', value: 'folder-only', variant: 'secondary' },
+      { label: '连同文档删除', value: 'with-docs', variant: 'danger' }
+    ]
   });
-  if (ok) emit('delete-group', group.id);
+
+  if (choice === 'folder-only') {
+    emit('delete-group', { id: group.id, deleteDocs: false });
+  } else if (choice === 'with-docs') {
+    emit('delete-group', { id: group.id, deleteDocs: true });
+  }
 }
 
 function isDocDeleted(d) {
@@ -696,8 +724,18 @@ const folderDropPosition = ref(null); // 'before' | 'inside' | 'after' | null
 const dragOverTrash = ref(false);
 const draggingDoc = ref(null);
 const draggingGroupId = ref(null);
+const isExternalFileDragging = ref(false);
 
 const isDraggingGroupedDoc = computed(() => Boolean(draggingDoc.value?.groupId));
+
+const externalDropTargetLabel = computed(() => {
+  if (!isExternalFileDragging.value) return '';
+  if (dragOverGroupId.value && dragOverGroupId.value !== '__root__') {
+    const grp = groupById.value.get(dragOverGroupId.value);
+    if (grp?.name) return `松开导入到「${grp.name}」`;
+  }
+  return '松开导入 Markdown 文档';
+});
 
 function resetDragState() {
   dragOverGroupId.value = null;
@@ -705,6 +743,7 @@ function resetDragState() {
   dragOverTrash.value = false;
   draggingDoc.value = null;
   draggingGroupId.value = null;
+  isExternalFileDragging.value = false;
 }
 
 function handleDocDragStart(doc) {
@@ -730,6 +769,19 @@ function isGroupDragEvent(e) {
   return Boolean(draggingGroupId.value || e.dataTransfer?.types?.includes('application/nicemd-group'));
 }
 
+function isExternalFileDragEvent(e) {
+  if (isDocDragEvent(e) || isGroupDragEvent(e)) return false;
+  return hasExternalFilesInDataTransfer(e.dataTransfer);
+}
+
+async function handleExternalFileDrop(fileList, targetGroupId) {
+  const result = await readDroppedMarkdownFiles(fileList);
+  emit('import-dropped-files', {
+    groupId: targetGroupId,
+    ...result,
+  });
+}
+
 function normalizeGroupId(groupId) {
   return (!groupId || groupId === '__root__' || groupId === '__ungrouped__' || groupId === '__default__') ? null : groupId;
 }
@@ -741,6 +793,17 @@ function getActiveDocsInContainer(targetGroupId) {
 }
 
 function onListDragOver(e, groupId) {
+  if (isExternalFileDragEvent(e)) {
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = 'copy';
+    dragOverTrash.value = false;
+    isExternalFileDragging.value = true;
+    const targetNorm = normalizeGroupId(groupId);
+    dragOverGroupId.value = targetNorm || '__root__';
+    folderDropPosition.value = 'inside';
+    return;
+  }
   if (!isDocDragEvent(e)) return;
   e.preventDefault();
   e.stopPropagation();
@@ -757,7 +820,19 @@ function onListDragOver(e, groupId) {
   folderDropPosition.value = 'inside';
 }
 
-function onListDrop(e, groupId) {
+async function onListDrop(e, groupId) {
+  if (isExternalFileDragEvent(e)) {
+    e.preventDefault();
+    e.stopPropagation();
+    const targetGroupId = normalizeGroupId(groupId);
+    const droppedFiles = Array.from(e.dataTransfer?.files || []);
+    resetDragState();
+    if (targetGroupId) ensureGroupExpanded(targetGroupId);
+    if (droppedFiles.length > 0) {
+      await handleExternalFileDrop(droppedFiles, targetGroupId);
+    }
+    return;
+  }
   if (!isDocDragEvent(e)) {
     resetDragState();
     return;
@@ -788,6 +863,16 @@ function handleDocMove({ docId, targetDocId, position }) {
 }
 
 function onGroupHeaderDragOver(e, groupId) {
+  if (isExternalFileDragEvent(e)) {
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = 'copy';
+    dragOverTrash.value = false;
+    isExternalFileDragging.value = true;
+    dragOverGroupId.value = groupId;
+    folderDropPosition.value = 'inside';
+    return;
+  }
   if (isDocDragEvent(e)) {
     e.preventDefault();
     e.stopPropagation();
@@ -823,10 +908,25 @@ function onGroupDragLeave(e) {
   if (!e.relatedTarget || !e.currentTarget?.contains(e.relatedTarget)) {
     dragOverGroupId.value = null;
     folderDropPosition.value = null;
+    if (e.currentTarget === sidebarBodyRef.value) {
+      isExternalFileDragging.value = false;
+    }
   }
 }
 
-function onGroupHeaderDrop(e, groupId) {
+async function onGroupHeaderDrop(e, groupId) {
+  if (isExternalFileDragEvent(e)) {
+    e.preventDefault();
+    e.stopPropagation();
+    const targetGroupId = normalizeGroupId(groupId);
+    const droppedFiles = Array.from(e.dataTransfer?.files || []);
+    resetDragState();
+    if (targetGroupId) ensureGroupExpanded(targetGroupId);
+    if (droppedFiles.length > 0) {
+      await handleExternalFileDrop(droppedFiles, targetGroupId);
+    }
+    return;
+  }
   const docId = e.dataTransfer?.getData('application/nicemd-doc');
   if (docId) {
     e.preventDefault();
@@ -1074,7 +1174,10 @@ function resetSidebarWidth() {
     </div>
 
     <!-- Sidebar Body / Document Tree -->
-    <div class="sidebar-body-wrap">
+    <div
+      class="sidebar-body-wrap"
+      :class="{ 'is-external-file-drop': isExternalFileDragging }"
+    >
       <div
         class="sidebar-body"
         ref="sidebarBodyRef"
@@ -1180,10 +1283,10 @@ function resetSidebarWidth() {
             @drop="onGroupHeaderDrop($event, group.id)"
           >
             <span class="chevron" :class="{ 'is-open': isGroupExpanded(group.id) }">
-              <ChevronRight size="13" stroke-width="2.2" />
+              <ChevronRight size="12.5" stroke-width="2.1" />
             </span>
-            <FolderOpen v-if="isGroupExpanded(group.id)" size="16" stroke-width="2" class="folder-lucide" />
-            <Folder v-else size="16" stroke-width="2" class="folder-lucide" />
+            <FolderOpen v-if="isGroupExpanded(group.id)" size="14.5" stroke-width="1.95" class="folder-lucide" />
+            <Folder v-else size="14.5" stroke-width="1.95" class="folder-lucide" />
 
             <!-- group name display -->
             <span
@@ -1211,7 +1314,7 @@ function resetSidebarWidth() {
 
             <div v-show="renamingGroupId !== group.id" class="folder-right">
               <span v-if="dragOverGroupId === group.id && folderDropPosition === 'inside'" class="folder-drop-hint">
-                {{ draggingGroupId ? '设为子目录' : '移入' }}
+                {{ isExternalFileDragging ? '导入至此' : (draggingGroupId ? '设为子目录' : '移入') }}
               </span>
               <span v-else class="count">{{ totalDocsInGroupTree(group.id) }}</span>
               <div class="folder-actions" @click.stop>
@@ -1290,8 +1393,8 @@ function resetSidebarWidth() {
                   <span class="chevron" :class="{ 'is-open': isGroupExpanded(subNode.group.id) }">
                     <ChevronRight size="12.5" stroke-width="2.2" />
                   </span>
-                  <FolderOpen v-if="isGroupExpanded(subNode.group.id)" size="15" stroke-width="2" class="folder-lucide" />
-                  <Folder v-else size="15" stroke-width="2" class="folder-lucide" />
+                  <FolderOpen v-if="isGroupExpanded(subNode.group.id)" size="14.5" stroke-width="1.95" class="folder-lucide" />
+                  <Folder v-else size="14.5" stroke-width="1.95" class="folder-lucide" />
 
                   <span
                     v-if="renamingGroupId !== subNode.group.id"
@@ -1317,7 +1420,7 @@ function resetSidebarWidth() {
 
                   <div v-show="renamingGroupId !== subNode.group.id" class="folder-right">
                     <span v-if="dragOverGroupId === subNode.group.id && folderDropPosition === 'inside'" class="folder-drop-hint">
-                      {{ draggingGroupId ? '设为子目录' : '移入' }}
+                      {{ isExternalFileDragging ? '导入至此' : (draggingGroupId ? '设为子目录' : '移入') }}
                     </span>
                     <span v-else class="count">{{ totalDocsInGroupTree(subNode.group.id) }}</span>
                     <div class="folder-actions" @click.stop>
@@ -1470,6 +1573,12 @@ function resetSidebarWidth() {
         </div>
       </template>
       </div>
+
+      <Transition name="external-drop-fade">
+        <div v-if="isExternalFileDragging" class="sidebar-external-drop-bar" aria-live="polite">
+          <span>{{ externalDropTargetLabel }}</span>
+        </div>
+      </Transition>
 
       <!-- 手机端悬浮十字圆按钮（位于文档列表右下角，不遮挡底部回收站） -->
       <button
@@ -2651,12 +2760,65 @@ html.dark .create-group-input {
 }
 
 /* ── 5. Tree & Folders ── */
+.sidebar-body-wrap.is-external-file-drop::after {
+  content: '';
+  position: absolute;
+  inset: 4px 6px;
+  border-radius: 10px;
+  border: 1.5px dashed rgba(24, 24, 27, 0.34);
+  background: rgba(24, 24, 27, 0.025);
+  pointer-events: none;
+  z-index: 8;
+}
+
+html.dark .sidebar-body-wrap.is-external-file-drop::after {
+  border-color: rgba(244, 243, 239, 0.36);
+  background: rgba(244, 243, 239, 0.04);
+}
+
+.sidebar-external-drop-bar {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 10px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #18181B;
+  color: #FAFAF9;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: center;
+  box-shadow: 0 6px 16px -4px rgba(15, 23, 42, 0.24);
+  pointer-events: none;
+  z-index: 12;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html.dark .sidebar-external-drop-bar {
+  background: #F4F3EF;
+  color: #181817;
+  box-shadow: 0 8px 20px -4px rgba(0, 0, 0, 0.5);
+}
+
+.external-drop-fade-enter-active,
+.external-drop-fade-leave-active {
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+
+.external-drop-fade-enter-from,
+.external-drop-fade-leave-to {
+  opacity: 0;
+  transform: translateY(4px);
+}
+
 .sidebar-body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 8px 10px 8px 10px;
+  padding: 5px 8px 6px 8px;
   display: flex;
   flex-direction: column;
 }
@@ -2689,20 +2851,20 @@ html.dark .create-group-input {
 }
 
 .folder {
-  margin-top: 5px;
-  border-radius: 10px;
+  margin-top: 2px;
+  border-radius: 8px;
 }
 
 .folder-row {
   position: relative;
   display: flex;
   align-items: center;
-  min-height: 36px;
-  padding: 0 8px;
-  gap: 8px;
-  font-size: 0.875rem;
+  min-height: 31px;
+  padding: 0 7px;
+  gap: 6px;
+  font-size: 0.8125rem;
   color: #1e293b;
-  border-radius: var(--sidebar-radius, 10px);
+  border-radius: 8px;
   cursor: pointer;
   transition: background 0.16s var(--ease-glide), box-shadow 0.16s var(--ease-glide), opacity 0.16s ease;
   background: transparent;
@@ -2871,7 +3033,7 @@ html.dark .folder-lucide.gray {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13.5px;
+  font-size: 12.5px;
   font-weight: 500;
   color: #1F2937;
 }
@@ -3043,14 +3205,14 @@ html.dark .mini-btn:hover {
   opacity: 0;
   visibility: hidden;
   margin-left: 14px;
-  padding-left: 8px;
-  border-left: 1px solid rgba(24, 24, 27, 0.07);
+  padding-left: 14px;
+  border-left: 1px solid rgba(24, 24, 27, 0.08);
   min-height: 0;
   transition: grid-template-rows 0.16s cubic-bezier(0.2, 0, 0, 1), opacity 0.12s ease-out, visibility 0s linear 0.16s;
 }
 
 html.dark .children {
-  border-left-color: rgba(255, 255, 255, 0.07);
+  border-left-color: rgba(255, 255, 255, 0.08);
 }
 
 .children.is-expanded {
@@ -3064,33 +3226,33 @@ html.dark .children {
 .children-inner {
   overflow: hidden;
   min-height: 0;
-  padding: 3px 0;
+  padding: 1px 0 2px;
   contain: layout style;
 }
 
 /* 子文件夹层级样式 */
 .subfolder-block {
-  margin-top: 2px;
+  margin-top: 1px;
 }
 
 .folder-row.is-subfolder-row {
-  min-height: 33px;
-  padding: 0 6px;
+  min-height: 31px;
+  padding: 0 7px;
   gap: 6px;
 }
 
 .folder-row.is-subfolder-row .folder-name {
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .children.is-subfolder-children {
-  margin-left: 12px;
-  padding-left: 7px;
+  margin-left: 13px;
+  padding-left: 12px;
 }
 
 .create-group-row.is-subfolder-create {
-  height: 32px;
-  margin: 3px 0 5px;
+  height: 30px;
+  margin: 2px 0 4px;
   padding: 0 7px;
 }
 
@@ -3101,16 +3263,16 @@ html.dark .children {
 
 .root-doc-list {
   padding: 0;
-  margin-top: 5px;
+  margin-top: 3px;
   min-height: 14px;
-  border-radius: 10px;
+  border-radius: 8px;
   transition: background-color 0.14s var(--ease-glide);
 }
 
-/* 当根目录下存在文件夹时，根目录文档文字左边缘与根文件夹展开箭头（8px padding + 约 4px 箭头左缘 = 12px，含 1px 边框即 11px）对齐 */
-.root-doc-list.has-root-folders :deep(.file-row:not(.is-renaming)) {
-  padding-left: 11px;
-  border-radius: var(--sidebar-radius, 10px);
+/* 当根目录下存在文件夹时，根目录文档标题左边缘与根文件夹图标对齐（7px padding + 14px 箭头 + 6px 间距 + ~1px 图标内距 = 28px，含 1px 边框即 27px） */
+.root-doc-list.has-root-folders :deep(.file-row) {
+  padding-left: 27px;
+  border-radius: 8px;
 }
 
 .root-doc-list.is-root-drop-target {
@@ -3903,12 +4065,9 @@ html.dark .trash-doc-item .meta {
 }
 
 @media (max-width: 768px) {
-  .folder-name {
-    font-size: 13px;
-  }
-
+  .folder-name,
   .folder-row.is-subfolder-row .folder-name {
-    font-size: 12.5px;
+    font-size: 13px;
   }
 
   .trash-doc-item .file-name {

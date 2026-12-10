@@ -1,4 +1,5 @@
 <script setup>
+import { onMounted, onUnmounted } from 'vue';
 import { useConfirmState } from '../utils/confirmDialog';
 import { AlertCircle } from '@lucide/vue';
 
@@ -9,16 +10,41 @@ function confirm() {
   state.value.open = false;
 }
 
-function cancel() {
-  state.value.resolve?.(false);
+function chooseAction(value) {
+  state.value.resolve?.(value);
   state.value.open = false;
 }
+
+function cancel() {
+  state.value.resolve?.(Array.isArray(state.value.actions) ? null : false);
+  state.value.open = false;
+}
+
+function handleKeydown(e) {
+  if (e.key === 'Escape' && state.value.open) {
+    e.preventDefault();
+    cancel();
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', handleKeydown);
+});
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleKeydown);
+});
 </script>
 
 <template>
   <Transition name="nx-modal-sm">
   <div v-if="state.open" class="dialog-overlay" @click.self="cancel">
-    <div class="dialog-card nx-modal-card">
+    <div
+      class="dialog-card nx-modal-card"
+      :class="{ 'has-multi-actions': Array.isArray(state.actions) && state.actions.length > 0 }"
+      role="dialog"
+      aria-modal="true"
+    >
       <div class="dialog-header">
         <div v-if="state.danger" class="danger-icon-box">
           <AlertCircle size="14" stroke-width="2.2" />
@@ -26,9 +52,25 @@ function cancel() {
         <h3 class="dialog-title">{{ state.title }}</h3>
       </div>
       <p class="dialog-message">{{ state.message }}</p>
-      <div class="dialog-actions">
+      <div
+        class="dialog-actions"
+        :class="{ 'is-multi': Array.isArray(state.actions) && state.actions.length > 0 }"
+      >
         <button class="btn-cancel nx-press" @click="cancel">{{ state.cancelText }}</button>
+        <template v-if="Array.isArray(state.actions) && state.actions.length > 0">
+          <button
+            v-for="act in state.actions"
+            :key="act.value"
+            class="nx-press"
+            :class="[
+              act.variant === 'secondary' ? 'btn-secondary' : 'btn-confirm',
+              { 'is-danger': act.variant === 'danger' }
+            ]"
+            @click="chooseAction(act.value)"
+          >{{ act.label }}</button>
+        </template>
         <button
+          v-else
           class="btn-confirm nx-press"
           :class="{ 'is-danger': state.danger }"
           @click="confirm"
@@ -68,6 +110,10 @@ function cancel() {
   gap: 12px;
   font-family: var(--font-sans);
   box-sizing: border-box;
+}
+
+.dialog-card.has-multi-actions {
+  width: 416px;
 }
 
 .dialog-header {
@@ -132,6 +178,25 @@ function cancel() {
   color: var(--text-main, #1F2937);
 }
 
+.btn-secondary {
+  padding: 7px 14px;
+  border: 1px solid rgba(24, 24, 27, 0.16);
+  border-radius: 8px;
+  background: rgba(24, 24, 27, 0.05);
+  color: var(--text-main, #18181B);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), transform var(--motion-base) var(--ease-out);
+}
+
+.btn-secondary:hover {
+  background: rgba(24, 24, 27, 0.1);
+  border-color: rgba(24, 24, 27, 0.24);
+}
+
 .btn-confirm {
   padding: 7px 16px;
   border: 1px solid transparent;
@@ -191,6 +256,19 @@ html[data-color-mode="dark"] .btn-cancel:hover {
   background: rgba(255, 255, 255, 0.14);
 }
 
+html.dark .btn-secondary,
+html[data-color-mode="dark"] .btn-secondary {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #f4f4f5;
+}
+
+html.dark .btn-secondary:hover,
+html[data-color-mode="dark"] .btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.26);
+}
+
 @media (max-width: 640px) {
   .dialog-overlay {
     padding: 16px;
@@ -245,7 +323,12 @@ html[data-color-mode="dark"] .btn-cancel:hover {
     margin-top: 8px;
   }
 
+  .dialog-actions.is-multi {
+    grid-template-columns: 1fr;
+  }
+
   .btn-cancel,
+  .btn-secondary,
   .btn-confirm {
     width: 100%;
     height: 42px;
@@ -261,6 +344,7 @@ html[data-color-mode="dark"] .btn-cancel:hover {
   }
 
   .btn-cancel:active,
+  .btn-secondary:active,
   .btn-confirm:active {
     transform: scale(0.95);
   }

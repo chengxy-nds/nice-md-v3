@@ -394,6 +394,24 @@ async function createWindow() {
     return { action: 'deny' };
   });
 
+  // Block accidental navigation when a local file (e.g. .md) is dropped onto the window
+  mainWindow.webContents.on('will-navigate', (event, targetUrl) => {
+    const currentUrl = mainWindow?.webContents?.getURL() || '';
+    if (!targetUrl || targetUrl.startsWith('file://')) {
+      event.preventDefault();
+      return;
+    }
+    try {
+      const targetOrigin = new URL(targetUrl).origin;
+      const currentOrigin = currentUrl ? new URL(currentUrl).origin : '';
+      if (currentOrigin && targetOrigin !== currentOrigin) {
+        event.preventDefault();
+      }
+    } catch {
+      event.preventDefault();
+    }
+  });
+
   if (isDev) {
     const devUrl = process.env.VITE_DEV_SERVER_URL || 'http://localhost:3000';
     await mainWindow.loadURL(devUrl);

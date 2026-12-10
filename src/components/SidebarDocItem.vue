@@ -469,11 +469,11 @@ onUnmounted(() => {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 10px;
-  min-height: 36px;
-  margin: 2px 0;
-  border-radius: 9px;
+  gap: 7px;
+  padding: 4.5px 9px;
+  min-height: 30px;
+  margin: 1px 0;
+  border-radius: 8px;
   border: 1px solid transparent;
   cursor: pointer;
   transition: background 110ms ease-out,

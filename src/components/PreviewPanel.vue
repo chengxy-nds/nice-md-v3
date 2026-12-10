@@ -493,25 +493,44 @@ const detachCopyMenuListeners = () => {
 const updateCopyPopoutPosition = async () => {
   copyPopoutStyle.value = { top: '-9999px', left: '-9999px', visibility: 'hidden' };
   await nextTick();
+  const isCustomAnchor = Boolean(activeCopyAnchorRef.value);
   const anchorEl = activeCopyAnchorRef.value || copyTriggerRef.value;
   if (!showCopyMenu.value || !anchorEl || !copyPopoutRef.value) return;
 
   const anchorRect = anchorEl.getBoundingClientRect();
-  const panelRect = copyPopoutRef.value.getBoundingClientRect();
-  const maxTop = Math.max(POPOUT_VIEWPORT_PADDING, window.innerHeight - panelRect.height - POPOUT_VIEWPORT_PADDING);
-  const top = Math.min(Math.max(anchorRect.top, POPOUT_VIEWPORT_PADDING), maxTop);
-  const left = Math.max(POPOUT_VIEWPORT_PADDING, anchorRect.left - panelRect.width - POPOUT_TRIGGER_GAP);
+  const panelHeight = copyPopoutRef.value.offsetHeight || copyPopoutRef.value.getBoundingClientRect().height || 180;
+  const panelWidth = copyPopoutRef.value.offsetWidth || 156;
+  const maxTop = Math.max(POPOUT_VIEWPORT_PADDING, window.innerHeight - panelHeight - POPOUT_VIEWPORT_PADDING);
+
+  if (isCustomAnchor) {
+    const top = Math.min(Math.max(anchorRect.bottom + POPOUT_TRIGGER_GAP, POPOUT_VIEWPORT_PADDING), maxTop);
+    const maxLeft = Math.max(POPOUT_VIEWPORT_PADDING, window.innerWidth - panelWidth - POPOUT_VIEWPORT_PADDING);
+    const left = Math.min(Math.max(anchorRect.right - panelWidth, POPOUT_VIEWPORT_PADDING), maxLeft);
+    copyPopoutStyle.value = {
+      top: `${Math.round(top)}px`,
+      left: `${Math.round(left)}px`,
+      visibility: 'visible'
+    };
+    return;
+  }
+
+  // Right sidebar button: anchor via `right` against the left edge of the entire right rail
+  // so transition scaling can never make the panel overlap the Copy button.
+  const railRect = rightBarRef.value?.getBoundingClientRect();
+  const railLeft = railRect ? railRect.left : anchorRect.left;
+  const top = Math.min(Math.max(anchorRect.top - 4, POPOUT_VIEWPORT_PADDING), maxTop);
+  const rightPx = Math.max(POPOUT_VIEWPORT_PADDING, Math.round(window.innerWidth - railLeft + 10));
 
   copyPopoutStyle.value = {
     top: `${Math.round(top)}px`,
-    left: `${Math.round(left)}px`,
+    right: `${rightPx}px`,
     visibility: 'visible'
   };
 };
 
-const openCopyMenu = ({ pinned = false } = {}) => {
+const openCopyMenu = ({ pinned = true } = {}) => {
   clearCopyHoverTimer();
-  if (pinned) isCopyMenuPinned.value = true;
+  isCopyMenuPinned.value = Boolean(pinned);
   if (!showCopyMenu.value) {
     showCopyMenu.value = true;
     attachCopyMenuListeners();
@@ -529,26 +548,19 @@ const closeCopyMenu = () => {
   }
 };
 
-const scheduleCloseCopyMenu = () => {
-  if (isCopyMenuPinned.value) return;
-  clearCopyHoverTimer();
-  copyHoverCloseTimer = setTimeout(() => {
-    closeCopyMenu();
-  }, 140);
-};
-
 const toggleCopyMenu = () => {
-  if (showCopyMenu.value && isCopyMenuPinned.value) {
+  if (showCopyMenu.value) {
     closeCopyMenu();
     return;
   }
+  activeCopyAnchorRef.value = null;
   openCopyMenu({ pinned: true });
 };
 
 /* 顶部工具栏的“复制”按钮（手机预览模式）在 App.vue 里，菜单状态仍归这里管：
    把顶部按钮作为锚点打开 / 关闭菜单，弹出层位置按它来算。 */
 const toggleCopyMenuFrom = (anchorEl) => {
-  if (showCopyMenu.value && isCopyMenuPinned.value) {
+  if (showCopyMenu.value) {
     closeCopyMenu();
     return;
   }
@@ -674,8 +686,6 @@ onUnmounted(() => {
           ref="copyTriggerRef"
           class="slider-trigger-container"
           data-no-tooltip="true"
-          @mouseenter="openCopyMenu()"
-          @mouseleave="scheduleCloseCopyMenu"
         >
           <button
             class="bar-action-btn copy-main-btn right-nav-target"
@@ -689,7 +699,7 @@ onUnmounted(() => {
             @click.stop="toggleCopyMenu"
           >
             <span class="right-btn-icon ic-copy">
-              <Copy size="18" stroke-width="1.7" />
+              <Copy size="18" stroke-width="1.85" />
             </span>
             <span class="bar-btn-label">复制</span>
             <div v-show="!showCopyMenu" class="right-tooltip" role="tooltip">
@@ -797,8 +807,6 @@ onUnmounted(() => {
           class="copy-popout-panel"
           :style="copyPopoutStyle"
           role="menu"
-          @mouseenter="clearCopyHoverTimer"
-          @mouseleave="scheduleCloseCopyMenu"
         >
           <div class="popout-header">
             <span class="popout-title">一键复制排版</span>
@@ -1252,24 +1260,28 @@ html.dark .bar-divider {
   -webkit-tap-highlight-color: transparent;
 }
 
-.bar-publish-btn {
-  color: var(--brand-primary, #00B8C9);
+.bar-publish-btn,
+.bar-action-btn.copy-main-btn {
+  color: var(--brand-primary, #18181B);
 }
 
-.bar-publish-btn:hover {
-  color: var(--brand-primary-hover, #00A0AF);
+.bar-publish-btn:hover,
+.bar-action-btn.copy-main-btn:hover {
+  color: var(--brand-primary-hover, #09090B);
 }
 
 .bar-action-btn:hover {
   color: var(--text-main, #0F172A);
 }
 
-html.dark .bar-publish-btn {
-  color: var(--brand-primary, #1FD1E0);
+html.dark .bar-publish-btn,
+html.dark .bar-action-btn.copy-main-btn {
+  color: var(--brand-primary, #F4F3EF);
 }
 
-html.dark .bar-publish-btn:hover {
-  color: var(--brand-primary-hover, #38E0EC);
+html.dark .bar-publish-btn:hover,
+html.dark .bar-action-btn.copy-main-btn:hover {
+  color: var(--brand-primary-hover, #FFFFFF);
 }
 
 html.dark .bar-action-btn:hover {

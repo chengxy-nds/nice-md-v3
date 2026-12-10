@@ -12,6 +12,7 @@ import { codeThemes } from './utils/codeThemes';
 import { htmlToMarkdown } from './utils/htmlToMarkdown';
 import { soundEngine } from './utils/synthAudio';
 import { showConfirm } from './utils/confirmDialog';
+import { applyGroupDeletion } from './utils/folderDelete';
 import EditorPanel from './components/EditorPanel.vue';
 import PreviewPanel from './components/PreviewPanel.vue';
 import ConfirmDialog from './components/ConfirmDialog.vue';
@@ -295,6 +296,8 @@ onMounted(() => {
     tabGliderObserver.observe(tabsScrollRef.value);
   }
   window.addEventListener('resize', repositionTabGlider);
+  window.addEventListener('dragover', preventWindowFileNavigation);
+  window.addEventListener('drop', preventWindowFileNavigation);
   detachLiquidRipples = attachMobileLiquidRipples(document);
   detachDesktopLiquidGlass = installLiquidGlassInteractions();
   mobileViewportLock = attachMobileViewportLock({
@@ -408,7 +411,16 @@ onUnmounted(() => {
   tabGliderObserver?.disconnect();
   tabGliderObserver = null;
   window.removeEventListener('resize', repositionTabGlider);
+  window.removeEventListener('dragover', preventWindowFileNavigation);
+  window.removeEventListener('drop', preventWindowFileNavigation);
 });
+
+function preventWindowFileNavigation(e) {
+  const types = Array.from(e?.dataTransfer?.types || []);
+  if (types.includes('Files')) {
+    e.preventDefault();
+  }
+}
 
 function handleTabsWheel(e) {
   const container = tabsScrollRef.value;
@@ -951,6 +963,70 @@ function handleCreateDoc(groupId = null) {
   });
 }
 
+function handleImportDroppedFiles({ groupId = null, imported = [], rejectedNames = [], oversizedNames = [], failedNames = [] } = {}) {
+  const normalizedGroupId = groupId || null;
+  if (!imported.length) {
+    if (oversizedNames.length > 0) {
+      triggerAppToast('拖入文件超过 10MB 限制，无法导入', 'error');
+    } else if (failedNames.length > 0) {
+      triggerAppToast('读取 Markdown 文件失败，请重试', 'error');
+    } else {
+      triggerAppToast('仅支持拖入 .md / .markdown / .txt 文件', 'error');
+    }
+    return;
+  }
+
+  soundEngine.playChime();
+  const baseNow = Date.now();
+  let firstCreated = null;
+
+  for (let i = imported.length - 1; i >= 0; i--) {
+    const item = imported[i];
+    const id = generateId();
+    const ts = baseNow + (imported.length - i);
+    const newDoc = {
+      id,
+      title: item.title || '导入文档',
+      content: item.content || '',
+      groupId: normalizedGroupId,
+      themeId: 'raw-markdown',
+      codeThemeId: 'mdnice-classic',
+      createdAt: ts,
+      updatedAt: ts,
+      customStyles: {}
+    };
+    documents.value.unshift(newDoc);
+    realtimeSyncDoc(newDoc);
+    if (i === 0) firstCreated = newDoc;
+  }
+
+  if (firstCreated) {
+    currentTheme.value = firstCreated.themeId;
+    currentCodeTheme.value = firstCreated.codeThemeId;
+    applyTheme(firstCreated.themeId);
+    activeDocId.value = firstCreated.id;
+    currentView.value = 'editor';
+    mobileSidebarOpen.value = false;
+    saveDocuments(documents.value);
+    saveActiveDocId(firstCreated.id);
+    nextTick(() => {
+      sidebarRef.value?.expandActiveGroup?.();
+    });
+  }
+
+  const targetGroup = normalizedGroupId ? groups.value.find((g) => g.id === normalizedGroupId) : null;
+  const skippedTotal = rejectedNames.length + oversizedNames.length + failedNames.length;
+  const skipSuffix = skippedTotal > 0 ? `（已跳过 ${skippedTotal} 个不支持的文件）` : '';
+
+  if (imported.length === 1) {
+    const folderSuffix = targetGroup?.name ? `到「${targetGroup.name}」` : '';
+    triggerAppToast(`已导入「${imported[0].title}」${folderSuffix}${skipSuffix}`, 'success');
+  } else {
+    const folderSuffix = targetGroup?.name ? `到「${targetGroup.name}」` : '';
+    triggerAppToast(`已导入 ${imported.length} 篇文档${folderSuffix}${skipSuffix}`, 'success');
+  }
+}
+
 async function handleFillSample() {
   if (!activeDocument.value) {
     handleCreateDoc(null);
@@ -1340,31 +1416,58 @@ function handleRenameGroup({ id, name }) {
   }
 }
 
-function handleDeleteGroup(id) {
+function handleDeleteGroup(payload) {
   soundEngine.playClick('backspace');
-  const idsToRemove = new Set([id]);
-  let added = true;
-  while (added) {
-    added = false;
-    for (const g of groups.value) {
-      if (g.parentId && idsToRemove.has(g.parentId) && !idsToRemove.has(g.id)) {
-        idsToRemove.add(g.id);
-        added = true;
-      }
+  const isObj = payload && typeof payload === 'object';
+  const id = isObj ? payload.id : payload;
+  const deleteDocs = isObj ? Boolean(payload.deleteDocs) : false;
+  if (!id) return;
+
+  const {
+    nextGroups,
+    nextDocuments,
+    removedGroupIds,
+    movedDocs,
+    deletedDocs,
+    deletedDocIds
+  } = applyGroupDeletion({
+    groups: groups.value,
+    documents: documents.value,
+    groupId: id,
+    deleteDocs,
+    now: Date.now()
+  });
+
+  groups.value = nextGroups;
+  documents.value = nextDocuments;
+
+  if (deleteDocs && deletedDocIds.length > 0 && deletedDocIds.includes(activeDocId.value)) {
+    const activeDocs = documents.value.filter(d => !d.isDeleted);
+    if (activeDocs.length === 0) {
+      handleCreateDoc(null);
+    } else {
+      activeDocId.value = activeDocs[0].id;
+      saveActiveDocId(activeDocId.value);
     }
   }
-  groups.value = groups.value.filter(g => !idsToRemove.has(g.id));
-  documents.value.forEach(d => {
-    if (d.groupId && idsToRemove.has(d.groupId)) {
-      d.groupId = null;
-      d.updatedAt = Date.now();
-      realtimeSyncDoc(d);
-    }
-  });
+
   saveDocuments(documents.value);
   saveGroups(groups.value);
-  for (const gid of idsToRemove) {
+
+  for (const doc of movedDocs) {
+    realtimeSyncDoc(doc);
+  }
+  for (const doc of deletedDocs) {
+    realtimeDeleteDoc(doc.id);
+  }
+  for (const gid of removedGroupIds) {
     realtimeDeleteGroup(gid);
+  }
+
+  if (deleteDocs && deletedDocs.length > 0) {
+    triggerAppToast(`已删除文件夹及 ${deletedDocs.length} 篇文档（可在回收站恢复）`);
+  } else if (movedDocs.length > 0) {
+    triggerAppToast(`已删除文件夹，${movedDocs.length} 篇文档已移至根目录`);
   }
 }
 
@@ -4096,6 +4199,7 @@ watch(customStyles, () => {
                 @open-materials="currentView = 'materials'; mobileSidebarOpen = false"
                 @cloud-sync-action="handleSidebarCloudSync"
                 @open-cloud-settings="openSettings('cloud')"
+                @import-dropped-files="handleImportDroppedFiles"
               />
             </div>
           </div>
@@ -4449,6 +4553,62 @@ watch(customStyles, () => {
                     </div>
                   </Transition>
                 </div>
+                <!-- Code Theme Icon Dropdown (placed right next to Mermaid icon) -->
+                <div class="export-trigger-container hide-on-narrow toolbar-code-theme-container" ref="codeThemeMenuRef">
+                  <button
+                    type="button"
+                    class="btn-icon code-theme-icon-btn"
+                    :class="{ 'is-active': showCodeThemeMenu }"
+                    @click="toggleCodeThemeMenu"
+                    :title="'代码高亮样式：' + (activeCodeThemeObj?.name || 'MDNice 经典')"
+                    aria-label="代码高亮样式"
+                    :aria-expanded="showCodeThemeMenu"
+                    aria-haspopup="listbox"
+                  >
+                    <svg
+                      width="15.5"
+                      height="15.5"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M9 8V4.8L15 3V8" />
+                      <path d="M7 12V8.6C7 8.27 7.27 8 7.6 8H16.4C16.73 8 17 8.27 17 8.6V12" />
+                      <rect x="4" y="12" width="16" height="8" rx="1.6" />
+                    </svg>
+                  </button>
+                  <Transition name="liquid-pop-left">
+                    <div
+                      class="header-popout-panel align-left code-theme-popout"
+                      v-if="showCodeThemeMenu"
+                      role="listbox"
+                      aria-label="代码高亮样式"
+                      :class="{ 'is-floating': isNarrowToolbar }"
+                      :style="isNarrowToolbar ? toolbarPopoutStyle : null"
+                    >
+                      <div class="code-theme-popout-header">代码高亮样式</div>
+                      <div class="code-theme-popout-list">
+                        <button
+                          v-for="ct in codeThemes"
+                          :key="ct.id"
+                          type="button"
+                          role="option"
+                          :aria-selected="ct.id === currentCodeTheme"
+                          class="popout-item code-theme-option"
+                          :class="{ 'is-active': ct.id === currentCodeTheme }"
+                          @click="handleCodeThemeSelect(ct.id)"
+                        >
+                          <span class="code-theme-option-name">{{ ct.name }}</span>
+                          <Check v-if="ct.id === currentCodeTheme" size="13.5" class="code-theme-check" />
+                        </button>
+                      </div>
+                    </div>
+                  </Transition>
+                </div>
               </div>
 
               <span class="toolbar-sep hide-on-narrow"></span>
@@ -4767,63 +4927,6 @@ watch(customStyles, () => {
                     </div>
                   </template>
                 </div>
-                </Transition>
-              </div>
-
-              <!-- Code Theme Icon Dropdown -->
-              <div class="export-trigger-container hide-on-narrow toolbar-code-theme-container" ref="codeThemeMenuRef">
-                <button
-                  type="button"
-                  class="btn-icon code-theme-icon-btn"
-                  :class="{ 'is-active': showCodeThemeMenu }"
-                  @click="toggleCodeThemeMenu"
-                  :title="'代码高亮样式：' + (activeCodeThemeObj?.name || 'MDNice 经典')"
-                  aria-label="代码高亮样式"
-                  :aria-expanded="showCodeThemeMenu"
-                  aria-haspopup="listbox"
-                >
-                  <svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M9 8V4.8L15 3V8" />
-                    <path d="M7 12V8.6C7 8.27 7.27 8 7.6 8H16.4C16.73 8 17 8.27 17 8.6V12" />
-                    <rect x="4" y="12" width="16" height="8" rx="1.6" />
-                  </svg>
-                </button>
-                <Transition name="code-popout">
-                  <div
-                    class="header-popout-panel code-theme-popout"
-                    v-if="showCodeThemeMenu"
-                    role="listbox"
-                    aria-label="代码高亮样式"
-                    :class="{ 'is-floating': isNarrowToolbar }"
-                    :style="isNarrowToolbar ? toolbarPopoutStyle : null"
-                  >
-                    <div class="code-theme-popout-header">代码高亮样式</div>
-                    <div class="code-theme-popout-list">
-                      <button
-                        v-for="ct in codeThemes"
-                        :key="ct.id"
-                        type="button"
-                        role="option"
-                        :aria-selected="ct.id === currentCodeTheme"
-                        class="popout-item code-theme-option"
-                        :class="{ 'is-active': ct.id === currentCodeTheme }"
-                        @click="handleCodeThemeSelect(ct.id)"
-                      >
-                        <span class="code-theme-option-name">{{ ct.name }}</span>
-                        <Check v-if="ct.id === currentCodeTheme" size="13.5" class="code-theme-check" />
-                      </button>
-                    </div>
-                  </div>
                 </Transition>
               </div>
 
