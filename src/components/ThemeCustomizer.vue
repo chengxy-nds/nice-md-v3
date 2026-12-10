@@ -1,13 +1,29 @@
 <script setup>
 import { ref, watch, computed, onMounted, onBeforeUnmount, nextTick } from 'vue';
-import { Palette, FileText, X, Save, Sliders, Code2, RotateCcw, Check, Sparkles, Hash, FileType, Pencil } from '@lucide/vue';
+import { Palette, X, Save, Sliders, Code2, RotateCcw, Check, Layers, Pencil, ChevronDown } from '@lucide/vue';
 import { themes, getThemeDefaultStyles, getThemeSavedStyles, isBuiltInTheme } from '../utils/themePresets';
-import { allMaterialTemplatesMap, getMaterialTemplatesForKey, backgroundTemplates, underlineTemplates, normalizeBackgroundTemplateId } from '../utils/materialTemplates';
+import { allMaterialTemplatesMap, getMaterialTemplatesForKey, normalizeBackgroundTemplateId } from '../utils/materialTemplates';
 import { hasThemeCustomizerUnsavedChanges } from '../utils/themeCustomizerState';
+import {
+  INSPECTOR_GROUPS,
+  DEFAULT_EXPANDED_BY_GROUP,
+  normalizeInspectorTargetKey,
+  resolveGroupForElement,
+  selectElementsForGroup,
+  getElementDisplayName
+} from '../utils/themeInspectorGroups';
+import {
+  CSS_ANCHOR_DEFS,
+  hasCssAnchorRule,
+  resolveActiveCssAnchorKey
+} from '../utils/cssAnchorHelper';
 import MaterialPopup from './MaterialPopup.vue';
 import { codeThemes } from '../utils/codeThemes';
 import { EditorView, basicSetup } from 'codemirror';
 import { css } from '@codemirror/lang-css';
+import { Compartment } from '@codemirror/state';
+import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
+import { tags } from '@lezer/highlight';
 import { keymap } from '@codemirror/view';
 import { indentWithTab } from '@codemirror/commands';
 
@@ -95,6 +111,99 @@ function cancelThemeNameRename() {
 
 // Tab Mode: 'form' (可视化配置) | 'code' (源码编辑)
 const activeTab = ref('form');
+// Visual Inspector Category Group: 'base' | 'headings' | 'blocks' | 'inline' | 'widgets'
+const activeGroup = ref('base');
+const activeGroupIndex = computed(() => {
+  const idx = INSPECTOR_GROUPS.findIndex((g) => g.id === activeGroup.value);
+  return idx >= 0 ? idx : 0;
+});
+const expandedSections = ref(new Set(DEFAULT_EXPANDED_BY_GROUP.base));
+const showMoreParagraph = ref(false);
+
+function isSectionExpanded(key) {
+  return expandedSections.value.has(key);
+}
+
+function toggleSection(key) {
+  if (expandedSections.value.has(key)) {
+    expandedSections.value = new Set();
+  } else {
+    expandedSections.value = new Set([key]);
+  }
+}
+
+function selectInspectorGroup(groupId) {
+  activeGroup.value = groupId;
+  const defaults = DEFAULT_EXPANDED_BY_GROUP[groupId] || [];
+  expandedSections.value = new Set(defaults);
+  nextTick(() => {
+    if (customizerBodyRef.value) {
+      customizerBodyRef.value.scrollTop = 0;
+    }
+  });
+}
+
+function sectionDisplayTitle(el) {
+  return getElementDisplayName(el?.key, el?.label);
+}
+
+const FONT_SHORT_LABELS = {
+  '山海经典': '山海经典',
+  '现代黑体': '现代黑体',
+  '微软雅黑': '微软雅黑',
+  '典雅宋体': '典雅宋体',
+  '温润楷体': '温润楷体',
+  '优雅衬线': '优雅衬线'
+};
+
+function resolveShortFontName(fontFamily = '') {
+  if (!fontFamily) return '默认字体';
+  if (fontFamily.includes('PingFang SC') && fontFamily.includes('Hiragino Sans GB')) return '山海经典';
+  if (fontFamily.includes('Inter')) return '现代黑体';
+  if (fontFamily.includes('Microsoft YaHei')) return '微软雅黑';
+  if (fontFamily.includes('Songti')) return '典雅宋体';
+  if (fontFamily.includes('Kaiti')) return '温润楷体';
+  if (fontFamily.includes('Georgia')) return '优雅衬线';
+  return FONT_SHORT_LABELS[fontFamily] || '自定义字体';
+}
+
+function getSectionSwatch(key) {
+  const s = getStyle(key);
+  if (key === 'body') return s.backgroundColor || '';
+  if (key === 'blockquote' || key === 'callout') return s.borderLeftColor || s.borderColor || s.backgroundColor || '';
+  if (key === 'mark') return s.backgroundColor || '';
+  if (key === 'table') return s.headerBg || getStyle('th').backgroundColor || '';
+  return s.color || '';
+}
+
+function getSectionSummary(key) {
+  const s = getStyle(key);
+  if (hasMaterialSupport(key) && s.materialTemplateId && s.materialTemplateId !== 'none') {
+    return getMaterialTemplateName(s.materialTemplateId);
+  }
+  if (key === 'body') {
+    return `${resolveShortFontName(s.fontFamily)} · ${s.padding || '5px'}`;
+  }
+  if (key === 'p') {
+    return `${s.fontSize || defaultPFontSize.value} · ${s.lineHeight || '1.8'}`;
+  }
+  if (/^h[1-6]$/.test(key)) {
+    const defaultSize = key === 'h1' ? '22px' : key === 'h2' ? '18px' : key === 'h3' ? '16px' : key === 'h4' ? '15px' : '14px';
+    return `${s.fontSize || defaultSize}`;
+  }
+  if (key === 'code') {
+    const ct = codeThemes.find(t => t.id === (s.codeThemeId || props.codeThemeId));
+    return ct ? ct.name : (s.fontSize || '13px');
+  }
+  if (key === 'img') {
+    return `${s.borderRadius || '8px'} · ${s.maxWidth || '100%'}`;
+  }
+  return s.fontSize || s.color || '';
+}
+
+const activeGroupElements = computed(() =>
+  selectElementsForGroup(visibleElements.value, activeGroup.value)
+);
 
 const localStyles = ref({});
 const rawCssText = ref('');
@@ -1266,57 +1375,101 @@ function handleCssTextChange(val) {
   emitUpdate();
 }
 
+const cmThemeCompartment = new Compartment();
+let themeClassObserver = null;
+
+function isDarkModeActive() {
+  if (typeof document === 'undefined') return false;
+  return (
+    document.documentElement.classList.contains('dark') ||
+    document.documentElement.getAttribute('data-color-mode') === 'dark'
+  );
+}
+
+const lightCmHighlight = HighlightStyle.define([
+  { tag: tags.comment, color: '#8b949e', fontStyle: 'italic' },
+  { tag: [tags.keyword, tags.operator, tags.tagName], color: '#cf222e' },
+  { tag: [tags.className, tags.propertyName], color: '#0550ae' },
+  { tag: [tags.number, tags.unit, tags.atom, tags.color], color: '#8250df' },
+  { tag: [tags.string, tags.attributeValue], color: '#0a3069' },
+  { tag: tags.variableName, color: '#953800' }
+]);
+
+const darkCmHighlight = HighlightStyle.define([
+  { tag: tags.comment, color: '#71717a', fontStyle: 'italic' },
+  { tag: [tags.keyword, tags.operator, tags.tagName], color: '#fca5a5' },
+  { tag: [tags.className, tags.propertyName], color: '#93c5fd' },
+  { tag: [tags.number, tags.unit, tags.atom, tags.color], color: '#d8b4fe' },
+  { tag: [tags.string, tags.attributeValue], color: '#86efac' },
+  { tag: tags.variableName, color: '#fdba74' }
+]);
+
+function buildCmThemeExtension(isDark) {
+  const surfaceTheme = EditorView.theme({
+    '&': {
+      height: '100%',
+      fontSize: '12px',
+      fontFamily: '"SF Mono", Consolas, Monaco, "Liberation Mono", Menlo, monospace',
+      backgroundColor: 'transparent',
+      color: isDark ? '#e4e4e7' : '#1f2328'
+    },
+    '.cm-content': {
+      padding: '10px 6px 14px 4px',
+      caretColor: isDark ? '#f4f4f5' : '#18181b'
+    },
+    '.cm-gutters': {
+      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.025)' : 'rgba(24, 24, 27, 0.028)',
+      color: isDark ? '#71717a' : '#a1a1aa',
+      borderRight: isDark ? '1px solid rgba(255, 255, 255, 0.07)' : '1px solid rgba(24, 24, 27, 0.06)',
+      paddingRight: '4px'
+    },
+    '.cm-activeLineGutter': {
+      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(24, 24, 27, 0.055)',
+      color: isDark ? '#f4f4f5' : '#18181b'
+    },
+    '.cm-activeLine': {
+      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.045)' : 'rgba(24, 24, 27, 0.032)'
+    },
+    '.cm-line': {
+      lineHeight: '1.62'
+    },
+    '.cm-cursor': {
+      borderLeftColor: isDark ? '#f4f4f5' : '#18181b'
+    },
+    '.cm-selectionBackground, &.cm-focused .cm-selectionBackground, ::selection': {
+      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.16) !important' : 'rgba(24, 24, 27, 0.12) !important'
+    },
+    '.cm-tooltip-autocomplete': {
+      backgroundColor: isDark ? '#1e1e1c !important' : '#ffffff !important',
+      border: isDark ? '1px solid rgba(255,255,255,0.14) !important' : '1px solid rgba(24,24,27,0.12) !important',
+      borderRadius: '8px !important',
+      boxShadow: '0 8px 24px rgba(0,0,0,0.16) !important'
+    },
+    '.cm-tooltip-autocomplete > ul > li': {
+      color: isDark ? '#e4e4e7' : '#18181b',
+      padding: '4px 8px'
+    },
+    '.cm-tooltip-autocomplete > ul > li[aria-selected]': {
+      backgroundColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(24,24,27,0.08)',
+      color: isDark ? '#ffffff' : '#18181b'
+    }
+  }, { dark: isDark });
+
+  return [surfaceTheme, syntaxHighlighting(isDark ? darkCmHighlight : lightCmHighlight)];
+}
+
 function initCodeMirror() {
   if (!codemirrorContainerRef.value || cmView) return;
 
-  const customLightTheme = EditorView.theme({
-    "&": {
-      height: "100%",
-      fontSize: "12px",
-      fontFamily: '"SF Mono", Consolas, Monaco, "Liberation Mono", Menlo, monospace',
-      backgroundColor: "#fdfdfd",
-      color: "#24292e"
-    },
-    ".cm-content": {
-      padding: "8px 0"
-    },
-    ".cm-gutters": {
-      backgroundColor: "#f8fafc",
-      color: "#94a3b8",
-      borderRight: "1px solid #edf1f5",
-      paddingRight: "3px"
-    },
-    ".cm-activeLineGutter": {
-      backgroundColor: "rgba(39, 117, 182, 0.08)",
-      color: "#2775b6"
-    },
-    ".cm-activeLine": {
-      backgroundColor: "rgba(39, 117, 182, 0.055)"
-    },
-    ".cm-line": {
-      lineHeight: "1.6"
-    },
-    ".cm-selectionBackground, &.cm-focused .cm-selectionBackground, ::selection": {
-      backgroundColor: "rgba(39, 117, 182, 0.15) !important"
-    },
-    ".cm-tooltip-autocomplete": {
-      backgroundColor: "#ffffff !important",
-      border: "1px solid #e1e4e8 !important",
-      borderRadius: "8px !important",
-      boxShadow: "0 8px 24px rgba(0,0,0,0.12) !important"
-    },
-    ".cm-tooltip-autocomplete > ul > li": {
-      color: "#24292e",
-      padding: "4px 8px"
-    },
-    ".cm-tooltip-autocomplete > ul > li[aria-selected]": {
-      backgroundColor: "#f0f6fc",
-      color: "#0969da"
-    }
-  }, { dark: false });
-
   let debounceTimer = null;
   const updateListener = EditorView.updateListener.of((update) => {
+    if (update.selectionSet || update.docChanged) {
+      const head = update.state.selection.main.head;
+      const detected = resolveActiveCssAnchorKey(update.state.doc.toString(), head, cssAnchors);
+      if (detected) {
+        activeCssAnchor.value = detected;
+      }
+    }
     if (update.docChanged) {
       if (debounceTimer) clearTimeout(debounceTimer);
       debounceTimer = setTimeout(() => {
@@ -1333,35 +1486,61 @@ function initCodeMirror() {
     extensions: [
       basicSetup,
       css(),
-      customLightTheme,
+      EditorView.lineWrapping,
+      cmThemeCompartment.of(buildCmThemeExtension(isDarkModeActive())),
       keymap.of([indentWithTab]),
       updateListener
     ],
     parent: codemirrorContainerRef.value
   });
+
+  activeCssAnchor.value = resolveActiveCssAnchorKey(rawCssText.value || '', 0, cssAnchors);
+
+  if (!themeClassObserver && typeof MutationObserver !== 'undefined') {
+    themeClassObserver = new MutationObserver(() => {
+      if (!cmView) return;
+      cmView.dispatch({
+        effects: cmThemeCompartment.reconfigure(buildCmThemeExtension(isDarkModeActive()))
+      });
+    });
+    themeClassObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class', 'data-color-mode']
+    });
+  }
 }
 
 // ── CSS Source Mode Anchors Navigation ──
-const activeCssAnchor = ref('');
+const activeCssAnchor = ref('root');
+const anchorPopoverOpen = ref(false);
+const cssJumpBarRef = ref(null);
+const cssAnchors = CSS_ANCHOR_DEFS;
 
-const cssAnchors = [
-  { key: 'root', label: '#easymd', sub: '全局正文', regex: /(?:^|\n)\s*#(?:easymd|nice)\s*\{/i, template: '#easymd {\n  font-size: 16px;\n  color: #3f3f3f;\n}' },
-  { key: 'h1', label: 'H1', sub: '一级标题', regex: /(?:^|\n|,)\s*(?:#(?:easymd|nice)\s+|xiaofu\s+|\.markdown-body\s+)?h1\b/i, template: 'h1 {\n  font-size: 24px;\n  font-weight: bold;\n  color: #2775b6;\n}' },
-  { key: 'h2', label: 'H2', sub: '二级标题', regex: /(?:^|\n|,)\s*(?:#(?:easymd|nice)\s+|xiaofu\s+|\.markdown-body\s+)?h2\b/i, template: 'h2 {\n  font-size: 20px;\n  font-weight: bold;\n  color: #2775b6;\n}' },
-  { key: 'h3', label: 'H3', sub: '三级标题', regex: /(?:^|\n|,)\s*(?:#(?:easymd|nice)\s+|xiaofu\s+|\.markdown-body\s+)?h3\b/i, template: 'h3 {\n  font-size: 17px;\n  font-weight: bold;\n  color: #2775b6;\n}' },
-  { key: 'h4', label: 'H4', sub: '四级标题', regex: /(?:^|\n|,)\s*(?:#(?:easymd|nice)\s+|xiaofu\s+|\.markdown-body\s+)?h4\b/i, template: 'h4 {\n  font-size: 15px;\n  font-weight: bold;\n  color: #2b2b2b;\n}' },
-  { key: 'p', label: 'P', sub: '正文段落', regex: /(?:^|\n|,)\s*(?:#(?:easymd|nice)\s+|xiaofu\s+|\.markdown-body\s+)?p\b/i, template: 'p {\n  font-size: 15px;\n  line-height: 1.8;\n  color: #3f3f3f;\n}' },
-  { key: 'blockquote', label: 'Quote', sub: '引用块', regex: /(?:^|\n|,)\s*(?:#(?:easymd|nice)\s+|xiaofu\s+|\.markdown-body\s+)?blockquote\b/i, template: 'blockquote {\n  border-left: 4px solid #2775b6;\n  background-color: #f8f9fa;\n  padding: 10px 14px;\n}' },
-  { key: 'code', label: 'Code', sub: '代码块', regex: /(?:^|\n|,)\s*(?:#(?:easymd|nice)\s+|xiaofu\s+|\.markdown-body\s+)?(?:pre|code)\b/i, template: 'pre {\n  background-color: #282c34;\n  color: #abb2bf;\n  border-radius: 8px;\n}' },
-  { key: 'inlineCode', label: '`Code`', sub: '行内代码', regex: /(?:^|\n|,)\s*(?:#(?:easymd|nice)\s+|xiaofu\s+|\.markdown-body\s+)?code\s*\{/i, template: 'code {\n  background-color: rgba(27, 31, 35, 0.05);\n  color: #d14;\n  padding: 2px 4px;\n}' },
-  { key: 'table', label: 'Table', sub: '数据表格', regex: /(?:^|\n|,)\s*(?:#(?:easymd|nice)\s+|xiaofu\s+|\.markdown-body\s+)?table\b/i, template: 'table {\n  width: 100%;\n  border-collapse: collapse;\n}' },
-  { key: 'img', label: 'Img', sub: '文章配图', regex: /(?:^|\n|,)\s*(?:#(?:easymd|nice)\s+|xiaofu\s+|\.markdown-body\s+)?img\b/i, template: 'img {\n  border-radius: 8px;\n  max-width: 100%;\n}' },
-  { key: 'list', label: 'List', sub: '有序无序', regex: /(?:^|\n|,)\s*(?:#(?:easymd|nice)\s+|xiaofu\s+|\.markdown-body\s+)?(?:ul|ol|li)\b/i, template: 'ul, ol {\n  padding-left: 20px;\n}' },
-  { key: 'hr', label: 'HR', sub: '分割线', regex: /(?:^|\n|,)\s*(?:#(?:easymd|nice)\s+|xiaofu\s+|\.markdown-body\s+)?hr\b/i, template: 'hr {\n  border: none;\n  border-top: 1px solid #e1e4e8;\n  margin: 24px 0;\n}' },
-  { key: 'strong', label: 'Bold', sub: '文本加粗', regex: /(?:^|\n|,)\s*(?:#(?:easymd|nice)\s+|xiaofu\s+|\.markdown-body\s+)?strong\b/i, template: 'strong {\n  font-weight: bold;\n  color: #2775b6;\n}' },
-  { key: 'mark', label: 'Mark', sub: '高亮标记', regex: /(?:^|\n|,)\s*(?:#(?:easymd|nice)\s+|xiaofu\s+|\.markdown-body\s+)?mark\b/i, template: 'mark {\n  background-color: #fff566;\n  color: #000;\n}' },
-  { key: 'a', label: 'Link', sub: '超链接', regex: /(?:^|\n|,)\s*(?:#(?:easymd|nice)\s+|xiaofu\s+|\.markdown-body\s+)?a\b/i, template: 'a {\n  color: #2775b6;\n  text-decoration: none;\n}' }
-];
+const activeCssAnchorForMaterial = computed(() => {
+  const key = activeCssAnchor.value;
+  if (key === 'root') return 'body';
+  if (key === 'list') return 'ul';
+  if (hasMaterialSupport(key)) return key;
+  return 'h1';
+});
+
+function handleGlobalOutsideClick(e) {
+  if (!anchorPopoverOpen.value) return;
+  if (cssJumpBarRef.value && !cssJumpBarRef.value.contains(e.target)) {
+    anchorPopoverOpen.value = false;
+  }
+}
+
+function handleGlobalEscape(e) {
+  if (e.key === 'Escape' && anchorPopoverOpen.value) {
+    anchorPopoverOpen.value = false;
+  }
+}
+
+onMounted(() => {
+  document.addEventListener('mousedown', handleGlobalOutsideClick);
+  document.addEventListener('keydown', handleGlobalEscape);
+});
 
 function scrollToCssAnchor(anchor) {
   activeCssAnchor.value = anchor.key;
@@ -1374,8 +1553,7 @@ function scrollToCssAnchor(anchor) {
     const leadingOffset = Math.max(0, match[0].search(/\S/));
     const from = match.index + leadingOffset;
     const line = cmView.state.doc.lineAt(from);
-    
-    // Move the caret to the matching line without selecting the selector text.
+
     cmView.dispatch({
       selection: { anchor: from },
       effects: EditorView.scrollIntoView(line.from, { y: 'center' }),
@@ -1383,7 +1561,6 @@ function scrollToCssAnchor(anchor) {
     });
     cmView.focus();
   } else {
-    // If not found, append starter rule and focus
     const textToInsert = `\n\n${anchor.template}\n`;
     const docLength = cmView.state.doc.length;
     cmView.dispatch({
@@ -1397,6 +1574,7 @@ function scrollToCssAnchor(anchor) {
 }
 
 watch(activeTab, (tab) => {
+  anchorPopoverOpen.value = false;
   if (tab === 'code') {
     nextTick(() => {
       if (!cmView) {
@@ -1408,6 +1586,9 @@ watch(activeTab, (tab) => {
             changes: { from: 0, to: currentDoc.length, insert: rawCssText.value || '' }
           });
         }
+        cmView.dispatch({
+          effects: cmThemeCompartment.reconfigure(buildCmThemeExtension(isDarkModeActive()))
+        });
       }
     });
   }
@@ -1425,6 +1606,12 @@ watch(rawCssText, (newVal) => {
 });
 
 onBeforeUnmount(() => {
+  document.removeEventListener('mousedown', handleGlobalOutsideClick);
+  document.removeEventListener('keydown', handleGlobalEscape);
+  if (themeClassObserver) {
+    themeClassObserver.disconnect();
+    themeClassObserver = null;
+  }
   if (cmView) {
     cmView.destroy();
     cmView = null;
@@ -1439,8 +1626,11 @@ const customizerBodyRef = ref(null);
 const highlightedKey = ref('');
 
 function scrollToSection(key) {
-  const targetKey = (key === 'pre' || key === 'code') ? 'code' : ((key === 'th' || key === 'td' || key === 'thead' || key === 'tbody' || key === 'tr' || key === 'tables') ? 'table' : key);
+  const targetKey = normalizeInspectorTargetKey(key);
   activeTab.value = 'form';
+  const targetGroup = resolveGroupForElement(targetKey, activeGroup.value);
+  activeGroup.value = targetGroup;
+  expandedSections.value = new Set([targetKey]);
 
   const doScroll = () => {
     if (!customizerBodyRef.value) return false;
@@ -1450,9 +1640,8 @@ function scrollToSection(key) {
       const containerRect = container.getBoundingClientRect();
       const elRect = el.getBoundingClientRect();
 
-      // Calculate exact scroll top needed to center the section in the drawer viewport
       const relativeTop = elRect.top - containerRect.top + container.scrollTop;
-      const targetScrollTop = relativeTop - (container.clientHeight / 2) + (el.clientHeight / 2);
+      const targetScrollTop = relativeTop - 16;
 
       container.scrollTo({
         top: Math.max(0, targetScrollTop),
@@ -1464,7 +1653,7 @@ function scrollToSection(key) {
         if (highlightedKey.value === targetKey) {
           highlightedKey.value = '';
         }
-      }, 2000);
+      }, 1600);
       return true;
     }
     return false;
@@ -1541,6 +1730,11 @@ const cssLineCount = computed(() => {
 
     <!-- Mode Switcher Tabs -->
     <div class="customizer-mode-bar" role="tablist" aria-label="主题编辑模式">
+      <span
+        class="mode-bar-glider"
+        :class="activeTab === 'code' ? 'is-right' : 'is-left'"
+        aria-hidden="true"
+      ></span>
       <button
         role="tab"
         class="mode-tab-btn"
@@ -1567,161 +1761,194 @@ const cssLineCount = computed(() => {
       </button>
     </div>
 
+    <!-- Inspector Category Scope Bar (only in Visual Form Mode) -->
+    <nav
+      v-show="activeTab === 'form'"
+      class="inspector-group-bar"
+      role="tablist"
+      aria-label="样式分类"
+    >
+      <span
+        class="inspector-group-glider"
+        :style="{ transform: `translate3d(${activeGroupIndex * 100}%, 0, 0)` }"
+        aria-hidden="true"
+      ></span>
+      <button
+        v-for="group in INSPECTOR_GROUPS"
+        :key="group.id"
+        type="button"
+        role="tab"
+        class="inspector-group-tab"
+        :class="{ 'is-active': activeGroup === group.id }"
+        :aria-selected="activeGroup === group.id"
+        @click="selectInspectorGroup(group.id)"
+      >
+        {{ group.label }}
+      </button>
+    </nav>
+
     <!-- Mode 1: Form View (可视化配置) -->
     <div v-show="activeTab === 'form'" class="customizer-body" ref="customizerBodyRef">
-      <!-- 0. Global Header & Footer Widgets Card (文章头尾挂件预设) -->
-      <div class="style-section global-widgets-card" data-section="global-widgets">
-        <div class="section-label">
-          <span class="section-icon section-icon-component"><FileText size="13" /></span>
-          <span class="section-title-text">文章头尾挂件 (全局预设)</span>
-          <div class="header-action-group">
-            <span class="global-badge">自动注入头尾</span>
-          </div>
-        </div>
-        <p class="global-widget-subtext">
-          在此设置文章开头导读卡与文末三连/作者名片，复制至微信公众号或预览时将自动拼装于文章最前与最后。
-        </p>
-
-        <!-- Header Widget Picker -->
-        <div class="widget-row-box">
-          <div class="widget-row-header">
-            <div class="widget-title">
-              <span>文章头部引导关注 / 导读卡片</span>
-            </div>
-            <button class="widget-choose-btn" @click="openMaterialModal('header_widget')">
-              {{ localStyles?.globalWidgets?.headerWidgetId && localStyles?.globalWidgets?.headerWidgetId !== 'none' ? '更换模版' : '选择素材' }}
-            </button>
-          </div>
-          <div v-if="localStyles?.globalWidgets?.headerWidgetId && localStyles?.globalWidgets?.headerWidgetId !== 'none'" class="active-widget-banner">
-            <span class="widget-active-name">{{ getMaterialTemplateName(localStyles.globalWidgets.headerWidgetId) }}</span>
-            <button class="clear-widget-btn" @click="updateGlobalWidget('headerWidgetId', 'none')">
-              <X class="w-3 h-3" />
-            </button>
-          </div>
+      <!-- Dedicated Widgets Tab (文章头尾挂件) -->
+      <div
+        v-if="activeGroup === 'widgets'"
+        class="style-section global-widgets-card"
+        data-section="global-widgets"
+      >
+        <div class="section-header-row is-static">
+          <span class="section-title-text">文章头尾挂件</span>
         </div>
 
-        <!-- Footer Widget Picker -->
-        <div class="widget-row-box">
-          <div class="widget-row-header">
-            <div class="widget-title">
-              <span>文末三连 / 作者名片 / 二维码关注</span>
+        <div class="section-content">
+          <!-- Header Widget Picker -->
+          <div class="widget-row-box">
+            <div class="widget-row-header">
+              <span class="widget-title">文章开头导读卡</span>
+              <button type="button" class="widget-choose-btn" @click="openMaterialModal('header_widget')">
+                {{ localStyles?.globalWidgets?.headerWidgetId && localStyles?.globalWidgets?.headerWidgetId !== 'none' ? '更换' : '选择素材' }}
+              </button>
             </div>
-            <button class="widget-choose-btn" @click="openMaterialModal('footer_widget')">
-              {{ localStyles?.globalWidgets?.footerWidgetId && localStyles?.globalWidgets?.footerWidgetId !== 'none' ? '更换模版' : '选择素材' }}
-            </button>
+            <div v-if="localStyles?.globalWidgets?.headerWidgetId && localStyles?.globalWidgets?.headerWidgetId !== 'none'" class="active-widget-banner">
+              <span class="widget-active-name">{{ getMaterialTemplateName(localStyles.globalWidgets.headerWidgetId) }}</span>
+              <button type="button" class="clear-widget-btn" aria-label="清除头部挂件" @click="updateGlobalWidget('headerWidgetId', 'none')">
+                <X :size="12" />
+              </button>
+            </div>
           </div>
-          <div v-if="localStyles?.globalWidgets?.footerWidgetId && localStyles?.globalWidgets?.footerWidgetId !== 'none'" class="active-widget-banner">
-            <span class="widget-active-name">{{ getMaterialTemplateName(localStyles.globalWidgets.footerWidgetId) }}</span>
-            <button class="clear-widget-btn" @click="updateGlobalWidget('footerWidgetId', 'none')">
-              <X class="w-3 h-3" />
-            </button>
+
+          <!-- Footer Widget Picker -->
+          <div class="widget-row-box">
+            <div class="widget-row-header">
+              <span class="widget-title">文末名片 / 关注引导</span>
+              <button type="button" class="widget-choose-btn" @click="openMaterialModal('footer_widget')">
+                {{ localStyles?.globalWidgets?.footerWidgetId && localStyles?.globalWidgets?.footerWidgetId !== 'none' ? '更换' : '选择素材' }}
+              </button>
+            </div>
+            <div v-if="localStyles?.globalWidgets?.footerWidgetId && localStyles?.globalWidgets?.footerWidgetId !== 'none'" class="active-widget-banner">
+              <span class="widget-active-name">{{ getMaterialTemplateName(localStyles.globalWidgets.footerWidgetId) }}</span>
+              <button type="button" class="clear-widget-btn" aria-label="清除文末挂件" @click="updateGlobalWidget('footerWidgetId', 'none')">
+                <X :size="12" />
+              </button>
+            </div>
           </div>
         </div>
       </div>
 
+      <!-- Focused Element Sections for Current Group -->
       <div
-        v-for="el in visibleElements"
+        v-for="el in activeGroupElements"
         :key="el.key"
         class="style-section"
-        :class="{ 'is-highlighted': highlightedKey === el.key }"
+        :class="{
+          'is-highlighted': highlightedKey === el.key,
+          'is-collapsed': !isSectionExpanded(el.key)
+        }"
         :data-section="el.key"
       >
-        <div class="section-label">
-          <span class="section-icon">{{ el.icon }}</span>
-          <span class="section-title-text">{{ el.label }}</span>
+        <div class="section-header-row">
+          <button
+            type="button"
+            class="section-toggle-btn"
+            :aria-expanded="isSectionExpanded(el.key)"
+            @click="toggleSection(el.key)"
+          >
+            <ChevronDown
+              :size="13"
+              class="section-chevron"
+              :class="{ 'is-collapsed': !isSectionExpanded(el.key) }"
+            />
+            <span class="section-title-text">{{ sectionDisplayTitle(el) }}</span>
+            <span v-if="!isSectionExpanded(el.key)" class="section-inline-preview">
+              <span
+                v-if="getSectionSwatch(el.key)"
+                class="section-preview-dot"
+                :style="{ backgroundColor: getSectionSwatch(el.key) }"
+                aria-hidden="true"
+              ></span>
+              <span class="section-preview-meta">{{ getSectionSummary(el.key) }}</span>
+            </span>
+          </button>
+
           <div class="header-action-group">
             <button
               v-if="hasMaterialSupport(el.key)"
+              type="button"
               class="replace-material-btn"
-              @click="openMaterialModal(el.key)"
+              @click.stop="openMaterialModal(el.key)"
               :title="`选择${getMaterialTypeLabel(el.key)}素材模版`"
-            >
-              <span>素材替换</span>
-            </button>
+            >素材</button>
             <button
               v-if="localStyles[el.key]"
+              type="button"
               class="reset-btn"
-              @click="resetCategory(el.key)"
+              @click.stop="resetCategory(el.key)"
             >重置</button>
           </div>
         </div>
 
-        <!-- Active Material Banner -->
-        <div
-          v-if="hasMaterialSupport(el.key) && getStyle(el.key).materialTemplateId && getStyle(el.key).materialTemplateId !== 'none'"
-          class="active-material-banner"
-        >
-          <div class="active-material-header">
-            <div class="active-material-title">
-              <span class="active-dot"></span>
-              <span class="banner-tag">已应用素材:</span>
-              <span class="banner-name">{{ getMaterialTemplateName(getStyle(el.key).materialTemplateId) }}</span>
+        <div v-show="isSectionExpanded(el.key)" class="section-content">
+          <!-- Active Material Banner -->
+          <div
+            v-if="hasMaterialSupport(el.key) && getStyle(el.key).materialTemplateId && getStyle(el.key).materialTemplateId !== 'none'"
+            class="active-material-banner"
+          >
+            <div class="active-material-header">
+              <div class="active-material-title">
+                <span class="banner-name">{{ getMaterialTemplateName(getStyle(el.key).materialTemplateId) }}</span>
+              </div>
+              <button
+                type="button"
+                class="clear-material-btn"
+                @click="clearMaterial(el.key)"
+              >
+                <X :size="11" />
+                <span>清除</span>
+              </button>
             </div>
-            <button
-              class="clear-material-btn"
-              @click="clearMaterial(el.key)"
-            >
-              <X size="11" />
-              <span>清除</span>
-            </button>
-          </div>
-          <div v-if="hasPrefixOption(getStyle(el.key).materialTemplateId)" class="material-prefix-row">
-            <span class="prefix-label">标牌前缀:</span>
-            <input
-              type="text"
-              :value="getStyle(el.key).materialPrefix || (el.key === 'h1' ? 'PART' : 'SECTION')"
-              @input="updateStyle(el.key, 'materialPrefix', $event.target.value)"
-              placeholder="如 PART / SECTION / 第"
-              class="prefix-input-field"
-            />
-          </div>
-          <div v-if="hasTableTitleOption(getStyle(el.key).materialTemplateId)" class="material-prefix-row">
-            <span class="prefix-label">表头文案:</span>
-            <input
-              type="text"
-              :value="getStyle(el.key).materialTitle !== undefined ? getStyle(el.key).materialTitle : getDefaultTableTitle(getStyle(el.key).materialTemplateId)"
-              @input="updateStyle(el.key, 'materialTitle', $event.target.value)"
-              :placeholder="getDefaultTableTitle(getStyle(el.key).materialTemplateId)"
-              class="prefix-input-field"
-            />
-          </div>
-        </div>
-        <!-- Dedicated Body Customizer Section (整体背景 / 容器内边距 / 字体) -->
-        <div v-if="el.key === 'body'" class="body-customizer-panel">
-          <!-- 1. Background Color -->
-          <div class="body-setting-card is-row">
-            <span class="body-setting-title">背景底色</span>
-            <div class="color-row">
-              <input
-                type="color"
-                :value="toSafeHexColor(getStyle('body').backgroundColor, '#ffffff')"
-                @input="updateStyle('body', 'backgroundColor', $event.target.value)"
-                class="color-picker"
-              />
+            <div v-if="hasPrefixOption(getStyle(el.key).materialTemplateId)" class="material-prefix-row">
+              <span class="prefix-label">标牌前缀</span>
               <input
                 type="text"
-                :value="getStyle('body').backgroundColor || '#ffffff'"
-                @input="updateStyle('body', 'backgroundColor', $event.target.value)"
-                class="value-input"
+                :value="getStyle(el.key).materialPrefix || (el.key === 'h1' ? 'PART' : 'SECTION')"
+                @input="updateStyle(el.key, 'materialPrefix', $event.target.value)"
+                placeholder="如 PART / SECTION"
+                class="prefix-input-field"
+              />
+            </div>
+            <div v-if="hasTableTitleOption(getStyle(el.key).materialTemplateId)" class="material-prefix-row">
+              <span class="prefix-label">表头文案</span>
+              <input
+                type="text"
+                :value="getStyle(el.key).materialTitle !== undefined ? getStyle(el.key).materialTitle : getDefaultTableTitle(getStyle(el.key).materialTemplateId)"
+                @input="updateStyle(el.key, 'materialTitle', $event.target.value)"
+                :placeholder="getDefaultTableTitle(getStyle(el.key).materialTemplateId)"
+                class="prefix-input-field"
               />
             </div>
           </div>
 
-          <!-- 2. Inner Padding & Font Family in 1 Row -->
-          <div class="body-row-two-col">
-            <div class="body-setting-card is-row">
-              <span class="body-setting-title">内边距</span>
-              <input
-                type="text"
-                :value="getStyle('body').padding || '5px'"
-                @input="updateStyle('body', 'padding', $event.target.value)"
-                placeholder="5px"
-                class="value-input"
-              />
-            </div>
+          <!-- Dedicated Body Customizer Section (页面画布) -->
+          <div v-if="el.key === 'body'" class="style-controls">
+            <label class="style-field style-field-wide">
+              <span class="field-label">页面底色</span>
+              <div class="color-row">
+                <input
+                  type="color"
+                  :value="toSafeHexColor(getStyle('body').backgroundColor, '#ffffff')"
+                  @input="updateStyle('body', 'backgroundColor', $event.target.value)"
+                  class="color-picker"
+                />
+                <input
+                  type="text"
+                  :value="getStyle('body').backgroundColor || '#ffffff'"
+                  @input="updateStyle('body', 'backgroundColor', $event.target.value)"
+                  class="value-input"
+                />
+              </div>
+            </label>
 
-            <div class="body-setting-card is-row">
-              <span class="body-setting-title">字体</span>
+            <label class="style-field">
+              <span class="field-label">字体</span>
               <select
                 :value="getStyle('body').fontFamily || '-apple-system, BlinkMacSystemFont, \'PingFang SC\', \'Hiragino Sans GB\', \'Microsoft YaHei\', sans-serif'"
                 @change="updateStyle('body', 'fontFamily', $event.target.value)"
@@ -1734,16 +1961,24 @@ const cssLineCount = computed(() => {
                 <option value="'Kaiti SC', 'KaiTi', STKaiti, serif">温润楷体</option>
                 <option value="Georgia, 'Times New Roman', serif">优雅衬线</option>
               </select>
-            </div>
-          </div>
-        </div>
+            </label>
 
-        <!-- Dedicated Paragraph Customizer (正文段落) -->
-        <div v-else-if="el.key === 'p'" class="body-customizer-panel">
-          <!-- 1. Paragraph Colors & Alignment -->
-          <div class="body-row-two-col">
-            <div class="body-setting-card is-row">
-              <span class="body-setting-title">正文字色</span>
+            <label class="style-field">
+              <span class="field-label">页边距</span>
+              <input
+                type="text"
+                :value="getStyle('body').padding || '5px'"
+                @input="updateStyle('body', 'padding', $event.target.value)"
+                placeholder="5px"
+                class="value-input"
+              />
+            </label>
+          </div>
+
+          <!-- Dedicated Paragraph Customizer (正文段落) -->
+          <div v-else-if="el.key === 'p'" class="style-controls">
+            <label class="style-field">
+              <span class="field-label">文字色</span>
               <div class="color-row">
                 <input
                   type="color"
@@ -1758,10 +1993,10 @@ const cssLineCount = computed(() => {
                   class="value-input"
                 />
               </div>
-            </div>
+            </label>
 
-            <div class="body-setting-card is-row">
-              <span class="body-setting-title">文本对齐</span>
+            <label class="style-field">
+              <span class="field-label">对齐</span>
               <select
                 :value="getStyle('p').textAlign || 'left'"
                 @change="updateStyle('p', 'textAlign', $event.target.value)"
@@ -1771,13 +2006,10 @@ const cssLineCount = computed(() => {
                 <option value="justify">两端对齐</option>
                 <option value="center">居中对齐</option>
               </select>
-            </div>
-          </div>
+            </label>
 
-          <!-- 2. Typography Hierarchy (字号、行高、字间距、首行缩进 - 紧凑行内输入框) -->
-          <div class="body-row-two-col">
-            <div class="body-setting-card is-row">
-              <span class="body-setting-title">正文字号</span>
+            <label class="style-field">
+              <span class="field-label">字号</span>
               <input
                 type="text"
                 :value="getStyle('p').fontSize || defaultPFontSize"
@@ -1785,10 +2017,10 @@ const cssLineCount = computed(() => {
                 :placeholder="defaultPFontSize"
                 class="value-input"
               />
-            </div>
+            </label>
 
-            <div class="body-setting-card is-row">
-              <span class="body-setting-title">行高倍数</span>
+            <label class="style-field">
+              <span class="field-label">行高</span>
               <input
                 type="text"
                 :value="getStyle('p').lineHeight || '1.8'"
@@ -1796,40 +2028,53 @@ const cssLineCount = computed(() => {
                 placeholder="1.8"
                 class="value-input"
               />
+            </label>
+
+            <div class="style-field-wide advanced-disclosure-row">
+              <button
+                type="button"
+                class="advanced-disclosure-btn"
+                :aria-expanded="showMoreParagraph"
+                @click="showMoreParagraph = !showMoreParagraph"
+              >
+                <span>{{ showMoreParagraph ? '收起间距微调' : '字间距与首行缩进' }}</span>
+                <ChevronDown :size="12" class="advanced-disclosure-chevron" :class="{ 'is-open': showMoreParagraph }" />
+              </button>
             </div>
 
-            <div class="body-setting-card is-row">
-              <span class="body-setting-title">字间距</span>
-              <input
-                type="text"
-                :value="getStyle('p').letterSpacing || '0.05em'"
-                @input="updateStyle('p', 'letterSpacing', $event.target.value)"
-                placeholder="0.05em"
-                class="value-input"
-              />
-            </div>
+            <template v-if="showMoreParagraph">
+              <label class="style-field">
+                <span class="field-label">字间距</span>
+                <input
+                  type="text"
+                  :value="getStyle('p').letterSpacing || '0.05em'"
+                  @input="updateStyle('p', 'letterSpacing', $event.target.value)"
+                  placeholder="0.05em"
+                  class="value-input"
+                />
+              </label>
 
-            <div class="body-setting-card is-row">
-              <span class="body-setting-title">首行缩进</span>
-              <input
-                type="text"
-                :value="getStyle('p').textIndent || '0'"
-                @input="updateStyle('p', 'textIndent', $event.target.value)"
-                placeholder="0"
-                class="value-input"
-              />
-            </div>
+              <label class="style-field">
+                <span class="field-label">首行缩进</span>
+                <input
+                  type="text"
+                  :value="getStyle('p').textIndent || '0'"
+                  @input="updateStyle('p', 'textIndent', $event.target.value)"
+                  placeholder="0"
+                  class="value-input"
+                />
+              </label>
+            </template>
           </div>
-        </div>
 
-        <div
-          v-else
-          class="style-controls"
-          :class="{
-            'table-style-controls': el.key === 'table',
-            'heading-style-controls': ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'].includes(el.key)
-          }"
-        >
+          <div
+            v-else
+            class="style-controls"
+            :class="{
+              'table-style-controls': el.key === 'table',
+              'heading-style-controls': ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'].includes(el.key)
+            }"
+          >
           <!-- 1. Dedicated Code Block Customizer (只支持代码主题、Mac风格、字号、行高、字间距、字体族、行内代码配色) -->
           <template v-if="el.key === 'code' || el.key === 'pre'">
             <!-- Code Theme Selector -->
@@ -2330,35 +2575,84 @@ const cssLineCount = computed(() => {
             </label>
           </template>
         </div>
+        </div>
       </div>
     </div>
 
     <!-- Mode 2: CSS Source Code Editor (源码编辑) -->
     <div v-show="activeTab === 'code'" class="css-source-container">
+      <!-- Top-Docked Compact Symbol Jump Bar -->
+      <div class="css-jump-bar" ref="cssJumpBarRef">
+        <div class="css-quick-strip" role="navigation" aria-label="CSS 选择器快速跳转">
+          <button
+            v-for="anchor in cssAnchors"
+            :key="anchor.key"
+            type="button"
+            class="css-quick-chip"
+            :class="{
+              'is-active': activeCssAnchor === anchor.key,
+              'is-missing': !hasCssAnchorRule(rawCssText, anchor)
+            }"
+            :title="`${anchor.label} · ${anchor.sub}`"
+            @click="scrollToCssAnchor(anchor)"
+          >{{ anchor.label }}</button>
+        </div>
+
+        <div class="css-jump-actions">
+          <button
+            type="button"
+            class="css-all-anchors-btn"
+            :class="{ 'is-open': anchorPopoverOpen }"
+            :aria-expanded="anchorPopoverOpen"
+            aria-label="展开全部 CSS 锚点"
+            @click.stop="anchorPopoverOpen = !anchorPopoverOpen"
+          >
+            <span>全部</span>
+            <ChevronDown :size="12" class="css-all-chevron" />
+          </button>
+
+          <button
+            type="button"
+            class="css-material-btn"
+            aria-label="打开素材库"
+            @click="openMaterialModal(activeCssAnchorForMaterial)"
+          >
+            <Layers :size="12" />
+            <span>素材</span>
+          </button>
+        </div>
+
+        <Transition name="css-popover-fade">
+          <div v-if="anchorPopoverOpen" class="css-symbol-popover" role="dialog" aria-label="CSS 选择器面板">
+            <div class="css-popover-header">
+              <span class="css-popover-title">快速跳转</span>
+              <span class="css-popover-hint">点击定位 · + 插入</span>
+            </div>
+            <div class="css-symbol-grid">
+              <button
+                v-for="anchor in cssAnchors"
+                :key="anchor.key"
+                type="button"
+                class="css-symbol-tile"
+                :class="{
+                  'is-active': activeCssAnchor === anchor.key,
+                  'is-missing': !hasCssAnchorRule(rawCssText, anchor)
+                }"
+                @click="scrollToCssAnchor(anchor); anchorPopoverOpen = false"
+              >
+                <span class="css-tile-top">
+                  <span class="css-tile-code">{{ anchor.label }}</span>
+                  <span v-if="!hasCssAnchorRule(rawCssText, anchor)" class="css-tile-plus">+</span>
+                </span>
+                <span class="css-tile-sub">{{ anchor.sub }}</span>
+              </button>
+            </div>
+          </div>
+        </Transition>
+      </div>
+
       <div class="css-source-body">
         <div class="codemirror-editor-wrapper" ref="codemirrorContainerRef"></div>
-
-        <!-- Right Side Quick Anchor Navigation Rail -->
-        <aside class="css-anchors-rail">
-          <div class="anchors-rail-header">快速锚点</div>
-          <button class="rail-insert-material-btn" @click="openMaterialModal(activeCssAnchor || 'h1')">
-            <Sparkles size="11" />
-            <span>素材库</span>
-          </button>
-          <div class="anchors-list">
-            <button
-              v-for="anchor in cssAnchors"
-              :key="anchor.key"
-              class="anchor-item-btn"
-              :class="{ active: activeCssAnchor === anchor.key }"
-              :title="`${anchor.label} (${anchor.sub})`"
-              @click="scrollToCssAnchor(anchor)"
-            >
-              <span class="anchor-label">{{ anchor.label }}</span>
-              <span class="anchor-sub">{{ anchor.sub }}</span>
-            </button>
-          </div>
-        </aside>
       </div>
     </div>
 
