@@ -19,6 +19,10 @@ import { themes } from './themePresets';
 import { buildWechatTypo } from './themeTypography';
 import { sanitizeWeChatHtml } from './sanitizeHtml';
 import {
+  mapGlobalWidgetsToHeaderRenderOptions,
+  mapGlobalWidgetsToFooterRenderOptions
+} from './widgetSchema';
+import {
   allMaterialTemplatesMap,
   headingTemplatesMap,
   quoteTemplatesMap,
@@ -2599,39 +2603,39 @@ export function compileToWeChatHtml(htmlContent, themeId = 'raw-markdown', codeT
   convertNonStandardInlineTagsToSpans(root, options, customStyles);
 
   // Insert Global Header and Footer Widgets if configured in customStyles or themeStyles
-  const headerWidgetId = customStyles?.globalWidgets?.headerWidgetId || themeStyles?.globalWidgets?.headerWidgetId;
+  const mergedGlobalWidgets = {
+    ...(themeStyles?.globalWidgets || {}),
+    ...(customStyles?.globalWidgets || {})
+  };
+  const headerWidgetId = mergedGlobalWidgets.headerWidgetId;
   if (headerWidgetId && headerWidgetId !== 'none' && headerWidgetTemplatesMap[headerWidgetId]) {
     const tmpl = headerWidgetTemplatesMap[headerWidgetId];
-    const headerHtml = tmpl.render ? tmpl.render({
-      summary: customStyles?.globalWidgets?.headerSummary,
-      readTime: customStyles?.globalWidgets?.headerReadTime,
-      guideText: customStyles?.globalWidgets?.headerGuideText
-    }) : '';
+    const headerHtml = tmpl.render
+      ? tmpl.render(mapGlobalWidgetsToHeaderRenderOptions(mergedGlobalWidgets))
+      : '';
     if (headerHtml) {
       const temp = doc.createElement('div');
       temp.innerHTML = headerHtml;
       if (temp.firstElementChild) {
         temp.firstElementChild.setAttribute('data-material', 'true');
+        temp.firstElementChild.setAttribute('data-widget-slot', 'header');
         root.insertBefore(temp.firstElementChild, root.firstChild);
       }
     }
   }
 
-  const footerWidgetId = customStyles?.globalWidgets?.footerWidgetId || themeStyles?.globalWidgets?.footerWidgetId;
+  const footerWidgetId = mergedGlobalWidgets.footerWidgetId;
   if (footerWidgetId && footerWidgetId !== 'none' && footerWidgetTemplatesMap[footerWidgetId]) {
     const tmpl = footerWidgetTemplatesMap[footerWidgetId];
-    const footerHtml = tmpl.render ? tmpl.render({
-      author: customStyles?.globalWidgets?.footerAuthor,
-      desc: customStyles?.globalWidgets?.footerDesc,
-      tip: customStyles?.globalWidgets?.footerTip,
-      title: customStyles?.globalWidgets?.footerTitle,
-      subTitle: customStyles?.globalWidgets?.footerSubTitle
-    }) : '';
+    const footerHtml = tmpl.render
+      ? tmpl.render(mapGlobalWidgetsToFooterRenderOptions(mergedGlobalWidgets))
+      : '';
     if (footerHtml) {
       const temp = doc.createElement('div');
       temp.innerHTML = footerHtml;
       if (temp.firstElementChild) {
         temp.firstElementChild.setAttribute('data-material', 'true');
+        temp.firstElementChild.setAttribute('data-widget-slot', 'footer');
         root.appendChild(temp.firstElementChild);
       }
     }

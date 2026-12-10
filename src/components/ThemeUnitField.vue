@@ -1,0 +1,324 @@
+<script setup>
+import { computed, ref, onBeforeUnmount } from 'vue';
+import { MoveHorizontal } from '@lucide/vue';
+import { splitCssUnitValue, composeCssUnitValue } from '../utils/themeInspectorHelpers';
+
+const props = defineProps({
+  label: { type: String, required: true },
+  modelValue: { type: String, default: '' },
+  defaultUnit: { type: String, default: 'px' },
+  displayUnit: { type: String, default: '' },
+  placeholder: { type: String, default: '' },
+  presets: { type: Array, default: () => [] },
+  step: { type: Number, default: 1 },
+  min: { type: Number, default: 0 },
+  max: { type: Number, default: 120 },
+  precision: { type: Number, default: 0 }
+});
+
+const emit = defineEmits(['update:modelValue']);
+
+const parsed = computed(() => splitCssUnitValue(props.modelValue || props.placeholder, props.defaultUnit));
+const isScrubbing = ref(false);
+
+const suffixText = computed(() => {
+  if (parsed.value.isRaw) return '';
+  if (parsed.value.unit) return parsed.value.unit;
+  return props.displayUnit || '';
+});
+
+function isPresetActive(presetVal) {
+  const numStr = String(presetVal);
+  return parsed.value.num === numStr;
+}
+
+function selectPreset(presetVal) {
+  const next = composeCssUnitValue(String(presetVal), props.defaultUnit, props.modelValue || props.placeholder);
+  emit('update:modelValue', next);
+}
+
+function handleInput(e) {
+  const raw = e.target.value;
+  if (!String(raw).trim()) {
+    emit('update:modelValue', '');
+    return;
+  }
+  const next = composeCssUnitValue(raw, props.defaultUnit, props.modelValue || props.placeholder);
+  emit('update:modelValue', next);
+}
+
+let dragStartX = 0;
+let dragStartVal = 0;
+let activeMoveHandler = null;
+let activeUpHandler = null;
+
+function stopScrub() {
+  isScrubbing.value = false;
+  if (activeMoveHandler) {
+    window.removeEventListener('mousemove', activeMoveHandler);
+    activeMoveHandler = null;
+  }
+  if (activeUpHandler) {
+    window.removeEventListener('mouseup', activeUpHandler);
+    activeUpHandler = null;
+  }
+  if (typeof document !== 'undefined') {
+    document.body.style.cursor = '';
+  }
+}
+
+function startScrub(e) {
+  if (e.button !== 0) return;
+  const startNum = Number.parseFloat(parsed.value.num);
+  if (!Number.isFinite(startNum)) return;
+
+  e.preventDefault();
+  isScrubbing.value = true;
+  dragStartX = e.clientX;
+  dragStartVal = startNum;
+  if (typeof document !== 'undefined') {
+    document.body.style.cursor = 'ew-resize';
+  }
+
+  activeMoveHandler = (moveEvt) => {
+    const deltaPx = moveEvt.clientX - dragStartX;
+    const stepsDelta = Math.round(deltaPx / 4);
+    const rawNext = dragStartVal + stepsDelta * props.step;
+    const clamped = Math.max(props.min, Math.min(props.max, rawNext));
+    const formatted = props.precision > 0
+      ? Number(clamped.toFixed(props.precision)).toString()
+      : String(Math.round(clamped));
+    const next = composeCssUnitValue(formatted, props.defaultUnit, props.modelValue || props.placeholder);
+    emit('update:modelValue', next);
+  };
+
+  activeUpHandler = () => {
+    stopScrub();
+  };
+
+  window.addEventListener('mousemove', activeMoveHandler);
+  window.addEventListener('mouseup', activeUpHandler);
+}
+
+onBeforeUnmount(() => {
+  stopScrub();
+});
+</script>
+
+<template>
+  <div class="theme-unit-field">
+    <div class="theme-unit-top">
+      <span
+        class="theme-unit-label"
+        :class="{ 'is-scrubbing': isScrubbing }"
+        title="按住左右拖拽可微调数值"
+        @mousedown="startScrub"
+      >
+        <span>{{ label }}</span>
+        <MoveHorizontal :size="10" class="theme-unit-scrub-icon" />
+      </span>
+
+      <div v-if="presets.length" class="theme-unit-presets">
+        <button
+          v-for="p in presets"
+          :key="p"
+          type="button"
+          class="theme-unit-preset-btn"
+          :class="{ 'is-active': isPresetActive(p) }"
+          @click="selectPreset(p)"
+        >{{ p }}</button>
+      </div>
+    </div>
+
+    <div class="theme-unit-input-box">
+      <input
+        type="text"
+        :value="parsed.num"
+        :placeholder="splitCssUnitValue(placeholder, defaultUnit).num"
+        :aria-label="label"
+        class="theme-unit-input"
+        @input="handleInput"
+      />
+      <span v-if="suffixText" class="theme-unit-suffix">{{ suffixText }}</span>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.theme-unit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.theme-unit-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-height: 16px;
+}
+
+.theme-unit-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11.5px;
+  font-weight: 400;
+  color: #71717a;
+  white-space: nowrap;
+  cursor: ew-resize;
+  user-select: none;
+  transition: color 0.14s ease;
+}
+
+.theme-unit-label:hover,
+.theme-unit-label.is-scrubbing {
+  color: #18181b;
+}
+
+.theme-unit-scrub-icon {
+  opacity: 0.55;
+}
+
+.theme-unit-presets {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.theme-unit-preset-btn {
+  border: none;
+  background: transparent;
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: #a1a1aa;
+  cursor: pointer;
+  line-height: 1.3;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.theme-unit-preset-btn:hover {
+  color: #18181b;
+  background: rgba(24, 24, 27, 0.055);
+}
+
+.theme-unit-preset-btn.is-active {
+  color: #18181b;
+  background: rgba(24, 24, 27, 0.09);
+  font-weight: 500;
+}
+
+.theme-unit-input-box {
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(24, 24, 27, 0.095);
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 1px 2px rgba(24, 24, 27, 0.025);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  transition: border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.theme-unit-input-box:focus-within {
+  border-color: rgba(24, 24, 27, 0.42);
+  background: rgba(255, 255, 255, 0.98);
+  box-shadow: 0 0 0 2.5px rgba(24, 24, 27, 0.08);
+}
+
+.theme-unit-input {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  height: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #18181b;
+  font-size: 12px;
+  font-weight: 400;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  padding: 0;
+}
+
+.theme-unit-suffix {
+  font-size: 11px;
+  color: #a1a1aa;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+html.dark .theme-unit-label,
+html[data-color-mode="dark"] .theme-unit-label {
+  color: #a1a1aa;
+}
+
+html.dark .theme-unit-label:hover,
+html.dark .theme-unit-label.is-scrubbing,
+html[data-color-mode="dark"] .theme-unit-label:hover,
+html[data-color-mode="dark"] .theme-unit-label.is-scrubbing {
+  color: #f4f4f5;
+}
+
+html.dark .theme-unit-preset-btn,
+html[data-color-mode="dark"] .theme-unit-preset-btn {
+  color: #71717a;
+}
+
+html.dark .theme-unit-preset-btn:hover,
+html[data-color-mode="dark"] .theme-unit-preset-btn:hover {
+  color: #f4f4f5;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+html.dark .theme-unit-preset-btn.is-active,
+html[data-color-mode="dark"] .theme-unit-preset-btn.is-active {
+  color: #f4f4f5;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+html.dark .theme-unit-input-box,
+html[data-color-mode="dark"] .theme-unit-input-box {
+  background: rgba(255, 255, 255, 0.065);
+  border-color: rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+html.dark .theme-unit-input-box:focus-within,
+html[data-color-mode="dark"] .theme-unit-input-box:focus-within {
+  border-color: rgba(244, 243, 239, 0.42);
+  background: rgba(255, 255, 255, 0.11);
+  box-shadow: 0 0 0 2.5px rgba(244, 243, 239, 0.10);
+}
+
+html.dark .theme-unit-input,
+html[data-color-mode="dark"] .theme-unit-input {
+  color: #f4f4f5;
+}
+
+html.dark .theme-unit-suffix,
+html[data-color-mode="dark"] .theme-unit-suffix {
+  color: #71717a;
+}
+
+@media (max-width: 640px) {
+  .theme-unit-input-box {
+    height: 2.5rem;
+    min-height: 2.5rem;
+  }
+  .theme-unit-input {
+    font-size: 0.9375rem;
+  }
+}
+</style>

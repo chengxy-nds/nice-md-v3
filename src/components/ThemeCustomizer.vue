@@ -1,9 +1,24 @@
 <script setup>
 import { ref, watch, computed, onMounted, onBeforeUnmount, nextTick } from 'vue';
-import { Palette, X, Save, Sliders, Code2, RotateCcw, Check, Layers, Pencil, ChevronDown } from '@lucide/vue';
+import {
+  X,
+  RotateCcw,
+  Check,
+  Layers,
+  Pencil,
+  ChevronDown,
+  Upload,
+  Image as ImageIcon,
+  Sparkles,
+  Undo2,
+  Redo2,
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+  AlignJustify
+} from '@lucide/vue';
 import { themes, getThemeDefaultStyles, getThemeSavedStyles, isBuiltInTheme } from '../utils/themePresets';
 import { allMaterialTemplatesMap, getMaterialTemplatesForKey, normalizeBackgroundTemplateId } from '../utils/materialTemplates';
-import { hasThemeCustomizerUnsavedChanges } from '../utils/themeCustomizerState';
 import {
   INSPECTOR_GROUPS,
   DEFAULT_EXPANDED_BY_GROUP,
@@ -17,7 +32,24 @@ import {
   hasCssAnchorRule,
   resolveActiveCssAnchorKey
 } from '../utils/cssAnchorHelper';
+import {
+  getWidgetSchema,
+  getWidgetEditableKeys,
+  sanitizeWidgetImageUrl
+} from '../utils/widgetSchema';
+import {
+  openWidgetImagePicker,
+  processWidgetImageFile
+} from '../utils/widgetImageUpload';
+import {
+  extractThemePaletteSwatches,
+  resolveThemeAccentDotColor,
+  countModifiedStyleItems,
+  createThemeHistoryManager
+} from '../utils/themeInspectorHelpers';
 import MaterialPopup from './MaterialPopup.vue';
+import ThemeColorField from './ThemeColorField.vue';
+import ThemeUnitField from './ThemeUnitField.vue';
 import { codeThemes } from '../utils/codeThemes';
 import { EditorView, basicSetup } from 'codemirror';
 import { css } from '@codemirror/lang-css';
@@ -36,11 +68,22 @@ const props = defineProps({
   embedded: { type: Boolean, default: false }
 });
 
-const emit = defineEmits(['update:modelValue', 'update:codeThemeId', 'update:open', 'save-custom-styles', 'save-theme', 'save-custom-theme', 'rename-custom-theme', 'close']);
+const emit = defineEmits([
+  'update:modelValue',
+  'update:codeThemeId',
+  'update:open',
+  'save-custom-styles',
+  'save-theme',
+  'save-custom-theme',
+  'rename-custom-theme',
+  'section-focus',
+  'close'
+]);
 
 const isCustomTheme = computed(() => !isBuiltInTheme(props.themeId));
 const savedCustomThemeName = ref('');
 const customThemeNameDraft = ref('');
+const isEditingThemeName = ref(false);
 const themeNameInputRef = ref(null);
 const isThemeNameDirty = computed(() => {
   if (!isCustomTheme.value) return false;
@@ -48,7 +91,16 @@ const isThemeNameDirty = computed(() => {
   return trimmed.length > 0 && trimmed !== savedCustomThemeName.value.trim();
 });
 
+const displayThemeName = computed(() => {
+  const customDraft = (customThemeNameDraft.value || savedCustomThemeName.value || '').trim();
+  if (isCustomTheme.value && customDraft) return customDraft;
+  if (props.themeName && props.themeName.trim()) return props.themeName.trim();
+  const matched = themes.find(t => t.id === props.themeId);
+  return matched?.name || '极简原稿';
+});
+
 function syncCustomThemeName(themeId = props.themeId) {
+  isEditingThemeName.value = false;
   if (!isBuiltInTheme(themeId)) {
     const matched = themes.find(t => t.id === themeId);
     const resolved = (props.themeName || matched?.name || '').trim();
@@ -73,6 +125,7 @@ watch(
 );
 
 function focusThemeNameInput() {
+  isEditingThemeName.value = true;
   nextTick(() => {
     const el = themeNameInputRef.value;
     if (el) {
@@ -83,33 +136,41 @@ function focusThemeNameInput() {
 }
 
 function commitThemeNameRename(shouldBlur = false) {
-  if (!isCustomTheme.value) return;
+  if (!isCustomTheme.value) {
+    isEditingThemeName.value = false;
+    return;
+  }
   const trimmed = customThemeNameDraft.value.trim();
   if (!trimmed) {
     customThemeNameDraft.value = savedCustomThemeName.value;
+    isEditingThemeName.value = false;
     if (shouldBlur) themeNameInputRef.value?.blur();
     return;
   }
   if (trimmed === savedCustomThemeName.value.trim()) {
     customThemeNameDraft.value = trimmed;
+    isEditingThemeName.value = false;
     if (shouldBlur) themeNameInputRef.value?.blur();
     return;
   }
   savedCustomThemeName.value = trimmed;
   customThemeNameDraft.value = trimmed;
+  isEditingThemeName.value = false;
   emit('rename-custom-theme', {
     themeId: props.themeId,
     name: trimmed
   });
+  scheduleHistoryRecord();
   if (shouldBlur) themeNameInputRef.value?.blur();
 }
 
 function cancelThemeNameRename() {
   customThemeNameDraft.value = savedCustomThemeName.value;
+  isEditingThemeName.value = false;
   themeNameInputRef.value?.blur();
 }
 
-// Tab Mode: 'form' (可视化配置) | 'code' (源码编辑)
+// Tab Mode: 'form' (配置) | 'code' (CSS)
 const activeTab = ref('form');
 // Visual Inspector Category Group: 'base' | 'headings' | 'blocks' | 'inline' | 'widgets'
 const activeGroup = ref('base');
@@ -125,10 +186,16 @@ function isSectionExpanded(key) {
 }
 
 function toggleSection(key) {
-  if (expandedSections.value.has(key)) {
-    expandedSections.value = new Set();
+  const next = new Set(expandedSections.value);
+  const opening = !next.has(key);
+  if (opening) {
+    next.add(key);
   } else {
-    expandedSections.value = new Set([key]);
+    next.delete(key);
+  }
+  expandedSections.value = next;
+  if (opening) {
+    emit('section-focus', key);
   }
 }
 
@@ -136,6 +203,10 @@ function selectInspectorGroup(groupId) {
   activeGroup.value = groupId;
   const defaults = DEFAULT_EXPANDED_BY_GROUP[groupId] || [];
   expandedSections.value = new Set(defaults);
+  const focusKey = groupId === 'widgets' ? 'global-widgets' : (defaults[0] || '');
+  if (focusKey) {
+    emit('section-focus', focusKey);
+  }
   nextTick(() => {
     if (customizerBodyRef.value) {
       customizerBodyRef.value.scrollTop = 0;
@@ -275,7 +346,9 @@ function selectMaterialTemplate(templateId) {
       localStyles.value.td.color = tablePresets.tdColor;
       localStyles.value.td.borderColor = tablePresets.borderColor;
     }
+    syncFormToCssText(true);
     emitUpdate();
+    scheduleHistoryRecord();
   } else if (key === 'blockquote') {
     updateStyle('blockquote', 'materialTemplateId', templateId);
     const bqPresets = {
@@ -298,13 +371,144 @@ function selectMaterialTemplate(templateId) {
   materialModalOpen.value = false;
 }
 
+function syncWidgetDirectivesInCss() {
+  const gWidgets = localStyles.value?.globalWidgets || {};
+  let cssText = rawCssText.value || localStyles.value?.customCss || '';
+  if (!cssText.trim()) {
+    syncFormToCssText(true);
+    return;
+  }
+
+  cssText = cssText
+    .replace(/\/\*\s*@header_widget:[^*]*\*\/\s*\n?/gi, '')
+    .replace(/\/\*\s*@footer_widget:[^*]*\*\/\s*\n?/gi, '');
+
+  const directiveLines = [];
+  if (gWidgets.headerWidgetId && gWidgets.headerWidgetId !== 'none') {
+    directiveLines.push(`/* @header_widget: ${gWidgets.headerWidgetId} */`);
+  }
+  if (gWidgets.footerWidgetId && gWidgets.footerWidgetId !== 'none') {
+    directiveLines.push(`/* @footer_widget: ${gWidgets.footerWidgetId} */`);
+  }
+
+  if (directiveLines.length) {
+    const codeAnchor = cssText.match(/\/\*\s*@code_theme:/i);
+    if (codeAnchor && codeAnchor.index !== undefined) {
+      cssText =
+        cssText.slice(0, codeAnchor.index) +
+        directiveLines.join('\n') +
+        '\n' +
+        cssText.slice(codeAnchor.index);
+    } else {
+      cssText = directiveLines.join('\n') + '\n\n' + cssText.trimStart();
+    }
+  }
+
+  rawCssText.value = cssText;
+  if (!localStyles.value) localStyles.value = {};
+  localStyles.value.customCss = cssText;
+  if (cmView && !isUpdatingFromCodeMirror) {
+    const curDoc = cmView.state.doc.toString();
+    if (curDoc !== cssText) {
+      cmView.dispatch({
+        changes: { from: 0, to: curDoc.length, insert: cssText }
+      });
+    }
+  }
+}
+
 function updateGlobalWidget(prop, value) {
   if (!localStyles.value) localStyles.value = {};
   if (!localStyles.value.globalWidgets) {
     localStyles.value.globalWidgets = {};
   }
-  localStyles.value.globalWidgets[prop] = value;
+  if (value === undefined || value === null || value === '') {
+    delete localStyles.value.globalWidgets[prop];
+  } else {
+    localStyles.value.globalWidgets[prop] = value;
+  }
+  if (prop === 'headerWidgetId' || prop === 'footerWidgetId') {
+    if (value === 'none') {
+      delete localStyles.value.globalWidgets[prop];
+    }
+    syncWidgetDirectivesInCss();
+  }
   emitUpdate();
+  scheduleHistoryRecord();
+}
+
+const activeHeaderWidgetId = computed(() => localStyles.value?.globalWidgets?.headerWidgetId || 'none');
+const activeFooterWidgetId = computed(() => localStyles.value?.globalWidgets?.footerWidgetId || 'none');
+const activeHeaderWidgetSchema = computed(() => getWidgetSchema(activeHeaderWidgetId.value));
+const activeFooterWidgetSchema = computed(() => getWidgetSchema(activeFooterWidgetId.value));
+
+const widgetImageUploadingKey = ref('');
+const widgetImageErrorMap = ref({});
+
+function getWidgetFieldValue(field) {
+  const val = localStyles.value?.globalWidgets?.[field.key];
+  return val !== undefined ? val : (field.defaultValue || '');
+}
+
+function getWidgetImageUrl(imageKey) {
+  return sanitizeWidgetImageUrl(localStyles.value?.globalWidgets?.[imageKey] || '');
+}
+
+function hasCustomWidgetContent(widgetId) {
+  const gw = localStyles.value?.globalWidgets || {};
+  return getWidgetEditableKeys(widgetId).some((k) => {
+    const val = gw[k];
+    return typeof val === 'string' && val.length > 0;
+  });
+}
+
+function resetWidgetContent(widgetId) {
+  if (!localStyles.value?.globalWidgets) return;
+  for (const k of getWidgetEditableKeys(widgetId)) {
+    delete localStyles.value.globalWidgets[k];
+  }
+  widgetImageErrorMap.value = { ...widgetImageErrorMap.value, [widgetId]: '' };
+  emitUpdate();
+  scheduleHistoryRecord();
+}
+
+function handleWidgetImageUrlInput(imageKey, rawUrl) {
+  const trimmed = String(rawUrl || '').trim();
+  if (!trimmed) {
+    widgetImageErrorMap.value = { ...widgetImageErrorMap.value, [imageKey]: '' };
+    updateGlobalWidget(imageKey, '');
+    return;
+  }
+  const safe = sanitizeWidgetImageUrl(trimmed);
+  if (!safe) {
+    widgetImageErrorMap.value = {
+      ...widgetImageErrorMap.value,
+      [imageKey]: '请输入有效图片链接（https://...）'
+    };
+    return;
+  }
+  widgetImageErrorMap.value = { ...widgetImageErrorMap.value, [imageKey]: '' };
+  updateGlobalWidget(imageKey, safe);
+}
+
+function triggerWidgetImageUpload(imageKey) {
+  widgetImageErrorMap.value = { ...widgetImageErrorMap.value, [imageKey]: '' };
+  openWidgetImagePicker(async (file) => {
+    widgetImageUploadingKey.value = imageKey;
+    try {
+      const { url } = await processWidgetImageFile(file);
+      updateGlobalWidget(imageKey, url);
+    } catch (err) {
+      widgetImageErrorMap.value = {
+        ...widgetImageErrorMap.value,
+        [imageKey]: err?.message || '图片处理失败'
+      };
+    } finally {
+      if (widgetImageUploadingKey.value === imageKey) {
+        widgetImageUploadingKey.value = '';
+      }
+    }
+  });
 }
 
 function getMaterialTemplateName(id) {
@@ -562,8 +766,22 @@ const effectiveStyles = computed(() => {
   return merged;
 });
 
+const themePaletteSwatches = computed(() => extractThemePaletteSwatches(effectiveStyles.value, 12));
+const themeAccentDotColor = computed(() => resolveThemeAccentDotColor(effectiveStyles.value));
+
+// Undo / Redo & Modified Count History Manager (declared before immediate watchers)
+const historyManager = createThemeHistoryManager(40);
+const canUndo = ref(false);
+const canRedo = ref(false);
+const baselineStylesSnapshot = ref({});
+const footerMenuOpen = ref(false);
+const footerDropdownRef = ref(null);
+let isRestoringHistory = false;
+let historyRecordTimer = null;
+
 // Sync props.modelValue, themeId & codeThemeId into localState
 watch([() => props.modelValue, () => props.themeId, () => props.codeThemeId], ([val, themeId, codeThemeId]) => {
+  if (isRestoringHistory) return;
   localStyles.value = JSON.parse(JSON.stringify(val || {}));
   if (codeThemeId) {
     if (!localStyles.value.code) localStyles.value.code = {};
@@ -574,42 +792,119 @@ watch([() => props.modelValue, () => props.themeId, () => props.codeThemeId], ([
   syncFormToCssText();
 }, { immediate: true, deep: true });
 
-const savedStylesVersion = ref(0);
-const initialCustomThemeBaselineCss = ref('');
+function captureHistorySnapshot() {
+  return {
+    stylesJson: JSON.stringify(localStyles.value || {}),
+    cssText: rawCssText.value || '',
+    themeName: customThemeNameDraft.value || ''
+  };
+}
+
+function syncHistoryFlags() {
+  canUndo.value = historyManager.canUndo();
+  canRedo.value = historyManager.canRedo();
+}
+
+function flushPendingHistoryRecord() {
+  if (historyRecordTimer) {
+    clearTimeout(historyRecordTimer);
+    historyRecordTimer = null;
+    if (!isRestoringHistory) {
+      historyManager.push(captureHistorySnapshot());
+      syncHistoryFlags();
+    }
+  }
+}
+
+function scheduleHistoryRecord(immediate = false) {
+  if (isRestoringHistory) return;
+  if (historyRecordTimer) {
+    clearTimeout(historyRecordTimer);
+    historyRecordTimer = null;
+  }
+  if (immediate) {
+    historyManager.push(captureHistorySnapshot());
+    syncHistoryFlags();
+    return;
+  }
+  historyRecordTimer = setTimeout(() => {
+    historyRecordTimer = null;
+    if (!isRestoringHistory) {
+      historyManager.push(captureHistorySnapshot());
+      syncHistoryFlags();
+    }
+  }, 220);
+}
+
+function applyHistorySnapshot(snap) {
+  if (!snap) return;
+  isRestoringHistory = true;
+  try {
+    localStyles.value = JSON.parse(snap.stylesJson || '{}');
+    rawCssText.value = snap.cssText || '';
+    if (!localStyles.value.customCss && snap.cssText) {
+      localStyles.value.customCss = snap.cssText;
+    }
+    if (isCustomTheme.value && typeof snap.themeName === 'string' && snap.themeName.trim()) {
+      customThemeNameDraft.value = snap.themeName;
+    }
+    if (cmView) {
+      const curDoc = cmView.state.doc.toString();
+      if (curDoc !== rawCssText.value) {
+        isUpdatingFromCodeMirror = true;
+        cmView.dispatch({
+          changes: { from: 0, to: curDoc.length, insert: rawCssText.value }
+        });
+        isUpdatingFromCodeMirror = false;
+      }
+    }
+    if (localStyles.value?.code?.codeThemeId && localStyles.value.code.codeThemeId !== props.codeThemeId) {
+      emit('update:codeThemeId', localStyles.value.code.codeThemeId);
+    }
+    emitUpdate();
+  } finally {
+    nextTick(() => {
+      isRestoringHistory = false;
+      syncHistoryFlags();
+    });
+  }
+}
+
+function handleUndo() {
+  flushPendingHistoryRecord();
+  const snap = historyManager.undo();
+  if (snap) applyHistorySnapshot(snap);
+}
+
+function handleRedo() {
+  flushPendingHistoryRecord();
+  const snap = historyManager.redo();
+  if (snap) applyHistorySnapshot(snap);
+}
 
 watch(
   [() => props.themeId, () => props.open],
   ([themeId, isOpen]) => {
-    if (!isOpen) return;
-    savedStylesVersion.value += 1;
-    syncCustomThemeName(themeId);
-    if (!isBuiltInTheme(themeId)) {
-      const saved = getThemeSavedStyles(themeId) || {};
-      initialCustomThemeBaselineCss.value = saved.customCss || rawCssText.value || '';
-    } else {
-      initialCustomThemeBaselineCss.value = '';
+    if (!isOpen) {
+      footerMenuOpen.value = false;
+      return;
     }
+    syncCustomThemeName(themeId);
+    nextTick(() => {
+      baselineStylesSnapshot.value = JSON.parse(JSON.stringify(effectiveStyles.value || {}));
+      historyManager.reset(captureHistorySnapshot());
+      syncHistoryFlags();
+    });
   },
   { immediate: true }
 );
 
-const hasUnsavedChanges = computed(() => {
-  void savedStylesVersion.value;
-  if (!isCustomTheme.value) return false;
-  if (isThemeNameDirty.value) return true;
-  const saved = getThemeSavedStyles(props.themeId) || {};
-  return hasThemeCustomizerUnsavedChanges({
-    isCustomTheme: true,
-    currentStyles: localStyles.value,
-    savedStyles: saved,
-    currentCss: rawCssText.value,
-    savedCss: saved.customCss || '',
-    baselineCss: initialCustomThemeBaselineCss.value,
-    autoInjectedCodeThemeId: props.codeThemeId
-  });
-});
+const modifiedCount = computed(() =>
+  countModifiedStyleItems(effectiveStyles.value, baselineStylesSnapshot.value, isThemeNameDirty.value)
+);
 
 watch(() => props.codeThemeId, (newCodeThemeId) => {
+  if (isRestoringHistory) return;
   if (newCodeThemeId) {
     if (!localStyles.value) localStyles.value = {};
     if (!localStyles.value.code) localStyles.value.code = {};
@@ -625,22 +920,21 @@ function getStyle(category) {
   return effectiveStyles.value[category] || {};
 }
 
-function toSafeHexColor(value, fallback = '#ffffff') {
-  if (typeof value !== 'string') return fallback;
-  const trimmed = value.trim();
-  if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) return trimmed.toLowerCase();
-  if (/^#[0-9a-fA-F]{3}$/.test(trimmed)) {
-    const [, r, g, b] = trimmed;
-    return `#${r}${r}${g}${g}${b}${b}`.toLowerCase();
-  }
-  const rgbMatch = trimmed.match(/^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})/i);
-  if (rgbMatch) {
-    const hex = [rgbMatch[1], rgbMatch[2], rgbMatch[3]]
-      .map(n => Math.max(0, Math.min(255, Number(n))).toString(16).padStart(2, '0'))
-      .join('');
-    return `#${hex}`;
-  }
-  return fallback;
+function defaultHeadingSize(key) {
+  const map = { h1: '22px', h2: '18px', h3: '16px', h4: '15px', h5: '14px', h6: '14px' };
+  return map[key] || '16px';
+}
+
+function headingFontPresets(key) {
+  if (key === 'h1') return [20, 22, 24, 28];
+  if (key === 'h2') return [17, 18, 20];
+  if (key === 'h3') return [15, 16, 18];
+  return [];
+}
+
+function hasActiveMaterial(key) {
+  const matId = getStyle(key)?.materialTemplateId;
+  return Boolean(matId && matId !== 'none');
 }
 
 const defaultPFontSize = computed(() => getThemeDefaultStyles(props.themeId)?.p?.fontSize || '16px');
@@ -716,6 +1010,7 @@ function updateStyle(category, prop, value) {
   localStyles.value[category][prop] = value;
   syncFormToCssText(true);
   emitUpdate();
+  scheduleHistoryRecord();
 }
 
 function resetCategory(category) {
@@ -728,6 +1023,7 @@ function resetCategory(category) {
   }
   syncFormToCssText(true);
   emitUpdate();
+  scheduleHistoryRecord(true);
 }
 
 function resetAll() {
@@ -749,9 +1045,12 @@ function handleResetToThemeDefault() {
         changes: { from: 0, to: cmView.state.doc.length, insert: rawCssText.value }
       });
     }
-    savedStylesVersion.value += 1;
     syncCustomThemeName(props.themeId);
     emitUpdate();
+    nextTick(() => {
+      baselineStylesSnapshot.value = JSON.parse(JSON.stringify(effectiveStyles.value || {}));
+      scheduleHistoryRecord(true);
+    });
     resetToastMsg.value = '已恢复至保存状态';
     resetToastVisible.value = true;
     setTimeout(() => {
@@ -773,6 +1072,10 @@ function handleResetToThemeDefault() {
       });
     }
     emitUpdate();
+    nextTick(() => {
+      baselineStylesSnapshot.value = JSON.parse(JSON.stringify(effectiveStyles.value || {}));
+      scheduleHistoryRecord(true);
+    });
     resetToastMsg.value = '已恢复系统默认';
     resetToastVisible.value = true;
     setTimeout(() => {
@@ -806,8 +1109,7 @@ function handleSaveCustomTheme() {
     styles: merged,
     css: rawCssText.value
   });
-  initialCustomThemeBaselineCss.value = merged.customCss;
-  savedStylesVersion.value += 1;
+  baselineStylesSnapshot.value = JSON.parse(JSON.stringify(effectiveStyles.value || {}));
   saveToastVisible.value = true;
   setTimeout(() => {
     saveToastVisible.value = false;
@@ -829,16 +1131,6 @@ function handleSaveThemeAs() {
     merged.globalWidgets = local.globalWidgets;
   }
   emit('save-theme', merged);
-}
-
-function handleSave() {
-  const payload = JSON.parse(JSON.stringify(localStyles.value));
-  payload.customCss = rawCssText.value;
-  emit('save-custom-styles', payload);
-  saveToastVisible.value = true;
-  setTimeout(() => {
-    saveToastVisible.value = false;
-  }, 1800);
 }
 
 function emitUpdate() {
@@ -1373,6 +1665,7 @@ function handleCssTextChange(val) {
   });
 
   emitUpdate();
+  scheduleHistoryRecord();
 }
 
 const cmThemeCompartment = new Compartment();
@@ -1525,15 +1818,18 @@ const activeCssAnchorForMaterial = computed(() => {
 });
 
 function handleGlobalOutsideClick(e) {
-  if (!anchorPopoverOpen.value) return;
-  if (cssJumpBarRef.value && !cssJumpBarRef.value.contains(e.target)) {
+  if (anchorPopoverOpen.value && cssJumpBarRef.value && !cssJumpBarRef.value.contains(e.target)) {
     anchorPopoverOpen.value = false;
+  }
+  if (footerMenuOpen.value && footerDropdownRef.value && !footerDropdownRef.value.contains(e.target)) {
+    footerMenuOpen.value = false;
   }
 }
 
 function handleGlobalEscape(e) {
-  if (e.key === 'Escape' && anchorPopoverOpen.value) {
-    anchorPopoverOpen.value = false;
+  if (e.key === 'Escape') {
+    if (anchorPopoverOpen.value) anchorPopoverOpen.value = false;
+    if (footerMenuOpen.value) footerMenuOpen.value = false;
   }
 }
 
@@ -1606,6 +1902,7 @@ watch(rawCssText, (newVal) => {
 });
 
 onBeforeUnmount(() => {
+  if (historyRecordTimer) clearTimeout(historyRecordTimer);
   document.removeEventListener('mousedown', handleGlobalOutsideClick);
   document.removeEventListener('keydown', handleGlobalEscape);
   if (themeClassObserver) {
@@ -1630,7 +1927,10 @@ function scrollToSection(key) {
   activeTab.value = 'form';
   const targetGroup = resolveGroupForElement(targetKey, activeGroup.value);
   activeGroup.value = targetGroup;
-  expandedSections.value = new Set([targetKey]);
+  const nextExpanded = new Set(expandedSections.value);
+  nextExpanded.add(targetKey);
+  expandedSections.value = nextExpanded;
+  emit('section-focus', targetKey);
 
   const doScroll = () => {
     if (!customizerBodyRef.value) return false;
@@ -1667,98 +1967,93 @@ function scrollToSection(key) {
 }
 
 defineExpose({ scrollToSection });
-
-const cssLineCount = computed(() => {
-  return (rawCssText.value || '').split('\n').length;
-});
 </script>
 
 <template>
   <aside class="theme-customizer-panel" :class="{ 'is-embedded': embedded }">
-    <!-- Header -->
+    <!-- Single-Row Compact Header -->
     <div class="customizer-header">
-      <div class="customizer-header-left">
-        <Palette size="15" class="icon-palette" />
-        <span class="header-title">{{ embedded ? '样式编辑' : '主题编辑' }}</span>
+      <div class="header-theme-identity">
+        <span
+          class="header-theme-dot"
+          :style="{ backgroundColor: themeAccentDotColor }"
+          aria-hidden="true"
+        ></span>
+        <template v-if="isCustomTheme && isEditingThemeName">
+          <input
+            ref="themeNameInputRef"
+            v-model="customThemeNameDraft"
+            type="text"
+            class="header-name-input"
+            maxlength="40"
+            placeholder="主题名称"
+            aria-label="自定义主题名称"
+            @keydown.enter.prevent="commitThemeNameRename(true)"
+            @keydown.esc.prevent="cancelThemeNameRename"
+            @blur="commitThemeNameRename(false)"
+          />
+          <button
+            type="button"
+            class="header-rename-btn is-confirm"
+            aria-label="确认重命名"
+            @mousedown.prevent="commitThemeNameRename(true)"
+          >
+            <Check :size="12" />
+          </button>
+        </template>
+        <template v-else>
+          <span
+            class="header-theme-name"
+            :title="displayThemeName"
+            @dblclick="isCustomTheme && focusThemeNameInput()"
+          >{{ displayThemeName }}</span>
+          <button
+            v-if="isCustomTheme"
+            type="button"
+            class="header-rename-btn"
+            aria-label="修改主题名称"
+            title="修改主题名称"
+            @click="focusThemeNameInput"
+          >
+            <Pencil :size="12" />
+          </button>
+        </template>
       </div>
+
       <div class="customizer-header-right">
-        <button class="close-btn" @click="close" :aria-label="embedded ? '收起样式编辑' : '关闭主题编辑'">
-          <X size="15" />
+        <div class="compact-mode-switch" role="tablist" aria-label="编辑模式">
+          <span
+            class="compact-mode-glider"
+            :class="activeTab === 'code' ? 'is-right' : 'is-left'"
+            aria-hidden="true"
+          ></span>
+          <button
+            type="button"
+            role="tab"
+            class="compact-mode-btn"
+            :class="{ 'is-active': activeTab === 'form' }"
+            :aria-selected="activeTab === 'form'"
+            @click="activeTab = 'form'"
+          >配置</button>
+          <button
+            type="button"
+            role="tab"
+            class="compact-mode-btn"
+            :class="{ 'is-active': activeTab === 'code' }"
+            :aria-selected="activeTab === 'code'"
+            @click="activeTab = 'code'"
+          >&lt;/&gt; CSS</button>
+        </div>
+
+        <button
+          type="button"
+          class="close-btn"
+          @click="close"
+          :aria-label="embedded ? '收起样式编辑' : '关闭主题编辑'"
+        >
+          <X :size="15" />
         </button>
       </div>
-    </div>
-
-    <!-- Custom Theme Name Inline Editor (only for user custom themes) -->
-    <div v-if="isCustomTheme" class="custom-theme-name-bar">
-      <label class="custom-theme-name-label" for="custom-theme-name-input">主题名称</label>
-      <div class="custom-theme-name-field" :class="{ 'is-dirty': isThemeNameDirty }">
-        <input
-          id="custom-theme-name-input"
-          ref="themeNameInputRef"
-          v-model="customThemeNameDraft"
-          type="text"
-          class="custom-theme-name-input"
-          maxlength="40"
-          placeholder="输入主题名称"
-          aria-label="自定义主题名称"
-          @keydown.enter.prevent="commitThemeNameRename(true)"
-          @keydown.esc.prevent="cancelThemeNameRename"
-          @blur="commitThemeNameRename(false)"
-        />
-        <button
-          v-if="isThemeNameDirty"
-          type="button"
-          class="custom-theme-name-action is-confirm"
-          aria-label="保存主题名称"
-          title="回车或点击保存名称"
-          @mousedown.prevent="commitThemeNameRename(true)"
-        >
-          <Check size="13" />
-        </button>
-        <button
-          v-else
-          type="button"
-          class="custom-theme-name-action"
-          aria-label="重命名主题"
-          title="修改主题名称"
-          @click="focusThemeNameInput"
-        >
-          <Pencil size="12" />
-        </button>
-      </div>
-    </div>
-
-    <!-- Mode Switcher Tabs -->
-    <div class="customizer-mode-bar" role="tablist" aria-label="主题编辑模式">
-      <span
-        class="mode-bar-glider"
-        :class="activeTab === 'code' ? 'is-right' : 'is-left'"
-        aria-hidden="true"
-      ></span>
-      <button
-        role="tab"
-        class="mode-tab-btn"
-        :class="{ 'is-active': activeTab === 'form' }"
-        :aria-selected="activeTab === 'form'"
-        aria-label="可视化配置"
-        @click="activeTab = 'form'"
-      >
-        <Sliders size="13" class="mode-tab-icon" />
-        <span class="mode-tab-label-full">可视化配置</span>
-        <span class="mode-tab-label-short">可视化</span>
-      </button>
-      <button
-        role="tab"
-        class="mode-tab-btn"
-        :class="{ 'is-active': activeTab === 'code' }"
-        :aria-selected="activeTab === 'code'"
-        aria-label="源码编辑 (CSS)"
-        @click="activeTab = 'code'"
-      >
-        <Code2 size="13" class="mode-tab-icon" />
-        <span class="mode-tab-label-full">源码编辑 (CSS)</span>
-        <span class="mode-tab-label-short">源码</span>
-      </button>
     </div>
 
     <!-- Inspector Category Scope Bar (only in Visual Form Mode) -->
@@ -1800,35 +2095,207 @@ const cssLineCount = computed(() => {
         </div>
 
         <div class="section-content">
-          <!-- Header Widget Picker -->
-          <div class="widget-row-box">
+          <!-- Header Widget Picker & Inline Editor -->
+          <div class="widget-row-box" data-widget-slot="header">
             <div class="widget-row-header">
               <span class="widget-title">文章开头导读卡</span>
               <button type="button" class="widget-choose-btn" @click="openMaterialModal('header_widget')">
-                {{ localStyles?.globalWidgets?.headerWidgetId && localStyles?.globalWidgets?.headerWidgetId !== 'none' ? '更换' : '选择素材' }}
+                {{ activeHeaderWidgetId !== 'none' ? '更换' : '选择素材' }}
               </button>
             </div>
-            <div v-if="localStyles?.globalWidgets?.headerWidgetId && localStyles?.globalWidgets?.headerWidgetId !== 'none'" class="active-widget-banner">
-              <span class="widget-active-name">{{ getMaterialTemplateName(localStyles.globalWidgets.headerWidgetId) }}</span>
-              <button type="button" class="clear-widget-btn" aria-label="清除头部挂件" @click="updateGlobalWidget('headerWidgetId', 'none')">
-                <X :size="12" />
-              </button>
+            <div v-if="activeHeaderWidgetId !== 'none'" class="active-widget-banner">
+              <span class="widget-active-name">{{ getMaterialTemplateName(activeHeaderWidgetId) }}</span>
+              <div class="widget-banner-actions">
+                <button
+                  v-if="hasCustomWidgetContent(activeHeaderWidgetId)"
+                  type="button"
+                  class="reset-btn"
+                  @click="resetWidgetContent(activeHeaderWidgetId)"
+                >重置文案</button>
+                <button
+                  type="button"
+                  class="clear-widget-btn"
+                  aria-label="清除头部挂件"
+                  @click="updateGlobalWidget('headerWidgetId', 'none')"
+                >
+                  <X :size="12" />
+                </button>
+              </div>
+            </div>
+
+            <div v-if="activeHeaderWidgetSchema" class="widget-editor-panel">
+              <label
+                v-for="field in activeHeaderWidgetSchema.fields"
+                :key="field.key"
+                class="style-field style-field-wide"
+              >
+                <span class="field-label">{{ field.label }}</span>
+                <textarea
+                  v-if="field.type === 'textarea'"
+                  :rows="field.rows || 2"
+                  :value="getWidgetFieldValue(field)"
+                  :placeholder="field.placeholder || ''"
+                  class="widget-textarea"
+                  @input="updateGlobalWidget(field.key, $event.target.value)"
+                ></textarea>
+                <input
+                  v-else
+                  type="text"
+                  :value="getWidgetFieldValue(field)"
+                  :placeholder="field.placeholder || ''"
+                  class="widget-text-input"
+                  @input="updateGlobalWidget(field.key, $event.target.value)"
+                />
+              </label>
+
+              <div v-if="activeHeaderWidgetSchema.image" class="widget-image-field">
+                <span class="field-label">{{ activeHeaderWidgetSchema.image.label }}</span>
+                <div class="widget-image-card">
+                  <div
+                    class="widget-image-thumb"
+                    :class="`is-${activeHeaderWidgetSchema.image.shape || 'square'}`"
+                  >
+                    <img
+                      v-if="getWidgetImageUrl(activeHeaderWidgetSchema.image.key)"
+                      :src="getWidgetImageUrl(activeHeaderWidgetSchema.image.key)"
+                      :alt="activeHeaderWidgetSchema.image.label"
+                    />
+                    <ImageIcon v-else :size="16" class="widget-image-placeholder-icon" />
+                  </div>
+                  <div class="widget-image-meta">
+                    <span class="widget-image-hint">{{ activeHeaderWidgetSchema.image.hint }}</span>
+                    <div class="widget-image-actions">
+                      <button
+                        type="button"
+                        class="widget-upload-btn"
+                        :disabled="widgetImageUploadingKey === activeHeaderWidgetSchema.image.key"
+                        @click="triggerWidgetImageUpload(activeHeaderWidgetSchema.image.key)"
+                      >
+                        <Upload :size="12" />
+                        <span>{{ widgetImageUploadingKey === activeHeaderWidgetSchema.image.key ? '上传中...' : (getWidgetImageUrl(activeHeaderWidgetSchema.image.key) ? '更换图片' : '上传图片') }}</span>
+                      </button>
+                      <button
+                        v-if="getWidgetImageUrl(activeHeaderWidgetSchema.image.key)"
+                        type="button"
+                        class="widget-remove-img-btn"
+                        @click="handleWidgetImageUrlInput(activeHeaderWidgetSchema.image.key, '')"
+                      >移除</button>
+                    </div>
+                  </div>
+                </div>
+                <input
+                  type="text"
+                  :value="getWidgetImageUrl(activeHeaderWidgetSchema.image.key).startsWith('data:') ? '' : getWidgetImageUrl(activeHeaderWidgetSchema.image.key)"
+                  :placeholder="getWidgetImageUrl(activeHeaderWidgetSchema.image.key).startsWith('data:') ? '已使用本地上传图片（也可粘贴图片 URL 替换）' : '或粘贴图片链接 https://...'"
+                  class="widget-text-input widget-url-input"
+                  @change="handleWidgetImageUrlInput(activeHeaderWidgetSchema.image.key, $event.target.value)"
+                />
+                <span v-if="widgetImageErrorMap[activeHeaderWidgetSchema.image.key]" class="widget-field-error">
+                  {{ widgetImageErrorMap[activeHeaderWidgetSchema.image.key] }}
+                </span>
+              </div>
             </div>
           </div>
 
-          <!-- Footer Widget Picker -->
-          <div class="widget-row-box">
+          <!-- Footer Widget Picker & Inline Editor -->
+          <div class="widget-row-box" data-widget-slot="footer">
             <div class="widget-row-header">
               <span class="widget-title">文末名片 / 关注引导</span>
               <button type="button" class="widget-choose-btn" @click="openMaterialModal('footer_widget')">
-                {{ localStyles?.globalWidgets?.footerWidgetId && localStyles?.globalWidgets?.footerWidgetId !== 'none' ? '更换' : '选择素材' }}
+                {{ activeFooterWidgetId !== 'none' ? '更换' : '选择素材' }}
               </button>
             </div>
-            <div v-if="localStyles?.globalWidgets?.footerWidgetId && localStyles?.globalWidgets?.footerWidgetId !== 'none'" class="active-widget-banner">
-              <span class="widget-active-name">{{ getMaterialTemplateName(localStyles.globalWidgets.footerWidgetId) }}</span>
-              <button type="button" class="clear-widget-btn" aria-label="清除文末挂件" @click="updateGlobalWidget('footerWidgetId', 'none')">
-                <X :size="12" />
-              </button>
+            <div v-if="activeFooterWidgetId !== 'none'" class="active-widget-banner">
+              <span class="widget-active-name">{{ getMaterialTemplateName(activeFooterWidgetId) }}</span>
+              <div class="widget-banner-actions">
+                <button
+                  v-if="hasCustomWidgetContent(activeFooterWidgetId)"
+                  type="button"
+                  class="reset-btn"
+                  @click="resetWidgetContent(activeFooterWidgetId)"
+                >重置文案</button>
+                <button
+                  type="button"
+                  class="clear-widget-btn"
+                  aria-label="清除文末挂件"
+                  @click="updateGlobalWidget('footerWidgetId', 'none')"
+                >
+                  <X :size="12" />
+                </button>
+              </div>
+            </div>
+
+            <div v-if="activeFooterWidgetSchema" class="widget-editor-panel">
+              <label
+                v-for="field in activeFooterWidgetSchema.fields"
+                :key="field.key"
+                class="style-field style-field-wide"
+              >
+                <span class="field-label">{{ field.label }}</span>
+                <textarea
+                  v-if="field.type === 'textarea'"
+                  :rows="field.rows || 2"
+                  :value="getWidgetFieldValue(field)"
+                  :placeholder="field.placeholder || ''"
+                  class="widget-textarea"
+                  @input="updateGlobalWidget(field.key, $event.target.value)"
+                ></textarea>
+                <input
+                  v-else
+                  type="text"
+                  :value="getWidgetFieldValue(field)"
+                  :placeholder="field.placeholder || ''"
+                  class="widget-text-input"
+                  @input="updateGlobalWidget(field.key, $event.target.value)"
+                />
+              </label>
+
+              <div v-if="activeFooterWidgetSchema.image" class="widget-image-field">
+                <span class="field-label">{{ activeFooterWidgetSchema.image.label }}</span>
+                <div class="widget-image-card">
+                  <div
+                    class="widget-image-thumb"
+                    :class="`is-${activeFooterWidgetSchema.image.shape || 'square'}`"
+                  >
+                    <img
+                      v-if="getWidgetImageUrl(activeFooterWidgetSchema.image.key)"
+                      :src="getWidgetImageUrl(activeFooterWidgetSchema.image.key)"
+                      :alt="activeFooterWidgetSchema.image.label"
+                    />
+                    <ImageIcon v-else :size="16" class="widget-image-placeholder-icon" />
+                  </div>
+                  <div class="widget-image-meta">
+                    <span class="widget-image-hint">{{ activeFooterWidgetSchema.image.hint }}</span>
+                    <div class="widget-image-actions">
+                      <button
+                        type="button"
+                        class="widget-upload-btn"
+                        :disabled="widgetImageUploadingKey === activeFooterWidgetSchema.image.key"
+                        @click="triggerWidgetImageUpload(activeFooterWidgetSchema.image.key)"
+                      >
+                        <Upload :size="12" />
+                        <span>{{ widgetImageUploadingKey === activeFooterWidgetSchema.image.key ? '上传中...' : (getWidgetImageUrl(activeFooterWidgetSchema.image.key) ? '更换图片' : '上传图片') }}</span>
+                      </button>
+                      <button
+                        v-if="getWidgetImageUrl(activeFooterWidgetSchema.image.key)"
+                        type="button"
+                        class="widget-remove-img-btn"
+                        @click="handleWidgetImageUrlInput(activeFooterWidgetSchema.image.key, '')"
+                      >移除</button>
+                    </div>
+                  </div>
+                </div>
+                <input
+                  type="text"
+                  :value="getWidgetImageUrl(activeFooterWidgetSchema.image.key).startsWith('data:') ? '' : getWidgetImageUrl(activeFooterWidgetSchema.image.key)"
+                  :placeholder="getWidgetImageUrl(activeFooterWidgetSchema.image.key).startsWith('data:') ? '已使用本地上传图片（也可粘贴图片 URL 替换）' : '或粘贴图片链接 https://...'"
+                  class="widget-text-input widget-url-input"
+                  @change="handleWidgetImageUrlInput(activeFooterWidgetSchema.image.key, $event.target.value)"
+                />
+                <span v-if="widgetImageErrorMap[activeFooterWidgetSchema.image.key]" class="widget-field-error">
+                  {{ widgetImageErrorMap[activeFooterWidgetSchema.image.key] }}
+                </span>
+              </div>
             </div>
           </div>
         </div>
@@ -1858,7 +2325,14 @@ const cssLineCount = computed(() => {
               :class="{ 'is-collapsed': !isSectionExpanded(el.key) }"
             />
             <span class="section-title-text">{{ sectionDisplayTitle(el) }}</span>
-            <span v-if="!isSectionExpanded(el.key)" class="section-inline-preview">
+            <span
+              v-if="hasActiveMaterial(el.key)"
+              class="section-material-chip"
+              :title="getMaterialTemplateName(getStyle(el.key).materialTemplateId)"
+            >
+              {{ getMaterialTemplateName(getStyle(el.key).materialTemplateId) }}
+            </span>
+            <span v-else-if="!isSectionExpanded(el.key)" class="section-inline-preview">
               <span
                 v-if="getSectionSwatch(el.key)"
                 class="section-preview-dot"
@@ -1873,16 +2347,24 @@ const cssLineCount = computed(() => {
             <button
               v-if="hasMaterialSupport(el.key)"
               type="button"
-              class="replace-material-btn"
+              class="section-magic-btn"
+              :class="{ 'has-material': hasActiveMaterial(el.key) }"
               @click.stop="openMaterialModal(el.key)"
               :title="`选择${getMaterialTypeLabel(el.key)}素材模版`"
-            >素材</button>
+            >
+              <Sparkles :size="11" />
+              <span>素材</span>
+            </button>
             <button
               v-if="localStyles[el.key]"
               type="button"
-              class="reset-btn"
+              class="section-reset-icon-btn"
+              title="重置此项"
+              aria-label="重置此项"
               @click.stop="resetCategory(el.key)"
-            >重置</button>
+            >
+              <RotateCcw :size="12" />
+            </button>
           </div>
         </div>
 
@@ -1929,23 +2411,16 @@ const cssLineCount = computed(() => {
 
           <!-- Dedicated Body Customizer Section (页面画布) -->
           <div v-if="el.key === 'body'" class="style-controls">
-            <label class="style-field style-field-wide">
+            <div class="style-field style-field-wide">
               <span class="field-label">页面底色</span>
-              <div class="color-row">
-                <input
-                  type="color"
-                  :value="toSafeHexColor(getStyle('body').backgroundColor, '#ffffff')"
-                  @input="updateStyle('body', 'backgroundColor', $event.target.value)"
-                  class="color-picker"
-                />
-                <input
-                  type="text"
-                  :value="getStyle('body').backgroundColor || '#ffffff'"
-                  @input="updateStyle('body', 'backgroundColor', $event.target.value)"
-                  class="value-input"
-                />
-              </div>
-            </label>
+              <ThemeColorField
+                :modelValue="getStyle('body').backgroundColor || '#ffffff'"
+                fallback="#ffffff"
+                :swatches="themePaletteSwatches"
+                ariaLabel="页面底色"
+                @update:modelValue="v => updateStyle('body', 'backgroundColor', v)"
+              />
+            </div>
 
             <label class="style-field">
               <span class="field-label">字体</span>
@@ -1963,72 +2438,101 @@ const cssLineCount = computed(() => {
               </select>
             </label>
 
-            <label class="style-field">
-              <span class="field-label">页边距</span>
-              <input
-                type="text"
-                :value="getStyle('body').padding || '5px'"
-                @input="updateStyle('body', 'padding', $event.target.value)"
+            <div class="style-field">
+              <ThemeUnitField
+                label="页边距"
+                :modelValue="getStyle('body').padding || '5px'"
+                defaultUnit="px"
                 placeholder="5px"
-                class="value-input"
+                :presets="[5, 12, 20]"
+                :min="0"
+                :max="64"
+                :step="1"
+                @update:modelValue="v => updateStyle('body', 'padding', v)"
               />
-            </label>
+            </div>
           </div>
 
           <!-- Dedicated Paragraph Customizer (正文段落) -->
           <div v-else-if="el.key === 'p'" class="style-controls">
-            <label class="style-field">
+            <div class="style-field">
               <span class="field-label">文字色</span>
-              <div class="color-row">
-                <input
-                  type="color"
-                  :value="toSafeHexColor(getStyle('p').color || getStyle('body').color, '#2b2b2b')"
-                  @input="updateStyle('p', 'color', $event.target.value)"
-                  class="color-picker"
-                />
-                <input
-                  type="text"
-                  :value="getStyle('p').color || getStyle('body').color || '#2b2b2b'"
-                  @input="updateStyle('p', 'color', $event.target.value)"
-                  class="value-input"
-                />
+              <ThemeColorField
+                :modelValue="getStyle('p').color || getStyle('body').color || '#2b2b2b'"
+                fallback="#2b2b2b"
+                :swatches="themePaletteSwatches"
+                ariaLabel="正文文字色"
+                @update:modelValue="v => updateStyle('p', 'color', v)"
+              />
+            </div>
+
+            <div class="style-field">
+              <span class="field-label">对齐方式</span>
+              <div class="segmented-align-group" role="group" aria-label="段落对齐方式">
+                <button
+                  type="button"
+                  class="segmented-align-btn"
+                  :class="{ 'is-active': (getStyle('p').textAlign || 'left') === 'left' }"
+                  title="左对齐"
+                  aria-label="左对齐"
+                  @click="updateStyle('p', 'textAlign', 'left')"
+                ><AlignLeft :size="13" /></button>
+                <button
+                  type="button"
+                  class="segmented-align-btn"
+                  :class="{ 'is-active': getStyle('p').textAlign === 'center' }"
+                  title="居中对齐"
+                  aria-label="居中对齐"
+                  @click="updateStyle('p', 'textAlign', 'center')"
+                ><AlignCenter :size="13" /></button>
+                <button
+                  type="button"
+                  class="segmented-align-btn"
+                  :class="{ 'is-active': getStyle('p').textAlign === 'right' }"
+                  title="右对齐"
+                  aria-label="右对齐"
+                  @click="updateStyle('p', 'textAlign', 'right')"
+                ><AlignRight :size="13" /></button>
+                <button
+                  type="button"
+                  class="segmented-align-btn"
+                  :class="{ 'is-active': getStyle('p').textAlign === 'justify' }"
+                  title="两端对齐"
+                  aria-label="两端对齐"
+                  @click="updateStyle('p', 'textAlign', 'justify')"
+                ><AlignJustify :size="13" /></button>
               </div>
-            </label>
+            </div>
 
-            <label class="style-field">
-              <span class="field-label">对齐</span>
-              <select
-                :value="getStyle('p').textAlign || 'left'"
-                @change="updateStyle('p', 'textAlign', $event.target.value)"
-                class="style-select"
-              >
-                <option value="left">左对齐</option>
-                <option value="justify">两端对齐</option>
-                <option value="center">居中对齐</option>
-              </select>
-            </label>
-
-            <label class="style-field">
-              <span class="field-label">字号</span>
-              <input
-                type="text"
-                :value="getStyle('p').fontSize || defaultPFontSize"
-                @input="updateStyle('p', 'fontSize', $event.target.value)"
+            <div class="style-field">
+              <ThemeUnitField
+                label="字号"
+                :modelValue="getStyle('p').fontSize || defaultPFontSize"
+                defaultUnit="px"
                 :placeholder="defaultPFontSize"
-                class="value-input"
+                :presets="[14, 15, 16, 17]"
+                :min="12"
+                :max="28"
+                :step="1"
+                @update:modelValue="v => updateStyle('p', 'fontSize', v)"
               />
-            </label>
+            </div>
 
-            <label class="style-field">
-              <span class="field-label">行高</span>
-              <input
-                type="text"
-                :value="getStyle('p').lineHeight || '1.8'"
-                @input="updateStyle('p', 'lineHeight', $event.target.value)"
-                placeholder="1.8"
-                class="value-input"
+            <div class="style-field">
+              <ThemeUnitField
+                label="行高"
+                :modelValue="getStyle('p').lineHeight || '1.75'"
+                defaultUnit=""
+                displayUnit="倍"
+                placeholder="1.75"
+                :presets="[1.5, 1.75, 2.0]"
+                :min="1.1"
+                :max="3.0"
+                :step="0.05"
+                :precision="2"
+                @update:modelValue="v => updateStyle('p', 'lineHeight', v)"
               />
-            </label>
+            </div>
 
             <div class="style-field-wide advanced-disclosure-row">
               <button
@@ -2128,16 +2632,19 @@ const cssLineCount = computed(() => {
             </label>
 
             <!-- Code Font Size -->
-            <label class="style-field">
-              <span class="field-label">字号</span>
-              <input
-                type="text"
-                :value="getStyle('code').fontSize || '13px'"
-                @input="updateStyle('code', 'fontSize', $event.target.value)"
-                class="value-input"
+            <div class="style-field">
+              <ThemeUnitField
+                label="字号"
+                :modelValue="getStyle('code').fontSize || '13px'"
+                defaultUnit="px"
                 placeholder="13px"
+                :presets="[12, 13, 14]"
+                :min="10"
+                :max="22"
+                :step="1"
+                @update:modelValue="v => updateStyle('code', 'fontSize', v)"
               />
-            </label>
+            </div>
 
             <!-- Code Line Height -->
             <label class="style-field">
@@ -2188,41 +2695,27 @@ const cssLineCount = computed(() => {
             </label>
 
             <!-- Inline Code Colors -->
-            <label class="style-field">
+            <div class="style-field">
               <span class="field-label">行内字色</span>
-              <div class="color-row">
-                <input
-                  type="color"
-                  :value="toSafeHexColor(getStyle('code').color, '#bb2243')"
-                  @input="updateStyle('code', 'color', $event.target.value)"
-                  class="color-picker"
-                />
-                <input
-                  type="text"
-                  :value="getStyle('code').color || '#bb2243'"
-                  @input="updateStyle('code', 'color', $event.target.value)"
-                  class="value-input"
-                />
-              </div>
-            </label>
+              <ThemeColorField
+                :modelValue="getStyle('code').color || '#bb2243'"
+                fallback="#bb2243"
+                :swatches="themePaletteSwatches"
+                ariaLabel="行内代码文字色"
+                @update:modelValue="v => updateStyle('code', 'color', v)"
+              />
+            </div>
 
-            <label class="style-field">
+            <div class="style-field">
               <span class="field-label">行内底色</span>
-              <div class="color-row">
-                <input
-                  type="color"
-                  :value="toSafeHexColor(getStyle('code').backgroundColor, '#f5f7fa')"
-                  @input="updateStyle('code', 'backgroundColor', $event.target.value)"
-                  class="color-picker"
-                />
-                <input
-                  type="text"
-                  :value="getStyle('code').backgroundColor || 'rgba(27, 31, 35, 0.05)'"
-                  @input="updateStyle('code', 'backgroundColor', $event.target.value)"
-                  class="value-input"
-                />
-              </div>
-            </label>
+              <ThemeColorField
+                :modelValue="getStyle('code').backgroundColor || '#f5f7fa'"
+                fallback="#f5f7fa"
+                :swatches="themePaletteSwatches"
+                ariaLabel="行内代码底色"
+                @update:modelValue="v => updateStyle('code', 'backgroundColor', v)"
+              />
+            </div>
           </template>
 
           <!-- 2. Dedicated Unified Table Customizer (合并表格 table / th / td 统一设置) -->
@@ -2230,43 +2723,29 @@ const cssLineCount = computed(() => {
             <div class="table-customizer-grid">
               <!-- Subsection 1: 表头样式 (th) -->
               <div class="table-sub-group">
-                <span class="table-sub-title">表头样式 ( th )</span>
+                <span class="table-sub-title">表头样式 (th)</span>
                 <div class="table-sub-fields">
-                  <label class="style-field">
+                  <div class="style-field">
                     <span class="field-label">表头背景</span>
-                    <div class="color-row">
-                      <input
-                        type="color"
-                        :value="toSafeHexColor(getStyle('th').backgroundColor || getStyle('table').headerBg, '#f8fafc')"
-                        @input="e => { updateStyle('th', 'backgroundColor', e.target.value); updateStyle('table', 'headerBg', e.target.value); }"
-                        class="color-picker"
-                      />
-                      <input
-                        type="text"
-                        :value="getStyle('th').backgroundColor || getStyle('table').headerBg || '#f8fafc'"
-                        @input="e => { updateStyle('th', 'backgroundColor', e.target.value); updateStyle('table', 'headerBg', e.target.value); }"
-                        class="value-input"
-                      />
-                    </div>
-                  </label>
+                    <ThemeColorField
+                      :modelValue="getStyle('th').backgroundColor || getStyle('table').headerBg || '#f8fafc'"
+                      fallback="#f8fafc"
+                      :swatches="themePaletteSwatches"
+                      ariaLabel="表头背景色"
+                      @update:modelValue="v => { updateStyle('th', 'backgroundColor', v); updateStyle('table', 'headerBg', v); }"
+                    />
+                  </div>
 
-                  <label class="style-field">
+                  <div class="style-field">
                     <span class="field-label">表头文字</span>
-                    <div class="color-row">
-                      <input
-                        type="color"
-                        :value="toSafeHexColor(getStyle('th').color, '#18181b')"
-                        @input="updateStyle('th', 'color', $event.target.value)"
-                        class="color-picker"
-                      />
-                      <input
-                        type="text"
-                        :value="getStyle('th').color || '#18181b'"
-                        @input="updateStyle('th', 'color', $event.target.value)"
-                        class="value-input"
-                      />
-                    </div>
-                  </label>
+                    <ThemeColorField
+                      :modelValue="getStyle('th').color || '#18181b'"
+                      fallback="#18181b"
+                      :swatches="themePaletteSwatches"
+                      ariaLabel="表头文字色"
+                      @update:modelValue="v => updateStyle('th', 'color', v)"
+                    />
+                  </div>
 
                   <label class="style-field">
                     <span class="field-label">表头字重</span>
@@ -2283,156 +2762,110 @@ const cssLineCount = computed(() => {
 
               <!-- Subsection 2: 内容单元格 (td) 与边框 -->
               <div class="table-sub-group">
-                <span class="table-sub-title">内容单元格与边框 ( td / table )</span>
+                <span class="table-sub-title">内容单元格与边框 (td / table)</span>
                 <div class="table-sub-fields">
-                  <label class="style-field">
+                  <div class="style-field">
                     <span class="field-label">单元格文字</span>
-                    <div class="color-row">
-                      <input
-                        type="color"
-                        :value="toSafeHexColor(getStyle('td').color, '#27272a')"
-                        @input="updateStyle('td', 'color', $event.target.value)"
-                        class="color-picker"
-                      />
-                      <input
-                        type="text"
-                        :value="getStyle('td').color || '#27272a'"
-                        @input="updateStyle('td', 'color', $event.target.value)"
-                        class="value-input"
-                      />
-                    </div>
-                  </label>
+                    <ThemeColorField
+                      :modelValue="getStyle('td').color || '#27272a'"
+                      fallback="#27272a"
+                      :swatches="themePaletteSwatches"
+                      ariaLabel="单元格文字色"
+                      @update:modelValue="v => updateStyle('td', 'color', v)"
+                    />
+                  </div>
 
-                  <label class="style-field">
+                  <div class="style-field">
                     <span class="field-label">网格边框色</span>
-                    <div class="color-row">
-                      <input
-                        type="color"
-                        :value="toSafeHexColor(getStyle('td').borderColor || getStyle('table').borderColor, '#e4e4e7')"
-                        @input="e => { updateStyle('td', 'borderColor', e.target.value); updateStyle('table', 'borderColor', e.target.value); }"
-                        class="color-picker"
-                      />
-                      <input
-                        type="text"
-                        :value="getStyle('td').borderColor || getStyle('table').borderColor || '#e4e4e7'"
-                        @input="e => { updateStyle('td', 'borderColor', e.target.value); updateStyle('table', 'borderColor', e.target.value); }"
-                        class="value-input"
-                      />
-                    </div>
-                  </label>
+                    <ThemeColorField
+                      :modelValue="getStyle('td').borderColor || getStyle('table').borderColor || '#e4e4e7'"
+                      fallback="#e4e4e7"
+                      :swatches="themePaletteSwatches"
+                      ariaLabel="表格网格边框色"
+                      @update:modelValue="v => { updateStyle('td', 'borderColor', v); updateStyle('table', 'borderColor', v); }"
+                    />
+                  </div>
                 </div>
               </div>
             </div>
           </template>
 
-          <!-- 3. Standard Element Controls (For other elements including u, strong, blockquote, etc.) -->
+          <!-- 3. Standard Element Controls (For headings, blockquote, inline, img, etc.) -->
           <template v-else>
-            <!-- Color (文字色) -->
-            <label class="style-field" v-if="getStyle(el.key).color !== undefined || /^h[1-6]$/.test(el.key)">
-              <span class="field-label">文字色</span>
-              <div class="color-row">
-                <input
-                  type="color"
-                  :value="toSafeHexColor(getStyle(el.key).color, '#2775b6')"
-                  @input="updateStyle(el.key, 'color', $event.target.value)"
-                  class="color-picker"
-                />
-                <input
-                  type="text"
-                  :value="getStyle(el.key).color || '#2775b6'"
-                  @input="updateStyle(el.key, 'color', $event.target.value)"
-                  class="value-input"
-                />
-              </div>
-            </label>
+            <!-- Color (文字色 / 标题色) -->
+            <div class="style-field" v-if="getStyle(el.key).color !== undefined || /^h[1-6]$/.test(el.key)">
+              <span class="field-label">{{ /^h[1-6]$/.test(el.key) ? '标题颜色' : '文字色' }}</span>
+              <ThemeColorField
+                :modelValue="getStyle(el.key).color || '#2775b6'"
+                fallback="#2775b6"
+                :swatches="themePaletteSwatches"
+                :ariaLabel="`${sectionDisplayTitle(el)}颜色`"
+                @update:modelValue="v => updateStyle(el.key, 'color', v)"
+              />
+            </div>
 
             <!-- Background -->
-            <label class="style-field" v-if="getStyle(el.key).backgroundColor !== undefined">
-              <span class="field-label">背景色</span>
-              <div class="color-row">
-                <input
-                  type="color"
-                  :value="toSafeHexColor(getStyle(el.key).backgroundColor, '#f8fafc')"
-                  @input="updateStyle(el.key, 'backgroundColor', $event.target.value)"
-                  class="color-picker"
-                />
-                <input
-                  type="text"
-                  :value="getStyle(el.key).backgroundColor"
-                  @input="updateStyle(el.key, 'backgroundColor', $event.target.value)"
-                  class="value-input"
-                />
-              </div>
-            </label>
+            <div class="style-field" v-if="getStyle(el.key).backgroundColor !== undefined">
+              <span class="field-label">{{ el.key === 'mark' ? '高亮底色' : '背景色' }}</span>
+              <ThemeColorField
+                :modelValue="getStyle(el.key).backgroundColor || '#f8fafc'"
+                fallback="#f8fafc"
+                :swatches="themePaletteSwatches"
+                :ariaLabel="`${sectionDisplayTitle(el)}背景色`"
+                @update:modelValue="v => updateStyle(el.key, 'backgroundColor', v)"
+              />
+            </div>
 
             <!-- Border color -->
-            <label class="style-field" v-if="getStyle(el.key).borderLeftColor !== undefined || getStyle(el.key).borderColor !== undefined">
-              <span class="field-label">边框色</span>
-              <div class="color-row">
-                <input
-                  type="color"
-                  :value="toSafeHexColor(getStyle(el.key).borderLeftColor || getStyle(el.key).borderColor, '#d0d7de')"
-                  @input="updateStyle(el.key, getStyle(el.key).borderLeftColor ? 'borderLeftColor' : 'borderColor', $event.target.value)"
-                  class="color-picker"
-                />
-                <input
-                  type="text"
-                  :value="getStyle(el.key).borderLeftColor || getStyle(el.key).borderColor"
-                  @input="updateStyle(el.key, getStyle(el.key).borderLeftColor ? 'borderLeftColor' : 'borderColor', $event.target.value)"
-                  class="value-input"
-                />
-              </div>
-            </label>
+            <div class="style-field" v-if="getStyle(el.key).borderLeftColor !== undefined || getStyle(el.key).borderColor !== undefined">
+              <span class="field-label">{{ el.key === 'hr' ? '线条颜色' : '边框色' }}</span>
+              <ThemeColorField
+                :modelValue="getStyle(el.key).borderLeftColor || getStyle(el.key).borderColor || '#d0d7de'"
+                fallback="#d0d7de"
+                :swatches="themePaletteSwatches"
+                :ariaLabel="`${sectionDisplayTitle(el)}边框色`"
+                @update:modelValue="v => updateStyle(el.key, getStyle(el.key).borderLeftColor !== undefined ? 'borderLeftColor' : 'borderColor', v)"
+              />
+            </div>
 
             <!-- Table Header / Accent Background -->
-            <label class="style-field" v-if="getStyle(el.key).headerBg !== undefined">
+            <div class="style-field" v-if="getStyle(el.key).headerBg !== undefined">
               <span class="field-label">表头背景色</span>
-              <div class="color-row">
-                <input
-                  type="color"
-                  :value="toSafeHexColor(getStyle(el.key).headerBg, '#f8fafc')"
-                  @input="updateStyle(el.key, 'headerBg', $event.target.value)"
-                  class="color-picker"
-                />
-                <input
-                  type="text"
-                  :value="getStyle(el.key).headerBg"
-                  @input="updateStyle(el.key, 'headerBg', $event.target.value)"
-                  class="value-input"
-                />
-              </div>
-            </label>
+              <ThemeColorField
+                :modelValue="getStyle(el.key).headerBg || '#f8fafc'"
+                fallback="#f8fafc"
+                :swatches="themePaletteSwatches"
+                ariaLabel="表头背景色"
+                @update:modelValue="v => updateStyle(el.key, 'headerBg', v)"
+              />
+            </div>
 
             <!-- Blockquote text color -->
-            <label class="style-field" v-if="getStyle(el.key).textColor !== undefined">
+            <div class="style-field" v-if="getStyle(el.key).textColor !== undefined">
               <span class="field-label">引用文字色</span>
-              <div class="color-row">
-                <input
-                  type="color"
-                  :value="toSafeHexColor(getStyle(el.key).textColor, '#57606a')"
-                  @input="updateStyle(el.key, 'textColor', $event.target.value)"
-                  class="color-picker"
-                />
-                <input
-                  type="text"
-                  :value="getStyle(el.key).textColor"
-                  @input="updateStyle(el.key, 'textColor', $event.target.value)"
-                  class="value-input"
-                />
-              </div>
-            </label>
+              <ThemeColorField
+                :modelValue="getStyle(el.key).textColor || '#57606a'"
+                fallback="#57606a"
+                :swatches="themePaletteSwatches"
+                ariaLabel="引用文字色"
+                @update:modelValue="v => updateStyle(el.key, 'textColor', v)"
+              />
+            </div>
 
             <!-- Font size -->
-            <label class="style-field" v-if="getStyle(el.key).fontSize !== undefined || /^h[1-6]$/.test(el.key)">
-              <span class="field-label">字号</span>
-              <input
-                type="text"
-                :value="getStyle(el.key).fontSize || (el.key === 'h1' ? '22px' : el.key === 'h2' ? '18px' : el.key === 'h3' ? '16px' : el.key === 'h4' ? '15px' : '14px')"
-                @input="updateStyle(el.key, 'fontSize', $event.target.value)"
-                class="value-input"
-                :placeholder="el.key === 'h1' ? '22px' : el.key === 'h2' ? '18px' : el.key === 'h3' ? '16px' : el.key === 'h4' ? '15px' : '14px'"
+            <div class="style-field" v-if="getStyle(el.key).fontSize !== undefined || /^h[1-6]$/.test(el.key)">
+              <ThemeUnitField
+                label="字号"
+                :modelValue="getStyle(el.key).fontSize || defaultHeadingSize(el.key)"
+                defaultUnit="px"
+                :placeholder="defaultHeadingSize(el.key)"
+                :presets="headingFontPresets(el.key)"
+                :min="11"
+                :max="42"
+                :step="1"
+                @update:modelValue="v => updateStyle(el.key, 'fontSize', v)"
               />
-            </label>
+            </div>
 
             <!-- Font weight -->
             <label class="style-field" v-if="getStyle(el.key).fontWeight !== undefined || /^h[1-6]$/.test(el.key)">
@@ -2447,49 +2880,72 @@ const cssLineCount = computed(() => {
             </label>
 
             <!-- Line height -->
-            <label class="style-field" v-if="getStyle(el.key).lineHeight !== undefined || /^h[1-6]$/.test(el.key)">
-              <span class="field-label">行高</span>
-              <select
-                :value="getStyle(el.key).lineHeight || '1.6'"
-                @change="updateStyle(el.key, 'lineHeight', $event.target.value)"
-                class="style-select"
-              >
-                <option value="1.4">1.4</option>
-                <option value="1.6">1.6</option>
-                <option value="1.8">1.8</option>
-                <option value="2.0">2.0</option>
-              </select>
-            </label>
+            <div class="style-field" v-if="getStyle(el.key).lineHeight !== undefined || /^h[1-6]$/.test(el.key)">
+              <ThemeUnitField
+                label="行高"
+                :modelValue="getStyle(el.key).lineHeight || '1.5'"
+                defaultUnit=""
+                displayUnit="倍"
+                placeholder="1.5"
+                :min="1.0"
+                :max="3.0"
+                :step="0.05"
+                :precision="2"
+                @update:modelValue="v => updateStyle(el.key, 'lineHeight', v)"
+              />
+            </div>
 
             <!-- Text alignment (for headings or elements with textAlign) -->
-            <label class="style-field" v-if="getStyle(el.key).textAlign !== undefined || /^h[1-6]$/.test(el.key)">
+            <div class="style-field style-field-wide" v-if="getStyle(el.key).textAlign !== undefined || /^h[1-6]$/.test(el.key)">
               <span class="field-label">对齐方式</span>
-              <select
-                :value="getStyle(el.key).textAlign || 'left'"
-                @change="updateStyle(el.key, 'textAlign', $event.target.value)"
-                class="style-select"
-              >
-                <option value="left">左对齐</option>
-                <option value="center">居中对齐</option>
-                <option value="right">右对齐</option>
-              </select>
-            </label>
+              <div class="segmented-align-group" role="group" :aria-label="`${sectionDisplayTitle(el)}对齐方式`">
+                <button
+                  type="button"
+                  class="segmented-align-btn is-labeled"
+                  :class="{ 'is-active': (getStyle(el.key).textAlign || 'left') === 'left' }"
+                  @click="updateStyle(el.key, 'textAlign', 'left')"
+                >左对齐</button>
+                <button
+                  type="button"
+                  class="segmented-align-btn is-labeled"
+                  :class="{ 'is-active': getStyle(el.key).textAlign === 'center' }"
+                  @click="updateStyle(el.key, 'textAlign', 'center')"
+                >居中</button>
+                <button
+                  type="button"
+                  class="segmented-align-btn is-labeled"
+                  :class="{ 'is-active': getStyle(el.key).textAlign === 'right' }"
+                  @click="updateStyle(el.key, 'textAlign', 'right')"
+                >右对齐</button>
+              </div>
+            </div>
 
             <!-- Image controls (for img element) -->
             <template v-if="el.key === 'img'">
               <!-- Image alignment -->
-              <label class="style-field">
+              <div class="style-field style-field-wide">
                 <span class="field-label">对齐方式</span>
-                <select
-                  :value="getStyle('img').margin || '0 auto'"
-                  @change="updateStyle('img', 'margin', $event.target.value)"
-                  class="style-select"
-                >
-                  <option value="0 auto">居中对齐</option>
-                  <option value="0 auto 0 0">左对齐</option>
-                  <option value="0 0 0 auto">右对齐</option>
-                </select>
-              </label>
+                <div class="segmented-align-group" role="group" aria-label="图片对齐方式">
+                  <button
+                    type="button"
+                    class="segmented-align-btn is-labeled"
+                    :class="{ 'is-active': getStyle('img').margin === '0 auto 0 0' }"
+                    @click="updateStyle('img', 'margin', '0 auto 0 0')"
+                  >左对齐</button>
+                  <button
+                    type="button"
+                    class="segmented-align-btn is-labeled"
+                    :class="{ 'is-active': (getStyle('img').margin || '0 auto') === '0 auto' }"
+                    @click="updateStyle('img', 'margin', '0 auto')"
+                  >居中</button>
+                  <button
+                    type="button"
+                    class="segmented-align-btn is-labeled"
+                    :class="{ 'is-active': getStyle('img').margin === '0 0 0 auto' }"
+                    @click="updateStyle('img', 'margin', '0 0 0 auto')"
+                  >右对齐</button>
+                </div>
+              </div>
 
               <!-- Image border radius -->
               <label class="style-field">
@@ -2656,39 +3112,85 @@ const cssLineCount = computed(() => {
       </div>
     </div>
 
-    <!-- Footer -->
+    <!-- Sticky Bottom Action Dock -->
     <div class="customizer-footer">
       <span v-if="resetToastVisible" class="reset-toast-tip">{{ resetToastMsg }}</span>
-      <button
-        v-if="!isCustomTheme || hasUnsavedChanges"
-        class="reset-all-btn"
-        @click="resetAll"
-        :title="isCustomTheme ? '恢复为上次保存时的样式状态' : '清空自定义覆盖，恢复为当前预设主题初始样式'"
-      >
-        <RotateCcw size="13" />
-        <span>{{ isCustomTheme ? '恢复未保存' : '恢复默认' }}</span>
-      </button>
 
-      <!-- If built-in system theme: ONLY allow "另存为主题" -->
-      <button
-        v-if="!isCustomTheme"
-        class="save-theme-btn"
-        @click="handleSaveThemeAs"
-      >
-        <Palette size="13" />
-        <span>另存为主题</span>
-      </button>
+      <div class="history-btn-group" role="group" aria-label="撤销与重做">
+        <button
+          type="button"
+          class="history-icon-btn"
+          :disabled="!canUndo"
+          title="撤销"
+          aria-label="撤销上一步修改"
+          @click="handleUndo"
+        >
+          <Undo2 :size="14" />
+        </button>
+        <button
+          type="button"
+          class="history-icon-btn"
+          :disabled="!canRedo"
+          title="重做"
+          aria-label="重做下一步修改"
+          @click="handleRedo"
+        >
+          <Redo2 :size="14" />
+        </button>
+      </div>
 
-      <!-- If user's custom theme: ONLY allow "保存主题" -->
-      <button
-        v-else
-        class="save-styles-btn is-save-theme"
-        @click="handleSaveCustomTheme"
-      >
-        <Save size="13" />
-        <span>保存主题</span>
-        <span v-if="saveToastVisible" class="save-toast-tip">已保存</span>
-      </button>
+      <div class="split-save-group" ref="footerDropdownRef">
+        <button
+          v-if="isCustomTheme"
+          type="button"
+          class="split-save-main"
+          @click="handleSaveCustomTheme"
+        >
+          <Check :size="14" />
+          <span>{{ saveToastVisible ? '已保存' : (modifiedCount > 0 ? `保存主题 · ${modifiedCount}项修改` : '保存主题') }}</span>
+        </button>
+        <button
+          v-else
+          type="button"
+          class="split-save-main"
+          @click="handleSaveThemeAs"
+        >
+          <Check :size="14" />
+          <span>{{ modifiedCount > 0 ? `另存为主题 · ${modifiedCount}项修改` : '另存为主题' }}</span>
+        </button>
+
+        <button
+          type="button"
+          class="split-save-caret"
+          :class="{ 'is-open': footerMenuOpen }"
+          :aria-expanded="footerMenuOpen"
+          aria-label="更多主题操作"
+          @click.stop="footerMenuOpen = !footerMenuOpen"
+        >
+          <ChevronDown :size="14" class="split-save-caret-icon" />
+        </button>
+
+        <Transition name="footer-pop-fade">
+          <div v-if="footerMenuOpen" class="footer-dropdown-menu" role="menu">
+            <button
+              type="button"
+              role="menuitem"
+              class="footer-menu-item"
+              @click="footerMenuOpen = false; handleSaveThemeAs()"
+            >
+              <span>另存为新主题</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              class="footer-menu-item is-danger"
+              @click="footerMenuOpen = false; resetAll()"
+            >
+              <span>{{ isCustomTheme ? '恢复未保存' : '恢复默认' }}</span>
+            </button>
+          </div>
+        </Transition>
+      </div>
     </div>
   </aside>
 

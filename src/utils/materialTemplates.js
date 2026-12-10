@@ -7,6 +7,7 @@
  * Split out of the former materialLibrary.js. */
 
 import { buildTripleLikeFooter, buildQrFollowFooter, buildAuthorFooter, buildSocialMatrixFooter, buildPreviousArticlesFooter } from './materialBuilders';
+import { escapeWidgetHtml, escapeWidgetMultiline, sanitizeWidgetImageUrl } from './widgetSchema';
 
 export const materialCategories = [
   { id: 'all', name: '全部素材' },
@@ -2730,53 +2731,93 @@ export const headerWidgetTemplates = [
   {
     id: 'hdr-135-guide-card',
     name: '静谧青竹·专栏导读卡',
-    description: '淡雅青绿底纹与清晰元信息眉行，适合深度专栏开篇',
+    description: '青竹左轨 + 清朗纸面与阅读时长，支持配图与摘要自定义',
     tag: '绿色导读卡',
     styleCategory: 'fresh',
-    previewHtml: `<div style="background:#f6faf7;border:1px solid #d1e7d9;border-radius:6px;padding:6px 8px;font-size:11px;color:#14532d;"><div style="font-size:10px;color:#15803d;font-weight:700;margin-bottom:2px;">专栏导读 · 约 5 分钟</div><div style="color:#1e392a;">系统梳理方法论与落地步骤</div></div>`,
+    previewHtml: `<div style="background-color:#f6faf7;border:1px solid #cce3d5;border-left:3px solid #15803d;border-radius:8px;padding:10px 12px;font-size:11px;color:#14532d;"><div style="font-size:10px;color:#15803d;font-weight:700;margin-bottom:3px;">专栏导读 · 约 5 分钟</div><div style="color:#1e392a;">系统梳理方法论与落地步骤</div></div>`,
     render: (options = {}) => {
-      const summary = options.summary || '本文系统梳理了从底层逻辑到实操落地的完整方法，建议收藏后结合实际场景对照阅读。';
-      const readTime = options.readTime || '5 分钟';
-      return `<section style="margin: 0 0 24px 0; padding: 16px 20px; background-color: #f6faf7; border: 1px solid #d1e7d9; border-radius: 10px; box-sizing: border-box;" data-material="true">
-  <div style="display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid #dceee2;">
-    <span style="font-size: 12px; font-weight: 700; color: #15803d; letter-spacing: 0.8px;">专栏导读</span>
-    <span style="font-size: 12px; color: #3f6b53; font-variant-numeric: tabular-nums;">阅读时长约 ${readTime}</span>
-  </div>
-  <p style="font-size: 14px; line-height: 1.75; color: #14532d; margin: 0; word-break: break-word;">${summary}</p>
+      const badge = escapeWidgetHtml(options.badge || '专栏导读');
+      const readTime = escapeWidgetHtml(options.readTime || '5 分钟');
+      const summary = escapeWidgetMultiline(options.summary || '本文系统梳理了从底层逻辑到实操落地的完整方法，建议收藏后结合实际场景对照阅读。');
+      const safeImage = sanitizeWidgetImageUrl(options.imageUrl);
+      return `<section style="margin: 0 0 24px 0; padding: 16px 18px; background-color: #f6faf7; border: 1px solid #cce3d5; border-left: 3.5px solid #15803d; border-radius: 10px; box-sizing: border-box;" data-material="true">
+  <table style="width: 100%; border-collapse: collapse; border: none; background-color: transparent; margin-bottom: 10px;">
+    <tbody><tr>
+      <td style="padding: 0; border: none; background-color: transparent; vertical-align: middle;">
+        <span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background-color: #15803d; vertical-align: middle; margin-right: 6px;"></span>
+        <span style="font-size: 12px; font-weight: 700; color: #15803d; letter-spacing: 0.8px; vertical-align: middle;">${badge}</span>
+      </td>
+      <td style="padding: 0; border: none; background-color: transparent; text-align: right; vertical-align: middle;">
+        <span style="font-size: 11.5px; color: #3f6b53; font-variant-numeric: tabular-nums;">约 ${readTime}</span>
+      </td>
+    </tr></tbody>
+  </table>
+  <table style="width: 100%; border-collapse: collapse; border: none; border-top: 1px solid #dceee2; background-color: transparent;">
+    <tbody><tr>
+      <td style="padding: 10px 0 0; border: none; background-color: transparent; vertical-align: top;">
+        <p style="font-size: 14px; line-height: 1.78; color: #163020; margin: 0; word-break: break-word;">${summary}</p>
+      </td>${safeImage ? `<td style="width: 72px; padding: 10px 0 0 14px; border: none; background-color: transparent; vertical-align: top; text-align: right;">
+        <img src="${escapeWidgetHtml(safeImage)}" alt="${badge}" style="width: 58px; height: 58px; border-radius: 8px; object-fit: cover; display: block; border: 1px solid #cce3d5;" />
+      </td>` : ''}
+    </tr></tbody>
+  </table>
 </section>`;
     }
   },
   {
     id: 'hw-tldr-summary',
     name: '墨韵刊首·核心要点速览',
-    description: '顶部墨黑实线 + 浅灰阅读区，直切文章核心结论',
+    description: '瑞士刊物三点黑线眉栏 + 柔白纸面，直切文章核心结论',
     tag: '要点导读',
     styleCategory: 'business',
-    previewHtml: `<div style="background:#f8fafc;border-top:2px solid #0f172a;padding:6px 8px;font-size:11px;color:#0f172a;"><div style="font-weight:700;margin-bottom:2px;">核心要点</div><div style="color:#475569;font-size:10px;">一分钟快速把握全文关键结论</div></div>`,
+    previewHtml: `<div style="background-color:#f9fafb;border:1px solid #e5e7eb;border-top:2.5px solid #111827;border-radius:6px;padding:10px 12px;font-size:11px;color:#111827;"><div style="font-weight:700;margin-bottom:3px;">核心要点 · 1 分钟速览</div><div style="color:#4b5563;font-size:10.5px;">一分钟快速把握全文关键结论</div></div>`,
     render: (options = {}) => {
-      const summary = options.summary || '通过结构化排版与统一视觉规范，减少多平台发布时的重复调整成本，让阅读焦点回到内容本身。';
-      return `<section style="margin: 0 0 24px 0; padding: 16px 20px; background: #f8fafc; border-top: 2px solid #0f172a; border-bottom: 1px solid #e2e8f0; box-sizing: border-box;" data-material="true">
-  <div style="font-size: 12px; font-weight: 700; color: #0f172a; letter-spacing: 1px; margin-bottom: 8px;">核心要点</div>
-  <p style="margin: 0; font-size: 14px; color: #334155; line-height: 1.75; word-break: break-word;">${summary}</p>
+      const title = escapeWidgetHtml(options.title || '核心要点');
+      const readTime = escapeWidgetHtml(options.readTime || '1 分钟速览');
+      const summary = escapeWidgetMultiline(options.summary || '通过结构化排版与统一视觉规范，减少多平台发布时的重复调整成本，让阅读焦点回到内容本身。');
+      const safeImage = sanitizeWidgetImageUrl(options.imageUrl);
+      return `<section style="margin: 0 0 24px 0; padding: 16px 20px; background-color: #f9fafb; border: 1px solid #e5e7eb; border-top: 3px solid #111827; border-radius: 0 0 10px 10px; box-sizing: border-box;" data-material="true">
+  ${safeImage ? `<div style="margin-bottom: 12px; border-radius: 6px; overflow: hidden; border: 1px solid #e5e7eb;"><img src="${escapeWidgetHtml(safeImage)}" alt="${title}" style="width: 100%; max-height: 170px; object-fit: cover; display: block;" /></div>` : ''}
+  <table style="width: 100%; border-collapse: collapse; border: none; background-color: transparent; margin-bottom: 8px;">
+    <tbody><tr>
+      <td style="padding: 0; border: none; background-color: transparent; vertical-align: middle;">
+        <span style="display: inline-block; width: 6px; height: 6px; background-color: #111827; vertical-align: middle; margin-right: 7px;"></span>
+        <span style="font-size: 12.5px; font-weight: 700; color: #111827; letter-spacing: 0.8px; vertical-align: middle;">${title}</span>
+      </td>
+      <td style="padding: 0; border: none; background-color: transparent; text-align: right; vertical-align: middle;">
+        <span style="font-size: 11px; color: #6b7280; letter-spacing: 0.4px;">${readTime}</span>
+      </td>
+    </tr></tbody>
+  </table>
+  <p style="margin: 0; font-size: 14px; color: #374151; line-height: 1.78; word-break: break-word;">${summary}</p>
 </section>`;
     }
   },
   {
     id: 'hdr-simple-indigo',
     name: '上下细线·极简阅读提示栏',
-    description: '轻盈上下细线夹排，克制低调，适合随笔与专栏前言',
+    description: '深墨顶线 + 轻盈留白夹排，适合随笔、专栏合集提示',
     tag: '极简导读',
     styleCategory: 'business',
-    previewHtml: `<div style="border-top:1px solid #cbd5e1;border-bottom:1px solid #cbd5e1;padding:5px 2px;font-size:11px;color:#334155;"><span style="color:#64748b;font-weight:700;margin-right:6px;">阅读提示</span><span>收录于专栏合集</span></div>`,
+    previewHtml: `<div style="border-top:1.5px solid #1e293b;border-bottom:1px solid #e2e8f0;padding:8px 4px;font-size:11px;color:#334155;"><span style="color:#64748b;font-weight:700;margin-right:6px;">阅读提示</span><span>收录于专栏合集</span></div>`,
     render: (options = {}) => {
-      const guideText = options.guideText || '本文已收录至专栏合集，建议配合文末参考清单一起阅读。';
-      return `<section style="margin: 0 0 24px 0; padding: 13px 2px; border-top: 1px solid #cbd5e1; border-bottom: 1px solid #cbd5e1; box-sizing: border-box;" data-material="true">
-  <div style="font-size: 11.5px; font-weight: 700; color: #64748b; letter-spacing: 1.2px; margin-bottom: 5px;">阅读提示</div>
-  <div style="font-size: 13.5px; color: #334155; line-height: 1.7; word-break: break-word;">${guideText}</div>
+      const badge = escapeWidgetHtml(options.badge || '阅读提示');
+      const guideText = escapeWidgetMultiline(options.guideText || '本文已收录至专栏合集，建议配合文末参考清单一起阅读。');
+      const safeImage = sanitizeWidgetImageUrl(options.imageUrl);
+      return `<section style="margin: 0 0 24px 0; padding: 14px 4px; border-top: 1.5px solid #1e293b; border-bottom: 1px solid #cbd5e1; box-sizing: border-box;" data-material="true">
+  <table style="width: 100%; border-collapse: collapse; border: none; background-color: transparent;">
+    <tbody><tr>
+      ${safeImage ? `<td style="width: 52px; padding: 0 12px 0 0; border: none; background-color: transparent; vertical-align: middle;"><img src="${escapeWidgetHtml(safeImage)}" alt="${badge}" style="width: 42px; height: 42px; border-radius: 6px; object-fit: cover; display: block; border: 1px solid #e2e8f0;" /></td>` : ''}
+      <td style="padding: 0; border: none; background-color: transparent; vertical-align: middle;">
+        <div style="font-size: 11px; font-weight: 700; color: #64748b; letter-spacing: 1.4px; margin-bottom: 4px;">${badge}</div>
+        <div style="font-size: 13.5px; color: #334155; line-height: 1.72; word-break: break-word;">${guideText}</div>
+      </td>
+    </tr></tbody>
+  </table>
 </section>`;
     }
   },
-  // ── 高定大刊 · 顶部导读新批次 ──
+  // ── 高定大刊 · 顶部导读 ──
   {
     id: 'hw-atelier-masthead',
     name: '高定 · 纽约客卷首报头导读',
@@ -2785,11 +2826,13 @@ export const headerWidgetTemplates = [
     styleCategory: 'atelier',
     previewHtml: `<div style="background-color:#faf7f2;border-top:2px solid #181512;border-bottom:1px solid #181512;padding:9px 11px;text-align:center;"><div style="font-size:13.5px;font-weight:700;letter-spacing:3.5px;color:#181512;font-family:'Songti SC',Georgia,serif;margin-bottom:5px;">卷首导读</div><div style="font-size:10px;letter-spacing:1.4px;color:#8a5a36;border-top:1px solid #dfd6c7;border-bottom:1px solid #dfd6c7;padding:3px 0;margin-bottom:6px;">第一期 · 约 6 分钟</div><div style="font-size:11.5px;color:#2e2924;line-height:1.72;font-family:'Songti SC',serif;text-align:left;">本期聚焦纸墨排版秩序与深度长文的视觉呼吸感。</div></div>`,
     render: (options = {}) => {
-      const issueLabel = options.issueLabel || '第一期 · 专论';
-      const readTime = options.readTime || '约 6 分钟';
-      const guideText = options.guideText || '本期聚焦内容结构与出版物级视觉秩序，建议留出片刻安静时光完整阅读。';
+      const title = escapeWidgetHtml(options.title || '卷首导读');
+      const issueLabel = escapeWidgetHtml(options.issueLabel || '第一期 · 专论');
+      const readTime = escapeWidgetHtml(options.readTime || '约 6 分钟');
+      const guideText = escapeWidgetMultiline(options.guideText || '本期聚焦内容结构与出版物级视觉秩序，建议留出片刻安静时光完整阅读。');
+      const safeImage = sanitizeWidgetImageUrl(options.imageUrl);
       return `<section style="margin: 0 0 28px 0; background-color: #faf7f2; border-top: 2px solid #181512; border-bottom: 1px solid #181512; padding: 16px 18px; clear: both; box-sizing: border-box;" data-material="true">
-  <section style="text-align: center; font-size: 16px; font-weight: 700; letter-spacing: 4.5px; color: #181512; font-family: 'Songti SC', 'Noto Serif SC', Georgia, serif; margin-bottom: 10px;">卷首导读</section>
+  <section style="text-align: center; font-size: 16px; font-weight: 700; letter-spacing: 4.5px; color: #181512; font-family: 'Songti SC', 'Noto Serif SC', Georgia, serif; margin-bottom: 10px;">${title}</section>
   <table style="width: 100%; border-collapse: collapse; border: none; border-top: 1px solid #dfd6c7; border-bottom: 1px solid #dfd6c7; margin: 0 0 12px 0;">
     <tbody>
       <tr>
@@ -2798,6 +2841,7 @@ export const headerWidgetTemplates = [
       </tr>
     </tbody>
   </table>
+  ${safeImage ? `<div style="margin-bottom: 12px; border: 1px solid #dfd6c7; padding: 3px; background-color: #ffffff;"><img src="${escapeWidgetHtml(safeImage)}" alt="${title}" style="width: 100%; max-height: 180px; object-fit: cover; display: block;" /></div>` : ''}
   <section style="font-size: 14.5px; color: #2e2924; line-height: 1.9; font-family: 'Songti SC', 'Noto Serif SC', 'STSong', Georgia, serif; word-break: break-word;">${guideText}</section>
 </section>`;
     }
@@ -2817,85 +2861,78 @@ export const footerWidgetTemplates = [
   {
     id: 'f-135-triple-like',
     name: '文末互动引导',
-    description: '简洁的点赞、在看与分享提示，适合文章结尾',
+    description: '温润卡片三连互动引导，支持自定义导语与署名配图',
     tag: '文末互动',
     styleCategory: 'minimal',
-    previewHtml: `<div style="padding:6px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:4px;font-size:11px;text-align:center;color:#334155;">点赞支持　·　在看　·　转发分享</div>`,
-    render: (options = {}) => {
-      const tip = options.tip || '如果这篇内容对你有帮助';
-      return buildTripleLikeFooter(tip);
-    }
+    previewHtml: `<div style="padding:10px;background-color:#fafaf9;border:1px solid #e7e5e4;border-radius:8px;font-size:11px;text-align:center;color:#292524;">如果这篇内容对你有帮助<br/><span style="color:#78716c;font-size:10px;">点赞支持 · 点亮在看 · 转发分享</span></div>`,
+    render: (options = {}) => buildTripleLikeFooter(options)
   },
   {
     id: 'f-135-qrcode-card',
     name: '公众号二维码卡',
-    description: '简洁的公众号关注引导与二维码替换位',
+    description: '支持上传专属二维码与自定义引导文案的关注名片',
     tag: '二维码关注卡',
     styleCategory: 'minimal',
-    previewHtml: `<div style="padding:6px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:4px;font-size:11px;color:#334155;">扫码关注公众号　　二维码</div>`,
-    render: (options = {}) => {
-      const title = options.title || '扫码关注公众号';
-      const subTitle = options.subTitle || '每周更新实用内容与深度复盘';
-      return buildQrFollowFooter(title, subTitle);
-    }
+    previewHtml: `<div style="padding:10px;background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:11px;color:#0f172a;">扫码关注公众号　｜　上传专属二维码</div>`,
+    render: (options = {}) => buildQrFollowFooter(options)
   },
   {
     id: 'fw-social-matrix',
     name: '多平台关注引导',
-    description: '用简洁文字列出公众号、知乎、掘金与 GitHub',
+    description: '用克制标签阵列展示你的公众号、知乎、掘金或 GitHub',
     tag: '多平台关注',
     styleCategory: 'minimal',
-    previewHtml: `<div style="padding:6px;border-top:1px solid #dbe3ec;border-bottom:1px solid #dbe3ec;font-size:11px;text-align:center;color:#334155;">微信公众号　·　知乎　·　掘金　·　GitHub</div>`,
-    render: () => buildSocialMatrixFooter()
+    previewHtml: `<div style="padding:10px;border-top:2px solid #18181b;border-bottom:1px solid #e4e4e7;font-size:11px;text-align:center;color:#27272a;">微信公众号 · 知乎专栏 · 稀土掘金 · GitHub</div>`,
+    render: (options = {}) => buildSocialMatrixFooter(options)
   },
   {
     id: 'f-author-cta',
     name: '作者简介卡',
-    description: '作者简介与公众号关注入口，适合作为文章署名',
+    description: '支持上传圆形头像、署名简介与专栏引导',
     tag: '作者名片',
     styleCategory: 'minimal',
-    previewHtml: `<div style="padding:6px;background:#ffffff;border:1px solid #e2e8f0;border-radius:4px;font-size:11px;color:#334155;">作者专栏　程序员小富　关注公众号 →</div>`,
-    render: (options = {}) => {
-      const author = options.author || '程序员小富';
-      const desc = options.desc || '专注分享后端架构、实用工具与创作经验。';
-      return buildAuthorFooter(author, desc);
-    }
+    previewHtml: `<div style="padding:10px;background-color:#fafaf9;border:1px solid #e7e5e4;border-radius:8px;font-size:11px;color:#1c1917;">作者专栏 · 程序员小富 · 关注专栏 →</div>`,
+    render: (options = {}) => buildAuthorFooter(options)
   },
   {
     id: 'f-previous-articles',
     name: '往期文章推荐',
-    description: '文末往期文章列表，标题和链接替换后即用，适合文章结尾引导阅读',
+    description: '支持自定义往期标题、链接与封面头图的阅读清单',
     tag: '往期推荐',
     styleCategory: 'minimal',
-    previewHtml: `<div style="padding:6px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:4px;font-size:11px;color:#334155;">往期推荐　往期文章标题 1 →</div>`,
-    render: (options = {}) => {
-      const title = options.title || '往期推荐';
-      return buildPreviousArticlesFooter(title);
-    }
+    previewHtml: `<div style="padding:10px;background-color:#ffffff;border:1px solid #e4e4e7;border-top:2px solid #18181b;border-radius:8px;font-size:11px;color:#18181b;">往期推荐 · 01 文章标题 ↗</div>`,
+    render: (options = {}) => buildPreviousArticlesFooter(options)
   },
-  // ── 高定大刊 · 文末组件新批次 ──
+  // ── 高定大刊 · 文末组件 ──
   {
     id: 'fw-atelier-colophon',
     name: '高定 · 暗夜画册典藏尾签',
-    description: '哑光曜石封底卡片 + 香槟金细眉线 + 象牙白编后记，克制沉静的书册落款',
+    description: '哑光曜石封底卡片 + 香槟金细眉线 + 象牙白编后记，支持署名与印章图',
     tag: '暗夜画册',
     styleCategory: 'atelier',
     previewHtml: `<div style="background-color:#161618;border:1px solid #2c2a26;padding:12px 14px;"><div style="font-size:10.5px;letter-spacing:2.4px;color:#c8a46b;font-weight:600;margin-bottom:5px;font-family:'Songti SC',serif;">编后记</div><div style="font-size:12px;color:#e6e0d5;line-height:1.78;font-family:'Songti SC',serif;">感谢读至此处。若本文对你有所启发，欢迎收藏或转给同路人。</div></div>`,
     render: (options = {}) => {
-      const author = options.author || '编辑部出品';
-      const note = options.note || '感谢读至此处。我们持续关注深度思考、设计秩序与长期主义，欢迎星标或分享给同路人。';
-      const edition = options.edition || '二零二六';
-      return `<section style="margin: 36px 0 12px 0; background-color: #161618; border: 1px solid #2c2a26; border-top: 2px solid #c8a46b; padding: 20px 22px 18px; clear: both; box-sizing: border-box;" data-material="true">
+      const badge = escapeWidgetHtml(options.badge || '编后记');
+      const author = escapeWidgetHtml(options.author || '编辑部出品');
+      const note = escapeWidgetMultiline(options.note || '感谢读至此处。我们持续关注深度思考、设计秩序与长期主义，欢迎星标或分享给同路人。');
+      const edition = escapeWidgetHtml(options.edition || '二零二六');
+      const safeAvatar = sanitizeWidgetImageUrl(options.avatarUrl || options.imageUrl);
+      return `<section style="margin: 36px 0 12px 0; background-color: #161618; border: 1px solid #2c2a26; border-top: 2px solid #c8a46b; border-radius: 6px; padding: 20px 22px 18px; clear: both; box-sizing: border-box;" data-material="true">
   <table style="width: 100%; border-collapse: collapse; border: none; margin: 0 0 12px 0;">
     <tbody>
       <tr>
-        <td style="padding: 0; border: none; text-align: left; font-size: 11.5px; font-weight: 600; letter-spacing: 2.6px; color: #c8a46b; font-family: 'Songti SC', Georgia, serif;">编后记</td>
+        <td style="padding: 0; border: none; text-align: left; font-size: 11.5px; font-weight: 600; letter-spacing: 2.6px; color: #c8a46b; font-family: 'Songti SC', Georgia, serif;">${badge}</td>
         <td style="padding: 0; border: none; text-align: right; font-size: 10.5px; letter-spacing: 2px; color: #8c8579; font-family: 'Songti SC', Georgia, serif;">${edition}</td>
       </tr>
     </tbody>
   </table>
   <section style="font-size: 14px; color: #e6e0d5; line-height: 1.92; font-family: 'Songti SC', 'Noto Serif SC', 'STSong', Georgia, serif; margin-bottom: 14px; word-break: break-word;">${note}</section>
-  <section style="font-size: 11.5px; color: #c8a46b; letter-spacing: 1.2px; font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;">撰文与装帧 · ${author}</section>
+  <table style="width: 100%; border-collapse: collapse; border: none; border-top: 1px solid #262420;">
+    <tbody><tr>
+      ${safeAvatar ? `<td style="width: 34px; padding: 10px 8px 0 0; border: none; vertical-align: middle;"><img src="${escapeWidgetHtml(safeAvatar)}" alt="${author}" style="width: 26px; height: 26px; border-radius: 50%; object-fit: cover; display: block; border: 1px solid #c8a46b;" /></td>` : ''}
+      <td style="padding: 10px 0 0; border: none; vertical-align: middle; font-size: 11.5px; color: #c8a46b; letter-spacing: 1.2px; font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;">撰文与装帧 · ${author}</td>
+    </tr></tbody>
+  </table>
 </section>`;
     }
   }

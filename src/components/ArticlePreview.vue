@@ -48,6 +48,12 @@ import {
   adaptCssForDarkPreview,
   adaptInlineHtmlStylesForDarkPreview,
 } from '../utils/darkPreviewContrast';
+import {
+  resolvePreviewInspectMatch,
+  getPreviewInspectLabel,
+  getInspectSelectorForKey,
+  computeOverlayBoxRect
+} from '../utils/previewInspector';
 
 const props = defineProps({
   docId: {
@@ -93,6 +99,14 @@ const props = defineProps({
   interactive: {
     type: Boolean,
     default: true
+  },
+  inspectorActive: {
+    type: Boolean,
+    default: false
+  },
+  activeInspectKey: {
+    type: String,
+    default: ''
   }
 });
 
@@ -100,7 +114,9 @@ const emit = defineEmits(['element-click', 'scroll', 'focusActive', 'update:cust
 
 const wrapperRef = ref(null);
 const previewContainerRef = ref(null);
+const contentFrameRef = ref(null);
 const wechatFrameRef = ref(null);
+const markdownBodyRef = ref(null);
 
 function detectDarkColorMode() {
   if (typeof document === 'undefined' || !document.documentElement) return false;
@@ -276,27 +292,304 @@ function updateHoveredMermaidPosition(el) {
   };
 }
 
+// ── Interactive Preview Element Inspector Overlay ──
+const hoveredInspectEl = ref(null);
+const hoveredInspectKey = ref('');
+const hoveredInspectLabel = ref('');
+const selectedInspectEl = ref(null);
+const selectedInspectKey = ref('');
+const selectedInspectLabel = ref('');
+const selectedInspectMatchIndex = ref(0);
+const canvasInspectBox = ref(null);
+const hoverInspectBox = ref(null);
+const selectedInspectBox = ref(null);
+const inspectOverlayStyle = ref(null);
+let inspectSyncRaf = 0;
+let inspectResizeObserver = null;
+
+function queryInspectCandidates(rawKey) {
+  const root = markdownBodyRef.value;
+  if (!root || !rawKey || rawKey === 'body') return [];
+  if (rawKey === 'global-widgets') {
+    const slotted = Array.from(root.querySelectorAll('[data-widget-slot="header"], [data-widget-slot="footer"]'));
+    if (slotted.length > 0) return slotted;
+    return Array.from(root.querySelectorAll('[data-material="true"]')).filter((node) => {
+      if (
+        node.hasAttribute('data-heading') ||
+        node.hasAttribute('data-table-material') ||
+        node.hasAttribute('data-container') ||
+        node.hasAttribute('data-code-block') ||
+        node.classList?.contains('code-snippet__fix')
+      ) {
+        return false;
+      }
+      const tag = node.tagName?.toLowerCase();
+      return tag !== 'blockquote' && tag !== 'hr' && tag !== 'pre' && tag !== 'code';
+    });
+  }
+  const sel = getInspectSelectorForKey(rawKey);
+  if (!sel) return [];
+  return Array.from(root.querySelectorAll(sel)).filter((node) => {
+    const matHost = node.closest('[data-material="true"]');
+    if (!matHost) return true;
+    const match = resolvePreviewInspectMatch(node, root);
+    return match?.key === rawKey;
+  });
+}
+
+function getActiveInspectViewportRect(wrapRect) {
+  const previewRect = previewContainerRef.value?.getBoundingClientRect();
+  if (!previewRect) return wrapRect;
+  if (props.isWeChatMode && wechatFrameRef.value) {
+    const phoneRect = wechatFrameRef.value.getBoundingClientRect();
+    const left = Math.max(previewRect.left, phoneRect.left, wrapRect.left);
+    const top = Math.max(previewRect.top, phoneRect.top, wrapRect.top);
+    const right = Math.min(previewRect.right, phoneRect.right, wrapRect.right);
+    const bottom = Math.min(previewRect.bottom, phoneRect.bottom, wrapRect.bottom);
+    return {
+      left,
+      top,
+      right,
+      bottom,
+      width: Math.max(0, right - left),
+      height: Math.max(0, bottom - top)
+    };
+  }
+  const left = Math.max(previewRect.left, wrapRect.left);
+  const top = Math.max(previewRect.top, wrapRect.top);
+  const right = Math.min(previewRect.right, wrapRect.right);
+  const bottom = Math.min(previewRect.bottom, wrapRect.bottom);
+  return {
+    left,
+    top,
+    right,
+    bottom,
+    width: Math.max(0, right - left),
+    height: Math.max(0, bottom - top)
+  };
+}
+
+function buildClampedElementBox(el, vpRect) {
+  if (!el || !el.isConnected || !vpRect || vpRect.width <= 0 || vpRect.height <= 0) return null;
+  const rect = el.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return null;
+  if (rect.bottom <= vpRect.top + 8 || rect.top >= vpRect.bottom - 8) return null;
+  if (rect.right <= vpRect.left + 8 || rect.left >= vpRect.right - 8) return null;
+  const rawBox = computeOverlayBoxRect(rect, vpRect, 3);
+  const left = Math.max(2, rawBox.left);
+  const right = Math.min(Math.round(vpRect.width - 2), rawBox.left + rawBox.width);
+  const width = Math.max(16, right - left);
+  const top = Math.max(2, rawBox.top);
+  const bottom = Math.min(Math.round(vpRect.height - 2), rawBox.top + rawBox.height);
+  const height = Math.max(16, bottom - top);
+
+  let badgeInside = false;
+  let badgeBelow = false;
+  let badgeRight = false;
+  if (rawBox.top < 22) {
+    if (bottom + 24 <= vpRect.height && height <= vpRect.height * 0.65) {
+      badgeBelow = true;
+    } else {
+      badgeInside = true;
+      badgeRight = true;
+    }
+  }
+
+  return {
+    left,
+    top,
+    width,
+    height,
+    badgeInside,
+    badgeBelow,
+    badgeRight
+  };
+}
+
+function getInspectBadgeTop(box) {
+  if (!box) return -999;
+  if (box.badgeInside) return box.top + 4;
+  if (box.badgeBelow) return box.top + box.height + 3;
+  return box.top - 21;
+}
+
+function syncInspectBoxes() {
+  if (!props.inspectorActive || !wrapperRef.value || !renderedPreviewHtml.value || !String(props.markdown || '').trim()) {
+    inspectOverlayStyle.value = null;
+    canvasInspectBox.value = null;
+    hoverInspectBox.value = null;
+    selectedInspectBox.value = null;
+    return;
+  }
+
+  const wrapRect = wrapperRef.value.getBoundingClientRect();
+  if (wrapRect.width <= 0 || wrapRect.height <= 0) return;
+
+  const vpRect = getActiveInspectViewportRect(wrapRect);
+  if (vpRect.width <= 20 || vpRect.height <= 20) {
+    inspectOverlayStyle.value = null;
+    canvasInspectBox.value = null;
+    hoverInspectBox.value = null;
+    selectedInspectBox.value = null;
+    return;
+  }
+
+  inspectOverlayStyle.value = {
+    left: `${Math.round(vpRect.left - wrapRect.left)}px`,
+    top: `${Math.round(vpRect.top - wrapRect.top)}px`,
+    width: `${Math.round(vpRect.width)}px`,
+    height: `${Math.round(vpRect.height)}px`
+  };
+
+  if (selectedInspectEl.value && selectedInspectEl.value.isConnected) {
+    const sBox = buildClampedElementBox(selectedInspectEl.value, vpRect);
+    selectedInspectBox.value = sBox
+      ? { ...sBox, label: selectedInspectLabel.value || getPreviewInspectLabel(selectedInspectKey.value) }
+      : null;
+  } else {
+    selectedInspectBox.value = null;
+  }
+
+  if (
+    hoveredInspectEl.value &&
+    hoveredInspectEl.value.isConnected &&
+    hoveredInspectEl.value !== selectedInspectEl.value
+  ) {
+    const hBox = buildClampedElementBox(hoveredInspectEl.value, vpRect);
+    hoverInspectBox.value = hBox
+      ? { ...hBox, label: hoveredInspectLabel.value || getPreviewInspectLabel(hoveredInspectKey.value) }
+      : null;
+  } else {
+    hoverInspectBox.value = null;
+  }
+
+  const canvasEl = markdownBodyRef.value?.querySelector('#nice') || markdownBodyRef.value || contentFrameRef.value;
+  if (canvasEl && canvasEl.isConnected) {
+    const cRect = canvasEl.getBoundingClientRect();
+    if (
+      cRect.width > 0 &&
+      cRect.height > 0 &&
+      cRect.bottom > vpRect.top + 12 &&
+      cRect.top < vpRect.bottom - 12
+    ) {
+      const rawTop = Math.round(cRect.top - vpRect.top);
+      const left = Math.max(2, Math.round(cRect.left - vpRect.left));
+      const top = Math.max(2, rawTop);
+      const right = Math.min(Math.round(vpRect.width - 2), Math.round(cRect.right - vpRect.left));
+      const bottom = Math.min(Math.round(vpRect.height - 2), Math.round(cRect.bottom - vpRect.top));
+      if (right - left > 20 && bottom - top > 20) {
+        const badgeInside = rawTop < 22;
+        const showBadge = rawTop >= -4 || selectedInspectKey.value === 'body';
+        const cBadgeTop = badgeInside ? top + 4 : top - 21;
+        const activeBadges = [selectedInspectBox.value, hoverInspectBox.value].filter(Boolean);
+        const collidesTopLeft = activeBadges.some((b) => {
+          if (b.badgeRight) return false;
+          const bTop = getInspectBadgeTop(b);
+          return Math.abs(bTop - cBadgeTop) < 24 && Math.abs(b.left - left) < 110;
+        });
+        canvasInspectBox.value = {
+          left,
+          top,
+          width: right - left,
+          height: bottom - top,
+          badgeInside,
+          badgeRight: collidesTopLeft || (badgeInside && rawTop < -4),
+          showBadge
+        };
+      } else {
+        canvasInspectBox.value = null;
+      }
+    } else {
+      canvasInspectBox.value = null;
+    }
+  } else {
+    canvasInspectBox.value = null;
+  }
+}
+
+function scheduleInspectOverlaySync() {
+  if (typeof requestAnimationFrame === 'undefined') {
+    syncInspectBoxes();
+    return;
+  }
+  cancelAnimationFrame(inspectSyncRaf);
+  inspectSyncRaf = requestAnimationFrame(() => {
+    syncInspectBoxes();
+  });
+}
+
+function clearHoverInspect() {
+  hoveredInspectEl.value = null;
+  hoveredInspectKey.value = '';
+  hoveredInspectLabel.value = '';
+  hoverInspectBox.value = null;
+}
+
+function rebindSelectedInspectElIfNeeded() {
+  if (!props.inspectorActive) return;
+  const key = selectedInspectKey.value || props.activeInspectKey;
+  if (!key || key === 'body') {
+    selectedInspectEl.value = null;
+    return;
+  }
+  if (selectedInspectEl.value && selectedInspectEl.value.isConnected && markdownBodyRef.value?.contains(selectedInspectEl.value)) {
+    return;
+  }
+  const candidates = queryInspectCandidates(key);
+  if (candidates.length > 0) {
+    const idx = Math.min(Math.max(0, selectedInspectMatchIndex.value), candidates.length - 1);
+    selectedInspectEl.value = candidates[idx];
+    selectedInspectLabel.value = getPreviewInspectLabel(key);
+  } else {
+    selectedInspectEl.value = null;
+  }
+}
+
 function handlePreviewMouseMove(e) {
   const target = e.target;
   if (!target || !target.closest) return;
   if (target.closest('.mermaid-hover-toolbar')) return;
+
   const mEl = target.closest('.mermaid');
   if (mEl && mEl.querySelector('svg')) {
     if (hoveredMermaidEl.value !== mEl || !hoveredMermaidPos.value.visible) {
       hoveredMermaidEl.value = mEl;
       updateHoveredMermaidPosition(mEl);
     }
-    return;
-  }
-  if (hoveredMermaidEl.value) {
+  } else if (hoveredMermaidEl.value) {
     hoveredMermaidEl.value = null;
     hoveredMermaidPos.value.visible = false;
+  }
+
+  if (
+    props.inspectorActive &&
+    props.interactive &&
+    renderedPreviewHtml.value &&
+    String(props.markdown || '').trim() &&
+    !target.closest('.preview-width-floating-bar') &&
+    markdownBodyRef.value?.contains(target)
+  ) {
+    const match = resolvePreviewInspectMatch(target, markdownBodyRef.value);
+    if (match && match.el) {
+      if (hoveredInspectEl.value !== match.el) {
+        hoveredInspectEl.value = match.el;
+        hoveredInspectKey.value = match.key;
+        hoveredInspectLabel.value = match.label;
+        scheduleInspectOverlaySync();
+      }
+      return;
+    }
+  }
+
+  if (hoveredInspectEl.value) {
+    clearHoverInspect();
   }
 }
 
 function handlePreviewMouseLeave() {
   hoveredMermaidEl.value = null;
   hoveredMermaidPos.value.visible = false;
+  clearHoverInspect();
 }
 
 const mermaidTouchCtrl = createLightboxTouchController({
@@ -946,9 +1239,13 @@ const renderMathAndCharts = async () => {
   }
 };
 
-watch([renderedPreviewHtml, () => props.themeId], () => {
+watch([renderedPreviewHtml, () => props.themeId, () => props.customStyles], () => {
   renderMathAndCharts();
-}, { immediate: true });
+  nextTick(() => {
+    rebindSelectedInspectElIfNeeded();
+    scheduleInspectOverlaySync();
+  });
+}, { immediate: true, deep: true });
 
 watch(() => props.isWeChatMode, () => {
   nextTick(() => {
@@ -960,7 +1257,54 @@ watch(() => props.isWeChatMode, () => {
         el.scrollTop = props.scrollPercentage * maxScroll;
       }
     }
+    rebindSelectedInspectElIfNeeded();
+    scheduleInspectOverlaySync();
   });
+});
+
+watch(() => props.inspectorActive, (active) => {
+  if (!active) {
+    clearHoverInspect();
+    selectedInspectEl.value = null;
+    selectedInspectKey.value = '';
+    selectedInspectLabel.value = '';
+    selectedInspectMatchIndex.value = 0;
+    canvasInspectBox.value = null;
+    selectedInspectBox.value = null;
+    return;
+  }
+  nextTick(() => {
+    rebindSelectedInspectElIfNeeded();
+    scheduleInspectOverlaySync();
+  });
+});
+
+watch(() => props.activeInspectKey, (nextKey) => {
+  if (!props.inspectorActive) return;
+  if (!nextKey) {
+    selectedInspectEl.value = null;
+    selectedInspectKey.value = '';
+    selectedInspectLabel.value = '';
+    selectedInspectMatchIndex.value = 0;
+    scheduleInspectOverlaySync();
+    return;
+  }
+  if (nextKey === 'body') {
+    selectedInspectEl.value = null;
+    selectedInspectKey.value = 'body';
+    selectedInspectLabel.value = '页面画布';
+    selectedInspectMatchIndex.value = 0;
+    scheduleInspectOverlaySync();
+    return;
+  }
+  if (selectedInspectKey.value !== nextKey || !selectedInspectEl.value?.isConnected) {
+    selectedInspectKey.value = nextKey;
+    selectedInspectLabel.value = getPreviewInspectLabel(nextKey);
+    const candidates = queryInspectCandidates(nextKey);
+    selectedInspectMatchIndex.value = 0;
+    selectedInspectEl.value = candidates[0] || null;
+  }
+  scheduleInspectOverlaySync();
 });
 
 onMounted(() => {
@@ -997,6 +1341,9 @@ function scrollToBottom() {
 const handleScroll = () => {
   if (hoveredMermaidEl.value) {
     updateHoveredMermaidPosition(hoveredMermaidEl.value);
+  }
+  if (props.inspectorActive) {
+    scheduleInspectOverlaySync();
   }
   const el = getScrollableElement();
   if (el && props.activePane === 'preview') {
@@ -1093,6 +1440,18 @@ onMounted(() => {
   }
   window.addEventListener('keydown', handleGlobalKeydown);
   document.addEventListener('click', handleGlobalClick);
+  window.addEventListener('resize', scheduleInspectOverlaySync);
+  if (typeof ResizeObserver !== 'undefined') {
+    inspectResizeObserver = new ResizeObserver(() => {
+      if (props.inspectorActive) {
+        scheduleInspectOverlaySync();
+      }
+    });
+    if (wrapperRef.value) inspectResizeObserver.observe(wrapperRef.value);
+    if (previewContainerRef.value) inspectResizeObserver.observe(previewContainerRef.value);
+    if (contentFrameRef.value) inspectResizeObserver.observe(contentFrameRef.value);
+    if (wechatFrameRef.value) inspectResizeObserver.observe(wechatFrameRef.value);
+  }
 });
 
 onBeforeUnmount(() => {
@@ -1101,9 +1460,15 @@ onBeforeUnmount(() => {
     darkModeObserver.disconnect();
     darkModeObserver = null;
   }
+  if (inspectResizeObserver) {
+    inspectResizeObserver.disconnect();
+    inspectResizeObserver = null;
+  }
+  cancelAnimationFrame(inspectSyncRaf);
   cleanupMermaidPanListeners();
   window.removeEventListener('keydown', handleGlobalKeydown);
   document.removeEventListener('click', handleGlobalClick);
+  window.removeEventListener('resize', scheduleInspectOverlaySync);
   if (activeTargetTimer) {
     clearTimeout(activeTargetTimer);
     activeTargetTimer = null;
@@ -1157,6 +1522,32 @@ function handlePreviewElementClick(e) {
   }
 
   clearActivePreviewTarget();
+
+  // Direct Figma-style inspect mode when ThemeCustomizer is open
+  if (props.inspectorActive) {
+    const match = markdownBodyRef.value?.contains(target)
+      ? resolvePreviewInspectMatch(target, markdownBodyRef.value)
+      : null;
+
+    if (match && match.el) {
+      const candidates = queryInspectCandidates(match.key);
+      const foundIdx = candidates.indexOf(match.el);
+      selectedInspectMatchIndex.value = foundIdx >= 0 ? foundIdx : 0;
+      selectedInspectEl.value = match.el;
+      selectedInspectKey.value = match.key;
+      selectedInspectLabel.value = match.label;
+      scheduleInspectOverlaySync();
+      emit('element-click', match.key);
+    } else {
+      selectedInspectMatchIndex.value = 0;
+      selectedInspectEl.value = null;
+      selectedInspectKey.value = 'body';
+      selectedInspectLabel.value = '页面画布';
+      scheduleInspectOverlaySync();
+      emit('element-click', 'body');
+    }
+    return;
+  }
 
   // 1. Check pre / code block / hljs first
   if (target.closest('pre, code, .hljs')) {
@@ -1378,15 +1769,18 @@ function handlePopupClose() {
       class="preview-body"
       :class="{
         'is-wechat-wrapper': props.isWeChatMode,
-        'is-preview-only': isPreviewOnlyDesktop
+        'is-preview-only': isPreviewOnlyDesktop,
+        'is-inspector-active': props.inspectorActive
       }"
       :style="[activeThemeStyles, isPreviewOnlyDesktop ? { '--preview-only-max-width': previewOnlyMaxWidthCss } : null]"
       :data-theme="props.themeId"
       @scroll="handleScroll"
     >
       <div
+        ref="contentFrameRef"
         class="preview-content-frame"
         :class="{ 'wechat-phone-frame': props.isWeChatMode }"
+        @transitionend="scheduleInspectOverlaySync"
       >
         <Transition name="preview-chrome">
           <div v-if="props.isWeChatMode" class="phone-dynamic-island"></div>
@@ -1419,6 +1813,7 @@ function handlePopupClose() {
           <!-- Single persistent content element for v-html to prevent Vue VNode unmount errors -->
           <div
             v-if="renderedPreviewHtml"
+            ref="markdownBodyRef"
             class="markdown-body wechat-body"
             :style="markdownBodyStyles"
             v-html="renderedPreviewHtml"
@@ -1522,6 +1917,75 @@ function handlePopupClose() {
       >
         <ChevronDown size="16" />
       </button>
+    </div>
+
+    <!-- Figma-style Hover & Selection Inspector Overlay (outside v-html so WeChat copy stays pure) -->
+    <div
+      v-if="props.inspectorActive && renderedPreviewHtml && inspectOverlayStyle"
+      class="preview-inspector-overlay"
+      :style="inspectOverlayStyle"
+      aria-hidden="true"
+    >
+      <div
+        v-if="canvasInspectBox"
+        class="inspect-box is-canvas"
+        :class="{ 'is-selected': selectedInspectKey === 'body' }"
+        :style="{
+          left: `${canvasInspectBox.left}px`,
+          top: `${canvasInspectBox.top}px`,
+          width: `${canvasInspectBox.width}px`,
+          height: `${canvasInspectBox.height}px`
+        }"
+      >
+        <span
+          v-if="canvasInspectBox.showBadge !== false"
+          class="inspect-badge is-canvas"
+          :class="{
+            'is-inside': canvasInspectBox.badgeInside,
+            'is-right': canvasInspectBox.badgeRight
+          }"
+        >页面画布</span>
+      </div>
+
+      <div
+        v-if="hoverInspectBox"
+        class="inspect-box is-hover"
+        :style="{
+          left: `${hoverInspectBox.left}px`,
+          top: `${hoverInspectBox.top}px`,
+          width: `${hoverInspectBox.width}px`,
+          height: `${hoverInspectBox.height}px`
+        }"
+      >
+        <span
+          class="inspect-badge is-hover"
+          :class="{
+            'is-inside': hoverInspectBox.badgeInside,
+            'is-below': hoverInspectBox.badgeBelow,
+            'is-right': hoverInspectBox.badgeRight
+          }"
+        >{{ hoverInspectBox.label }}</span>
+      </div>
+
+      <div
+        v-if="selectedInspectBox"
+        class="inspect-box is-selected"
+        :style="{
+          left: `${selectedInspectBox.left}px`,
+          top: `${selectedInspectBox.top}px`,
+          width: `${selectedInspectBox.width}px`,
+          height: `${selectedInspectBox.height}px`
+        }"
+      >
+        <span
+          class="inspect-badge is-selected"
+          :class="{
+            'is-inside': selectedInspectBox.badgeInside,
+            'is-below': selectedInspectBox.badgeBelow,
+            'is-right': selectedInspectBox.badgeRight
+          }"
+        >{{ selectedInspectBox.label }}</span>
+      </div>
     </div>
 
     <!-- Click-to-Replace Material Popup -->
@@ -1771,6 +2235,14 @@ html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .preview-cont
 .preview-body.is-preview-only:not(.is-wechat-wrapper) {
   padding: 20px 24px 80px;
   background-color: var(--bg-preview-canvas, #F8FAFC);
+}
+
+.preview-body.is-inspector-active:not(.is-wechat-wrapper):not(.is-preview-only) {
+  padding: 30px 10px 24px;
+}
+
+.preview-body.is-inspector-active.is-preview-only:not(.is-wechat-wrapper) {
+  padding-top: 32px;
 }
 
 html.dark .preview-body.is-preview-only:not(.is-wechat-wrapper),
@@ -2079,23 +2551,24 @@ html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body :deep(.footnote-b
   color: var(--hljs-text, #abb2bf);
 }
 
-.markdown-body :deep(table) {
+.markdown-body :deep(table:not([data-material="true"]):not([data-material="true"] *)) {
   border-collapse: collapse;
   width: 100%;
   margin-bottom: 1.2em;
 }
 
-.markdown-body :deep(th), .markdown-body :deep(td) {
+.markdown-body :deep(th:not([data-material="true"]):not([data-material="true"] *)),
+.markdown-body :deep(td:not([data-material="true"]):not([data-material="true"] *)) {
   border: 1px solid var(--border-color);
   padding: 8px 12px;
 }
 
-.markdown-body :deep(th) {
+.markdown-body :deep(th:not([data-material="true"]):not([data-material="true"] *)) {
   background: var(--accent-bg);
 }
 
 @media (max-width: 640px) {
-  .markdown-body :deep(table) {
+  .markdown-body :deep(table:not([data-material="true"]):not([data-material="true"] *)) {
     display: block !important;
     width: 100% !important;
     max-width: 100% !important;
@@ -2103,8 +2576,8 @@ html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body :deep(.footnote-b
     -webkit-overflow-scrolling: touch;
   }
 
-  .markdown-body :deep(th),
-  .markdown-body :deep(td) {
+  .markdown-body :deep(th:not([data-material="true"]):not([data-material="true"] *)),
+  .markdown-body :deep(td:not([data-material="true"]):not([data-material="true"] *)) {
     padding: 7px 10px;
     min-width: 76px;
     word-break: normal !important;
@@ -2112,23 +2585,23 @@ html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body :deep(.footnote-b
     white-space: normal;
   }
 
-  .markdown-body :deep(td code),
-  .markdown-body :deep(th code) {
+  .markdown-body :deep(td:not([data-material="true"] *) code),
+  .markdown-body :deep(th:not([data-material="true"] *) code) {
     word-break: normal !important;
     white-space: nowrap;
   }
 }
 
-.markdown-body :deep(strong),
-.markdown-body :deep(b) {
+.markdown-body :deep(strong:not([data-material="true"]):not([data-material="true"] *)),
+.markdown-body :deep(b:not([data-material="true"]):not([data-material="true"] *)) {
   color: var(--ct-strong-color, var(--accent-color));
   font-weight: var(--ct-strong-weight, 700);
   background: transparent;
   border: none;
 }
 
-.markdown-body :deep(img:not(.math-inline-img):not(.math-block-img):not([data-katex])),
-.wechat-body :deep(img:not(.math-inline-img):not(.math-block-img):not([data-katex])) {
+.markdown-body :deep(img:not(.math-inline-img):not(.math-block-img):not([data-katex]):not([data-material="true"]):not([data-material="true"] *)),
+.wechat-body :deep(img:not(.math-inline-img):not(.math-block-img):not([data-katex]):not([data-material="true"]):not([data-material="true"] *)) {
   max-width: 100%;
   height: auto;
   display: block;
@@ -2137,8 +2610,8 @@ html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body :deep(.footnote-b
   box-shadow: 0 4px 12px rgba(0,0,0,0.06);
 }
 
-[data-theme="raw-markdown"] .markdown-body :deep(img:not(.math-inline-img):not(.math-block-img):not([data-katex])),
-[data-theme="raw-markdown"] .wechat-body :deep(img:not(.math-inline-img):not(.math-block-img):not([data-katex])) {
+[data-theme="raw-markdown"] .markdown-body :deep(img:not(.math-inline-img):not(.math-block-img):not([data-katex]):not([data-material="true"]):not([data-material="true"] *)),
+[data-theme="raw-markdown"] .wechat-body :deep(img:not(.math-inline-img):not(.math-block-img):not([data-katex]):not([data-material="true"]):not([data-material="true"] *)) {
   border-radius: var(--ct-img-radius, 0px);
   box-shadow: none;
 }
@@ -2964,5 +3437,136 @@ html.dark .preview-scroll-quick-btn:hover {
   .preview-scroll-quick-btn:active {
     opacity: 1;
   }
+}
+
+/* ── Figma-Style Preview Inspector Overlay ── */
+.preview-inspector-overlay {
+  position: absolute;
+  pointer-events: none;
+  z-index: 38;
+  overflow: hidden;
+}
+
+.inspect-box {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 6px;
+  box-sizing: border-box;
+  transition: left 90ms ease-out, top 90ms ease-out, width 90ms ease-out, height 90ms ease-out, border-color 120ms ease;
+}
+
+.inspect-box.is-canvas {
+  border: 1px dashed rgba(24, 24, 27, 0.22);
+  border-radius: 10px;
+}
+
+.inspect-box.is-canvas.is-selected {
+  border-style: solid;
+  border-color: rgba(24, 24, 27, 0.62);
+}
+
+.inspect-box.is-hover {
+  border: 1px dashed rgba(24, 24, 27, 0.42);
+  background: rgba(24, 24, 27, 0.025);
+}
+
+.inspect-box.is-selected {
+  border: 1.5px solid #18181b;
+  background: rgba(24, 24, 27, 0.02);
+}
+
+.inspect-badge {
+  position: absolute;
+  left: -1px;
+  top: -21px;
+  display: inline-flex;
+  align-items: center;
+  height: 19px;
+  padding: 0 7px;
+  border-radius: 4px;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  letter-spacing: 0.01em;
+  box-shadow: 0 2px 6px rgba(24, 24, 27, 0.14);
+}
+
+.inspect-badge.is-right {
+  left: auto;
+  right: -1px;
+}
+
+.inspect-badge.is-below {
+  top: calc(100% + 3px);
+  bottom: auto;
+}
+
+.inspect-badge.is-inside {
+  top: 4px;
+  left: 4px;
+  right: auto;
+}
+
+.inspect-badge.is-inside.is-right {
+  left: auto;
+  right: 4px;
+}
+
+.inspect-badge.is-canvas {
+  background: rgba(24, 24, 27, 0.72);
+  color: #faf9f6;
+  backdrop-filter: blur(8px);
+}
+
+.inspect-badge.is-hover {
+  background: rgba(39, 39, 42, 0.86);
+  color: #ffffff;
+}
+
+.inspect-badge.is-selected {
+  background: #18181b;
+  color: #fafaf9;
+}
+
+html.dark .inspect-box.is-canvas,
+html[data-color-mode="dark"] .inspect-box.is-canvas {
+  border-color: rgba(244, 243, 239, 0.24);
+}
+
+html.dark .inspect-box.is-canvas.is-selected,
+html[data-color-mode="dark"] .inspect-box.is-canvas.is-selected {
+  border-color: rgba(244, 243, 239, 0.66);
+}
+
+html.dark .inspect-box.is-hover,
+html[data-color-mode="dark"] .inspect-box.is-hover {
+  border-color: rgba(244, 243, 239, 0.45);
+  background: rgba(255, 255, 255, 0.035);
+}
+
+html.dark .inspect-box.is-selected,
+html[data-color-mode="dark"] .inspect-box.is-selected {
+  border-color: #f4f3ef;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+html.dark .inspect-badge.is-canvas,
+html[data-color-mode="dark"] .inspect-badge.is-canvas {
+  background: rgba(244, 243, 239, 0.88);
+  color: #18181b;
+}
+
+html.dark .inspect-badge.is-hover,
+html[data-color-mode="dark"] .inspect-badge.is-hover {
+  background: rgba(228, 228, 231, 0.92);
+  color: #18181b;
+}
+
+html.dark .inspect-badge.is-selected,
+html[data-color-mode="dark"] .inspect-badge.is-selected {
+  background: #f4f3ef;
+  color: #141413;
 }
 </style>

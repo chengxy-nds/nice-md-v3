@@ -116,10 +116,12 @@ function handleSaveCustomStyles(val) {
 }
 
 const themeCustomizerRef = ref(null);
+const activeInspectKey = ref('');
 
 async function handleElementClick(sectionName) {
   if (!String(props.markdown || '').trim()) return;
   const targetKey = (sectionName === 'pre' || sectionName === 'code') ? 'code' : ((sectionName === 'th' || sectionName === 'td' || sectionName === 'thead' || sectionName === 'tbody' || sectionName === 'tr' || sectionName === 'tables') ? 'table' : sectionName);
+  activeInspectKey.value = targetKey;
   if (!props.themePanelVisible) {
     emit('update:themePanelVisible', true);
   }
@@ -198,6 +200,7 @@ function handleRightBarMouseLeave() {
 
 watch(() => props.themePanelVisible, async (visible) => {
   if (!visible) {
+    activeInspectKey.value = '';
     document.querySelectorAll('.preview-active-target').forEach(el => el.classList.remove('preview-active-target'));
     syncRightBarActiveGlider();
   } else {
@@ -620,6 +623,8 @@ onUnmounted(() => {
           :editorVisible="props.editorVisible"
           :scrollPercentage="props.scrollPercentage"
           :activePane="props.activePane"
+          :inspectorActive="themePanelVisible && previewVisible"
+          :activeInspectKey="activeInspectKey"
           @element-click="handleElementClick"
           @update:customStyles="handleLiveStyleUpdate"
           @open-customizer="handleElementClick"
@@ -640,6 +645,7 @@ onUnmounted(() => {
           :open="true"
           @update:modelValue="handleLiveStyleUpdate"
           @update:codeThemeId="val => emit('update:codeThemeId', val)"
+          @section-focus="key => { activeInspectKey = key || ''; }"
           @save-custom-styles="handleSaveCustomStyles"
           @save-theme="v => emit('save-theme', v)"
           @save-custom-theme="v => emit('save-custom-theme', v)"
@@ -1747,30 +1753,31 @@ html.dark .toast-deck-card {
   white-space: pre;
 }
 
-.markdown-body :deep(table) {
+.markdown-body :deep(table:not([data-material="true"]):not([data-material="true"] *)) {
   border-collapse: collapse;
   width: 100%;
   margin-bottom: 1.2em;
 }
 
-.markdown-body :deep(th), .markdown-body :deep(td) {
+.markdown-body :deep(th:not([data-material="true"]):not([data-material="true"] *)),
+.markdown-body :deep(td:not([data-material="true"]):not([data-material="true"] *)) {
   border: 1px solid var(--border-color);
   padding: 8px 12px;
 }
 
-.markdown-body :deep(th) {
+.markdown-body :deep(th:not([data-material="true"]):not([data-material="true"] *)) {
   background: var(--accent-bg);
 }
 
-.markdown-body :deep(strong),
-.markdown-body :deep(b) {
+.markdown-body :deep(strong:not([data-material="true"]):not([data-material="true"] *)),
+.markdown-body :deep(b:not([data-material="true"]):not([data-material="true"] *)) {
   color: var(--ct-strong-color, var(--accent-color));
   font-weight: var(--ct-strong-weight, 700);
   background: transparent;
   border: none;
 }
 
-.markdown-body :deep(img) {
+.markdown-body :deep(img:not([data-material="true"]):not([data-material="true"] *)) {
   max-width: 100%;
   border-radius: var(--ct-img-radius, 8px);
   margin: 16px 0;

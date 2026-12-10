@@ -80,6 +80,11 @@ const searchQuery = ref('');
 const previewMode = ref('desktop'); // 'desktop' | 'mobile'
 const editorOpen = ref(true);
 const customizerRef = ref(null);
+const activeInspectKey = ref('');
+
+watch(editorOpen, (open) => {
+  if (!open) activeInspectKey.value = '';
+});
 
 // Currently selected theme & live draft styles for the active article
 const selectedThemeId = ref(props.currentTheme || 'raw-markdown');
@@ -180,6 +185,7 @@ function handleDraftCodeThemeChange(nextCodeThemeId) {
 }
 
 function handlePreviewElementClick(elementKey) {
+  activeInspectKey.value = elementKey || '';
   if (!editorOpen.value) {
     editorOpen.value = true;
   }
@@ -724,6 +730,8 @@ function isBuiltIn(theme) {
               :is-we-chat-mode="previewMode === 'mobile'"
               :editor-visible="true"
               :interactive="true"
+              :inspector-active="editorOpen"
+              :active-inspect-key="activeInspectKey"
               @element-click="handlePreviewElementClick"
               @update:custom-styles="(val) => (draftStyles = val)"
               @open-customizer="editorOpen = true"
@@ -743,6 +751,7 @@ function isBuiltIn(theme) {
           :open="true"
           :embedded="true"
           @update:code-theme-id="handleDraftCodeThemeChange"
+          @section-focus="(key) => { activeInspectKey = key || ''; }"
           @save-theme="handleSaveBuiltInAsCustom"
           @save-custom-theme="handleCustomizerSaveCustomTheme"
           @rename-custom-theme="handleCustomizerRenameCustomTheme"
@@ -1980,6 +1989,28 @@ html[data-color-mode="dark"] .tc-btn-submit {
     height: 480px;
     border-left: none;
     border-top: 1px solid rgba(24, 24, 27, 0.08);
+  }
+}
+
+@media (max-width: 640px) {
+  .tc-topbar {
+    height: auto;
+    min-height: 48px;
+    padding: 8px 12px;
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  .tc-topbar-left {
+    width: 100%;
+  }
+  .tc-topbar-right {
+    width: 100%;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .tc-primary-btn {
+    flex: 1;
+    justify-content: center;
   }
 }
 </style>
