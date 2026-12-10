@@ -117,7 +117,7 @@ import {
   bracketMatching
 } from '@codemirror/language';
 import { tags } from '@lezer/highlight';
-import { history, defaultKeymap, historyKeymap, indentWithTab } from '@codemirror/commands';
+import { history, undo, redo, defaultKeymap, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { highlightSelectionMatches, searchKeymap } from '@codemirror/search';
 import { closeBrackets, autocompletion, closeBracketsKeymap, completionKeymap } from '@codemirror/autocomplete';
 import { markdown } from '@codemirror/lang-markdown';
@@ -327,8 +327,7 @@ function updateUrlImportPosition() {
 }
 
 const importUrl = ref('');
-const urlImportMode = ref('url'); // 'url' | 'html'
-const importRawHtml = ref('');
+const urlImportMode = ref('article'); // 'article' | 'cover'
 const autoMigrateImages = ref(true);
 const preserveOriginalLayout = ref(false);
 const insertCoverIntoDoc = ref(false);
@@ -372,7 +371,7 @@ const openUrlImportWith = (options = {}) => {
     urlImportAnchorEl = options.anchorEl;
   }
   isUrlImportOpen.value = true;
-  urlImportMode.value = 'url';
+  urlImportMode.value = options?.mode === 'cover' ? 'cover' : 'article';
   resetUrlExtractFeedback();
   void refreshStorageSummary();
   updateUrlImportPosition();
@@ -475,6 +474,7 @@ const processExtractedArticleHtml = async (rawHtml, sourceUrl) => {
     : '';
 
   extractedArticleResult.value = {
+    mode: 'article',
     title: extracted.title,
     author: extracted.author,
     platform: extracted.platform,
@@ -506,40 +506,99 @@ const processExtractedArticleHtml = async (rawHtml, sourceUrl) => {
   });
 };
 
-const startUrlExtraction = async () => {
-  resetUrlExtractFeedback();
+const processExtractedCoverOnly = async (rawHtml, sourceUrl) => {
+  extractStageText.value = '正在解析文章封面...';
+  extractProgressPercent.value = 35;
 
-  if (urlImportMode.value === 'html') {
-    const rawHtml = importRawHtml.value.trim();
-    if (!rawHtml) {
-      extractError.value = '请先粘贴文章网页源码（HTML）';
-      return;
-    }
-    isExtracting.value = true;
-    soundEngine.playClick();
-    try {
-      await processExtractedArticleHtml(rawHtml, importUrl.value.trim() || 'https://mp.weixin.qq.com/');
-      importRawHtml.value = '';
-    } catch (err) {
-      extractError.value = err?.message || '解析源码失败，请确认粘贴的是完整的网页源码';
-    } finally {
-      isExtracting.value = false;
-    }
+  const { extractArticleFromHtml } = await import('../utils/articleExtractor');
+  const extracted = extractArticleFromHtml(rawHtml, sourceUrl, {
+    preserveLayout: false,
+  });
+
+  if (!extracted.cover) {
+    extractedArticleResult.value = null;
+    extractError.value = '该文章未提供封面图链接';
     return;
   }
+
+  let finalCoverUrl = extracted.cover;
+  let coverMigrated = false;
+  let skippedReason = null;
+
+  if (autoMigrateImages.value) {
+    extractStageText.value = '正在转存封面到图床...';
+    extractProgressPercent.value = 60;
+
+    const mig = await migrateArticleImages({
+      markdown: '',
+      cover: extracted.cover,
+      images: [],
+      migrateToOss: true,
+      onProgress: (p) => {
+        extractStageText.value = `正在转存封面 (${p.completed}/${p.total})...`;
+        extractProgressPercent.value = 60 + Math.round((p.completed / Math.max(1, p.total)) * 35);
+      },
+    });
+
+    finalCoverUrl = mig.coverUrl || extracted.cover;
+    coverMigrated = mig.coverMigrated;
+    skippedReason = mig.skippedReason;
+    storageSummary.value = getActiveStorageSummary();
+  }
+
+  extractProgressPercent.value = 100;
+
+  const previewCoverUrl = finalCoverUrl
+    ? (coverMigrated ? finalCoverUrl : buildProxiedImageUrl(finalCoverUrl))
+    : '';
+
+  extractedArticleResult.value = {
+    mode: 'cover',
+    title: extracted.title,
+    author: extracted.author,
+    platform: extracted.platform,
+    preserveLayout: false,
+    coverUrl: finalCoverUrl,
+    originalCoverUrl: extracted.cover,
+    coverMigrated,
+    previewCoverUrl,
+    migratedCount: coverMigrated ? 1 : 0,
+    totalImages: 0,
+    failedCount: 0,
+    skippedReason,
+  };
+
+  if (skippedReason === 'storage-not-configured') {
+    emit('toast', '封面已提取（未配置图床，保留原图链接）');
+  } else if (coverMigrated) {
+    emit('toast', '封面提取完成并已转存至图床');
+  } else {
+    emit('toast', '封面提取完成');
+  }
+
+  soundEngine.playChime();
+};
+
+const startUrlExtraction = async () => {
+  resetUrlExtractFeedback();
 
   const url = importUrl.value.trim();
   if (!url) return;
 
+  const isCoverOnly = urlImportMode.value === 'cover';
   isExtracting.value = true;
-  extractStageText.value = '正在抓取文章页面...';
+  extractStageText.value = isCoverOnly ? '正在获取文章封面...' : '正在抓取文章页面...';
   extractProgressPercent.value = 12;
   soundEngine.playClick();
 
   try {
     const res = await fetchArticleHtmlMultiChannel(url);
     if (res.success && res.html) {
-      await processExtractedArticleHtml(res.html, res.finalUrl || url);
+      if (isCoverOnly) {
+        await processExtractedCoverOnly(res.html, res.finalUrl || url);
+      } else {
+        await processExtractedArticleHtml(res.html, res.finalUrl || url);
+      }
     } else if (res.needsVerification) {
       extractNeedsVerification.value = true;
       extractError.value = res.error || '微信触发了环境验证，无法直接通过云端抓取。';
@@ -550,7 +609,7 @@ const startUrlExtraction = async () => {
     if (err?.code === 'WECHAT_CAPTCHA') {
       extractNeedsVerification.value = true;
     }
-    extractError.value = err?.message || '提取文章时发生异常';
+    extractError.value = err?.message || (isCoverOnly ? '提取封面时发生异常' : '提取文章时发生异常');
   } finally {
     isExtracting.value = false;
   }
@@ -591,7 +650,6 @@ const downloadExtractedCover = async () => {
 const resetForNextExtraction = () => {
   extractedArticleResult.value = null;
   importUrl.value = '';
-  importRawHtml.value = '';
   resetUrlExtractFeedback();
 };
 
@@ -1366,13 +1424,27 @@ function handleCropperInsert({ newUrl, markdownSnippet }) {
 // ── undo / redo ──
 function handleUndo() {
   soundEngine.playClick();
-  document.execCommand('undo');
-  textareaRef.value?.focus();
+  if (cmView) {
+    undo(cmView);
+    cmView.focus();
+    return;
+  }
+  if (textareaRef.value) {
+    textareaRef.value.focus();
+    document.execCommand('undo');
+  }
 }
 function handleRedo() {
   soundEngine.playClick();
-  document.execCommand('redo');
-  textareaRef.value?.focus();
+  if (cmView) {
+    redo(cmView);
+    cmView.focus();
+    return;
+  }
+  if (textareaRef.value) {
+    textareaRef.value.focus();
+    document.execCommand('redo');
+  }
 }
 
 // ── export dropdown ──
@@ -3166,8 +3238,8 @@ defineExpose({
             aria-label="从 URL 提取文章"
           >
             <div class="popover-header">
-              <h4>从 URL 提取文章</h4>
-              <button @click="isUrlImportOpen = false" class="btn-close-popover" title="关闭" aria-label="关闭">
+              <h4>从 URL 提取</h4>
+              <button @click="isUrlImportOpen = false" class="btn-close-popover" aria-label="关闭">
                 <X size="15" />
               </button>
             </div>
@@ -3176,63 +3248,54 @@ defineExpose({
               <button
                 type="button"
                 role="tab"
-                :aria-selected="urlImportMode === 'url'"
+                :aria-selected="urlImportMode === 'article'"
                 class="url-import-tab"
-                :class="{ 'is-active': urlImportMode === 'url' }"
+                :class="{ 'is-active': urlImportMode === 'article' }"
                 :disabled="isExtracting"
-                @click="switchUrlImportMode('url')"
+                @click="switchUrlImportMode('article')"
               >
-                链接提取
+                提取文章
               </button>
               <button
                 type="button"
                 role="tab"
-                :aria-selected="urlImportMode === 'html'"
+                :aria-selected="urlImportMode === 'cover'"
                 class="url-import-tab"
-                :class="{ 'is-active': urlImportMode === 'html' }"
+                :class="{ 'is-active': urlImportMode === 'cover' }"
                 :disabled="isExtracting"
-                @click="switchUrlImportMode('html')"
+                @click="switchUrlImportMode('cover')"
               >
-                源码导入
+                仅提取封面
               </button>
             </div>
 
             <div class="popover-body">
-              <template v-if="urlImportMode === 'url'">
-                <input
-                  v-model="importUrl"
-                  type="text"
-                  placeholder="粘贴公众号、掘金、CSDN、知乎文章链接..."
-                  @keyup.enter="startUrlExtraction"
-                  :disabled="isExtracting"
-                />
-              </template>
-              <template v-else>
-                <textarea
-                  v-model="importRawHtml"
-                  rows="4"
-                  class="url-import-html-textarea"
-                  placeholder="在浏览器打开公众号文章，右键“查看网页源代码”全选复制并粘贴到此处，同样自动提取封面并转存图片到图床..."
-                  :disabled="isExtracting"
-                />
-              </template>
+              <input
+                v-model="importUrl"
+                type="text"
+                placeholder="粘贴公众号、掘金、CSDN、知乎文章链接..."
+                @keyup.enter="startUrlExtraction"
+                :disabled="isExtracting"
+              />
 
               <div class="url-import-options">
                 <label class="url-import-check">
                   <input type="checkbox" v-model="autoMigrateImages" :disabled="isExtracting" />
-                  <span>自动转存正文图片与封面到我的图床</span>
+                  <span>{{ urlImportMode === 'cover' ? '自动转存封面到我的图床' : '自动转存正文图片与封面到我的图床' }}</span>
                   <span class="url-import-storage-hint" :class="{ 'is-ready': storageSummary.enabled }">
                     {{ storageSummary.enabled ? storageSummary.label : '未配置' }}
                   </span>
                 </label>
-                <label class="url-import-check">
-                  <input type="checkbox" v-model="preserveOriginalLayout" :disabled="isExtracting" />
-                  <span>保留原样排版（保留公众号配色、卡片与样式）</span>
-                </label>
-                <label class="url-import-check">
-                  <input type="checkbox" v-model="insertCoverIntoDoc" :disabled="isExtracting" />
-                  <span>提取后自动将封面图插入文档顶部</span>
-                </label>
+                <template v-if="urlImportMode === 'article'">
+                  <label class="url-import-check">
+                    <input type="checkbox" v-model="preserveOriginalLayout" :disabled="isExtracting" />
+                    <span>保留原样排版（保留公众号配色、卡片与样式）</span>
+                  </label>
+                  <label class="url-import-check">
+                    <input type="checkbox" v-model="insertCoverIntoDoc" :disabled="isExtracting" />
+                    <span>提取后自动将封面图插入文档顶部</span>
+                  </label>
+                </template>
                 <div v-if="autoMigrateImages && !storageSummary.enabled" class="url-import-inline-tip">
                   <span>尚未启用图床，将保留原图链接。</span>
                   <button
@@ -3246,7 +3309,7 @@ defineExpose({
               </div>
 
               <div v-if="isExtracting" class="url-import-progress">
-                <div class="url-import-progress-text">{{ extractStageText || '正在提取文章...' }}</div>
+                <div class="url-import-progress-text">{{ extractStageText || (urlImportMode === 'cover' ? '正在提取封面...' : '正在提取文章...') }}</div>
                 <div class="url-import-progress-track">
                   <div
                     class="url-import-progress-fill"
@@ -3260,14 +3323,7 @@ defineExpose({
                 <div class="url-import-alert-body">
                   <p>{{ extractError }}</p>
                   <div v-if="extractNeedsVerification" class="url-import-alert-actions">
-                    <span>建议安装 NiceMD 浏览器插件直接抓取，或复制文章网页源代码导入：</span>
-                    <button
-                      type="button"
-                      class="url-import-fallback-btn"
-                      @click="switchUrlImportMode('html')"
-                    >
-                      切换到「源码导入」
-                    </button>
+                    <span>建议安装浏览器插件直接抓取该页面。</span>
                   </div>
                 </div>
               </div>
@@ -3275,10 +3331,10 @@ defineExpose({
               <button
                 @click="startUrlExtraction"
                 class="btn-submit-url"
-                :disabled="isExtracting || (urlImportMode === 'url' ? !importUrl.trim() : !importRawHtml.trim())"
+                :disabled="isExtracting || !importUrl.trim()"
               >
                 <span v-if="isExtracting">{{ extractStageText || '正在提取...' }}</span>
-                <span v-else>{{ urlImportMode === 'url' ? '立即提取' : '解析源码并转存图片' }}</span>
+                <span v-else>{{ urlImportMode === 'cover' ? '提取封面' : '立即提取' }}</span>
               </button>
 
               <!-- Extracted Cover & Migration Summary Card -->
@@ -3286,10 +3342,10 @@ defineExpose({
                 <div class="url-import-result-head">
                   <span class="url-import-result-badge">
                     <Check size="12" />
-                    提取成功
+                    {{ extractedArticleResult.mode === 'cover' ? '封面提取成功' : '提取成功' }}
                   </span>
                   <button type="button" class="url-import-link-btn" @click="resetForNextExtraction">
-                    提取下一篇
+                    {{ extractedArticleResult.mode === 'cover' ? '继续提取' : '提取下一篇' }}
                   </button>
                 </div>
 

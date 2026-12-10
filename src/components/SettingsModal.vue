@@ -2042,7 +2042,7 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || Bo
                   </div>
                   <p class="general-row-desc">输入文字时实时合成清脆的机械键盘敲击反馈声。</p>
                 </div>
-                <label class="modern-switch" title="切换打字输入音效">
+                <label class="modern-switch">
                   <input
                     type="checkbox"
                     aria-label="打字音效"
@@ -2062,7 +2062,7 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || Bo
                   </div>
                   <p class="general-row-desc">滚动编辑区时，预览区按比例平滑同步滚动。</p>
                 </div>
-                <label class="modern-switch" title="切换同步滚动">
+                <label class="modern-switch">
                   <input
                     type="checkbox"
                     aria-label="同步滚动"
@@ -2095,7 +2095,6 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || Bo
                 <label
                   class="modern-switch"
                   :class="{ 'is-disabled': !canAutoUpload }"
-                  :title="canAutoUpload ? '切换剪贴板图片自动上传' : '请先完成图床配置'"
                 >
                   <input
                     type="checkbox"
@@ -2146,7 +2145,6 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || Bo
                     class="stepper-btn"
                     :disabled="isMinEditorFontSize"
                     @click="stepEditorFontSize(-0.5)"
-                    title="减小字号"
                     aria-label="减小字号"
                   >
                     <Minus :size="13" />
@@ -2172,7 +2170,6 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || Bo
                     class="stepper-btn"
                     :disabled="isMaxEditorFontSize"
                     @click="stepEditorFontSize(0.5)"
-                    title="增大字号"
                     aria-label="增大字号"
                   >
                     <Plus :size="13" />
@@ -2188,7 +2185,7 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || Bo
                   </div>
                   <p class="general-row-desc">在编辑器左侧显示代码行号。</p>
                 </div>
-                <label class="modern-switch" title="切换显示行号">
+                <label class="modern-switch">
                   <input
                     type="checkbox"
                     aria-label="显示行号"
@@ -2276,7 +2273,7 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || Bo
                   </div>
                   <p class="general-row-desc">文档或分组变更后自动更新该目录下的 `.md` 文件。</p>
                 </div>
-                <label class="modern-switch" title="切换自动写入本地目录">
+                <label class="modern-switch">
                   <input
                     type="checkbox"
                     aria-label="编辑后自动写入本地"
@@ -2299,7 +2296,7 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || Bo
                   </div>
                   <p class="general-row-desc">点击关闭按钮隐藏到系统托盘，右键托盘图标可彻底退出。</p>
                 </div>
-                <label class="modern-switch" title="关闭窗口时隐藏到系统托盘">
+                <label class="modern-switch">
                   <input
                     type="checkbox"
                     aria-label="关闭窗口时进入后台"

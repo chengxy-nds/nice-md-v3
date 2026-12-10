@@ -1360,6 +1360,16 @@ export const underlineTemplates = [
     render: (text) => `<span style="text-decoration: none; background-image: linear-gradient(135deg, transparent 21%, #059669 26%, #059669 40%, transparent 45%), linear-gradient(45deg, transparent 55%, #059669 60%, #059669 74%, transparent 79%); background-repeat: repeat-x; background-position: 0 100%; background-size: 10px 5px; padding-bottom: 7px; color: inherit; font-weight: 600; display: inline;" data-tag="u" data-material="true">${text}</span>`
   },
   {
+    id: 'u-green-wavy-regular',
+    name: '清翠绿·波浪细线（不加粗）',
+    shortName: '绿波浪常规',
+    description: '清新绿色波浪下划线，保持正文常规字重不加粗',
+    tag: '不加粗',
+    styleCategory: 'fresh',
+    previewHtml: `<span style="background-image: linear-gradient(135deg, transparent 21%, #10b981 26%, #10b981 40%, transparent 45%), linear-gradient(45deg, transparent 55%, #10b981 60%, #10b981 74%, transparent 79%); background-repeat: repeat-x; background-position: 0 100%; background-size: 8px 4px; padding-bottom: 5px; font-weight: 400; color: inherit;">绿色波浪常规字重</span>`,
+    render: (text) => `<span style="text-decoration: none; background-image: linear-gradient(135deg, transparent 21%, #10b981 26%, #10b981 40%, transparent 45%), linear-gradient(45deg, transparent 55%, #10b981 60%, #10b981 74%, transparent 79%); background-repeat: repeat-x; background-position: 0 100%; background-size: 8px 4px; padding-bottom: 5px; color: inherit; font-weight: 400; display: inline;" data-tag="u" data-material="true">${text}</span>`
+  },
+  {
     id: 'u-editorial-minimal',
     name: '大刊社论·1.5px精致沉静底线',
     shortName: '大刊细线',

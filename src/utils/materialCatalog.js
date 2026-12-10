@@ -1340,6 +1340,16 @@ export const materials = [
     html: renderTpl('u-green-wavy', '青翠生机大波浪绿色细线')
   },
   {
+    id: 'u-green-wavy-regular',
+    category: 'underlines',
+    tag: '不加粗',
+    styleCategory: 'fresh',
+    title: '清翠绿·波浪细线（不加粗）',
+    description: '清新绿色波浪下划线，保持正文常规字重不加粗',
+    tags: ['下划线', '波浪', '绿色', '不加粗', '常规', '细线', '清新'],
+    html: renderTpl('u-green-wavy-regular', '绿色波浪常规字重下划线')
+  },
+  {
     id: 'u-editorial-minimal',
     category: 'underlines',
     tag: '杂志大刊',

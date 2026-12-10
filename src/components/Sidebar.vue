@@ -1034,7 +1034,6 @@ function resetSidebarWidth() {
         <button
           class="sidebar-toolbar-btn drawer-close-btn is-close"
           @click="emit('close-drawer')"
-          title="收起文档列表"
           aria-label="关闭文档列表"
         >
           <X size="14" stroke-width="2" />

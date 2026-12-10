@@ -2313,36 +2313,30 @@ html[data-color-mode="dark"] .doc-theme-mini-swatch {
   opacity: 0.42;
 }
 
-.workspace-toolbar .btn-icon.code-theme-icon-btn,
-.workspace-toolbar .btn-icon.mermaid-icon-btn {
+.workspace-toolbar .btn-icon.code-theme-icon-btn {
   color: #18181b;
 }
 
-.workspace-toolbar .btn-icon.code-theme-icon-btn:hover,
-.workspace-toolbar .btn-icon.mermaid-icon-btn:hover {
+.workspace-toolbar .btn-icon.code-theme-icon-btn:hover {
   color: #09090b;
 }
 
-.workspace-toolbar .btn-icon.code-theme-icon-btn.is-active,
-.workspace-toolbar .btn-icon.mermaid-icon-btn.is-active {
+.workspace-toolbar .btn-icon.code-theme-icon-btn.is-active {
   color: #09090b;
   background: rgba(15, 23, 42, 0.08);
   border-color: rgba(15, 23, 42, 0.09);
   box-shadow: none;
 }
 
-html.dark .workspace-toolbar .btn-icon.code-theme-icon-btn,
-html.dark .workspace-toolbar .btn-icon.mermaid-icon-btn {
+html.dark .workspace-toolbar .btn-icon.code-theme-icon-btn {
   color: #f4f4f5;
 }
 
-html.dark .workspace-toolbar .btn-icon.code-theme-icon-btn:hover,
-html.dark .workspace-toolbar .btn-icon.mermaid-icon-btn:hover {
+html.dark .workspace-toolbar .btn-icon.code-theme-icon-btn:hover {
   color: #ffffff;
 }
 
-html.dark .workspace-toolbar .btn-icon.code-theme-icon-btn.is-active,
-html.dark .workspace-toolbar .btn-icon.mermaid-icon-btn.is-active {
+html.dark .workspace-toolbar .btn-icon.code-theme-icon-btn.is-active {
   color: #ffffff;
   background: rgba(255, 255, 255, 0.14);
   border-color: rgba(255, 255, 255, 0.16);

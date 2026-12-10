@@ -4407,8 +4407,8 @@ watch(customStyles, () => {
                     aria-haspopup="menu"
                   >
                     <svg
-                      width="16"
-                      height="16"
+                      width="14.5"
+                      height="14.5"
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="currentColor"

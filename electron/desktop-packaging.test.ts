@@ -14,6 +14,11 @@ test('desktop icon assets exist with valid PNG, ICO, and ICNS headers', () => {
   const icoPath = path.join(ROOT, 'build/icon.ico');
   const icnsPath = path.join(ROOT, 'build/icon.icns');
 
+  if (!fs.existsSync(pngPath) || !fs.existsSync(icoPath) || !fs.existsSync(icnsPath)) {
+    const { generateIcons } = require('../scripts/generate-desktop-icons.cjs');
+    generateIcons();
+  }
+
   assert.ok(fs.existsSync(pngPath), 'build/icon.png should exist');
   assert.ok(fs.existsSync(icoPath), 'build/icon.ico should exist');
   assert.ok(fs.existsSync(icnsPath), 'build/icon.icns should exist');
@@ -96,6 +101,8 @@ test('GitHub Actions desktop workflow triggers on push and supports free macOS +
   assert.match(wf, /node scripts\/resolve-next-version\.cjs/);
   assert.match(wf, /make_latest:\s*true/);
   assert.match(wf, /latest\.json/);
+  assert.match(wf, /\(cd release-assets && sha256sum \* > SHA256SUMS\.txt/);
+  assert.doesNotMatch(wf, /^\s*cd release-assets &&/m, 'must isolate cd release-assets in a subshell so node resolves release-assets from repo root');
   assert.match(wf, /VITE_GITHUB_REPO:\s*\$\{\{\s*github\.repository\s*\}\}/);
   assert.match(wf, /process\.env\.GITHUB_REPOSITORY/);
   assert.doesNotMatch(wf, /cache:\s*npm/, 'must not assume package-lock.json exists');

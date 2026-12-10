@@ -193,8 +193,7 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
           ls -lh release-assets/
-          cd release-assets && sha256sum * > SHA256SUMS.txt
-          cat SHA256SUMS.txt
+          (cd release-assets && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
           node -e "
             const fs = require('node:fs');
             const path = require('node:path');

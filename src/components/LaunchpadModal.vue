@@ -2442,7 +2442,7 @@ onUnmounted(() => {
             title="点击预览封面大图"
           >
             <img :src="coverImage" alt="文章封面" class="overview-cover-img" @error="handleCoverError" />
-            <div class="overview-cover-zoom" @click.stop="openCoverPreview" title="预览大图">
+            <div class="overview-cover-zoom" @click.stop="openCoverPreview">
               <Maximize2 size="11" />
             </div>
           </div>
@@ -2451,7 +2451,6 @@ onUnmounted(() => {
             type="button"
             class="overview-cover-empty"
             @click="triggerCoverUpload"
-            title="添加文章封面"
           >
             <ImageIcon size="16" />
             <span>添加封面</span>
@@ -2876,7 +2875,6 @@ onUnmounted(() => {
                 role="switch"
                 tabindex="0"
                 :aria-checked="isPlatformShown(plat)"
-                :title="isPlatformShown(plat) ? '点击取消展示' : '点击开启展示'"
                 @click="togglePlatformEnabled(plat)"
                 @keydown.enter.prevent="togglePlatformEnabled(plat)"
                 @keydown.space.prevent="togglePlatformEnabled(plat)"
@@ -3164,7 +3162,7 @@ onUnmounted(() => {
           <div class="lightbox-floating-controls" @click.stop>
             <span class="lightbox-badge">封面大图预览<span v-if="canSwitchPreviewImage"> · {{ previewImageIndex + 1 }} / {{ articleImages.length }}</span></span>
             <div class="lightbox-btn-group">
-              <button class="lightbox-tool-btn" @click="triggerCoverUpload" title="更换新封面">
+              <button class="lightbox-tool-btn" @click="triggerCoverUpload">
                 <Upload size="13" />
                 <span>更换封面</span>
               </button>

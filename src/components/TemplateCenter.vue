@@ -238,7 +238,7 @@ async function handleCopyMarkdown() {
 
             <div class="tc-header-actions">
               <!-- Decoupled Preview Theme Selector -->
-              <label class="tc-theme-select-wrap" title="切换预览使用的排版主题（与模板骨架自由组合）">
+              <label class="tc-theme-select-wrap">
                 <span class="tc-theme-select-label">预览主题</span>
                 <select v-model="previewThemeMode" class="tc-theme-select" aria-label="切换预览主题">
                   <option value="current">跟随当前（{{ currentThemeName }}）</option>
