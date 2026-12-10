@@ -1,10 +1,6 @@
 <script setup>
 import { ref, computed, watch, nextTick, onUnmounted } from 'vue';
 import {
-  Eye,
-  EyeOff,
-  PanelLeftClose,
-  PanelLeftOpen,
   Monitor,
   Smartphone,
   Copy,
@@ -732,47 +728,6 @@ onUnmounted(() => {
             <span class="right-tooltip-label">{{ isWeChatMode ? '电脑预览' : '手机预览' }}</span>
           </div>
         </button>
-
-        <button
-          class="bar-action-btn right-nav-target"
-          :class="{ 'is-active': previewVisible }"
-          :aria-pressed="previewVisible"
-          data-no-tooltip="true"
-          @mouseenter="handleRightBarHover"
-          @focus="handleRightBarHover"
-          @click="$emit('togglePreview')"
-          :aria-label="previewVisible ? '隐藏预览' : '显示预览'"
-        >
-          <span class="right-btn-icon ic-eye">
-            <Eye v-if="previewVisible" size="18" stroke-width="1.7" />
-            <EyeOff v-else size="18" stroke-width="1.7" />
-          </span>
-          <span class="bar-btn-label">{{ previewVisible ? '隐藏预览' : '显示预览' }}</span>
-          <div class="right-tooltip" role="tooltip">
-            <span class="right-tooltip-label">{{ previewVisible ? '隐藏预览' : '显示预览' }}</span>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          class="bar-action-btn right-nav-target"
-          :class="{ 'is-active': !editorVisible }"
-          :aria-pressed="!editorVisible"
-          data-no-tooltip="true"
-          @mouseenter="handleRightBarHover"
-          @focus="handleRightBarHover"
-          @click="$emit('toggleEditor')"
-          :aria-label="editorVisible ? '仅看预览' : '恢复编辑'"
-        >
-          <span class="right-btn-icon ic-panel">
-            <PanelLeftClose v-if="editorVisible" size="18" stroke-width="1.7" />
-            <PanelLeftOpen v-else size="18" stroke-width="1.7" />
-          </span>
-          <span class="bar-btn-label">{{ editorVisible ? '仅看预览' : '显示编辑' }}</span>
-          <div class="right-tooltip" role="tooltip">
-            <span class="right-tooltip-label">{{ editorVisible ? '仅看预览' : '恢复编辑' }}</span>
-          </div>
-        </button>
       </div>
 
       <div class="bar-bottom">
@@ -1470,7 +1425,7 @@ html.dark .right-tooltip-shortcut {
   flex-direction: column;
   gap: 2px;
   width: 156px;
-  z-index: 9999;
+  z-index: 600;
   font-family: var(--font-sans);
 }
 

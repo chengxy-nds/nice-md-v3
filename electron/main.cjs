@@ -7,6 +7,15 @@ const { startLocalServer, DEFAULT_DESKTOP_PORT } = require('./local-server.cjs')
 
 const isDev = process.env.NODE_ENV === 'development' || !app.isPackaged;
 const isMac = process.platform === 'darwin';
+const TITLEBAR_HEIGHT = 36;
+
+function getTitleBarOverlayTheme(isDark) {
+  return {
+    color: isDark ? '#141413' : '#faf9f6',
+    symbolColor: isDark ? '#d4d4d8' : '#3f3f46',
+    height: TITLEBAR_HEIGHT,
+  };
+}
 
 let mainWindow = null;
 let tray = null;
@@ -256,6 +265,12 @@ async function fetchHtmlViaElectronNet(rawUrl) {
  * and standard macOS Edit/Window shortcuts work seamlessly.
  */
 function buildApplicationMenu() {
+  if (!isMac) {
+    // Windows/Linux use the integrated custom single-row titlebar menu.
+    // Clearing the legacy native menu prevents the double-bar / Alt flash.
+    Menu.setApplicationMenu(null);
+    return;
+  }
   const template = [
     ...(isMac
       ? [
@@ -353,7 +368,9 @@ async function ensurePackagedLocalServer() {
 }
 
 async function createWindow() {
-  const initialBg = nativeTheme.shouldUseDarkColors ? '#141413' : '#faf9f6';
+  const isInitialDark = nativeTheme.shouldUseDarkColors;
+  const initialOverlay = getTitleBarOverlayTheme(isInitialDark);
+  const initialBg = initialOverlay.color;
 
   mainWindow = new BrowserWindow({
     width: 1320,
@@ -363,6 +380,13 @@ async function createWindow() {
     title: 'EasyMD',
     icon: isMac ? undefined : resolveAppIconPath(),
     backgroundColor: initialBg,
+    titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
+    ...(isMac
+      ? { trafficLightPosition: { x: 14, y: 11 } }
+      : {
+          titleBarOverlay: initialOverlay,
+          autoHideMenuBar: true,
+        }),
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -371,6 +395,10 @@ async function createWindow() {
       sandbox: false,
     },
   });
+
+  if (!isMac && typeof mainWindow.setMenuBarVisibility === 'function') {
+    mainWindow.setMenuBarVisibility(false);
+  }
 
   mainWindow.once('ready-to-show', () => {
     if (mainWindow && !mainWindow.isDestroyed()) {
@@ -750,6 +778,89 @@ app.whenReady().then(async () => {
 
   ipcMain.handle('nicemd-set-desktop-prefs', (event, nextPrefs) => {
     return { success: true, prefs: saveDesktopPrefs(nextPrefs) };
+  });
+
+  ipcMain.handle('nicemd-set-titlebar-theme', (event, effectiveMode) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return { success: false };
+    const isDark = effectiveMode === 'dark';
+    const overlay = getTitleBarOverlayTheme(isDark);
+    try {
+      mainWindow.setBackgroundColor(overlay.color);
+      if (!isMac && typeof mainWindow.setTitleBarOverlay === 'function') {
+        mainWindow.setTitleBarOverlay(overlay);
+      }
+      return { success: true };
+    } catch (e) {
+      return { success: false, error: e?.message || '更新标题栏样式失败' };
+    }
+  });
+
+  ipcMain.handle('nicemd-menu-action', (event, action) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return { success: false };
+    const wc = mainWindow.webContents;
+    switch (action) {
+      case 'undo':
+        wc.undo();
+        return { success: true };
+      case 'redo':
+        wc.redo();
+        return { success: true };
+      case 'cut':
+        wc.cut();
+        return { success: true };
+      case 'copy':
+        wc.copy();
+        return { success: true };
+      case 'paste':
+        wc.paste();
+        return { success: true };
+      case 'selectAll':
+        wc.selectAll();
+        return { success: true };
+      case 'reload':
+        wc.reload();
+        return { success: true };
+      case 'forceReload':
+        wc.reloadIgnoringCache();
+        return { success: true };
+      case 'toggleDevTools':
+        wc.toggleDevTools();
+        return { success: true };
+      case 'zoomIn': {
+        const next = Math.min(2.5, Number((wc.getZoomFactor() + 0.1).toFixed(2)));
+        wc.setZoomFactor(next);
+        return { success: true };
+      }
+      case 'zoomOut': {
+        const next = Math.max(0.5, Number((wc.getZoomFactor() - 0.1).toFixed(2)));
+        wc.setZoomFactor(next);
+        return { success: true };
+      }
+      case 'resetZoom':
+        wc.setZoomFactor(1);
+        return { success: true };
+      case 'togglefullscreen':
+        mainWindow.setFullScreen(!mainWindow.isFullScreen());
+        return { success: true };
+      case 'minimize':
+        mainWindow.minimize();
+        return { success: true };
+      case 'maximize':
+        if (mainWindow.isMaximized()) mainWindow.unmaximize();
+        else mainWindow.maximize();
+        return { success: true };
+      case 'hide-to-tray':
+        mainWindow.hide();
+        return { success: true };
+      case 'close':
+        mainWindow.close();
+        return { success: true };
+      case 'quit':
+        quitApplication();
+        return { success: true };
+      default:
+        return { success: false, error: 'Unsupported menu action' };
+    }
   });
 
   // Native local folder storage IPCs

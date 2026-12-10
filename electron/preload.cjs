@@ -150,7 +150,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
   pickLocalFolder: () => ipcRenderer.invoke('nicemd-pick-local-folder'),
   openLocalFolder: (folderPath) => ipcRenderer.invoke('nicemd-open-local-folder', folderPath),
   syncLocalFolder: (payload) => ipcRenderer.invoke('nicemd-sync-local-folder', payload),
-  loadLocalFolder: (payload) => ipcRenderer.invoke('nicemd-load-local-folder', payload)
+  loadLocalFolder: (payload) => ipcRenderer.invoke('nicemd-load-local-folder', payload),
+  // Integrated desktop titlebar theme sync & native menu commands
+  setTitleBarTheme: (effectiveMode) => ipcRenderer.invoke('nicemd-set-titlebar-theme', effectiveMode),
+  runMenuAction: (action) => ipcRenderer.invoke('nicemd-menu-action', action)
 });
 
 // Automatic Bridge: Bridge window.postMessage with Electron IPC & Publish Adapters

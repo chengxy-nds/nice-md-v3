@@ -110,6 +110,17 @@ export function applyAppearanceMode(
     syncThemeColorMeta(effective);
   }
 
+  if (typeof window !== 'undefined') {
+    const setTitleBarTheme = (window as any).electronAPI?.setTitleBarTheme;
+    if (typeof setTitleBarTheme === 'function') {
+      try {
+        Promise.resolve(setTitleBarTheme(effective)).catch(() => {});
+      } catch {
+        // Ignore bridge errors in non-desktop environments
+      }
+    }
+  }
+
   if (emit && typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
     window.dispatchEvent(
       new CustomEvent(APPEARANCE_MODE_UPDATED_EVENT, {

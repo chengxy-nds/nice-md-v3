@@ -1197,7 +1197,7 @@ html.dark .workspace-tab-add:hover {
 
 .tab-context-menu {
   position: fixed;
-  z-index: 9999;
+  z-index: 600;
   min-width: 136px;
   padding: 5px;
   border-radius: 14px;
@@ -2313,14 +2313,6 @@ html[data-color-mode="dark"] .doc-theme-mini-swatch {
   opacity: 0.42;
 }
 
-.workspace-toolbar .btn-icon.code-theme-icon-btn {
-  color: #18181b;
-}
-
-.workspace-toolbar .btn-icon.code-theme-icon-btn:hover {
-  color: #09090b;
-}
-
 .workspace-toolbar .btn-icon.code-theme-icon-btn.is-active {
   color: #09090b;
   background: rgba(15, 23, 42, 0.08);
@@ -2328,18 +2320,72 @@ html[data-color-mode="dark"] .doc-theme-mini-swatch {
   box-shadow: none;
 }
 
-html.dark .workspace-toolbar .btn-icon.code-theme-icon-btn {
-  color: #f4f4f5;
-}
-
-html.dark .workspace-toolbar .btn-icon.code-theme-icon-btn:hover {
-  color: #ffffff;
-}
-
 html.dark .workspace-toolbar .btn-icon.code-theme-icon-btn.is-active {
   color: #ffffff;
   background: rgba(255, 255, 255, 0.14);
   border-color: rgba(255, 255, 255, 0.16);
+}
+
+/* Top-right Split Pane Toggle Buttons (Editor / Preview) */
+.workspace-toolbar .pane-toggle-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 6px;
+  padding-left: 8px;
+  border-left: 1px solid rgba(15, 23, 42, 0.08);
+  flex-shrink: 0;
+}
+
+html.dark .workspace-toolbar .pane-toggle-group {
+  border-left-color: rgba(255, 255, 255, 0.10);
+}
+
+.workspace-toolbar .btn-icon.pane-toggle-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  color: #94A3B8;
+  background: transparent;
+  border: 1px solid transparent;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.workspace-toolbar .btn-icon.pane-toggle-btn:hover {
+  color: #334155;
+  background: rgba(15, 23, 42, 0.05);
+}
+
+.workspace-toolbar .btn-icon.pane-toggle-btn.is-active {
+  color: #18181B;
+  background: rgba(24, 24, 27, 0.085);
+  border-color: rgba(24, 24, 27, 0.08);
+  box-shadow: none;
+}
+
+.workspace-toolbar .btn-icon.pane-toggle-btn.is-active:hover {
+  background: rgba(24, 24, 27, 0.125);
+  color: #09090B;
+}
+
+html.dark .workspace-toolbar .btn-icon.pane-toggle-btn {
+  color: #71717A;
+}
+
+html.dark .workspace-toolbar .btn-icon.pane-toggle-btn:hover {
+  color: #D4D4D8;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+html.dark .workspace-toolbar .btn-icon.pane-toggle-btn.is-active {
+  color: #F4F4F5;
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+html.dark .workspace-toolbar .btn-icon.pane-toggle-btn.is-active:hover {
+  background: rgba(255, 255, 255, 0.19);
+  color: #FFFFFF;
 }
 
 .dropdown-label-prefix {
@@ -4212,4 +4258,56 @@ html.dark .btn-header-settings:hover {
     border-radius: 999px;
   }
 }
+
+/* ── Integrated Single-Row Desktop Client Frame (Codex-style seamless chrome) ── */
+.app-container.has-desktop-titlebar {
+  background-image: none;
+  background-color: #faf9f6;
+}
+
+html.dark .app-container.has-desktop-titlebar,
+html[data-color-mode="dark"] .app-container.has-desktop-titlebar {
+  background-image: none;
+  background-color: #141413;
+}
+
+.app-container.is-standalone-home.has-desktop-titlebar {
+  display: flex;
+  flex-direction: column;
+}
+
+.app-container.is-standalone-home.has-desktop-titlebar .app-home-slot {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+
+.app-container.has-desktop-titlebar .workspace-grid,
+.app-container.has-desktop-titlebar .tc-studio {
+  border-top-left-radius: 12px;
+  border-top: 1px solid rgba(24, 24, 23, 0.075);
+  border-left: 1px solid rgba(24, 24, 23, 0.075);
+  background: var(--bg-editor, #ffffff);
+  box-shadow: -1px 0 0 rgba(255, 255, 255, 0.7);
+}
+
+html.dark .app-container.has-desktop-titlebar .workspace-grid,
+html[data-color-mode="dark"] .app-container.has-desktop-titlebar .workspace-grid,
+html.dark .app-container.has-desktop-titlebar .tc-studio,
+html[data-color-mode="dark"] .app-container.has-desktop-titlebar .tc-studio {
+  border-top-color: rgba(255, 255, 255, 0.085);
+  border-left-color: rgba(255, 255, 255, 0.085);
+  box-shadow: none;
+}
+
+.app-container.has-desktop-titlebar .workspace-tabs {
+  border-top-left-radius: 11px;
+  box-shadow: none;
+}
+
+/* Remove redundant vertical seam where sidebar meets the new rounded workspace edge */
+.app-container.has-desktop-titlebar .sidebar-container {
+  border-right-color: transparent;
+}
+
 

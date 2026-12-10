@@ -14,8 +14,10 @@ import { indentWithTab } from '@codemirror/commands';
 const props = defineProps({
   modelValue: { type: Object, default: () => ({}) },
   themeId: { type: String, default: 'raw-markdown' },
+  themeName: { type: String, default: '' },
   codeThemeId: { type: String, default: 'atom-one-dark' },
-  open: { type: Boolean, default: false }
+  open: { type: Boolean, default: false },
+  embedded: { type: Boolean, default: false }
 });
 
 const emit = defineEmits(['update:modelValue', 'update:codeThemeId', 'update:open', 'save-custom-styles', 'save-theme', 'save-custom-theme', 'rename-custom-theme', 'close']);
@@ -33,7 +35,7 @@ const isThemeNameDirty = computed(() => {
 function syncCustomThemeName(themeId = props.themeId) {
   if (!isBuiltInTheme(themeId)) {
     const matched = themes.find(t => t.id === themeId);
-    const resolved = (matched?.name || '').trim();
+    const resolved = (props.themeName || matched?.name || '').trim();
     savedCustomThemeName.value = resolved;
     customThemeNameDraft.value = resolved;
   } else {
@@ -41,6 +43,18 @@ function syncCustomThemeName(themeId = props.themeId) {
     customThemeNameDraft.value = '';
   }
 }
+
+watch(
+  () => props.themeName,
+  (nextName) => {
+    if (!isCustomTheme.value) return;
+    const resolved = (nextName || '').trim();
+    if (resolved && resolved !== savedCustomThemeName.value) {
+      savedCustomThemeName.value = resolved;
+      customThemeNameDraft.value = resolved;
+    }
+  }
+);
 
 function focusThemeNameInput() {
   nextTick(() => {
@@ -1471,15 +1485,15 @@ const cssLineCount = computed(() => {
 </script>
 
 <template>
-  <aside class="theme-customizer-panel">
+  <aside class="theme-customizer-panel" :class="{ 'is-embedded': embedded }">
     <!-- Header -->
     <div class="customizer-header">
       <div class="customizer-header-left">
-        <Palette size="16" class="icon-palette" />
-        <span class="header-title">主题编辑</span>
+        <Palette size="15" class="icon-palette" />
+        <span class="header-title">{{ embedded ? '样式编辑' : '主题编辑' }}</span>
       </div>
       <div class="customizer-header-right">
-        <button class="close-btn" @click="close" aria-label="关闭主题编辑">
+        <button class="close-btn" @click="close" :aria-label="embedded ? '收起样式编辑' : '关闭主题编辑'">
           <X size="15" />
         </button>
       </div>

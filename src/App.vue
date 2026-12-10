@@ -13,12 +13,15 @@ import { htmlToMarkdown } from './utils/htmlToMarkdown';
 import { soundEngine } from './utils/synthAudio';
 import { showConfirm } from './utils/confirmDialog';
 import { applyGroupDeletion } from './utils/folderDelete';
+import { normalizePaneVisibility, computeNextPaneVisibility } from './utils/paneLayout';
+import { getDesktopTitleBarConfig, resolveDesktopPlatform } from './utils/desktopTitlebar';
 import EditorPanel from './components/EditorPanel.vue';
 import PreviewPanel from './components/PreviewPanel.vue';
 import ConfirmDialog from './components/ConfirmDialog.vue';
 import Sidebar from './components/Sidebar.vue';
 import NavSidebar from './components/NavSidebar.vue';
 import DocSaveStatus from './components/DocSaveStatus.vue';
+import DesktopTitleBar from './components/DesktopTitleBar.vue';
 import { compileToWeChatHtml, cleanEmptyListItems, stripOssProcessFromMarkdown } from './utils/wechatStyles';
 import { getCompiledWeChatPreviewHtml } from './utils/previewCompiler';
 import { writeTextToClipboard } from './utils/clipboard';
@@ -1806,7 +1809,7 @@ function anchorToolbarPopout(triggerEl, asSheet = false) {
     maxHeight: Math.max(140, window.innerHeight - top - 12) + 'px',
   };
 }
-function closeAllToolbarMenus() {
+function closeAllToolbarMenus(options = {}) {
   /* 滚轮预览中途关掉（Esc / 下滑 / 点其它触发器）要把主题还原，见 revertWheelPreview。 */
   revertWheelPreview();
   showSampleMenu.value = false;
@@ -1820,6 +1823,14 @@ function closeAllToolbarMenus() {
   showImportSheet.value = false;
   showExportSheet.value = false;
   showCodeThemeSheet.value = false;
+  if (!options?.keepEditorOverlays) {
+    editorPanelRef.value?.closeFloatingOverlays?.();
+  }
+  desktopTitleBarRef.value?.closeMenus?.();
+}
+function toggleUrlImportMenu(triggerEl) {
+  closeAllToolbarMenus({ keepEditorOverlays: true });
+  editorPanelRef.value?.toggleUrlImport?.(triggerEl);
 }
 /* 工具栏横向滚动时，fixed 菜单会和触发按钮脱节：滚动即关菜单。
    但面板自己的内部滚动不要关：浮动面板虽然是 position:fixed，DOM 上
@@ -2439,6 +2450,116 @@ function handleSaveCustomTheme({ themeId, name, styles, css }) {
   }
   soundEngine.playChime();
   triggerAppToast(`主题「${theme.name}」已更新`);
+}
+
+function handleCreateCustomThemeFromStudio({ name, styles, onCreated } = {}) {
+  const trimmed = typeof name === 'string' ? name.trim() : '';
+  if (!trimmed) return;
+  const id = 'custom-' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 6);
+  const cleanStyles = JSON.parse(JSON.stringify(styles || {}));
+
+  const newTheme = {
+    id,
+    name: trimmed,
+    icon: 'Palette',
+    dark: false,
+    builtIn: false,
+    isCustom: true,
+    description: '用户自定义主题',
+    tag: '我的主题',
+    customStyles: cleanStyles,
+    styles: {
+      '--bg-app': cleanStyles.body?.backgroundColor || '#fcfcfc',
+      '--bg-editor': cleanStyles.body?.backgroundColor || '#ffffff',
+      '--bg-preview': cleanStyles.body?.backgroundColor || '#fdfdfd',
+      '--text-main': cleanStyles.body?.color || '#2b2b2b',
+      '--text-muted': '#595959',
+      '--border-color': '#e1e4e8',
+      '--accent-color': cleanStyles.h1?.color || '#2775b6',
+      '--accent-hover': '#1e5d93',
+      '--accent-bg': cleanStyles.blockquote?.backgroundColor || 'rgba(39, 117, 182, 0.05)',
+      '--code-bg': cleanStyles.code?.backgroundColor || 'rgba(27,31,35,0.05)',
+      '--code-text': cleanStyles.code?.color || '#bb2243',
+      '--shadow-sm': '0 2px 8px rgba(0,0,0,0.02)',
+      '--shadow-md': '0 8px 24px rgba(0,0,0,0.04)'
+    },
+    customCss: cleanStyles.customCss || '',
+    createdAt: Date.now(),
+    updatedAt: Date.now()
+  };
+
+  themePresets.push(newTheme);
+  themeCatalogVersion.value++;
+  const customOnly = themePresets.filter(t => t.isCustom || !t.builtIn || t.id.startsWith('custom-'));
+  saveCustomThemes(customOnly);
+  realtimeSyncCustomTheme(newTheme);
+  if (typeof onCreated === 'function') {
+    onCreated(newTheme);
+  }
+  soundEngine.playChime();
+  triggerAppToast(`新主题「${trimmed}」已创建`);
+}
+
+function handleDeleteCustomTheme({ themeId } = {}) {
+  const index = themePresets.findIndex(t => t.id === themeId);
+  if (index === -1) return;
+  const target = themePresets[index];
+  if (target.builtIn && !target.isCustom && !target.id.startsWith('custom-')) return;
+
+  const removedName = target.name || '自定义主题';
+  themePresets.splice(index, 1);
+  const customOnly = themePresets.filter(t => t.isCustom || !t.builtIn || t.id.startsWith('custom-'));
+  saveCustomThemes(customOnly);
+  realtimeDeleteCustomTheme(themeId);
+  themeCatalogVersion.value++;
+
+  let docsChanged = false;
+  for (const doc of documents.value) {
+    if (doc && doc.themeId === themeId) {
+      doc.themeId = 'raw-markdown';
+      doc.customStyles = {};
+      doc.updatedAt = Date.now();
+      docsChanged = true;
+    }
+  }
+  if (currentTheme.value === themeId) {
+    currentTheme.value = 'raw-markdown';
+    applyTheme('raw-markdown');
+    customStyles.value = {};
+  }
+  if (docsChanged) {
+    saveDocuments(documents.value);
+    if (activeDocument.value) {
+      realtimeSyncDoc(activeDocument.value);
+    }
+  }
+  soundEngine.playClick();
+  triggerAppToast(`主题「${removedName}」已删除`);
+}
+
+function handleApplyThemeFromStudio({ themeId, customStyles: nextStyles, codeThemeId } = {}) {
+  if (!themeId) return;
+  const cleanStyles = JSON.parse(JSON.stringify(nextStyles || {}));
+  const resolvedCodeTheme = codeThemeId || cleanStyles?.code?.codeThemeId || currentCodeTheme.value || 'mdnice-classic';
+  if (!cleanStyles.code) cleanStyles.code = {};
+  cleanStyles.code.codeThemeId = resolvedCodeTheme;
+
+  currentTheme.value = themeId;
+  applyTheme(themeId);
+  currentCodeTheme.value = resolvedCodeTheme;
+  customStyles.value = cleanStyles;
+
+  if (activeDocument.value) {
+    activeDocument.value.themeId = themeId;
+    activeDocument.value.codeThemeId = resolvedCodeTheme;
+    activeDocument.value.customStyles = cleanStyles;
+    activeDocument.value.updatedAt = Date.now();
+    saveDocuments(documents.value);
+    realtimeSyncDoc(activeDocument.value);
+  }
+  const matched = themePresets.find(t => t.id === themeId);
+  soundEngine.playChime();
+  triggerAppToast(`已将「${matched?.name || '当前主题'}」应用到当前文章`);
 }
 
 const isExtensionConnected = ref(false);
@@ -3143,6 +3264,7 @@ const CLOUD_SYNC_PROVIDER_NAMES = {
 };
 
 const openSettings = (tab = '') => {
+  closeAllToolbarMenus();
   soundEngine.playChime();
   settingsInitialTab.value = typeof tab === 'string' ? tab : '';
   isSettingsOpen.value = true;
@@ -3287,15 +3409,112 @@ const isUpdateModalOpen = ref(false);
 const isLaunchpadOpen = ref(false);
 const showThemePanel = ref(false);
 
+watch([isSettingsOpen, isUpdateModalOpen, isLaunchpadOpen], (states) => {
+  if (states.some(Boolean)) {
+    closeAllToolbarMenus();
+  }
+});
+
+const desktopTitleBarRef = ref(null);
+
+const isElectronClient = computed(() => {
+  if (typeof window === 'undefined') return false;
+  return Boolean(window.electronAPI?.isElectron);
+});
+
 const isDesktopClient = computed(() => {
   if (typeof window === 'undefined') return false;
-  if (window.electronAPI?.isElectron) return true;
+  if (isElectronClient.value) return true;
   try {
     return new URLSearchParams(window.location.search).get('desktop') === '1';
   } catch {
     return false;
   }
 });
+
+const desktopTitleBarConfig = computed(() => {
+  if (typeof window === 'undefined') {
+    return getDesktopTitleBarConfig({ isDesktopClient: false });
+  }
+  const platform = resolveDesktopPlatform({
+    electronPlatform: window.electronAPI?.platform || '',
+    search: window.location.search || '',
+  });
+  return getDesktopTitleBarConfig({
+    isDesktopClient: isDesktopClient.value,
+    isElectron: isElectronClient.value,
+    platform,
+  });
+});
+
+function handleDesktopMenuCommand(item) {
+  if (!item || !item.id) return;
+  closeAllToolbarMenus();
+  switch (item.id) {
+    case 'new-doc':
+      currentView.value = 'editor';
+      handleCreateDoc();
+      return;
+    case 'import-doc':
+      currentView.value = 'editor';
+      nextTick(() => editorPanelRef.value?.triggerFileInput?.('.md,.markdown,.docx,.doc,.html,.htm,.txt'));
+      return;
+    case 'export-md':
+      exportMD();
+      return;
+    case 'export-pdf':
+      exportPDF();
+      return;
+    case 'open-settings':
+      openSettings();
+      return;
+    case 'undo':
+      if (isElectronClient.value) {
+        window.electronAPI?.runMenuAction?.('undo');
+      } else {
+        editorPanelRef.value?.handleUndo?.();
+      }
+      return;
+    case 'redo':
+      if (isElectronClient.value) {
+        window.electronAPI?.runMenuAction?.('redo');
+      } else {
+        editorPanelRef.value?.handleRedo?.();
+      }
+      return;
+    case 'find-replace':
+      currentView.value = 'editor';
+      nextTick(() => editorPanelRef.value?.openFindReplace?.());
+      return;
+    case 'toggle-sidebar':
+      handleToggleDocs();
+      return;
+    case 'toggle-preview':
+      togglePreview();
+      return;
+    case 'syntax-sample':
+      currentView.value = 'editor';
+      handleFillSample();
+      return;
+    case 'check-update':
+      openUpdateModal();
+      return;
+    default:
+      if (item.nativeAction && isElectronClient.value) {
+        window.electronAPI?.runMenuAction?.(item.nativeAction);
+        return;
+      }
+      if (item.id === 'toggle-fullscreen' && typeof document !== 'undefined') {
+        if (document.fullscreenElement) {
+          document.exitFullscreen?.().catch(() => {});
+        } else {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        }
+      } else if (item.id === 'reload' && typeof window !== 'undefined') {
+        window.location.reload();
+      }
+  }
+}
 
 const appUpdateState = reactive({
   status: 'idle',
@@ -3383,35 +3602,39 @@ watch(mobileActiveView, (nextView, prevView) => {
   }, 440);
 }, { flush: 'post' });
 
-const previewVisible = ref(localStorage.getItem('nicemd_preview_visible') !== 'false');
-const editorVisible = ref(localStorage.getItem('nicemd_editor_visible') !== 'false');
-// 确保不会同时把编辑区与预览区都隐藏导致页面空白
-if (!previewVisible.value && !editorVisible.value) {
-  previewVisible.value = true;
-  localStorage.setItem('nicemd_preview_visible', 'true');
-}
+const initialPaneState = normalizePaneVisibility({
+  editorVisible: localStorage.getItem('nicemd_editor_visible') !== 'false',
+  previewVisible: localStorage.getItem('nicemd_preview_visible') !== 'false'
+});
+const previewVisible = ref(initialPaneState.previewVisible);
+const editorVisible = ref(initialPaneState.editorVisible);
+localStorage.setItem('nicemd_editor_visible', editorVisible.value.toString());
+localStorage.setItem('nicemd_preview_visible', previewVisible.value.toString());
+
+const applyPaneVisibility = (next) => {
+  editorVisible.value = next.editorVisible;
+  previewVisible.value = next.previewVisible;
+  localStorage.setItem('nicemd_editor_visible', next.editorVisible.toString());
+  localStorage.setItem('nicemd_preview_visible', next.previewVisible.toString());
+  if (!next.editorVisible && focusMode.value) {
+    focusMode.value = false;
+  }
+};
 
 const togglePreview = () => {
   soundEngine.playClick();
-  previewVisible.value = !previewVisible.value;
-  localStorage.setItem('nicemd_preview_visible', previewVisible.value.toString());
-  if (!previewVisible.value && !editorVisible.value) {
-    editorVisible.value = true;
-    localStorage.setItem('nicemd_editor_visible', 'true');
-  }
+  applyPaneVisibility(computeNextPaneVisibility(
+    { editorVisible: editorVisible.value, previewVisible: previewVisible.value },
+    'preview'
+  ));
 };
 
 const toggleEditor = () => {
   soundEngine.playClick();
-  editorVisible.value = !editorVisible.value;
-  localStorage.setItem('nicemd_editor_visible', editorVisible.value.toString());
-  if (!editorVisible.value) {
-    if (focusMode.value) focusMode.value = false;
-    if (!previewVisible.value) {
-      previewVisible.value = true;
-      localStorage.setItem('nicemd_preview_visible', 'true');
-    }
-  }
+  applyPaneVisibility(computeNextPaneVisibility(
+    { editorVisible: editorVisible.value, previewVisible: previewVisible.value },
+    'editor'
+  ));
 };
 
 // ── 专注模式（笔记页 artifact 的做法）──
@@ -4008,7 +4231,21 @@ watch(customStyles, () => {
 </script>
 
 <template>
-  <div class="app-container" :class="{ 'is-standalone-home': currentView === 'home', 'is-focus': focusMode }">
+  <div
+    class="app-container"
+    :class="{
+      'is-standalone-home': currentView === 'home',
+      'is-focus': focusMode,
+      'has-desktop-titlebar': desktopTitleBarConfig.visible
+    }"
+  >
+    <DesktopTitleBar
+      v-if="desktopTitleBarConfig.visible"
+      ref="desktopTitleBarRef"
+      :config="desktopTitleBarConfig"
+      :isElectron="isElectronClient"
+      @menu-command="handleDesktopMenuCommand"
+    />
     <WorkspaceBootLoader
       :visible="bootLoadingState.visible"
       :phase="bootLoadingState.phase"
@@ -4017,6 +4254,7 @@ watch(customStyles, () => {
     <!-- 0. 官方独立全屏首页 (Wandor Liquid Glass Full Viewport Landing Page) -->
     <HomeLandingView
       v-if="currentView === 'home'"
+      class="app-home-slot"
       @enter-editor="(prompt) => {
         if (prompt && typeof prompt === 'string') {
           ensureActiveDoc();
@@ -4208,10 +4446,18 @@ watch(customStyles, () => {
           <Transition name="nx-view" mode="out-in">
           <TemplateCenter
             v-if="currentView === 'templates'"
+            :active-markdown="markdownContent"
+            :active-doc-title="activeDocument?.title || '未命名文档'"
+            :active-doc-id="activeDocument?.id || ''"
             :current-theme="currentTheme"
+            :current-code-theme="currentCodeTheme"
             :current-custom-styles="customStyles"
-            @create-from-template="handleCreateFromTemplate"
-            @fill-from-template="handleFillFromTemplate"
+            :theme-catalog-version="themeCatalogVersion"
+            @apply-theme="handleApplyThemeFromStudio"
+            @create-custom-theme="handleCreateCustomThemeFromStudio"
+            @save-custom-theme="handleSaveCustomTheme"
+            @rename-custom-theme="handleRenameCustomTheme"
+            @delete-custom-theme="handleDeleteCustomTheme"
             @back-to-editor="currentView = 'editor'"
           />
 
@@ -4453,7 +4699,7 @@ watch(customStyles, () => {
               <!-- Content & Media Insertion Group -->
               <div class="toolbar-btn-group">
                 <button
-                  @click="editorPanelRef?.toggleUrlImport($event.currentTarget)"
+                  @click="toggleUrlImportMenu($event.currentTarget)"
                   class="btn-icon tb-ic-link hide-on-narrow"
                   :class="{ 'is-active': Boolean(editorPanelRef?.isUrlImportOpen) }"
                   title="链接导入"
@@ -4566,12 +4812,12 @@ watch(customStyles, () => {
                     aria-haspopup="listbox"
                   >
                     <svg
-                      width="15.5"
-                      height="15.5"
+                      width="14.5"
+                      height="14.5"
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="currentColor"
-                      stroke-width="2"
+                      stroke-width="1.85"
                       stroke-linecap="round"
                       stroke-linejoin="round"
                       aria-hidden="true"
@@ -4928,6 +5174,48 @@ watch(customStyles, () => {
                   </template>
                 </div>
                 </Transition>
+              </div>
+
+              <!-- Split Pane Toggles: Left (Editor) & Right (Preview) -->
+              <div class="pane-toggle-group hide-on-narrow" role="group" aria-label="编辑与预览布局">
+                <button
+                  type="button"
+                  class="btn-icon pane-toggle-btn pane-toggle-editor"
+                  :class="{ 'is-active': editorVisible }"
+                  :aria-pressed="editorVisible"
+                  :title="editorVisible ? '隐藏编辑区' : '显示编辑区'"
+                  :aria-label="editorVisible ? '隐藏编辑区' : '显示编辑区'"
+                  @click="toggleEditor"
+                >
+                  <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path
+                      d="M4.2 3.4H10V16.6H4.2C3.15 16.6 2.3 15.75 2.3 14.7V5.3C2.3 4.25 3.15 3.4 4.2 3.4Z"
+                      fill="currentColor"
+                      :fill-opacity="editorVisible ? 0.88 : 0.24"
+                    />
+                    <rect x="2.3" y="3.4" width="15.4" height="13.2" rx="2.4" stroke="currentColor" stroke-width="1.5" />
+                    <line x1="10" y1="3.4" x2="10" y2="16.6" stroke="currentColor" stroke-width="1.4" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  class="btn-icon pane-toggle-btn pane-toggle-preview"
+                  :class="{ 'is-active': previewVisible }"
+                  :aria-pressed="previewVisible"
+                  :title="previewVisible ? '隐藏预览区' : '显示预览区'"
+                  :aria-label="previewVisible ? '隐藏预览区' : '显示预览区'"
+                  @click="togglePreview"
+                >
+                  <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path
+                      d="M10 3.4H15.8C16.85 3.4 17.7 4.25 17.7 5.3V14.7C17.7 15.75 16.85 16.6 15.8 16.6H10V3.4Z"
+                      fill="currentColor"
+                      :fill-opacity="previewVisible ? 0.88 : 0.24"
+                    />
+                    <rect x="2.3" y="3.4" width="15.4" height="13.2" rx="2.4" stroke="currentColor" stroke-width="1.5" />
+                    <line x1="10" y1="3.4" x2="10" y2="16.6" stroke="currentColor" stroke-width="1.4" />
+                  </svg>
+                </button>
               </div>
 
               <!-- 手机预览模式顶部操作：发布 / 复制 / 自定义主题。只在 ≤960px 预览模式出现 -->

@@ -2445,8 +2445,23 @@ watch([() => props.docId, () => props.modelValue], ([newDocId, newVal]) => {
 
 
 
+function closeFloatingOverlays() {
+  isUrlImportOpen.value = false;
+  closeFloatBarAll();
+  hideUrlPreviewImmediately();
+}
+
 function handleGlobalPointerDown(e) {
   const target = e.target;
+  if (isUrlImportOpen.value) {
+    const insidePopover = target && typeof target.closest === 'function' && target.closest('.url-import-popover');
+    const insideTrigger =
+      (urlImportAnchorEl && target instanceof Node && urlImportAnchorEl.contains(target)) ||
+      (target && typeof target.closest === 'function' && target.closest('.tb-ic-link'));
+    if (!insidePopover && !insideTrigger) {
+      isUrlImportOpen.value = false;
+    }
+  }
   if (hoveredUrlInfo.value && (!target || !target.closest('.editor-url-hover-card'))) {
     hideUrlPreviewImmediately();
   }
@@ -2532,6 +2547,7 @@ defineExpose({
   handleImageUpload,
   toggleUrlImport,
   openUrlImportWith,
+  closeFloatingOverlays,
   isUrlImportOpen,
   triggerFileInput,
   clearContent,
@@ -4266,7 +4282,7 @@ html.dark .find-input:focus {
 /* Editor URL Hover Card */
 .editor-url-hover-card {
   position: fixed;
-  z-index: 10010;
+  z-index: 610;
   width: 300px;
   background: var(--bg-editor, #ffffff);
   border: 1px solid var(--border-color, #e2e8f0);
@@ -5018,7 +5034,7 @@ html.dark .find-input:focus {
   border-radius: 10px;
   padding: 3px 4px;
   box-shadow: 0 10px 28px -6px rgba(24, 24, 23, 0.14), 0 2px 6px rgba(24, 24, 23, 0.06);
-  z-index: 10010;
+  z-index: 610;
   transform: translateY(calc(-100% - 10px));
   max-width: calc(100vw - 16px);
   flex-wrap: nowrap;
@@ -5186,7 +5202,7 @@ html[data-color-mode="dark"] .float-format-bar .float-sep {
   border-radius: 12px;
   box-shadow: 0 14px 36px -6px rgba(24, 24, 23, 0.16), 0 4px 10px rgba(24, 24, 23, 0.06);
   padding: 8px;
-  z-index: 10020;
+  z-index: 620;
   color: #181817;
   animation: float-popover-in 120ms cubic-bezier(0.2, 0, 0, 1) both;
   user-select: none;
@@ -5574,7 +5590,7 @@ html[data-color-mode="dark"] .table-picker-label {
 /* ── URL Import Popover (Teleported to body, anchored to toolbar & viewport-clamped) ── */
 .url-import-popover {
   position: fixed;
-  z-index: 10005;
+  z-index: 600;
   box-sizing: border-box;
   background: var(--glass-popover-bg);
   -webkit-backdrop-filter: var(--glass-popover-blur);
