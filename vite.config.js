@@ -402,6 +402,34 @@ export default defineConfig({
         server.middlewares.use(createArticleProxyMiddleware());
         server.middlewares.use(createLatestVersionMiddleware());
       }
+    },
+    {
+      name: 'prune-unused-dist-assets',
+      apply: 'build',
+      closeBundle() {
+        const distDir = path.resolve(__dirname, 'dist');
+        const removeTargets = [
+          path.join(distDir, 'assets', 'aistudio'),
+          path.join(distDir, 'images', 'demo-banner.png'),
+          path.join(distDir, 'test'),
+          path.join(distDir, 'test.html'),
+        ];
+        for (const target of removeTargets) {
+          if (fs.existsSync(target)) {
+            fs.rmSync(target, { recursive: true, force: true });
+          }
+        }
+        // Modern browsers & Electron Chromium always use .woff2 for KaTeX;
+        // pruning duplicate .ttf / .woff copies saves ~800 KB without visual change.
+        const assetsDir = path.join(distDir, 'assets');
+        if (fs.existsSync(assetsDir)) {
+          for (const file of fs.readdirSync(assetsDir)) {
+            if (/^KaTeX_.*\.(ttf|woff)$/i.test(file)) {
+              fs.rmSync(path.join(assetsDir, file), { force: true });
+            }
+          }
+        }
+      }
     }
   ],
   optimizeDeps: {

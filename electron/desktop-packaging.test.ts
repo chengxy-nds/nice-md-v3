@@ -117,6 +117,7 @@ test('all Electron and build scripts pass Node syntax verification', () => {
     'electron/desktop-bridge.cjs',
     'electron/cors-headers.cjs',
     'scripts/build-desktop.cjs',
+    'scripts/desktop-after-pack.cjs',
     'scripts/generate-desktop-icons.cjs',
     'scripts/sync-adapters.cjs',
     'scripts/resolve-next-version.cjs',
@@ -203,3 +204,64 @@ test('generateIcons synthesizes valid PNG, ICO, and ICNS in a completely empty C
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('desktop packaging enforces bundle size optimizations and Electron runtime stays zero-dependency', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  assert.equal(pkg.build.compression, 'maximum');
+  assert.deepEqual(pkg.build.electronLanguages, ['zh-CN', 'en-US']);
+  assert.equal(pkg.build.includeSubNodeModules, false);
+  assert.equal(pkg.build.afterPack, 'scripts/desktop-after-pack.cjs');
+  assert.equal(pkg.build.dmg.format, 'ULFO');
+  assert.ok(pkg.build.files.includes('!node_modules/**/*'), 'must exclude redundant node_modules from app.asar');
+  assert.ok(pkg.build.files.includes('!dist/assets/aistudio/**/*'), 'must exclude temp aistudio screenshots');
+  assert.ok(pkg.build.files.includes('!dist/images/demo-banner.png'), 'must exclude unused 2.8MB demo-banner.png');
+  assert.ok(pkg.build.files.includes('!dist/assets/KaTeX_*.ttf'), 'must exclude redundant KaTeX .ttf fallbacks');
+  assert.ok(pkg.build.files.includes('!dist/assets/KaTeX_*.woff'), 'must exclude redundant KaTeX .woff fallbacks');
+
+  // Guard: because node_modules is excluded from app.asar, verify no Electron runtime file
+  // imports a third-party npm package (only node:* built-ins, electron, and relative paths allowed).
+  const electronRuntimeFiles = [
+    'electron/main.cjs',
+    'electron/preload.cjs',
+    'electron/local-server.cjs',
+    'electron/desktop-bridge.cjs',
+    'electron/cors-headers.cjs',
+    'electron/publish-adapters.cjs',
+    'api/lib/proxy-shared.js',
+  ];
+  const nodeBuiltins = new Set([
+    'electron', 'fs', 'path', 'http', 'https', 'url', 'os', 'crypto', 'stream', 'util', 'events', 'net', 'zlib', 'buffer', 'child_process',
+  ]);
+  for (const relPath of electronRuntimeFiles) {
+    const src = fs.readFileSync(path.join(ROOT, relPath), 'utf8');
+    const requireMatches = src.matchAll(/\brequire\(\s*['"]([^'"]+)['"]\s*\)/g);
+    for (const m of requireMatches) {
+      const mod = m[1];
+      const isAllowed = mod.startsWith('./') || mod.startsWith('../') || mod.startsWith('node:') || nodeBuiltins.has(mod);
+      assert.ok(isAllowed, `${relPath} must not require third-party package "${mod}" when node_modules is excluded`);
+    }
+  }
+});
+
+test('desktop-after-pack prunes unused Chromium locale .pak files while preserving zh-CN and en-US', () => {
+  const afterPack = require('../scripts/desktop-after-pack.cjs');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'easymd-after-pack-'));
+  const localesDir = path.join(tmpDir, 'locales');
+  fs.mkdirSync(localesDir, { recursive: true });
+  try {
+    fs.writeFileSync(path.join(localesDir, 'zh-CN.pak'), Buffer.alloc(1024));
+    fs.writeFileSync(path.join(localesDir, 'en-US.pak'), Buffer.alloc(1024));
+    fs.writeFileSync(path.join(localesDir, 'fr.pak'), Buffer.alloc(2048));
+    fs.writeFileSync(path.join(localesDir, 'de.pak'), Buffer.alloc(2048));
+    fs.writeFileSync(path.join(localesDir, 'ja.pak'), Buffer.alloc(4096));
+
+    const result = afterPack.pruneElectronLocales(tmpDir);
+    assert.equal(result.kept, 2);
+    assert.equal(result.removed, 3);
+    assert.equal(result.savedBytes, 8192);
+    assert.deepEqual(fs.readdirSync(localesDir).sort(), ['en-US.pak', 'zh-CN.pak']);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+

@@ -41,19 +41,36 @@
     "appId": "com.easymd.app",
     "productName": "EasyMD",
     "electronVersion": "35.1.5",
+    "compression": "maximum",
+    "electronLanguages": [
+      "zh-CN",
+      "en-US"
+    ],
     "npmRebuild": false,
     "nodeGypRebuild": false,
+    "includeSubNodeModules": false,
     "asar": true,
+    "afterPack": "scripts/desktop-after-pack.cjs",
     "directories": {
       "buildResources": "build",
       "output": "dist_electron"
     },
     "files": [
       "dist/**/*",
+      "!dist/assets/aistudio/**/*",
+      "!dist/images/demo-banner.png",
+      "!dist/test",
+      "!dist/test/**/*",
+      "!dist/test.html",
+      "!dist/assets/KaTeX_*.ttf",
+      "!dist/assets/KaTeX_*.woff",
+      "!dist/**/*.map",
       "electron/**/*",
       "!electron/**/*.test.*",
       "api/lib/proxy-shared.js",
-      "build/icon.png"
+      "build/icon.png",
+      "!node_modules/**/*",
+      "!**/node_modules/**/*"
     ],
     "mac": {
       "icon": "build/icon.icns",
@@ -81,6 +98,7 @@
     },
     "dmg": {
       "title": "EasyMD ${version}",
+      "format": "ULFO",
       "contents": [
         {
           "x": 140,
