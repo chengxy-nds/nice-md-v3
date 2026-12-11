@@ -32,14 +32,16 @@ concurrency:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   prepare:
-    name: 自动计算升级版本号
+    name: 自动计算升级版本号并创建草稿 Release
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.ver.outputs.version }}
       tag: ${{ steps.ver.outputs.tag }}
+      release_id: ${{ steps.draft.outputs.release_id }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -55,10 +57,22 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/resolve-next-version.cjs
 
+      - name: Create or reuse draft GitHub Release (zero Actions Artifact storage)
+        id: draft
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
+          RELEASE_VERSION: ${{ steps.ver.outputs.version }}
+          RELEASE_TAG: ${{ steps.ver.outputs.tag }}
+        run: node scripts/github-release.cjs create-draft
+
   build-mac:
     name: macOS 安装包 (.dmg / .zip 免费免签名版)
     needs: prepare
     runs-on: macos-latest
+    outputs:
+      assets_meta: ${{ steps.upload.outputs.assets_meta }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -107,20 +121,20 @@ jobs:
           fi
           ls -lh dist_electron/*.dmg dist_electron/*.zip
 
-      - name: Upload macOS installers artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: EasyMD-macOS-Installers
-          retention-days: 30
-          path: |
-            dist_electron/*.dmg
-            dist_electron/*.zip
-          if-no-files-found: error
+      - name: Upload macOS installers directly to GitHub Release
+        id: upload
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          RELEASE_ID: ${{ needs.prepare.outputs.release_id }}
+        run: node scripts/github-release.cjs upload-assets dist_electron
 
   build-windows:
     name: Windows 安装包 (NSIS .exe & 便携绿色版 .exe)
     needs: prepare
     runs-on: windows-latest
+    outputs:
+      assets_meta: ${{ steps.upload.outputs.assets_meta }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -162,90 +176,39 @@ jobs:
         shell: bash
         run: ls -lh dist_electron/*.exe
 
-      - name: Upload Windows installers artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: EasyMD-Windows-Installers
-          retention-days: 30
-          path: |
-            dist_electron/*.exe
-          if-no-files-found: error
+      - name: Upload Windows installers directly to GitHub Release
+        id: upload
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          RELEASE_ID: ${{ needs.prepare.outputs.release_id }}
+        run: node scripts/github-release.cjs upload-assets dist_electron
 
   release:
     name: 发布至 GitHub Releases (${{ needs.prepare.outputs.tag }})
     needs: [prepare, build-mac, build-windows]
-    if: >-
-      startsWith(github.ref, 'refs/tags/v') ||
-      github.event_name == 'push' ||
-      (github.event_name == 'workflow_dispatch' && github.event.inputs.publish_release == 'true')
     runs-on: ubuntu-latest
     steps:
-      - name: Download all Mac & Windows installers
-        uses: actions/download-artifact@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
         with:
-          path: release-assets
-          merge-multiple: true
+          fetch-depth: 1
 
-      - name: Inspect release files, compute checksums & write latest.json manifest
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Upload SHA256SUMS.txt, latest.json & publish GitHub Release
         env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
+          RELEASE_ID: ${{ needs.prepare.outputs.release_id }}
           RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
           RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-        run: |
-          ls -lh release-assets/
-          (cd release-assets && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
-          node -e "
-            const fs = require('node:fs');
-            const path = require('node:path');
-            const dir = path.resolve('release-assets');
-            const tag = process.env.RELEASE_TAG;
-            const version = process.env.RELEASE_VERSION;
-            const repo = process.env.GITHUB_REPOSITORY;
-            const files = fs.readdirSync(dir).filter(f => /\.(dmg|exe|zip)$/i.test(f)).sort();
-            const manifest = {
-              version,
-              tag,
-              name: 'EasyMD ' + tag,
-              publishedAt: new Date().toISOString(),
-              releaseUrl: 'https://github.com/' + repo + '/releases/tag/' + tag,
-              assets: files.map(name => ({
-                name,
-                size: fs.statSync(path.join(dir, name)).size,
-                browser_download_url: 'https://github.com/' + repo + '/releases/download/' + tag + '/' + encodeURIComponent(name)
-              }))
-            };
-            fs.writeFileSync(path.join(dir, 'latest.json'), JSON.stringify(manifest, null, 2) + '\n');
-            console.log('Generated latest.json:', JSON.stringify(manifest, null, 2));
-          "
-
-      - name: Publish GitHub Release with Mac & Windows Installers
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ needs.prepare.outputs.tag }}
-          name: EasyMD ${{ needs.prepare.outputs.tag }}
-          prerelease: false
-          make_latest: true
-          generate_release_notes: true
-          files: release-assets/*
-          body: |
-            ## EasyMD ${{ needs.prepare.outputs.tag }} 桌面客户端安装包（macOS & Windows）
-
-            > 本次构建由 GitHub Actions 自动完成（提交：`${{ github.sha }}`）。
-
-            ### macOS 安装包（免费无签名版，无需购买苹果开发者账号）
-            - **Apple Silicon（M1 / M2 / M3 / M4 芯片）**：下载 `EasyMD-${{ needs.prepare.outputs.version }}-mac-arm64.dmg`
-            - **Intel 芯片 Mac**：下载 `EasyMD-${{ needs.prepare.outputs.version }}-mac-x64.dmg`
-            - 双击打开 `.dmg`，将 **EasyMD** 拖入右侧「应用程序 (Applications)」文件夹。
-            - **首次打开说明**：由于未使用 $99/年付费签名证书，首次打开若系统提示“无法验证开发者”或“应用已损坏”，请打开终端粘贴执行以下一行命令即可永久正常打开：
-              ```bash
-              xattr -cr /Applications/EasyMD.app
-              ```
-
-            ### Windows 安装包
-            - **标准安装版（推荐）**：下载 `EasyMD-${{ needs.prepare.outputs.version }}-win-x64-nsis.exe`（可自选安装目录，自动创建桌面快捷方式）
-            - **免安装绿色版**：下载 `EasyMD-${{ needs.prepare.outputs.version }}-win-x64-portable.exe`（双击即用，无需安装）
-
-            ### 内置完整能力
-            - 可视化自定义样式编辑 & 全套暗色兼容素材库
-            - 公众号 / 网页文章链接采集（自动提取封面、转存图床、支持保留原样排版）
-            - 43 个主流平台免浏览器插件一键分发草稿
+          MAC_ASSETS_META: ${{ needs.build-mac.outputs.assets_meta }}
+          WIN_ASSETS_META: ${{ needs.build-windows.outputs.assets_meta }}
+          PUBLISH_RELEASE: ${{ (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'push' || github.event.inputs.publish_release == 'true') && 'true' || 'false' }}
+        run: node scripts/github-release.cjs finalize

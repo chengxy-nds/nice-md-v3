@@ -86,7 +86,7 @@ test('package.json electron-builder config supports free macOS (.dmg/.zip) and W
   }
 });
 
-test('GitHub Actions desktop workflow triggers on push and supports free macOS + Windows builds', () => {
+test('GitHub Actions desktop workflow triggers on push and uploads directly to GitHub Releases without Actions Artifact quota', () => {
   const wf = fs.readFileSync(path.join(ROOT, '.github/workflows/build-desktop.yml'), 'utf8');
   assert.match(wf, /on:\s*[\r\n]+\s+push:/);
   assert.match(wf, /branches:/);
@@ -99,10 +99,11 @@ test('GitHub Actions desktop workflow triggers on push and supports free macOS +
   assert.doesNotMatch(wf, /--arm64\s+--x64/, 'must build macOS arm64 and x64 sequentially to prevent hdiutil /Volumes mount collision');
   assert.match(wf, /--win nsis portable/);
   assert.match(wf, /node scripts\/resolve-next-version\.cjs/);
-  assert.match(wf, /make_latest:\s*true/);
-  assert.match(wf, /latest\.json/);
-  assert.match(wf, /\(cd release-assets && sha256sum \* > SHA256SUMS\.txt/);
-  assert.doesNotMatch(wf, /^\s*cd release-assets &&/m, 'must isolate cd release-assets in a subshell so node resolves release-assets from repo root');
+  assert.match(wf, /node scripts\/github-release\.cjs create-draft/);
+  assert.match(wf, /node scripts\/github-release\.cjs upload-assets dist_electron/);
+  assert.match(wf, /node scripts\/github-release\.cjs finalize/);
+  assert.doesNotMatch(wf, /actions\/upload-artifact/, 'must not use Actions Artifact storage which hits the 500 MB free-tier quota');
+  assert.doesNotMatch(wf, /actions\/download-artifact/, 'must not depend on Actions Artifact storage');
   assert.match(wf, /VITE_GITHUB_REPO:\s*\$\{\{\s*github\.repository\s*\}\}/);
   assert.match(wf, /process\.env\.GITHUB_REPOSITORY/);
   assert.doesNotMatch(wf, /cache:\s*npm/, 'must not assume package-lock.json exists');
@@ -119,6 +120,7 @@ test('all Electron and build scripts pass Node syntax verification', () => {
     'scripts/build-desktop.cjs',
     'scripts/desktop-after-pack.cjs',
     'scripts/generate-desktop-icons.cjs',
+    'scripts/github-release.cjs',
     'scripts/sync-adapters.cjs',
     'scripts/resolve-next-version.cjs',
   ];
@@ -285,4 +287,102 @@ test('desktop-after-pack prunes unused Chromium locale .pak files while preservi
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('github-release script creates draft release, uploads installers directly with clobber, and finalizes latest.json + SHA256SUMS.txt', async () => {
+  const ghRelease = require('../scripts/github-release.cjs');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'easymd-gh-release-'));
+  const calls: Array<{ method: string; url: string; body?: any }> = [];
+  const uploadedFiles = new Map<string, Buffer>();
+
+  const mockFetch = async (url: string, options: any = {}) => {
+    const method = (options.method || 'GET').toUpperCase();
+    calls.push({ method, url, body: options.body });
+
+    if (method === 'GET' && url.endsWith('/releases?per_page=30')) {
+      return { ok: true, status: 200, json: async () => [] };
+    }
+    if (method === 'POST' && url.endsWith('/releases')) {
+      return { ok: true, status: 201, json: async () => ({ id: 4242, draft: true }) };
+    }
+    if (method === 'GET' && url.includes('/releases/4242/assets')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () =>
+          Array.from(uploadedFiles.entries()).map(([name, buf], idx) => ({
+            id: 900 + idx,
+            name,
+            size: buf.length,
+          })),
+      };
+    }
+    if (method === 'DELETE' && url.includes('/releases/assets/')) {
+      return { ok: true, status: 204, json: async () => ({}) };
+    }
+    if (method === 'POST' && url.startsWith('https://uploads.github.com/')) {
+      const name = new URL(url).searchParams.get('name') || '';
+      uploadedFiles.set(name, Buffer.from(options.body));
+      return {
+        ok: true,
+        status: 201,
+        json: async () => ({ id: 1000 + uploadedFiles.size, name, size: options.body.length }),
+      };
+    }
+    if (method === 'PATCH' && url.endsWith('/releases/4242')) {
+      return { ok: true, status: 200, json: async () => ({ id: 4242, ...JSON.parse(options.body) }) };
+    }
+    throw new Error(`Unexpected fetch call: ${method} ${url}`);
+  };
+
+  try {
+    fs.writeFileSync(path.join(tmpDir, 'EasyMD-1.0.10-win-x64-nsis.exe'), Buffer.from('win-installer-bytes'));
+    fs.writeFileSync(path.join(tmpDir, 'EasyMD-1.0.10-mac-arm64.dmg'), Buffer.from('mac-dmg-bytes'));
+    fs.writeFileSync(path.join(tmpDir, 'ignored.txt'), Buffer.from('should-not-upload'));
+
+    const draft = await ghRelease.ensureDraftRelease({
+      repo: 'owner/easymd',
+      token: 'test-token',
+      tag: 'v1.0.10',
+      version: '1.0.10',
+      sha: 'abc1234',
+      fetchImpl: mockFetch,
+    });
+    assert.equal(draft.id, 4242);
+
+    const meta = await ghRelease.uploadAssetsFromDir({
+      repo: 'owner/easymd',
+      token: 'test-token',
+      releaseId: draft.id,
+      dir: tmpDir,
+      fetchImpl: mockFetch,
+    });
+    assert.equal(meta.length, 2);
+    assert.equal(uploadedFiles.has('ignored.txt'), false);
+
+    const finalized = await ghRelease.finalizeRelease({
+      repo: 'owner/easymd',
+      token: 'test-token',
+      releaseId: draft.id,
+      tag: 'v1.0.10',
+      version: '1.0.10',
+      sha: 'abc1234',
+      publish: true,
+      macAssetsMeta: [meta[0]],
+      winAssetsMeta: [meta[1]],
+      fetchImpl: mockFetch,
+    });
+
+    assert.equal(finalized.release.draft, false);
+    assert.equal(finalized.release.make_latest, 'true');
+    assert.ok(uploadedFiles.has('SHA256SUMS.txt'));
+    assert.ok(uploadedFiles.has('latest.json'));
+    const latestJson = JSON.parse(uploadedFiles.get('latest.json')!.toString('utf8'));
+    assert.equal(latestJson.tag, 'v1.0.10');
+    assert.equal(latestJson.assets.length, 2);
+    assert.match(latestJson.assets[0].browser_download_url, /releases\/download\/v1\.0\.10\//);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 
