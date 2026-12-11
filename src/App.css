@@ -4264,6 +4264,40 @@ html.dark .btn-header-settings:hover {
 
 html.has-desktop-titlebar {
   --desktop-titlebar-offset: 36px;
+  /* Desktop client compositor optimization: eliminate stacked GPU backdrop-filter passes on macOS Retina */
+  --glass-chrome-blur: none;
+  --glass-popover-blur: none;
+  --glass-modal-blur: none;
+  --ios-glass-blur: none;
+  --ios-glass-blur-dark: none;
+  --glass-blur: none;
+  --glass-chrome-bg: linear-gradient(180deg, #ffffff 0%, #faf9f6 100%);
+  --glass-popover-bg: #ffffff;
+  --glass-modal-bg: #ffffff;
+}
+
+html.dark.has-desktop-titlebar,
+html[data-color-mode="dark"].has-desktop-titlebar {
+  --glass-chrome-blur: none;
+  --glass-popover-blur: none;
+  --glass-modal-blur: none;
+  --ios-glass-blur: none;
+  --ios-glass-blur-dark: none;
+  --glass-blur: none;
+  --glass-chrome-bg: linear-gradient(180deg, #20201e 0%, #1a1a18 100%);
+  --glass-popover-bg: #232321;
+  --glass-modal-bg: #20201e;
+}
+
+html.has-desktop-titlebar .nav-sidebar,
+html.has-desktop-titlebar .workspace-toolbar,
+html.has-desktop-titlebar .workspace-tabs,
+html.has-desktop-titlebar .preview-right-bar,
+html.has-desktop-titlebar .desktop-menu-dropdown,
+html.has-desktop-titlebar .petal-center-btn,
+html.has-desktop-titlebar .petal-node-btn {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 .app-container.has-desktop-titlebar {

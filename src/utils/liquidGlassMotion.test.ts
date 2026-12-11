@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {
   clampNumber,
   computePointerGlassCoords,
-  shouldEmitDropletRipple
+  shouldEmitDropletRipple,
+  shouldEnableSpecularTracking
 } from './liquidGlassMotion';
 
 test('clampNumber clamps out-of-range and non-finite inputs safely', () => {
@@ -96,6 +97,25 @@ test('shouldEmitDropletRipple gates reduced motion, disabled controls, non-prima
       isTextInput: true,
       matchesInteractiveSurface: true
     }),
+    false
+  );
+});
+
+test('shouldEnableSpecularTracking disables continuous pointer tracking in desktop client and reduced motion', () => {
+  assert.equal(
+    shouldEnableSpecularTracking({ isDesktopClient: false, reducedMotion: false }),
+    true
+  );
+  assert.equal(
+    shouldEnableSpecularTracking({ isDesktopClient: true, reducedMotion: false }),
+    false
+  );
+  assert.equal(
+    shouldEnableSpecularTracking({ isDesktopClient: false, reducedMotion: true }),
+    false
+  );
+  assert.equal(
+    shouldEnableSpecularTracking({ isDesktopClient: true, reducedMotion: true }),
     false
   );
 });

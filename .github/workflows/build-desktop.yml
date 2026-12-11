@@ -91,7 +91,7 @@ jobs:
           node -e "const fs=require('fs'),p=JSON.parse(fs.readFileSync('package.json','utf8'));if(process.env.GITHUB_REPOSITORY){p.repository='https://github.com/'+process.env.GITHUB_REPOSITORY;}fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n');"
 
       - name: Install Electron desktop packaging toolchain
-        run: npm install --no-save --no-audit --no-fund electron@35.1.5 electron-builder@26.0.12
+        run: npm install --no-save --no-audit --no-fund electron@38.8.6 electron-builder@26.0.12
 
       - name: Sync publish adapters, icons & build frontend
         env:
@@ -154,7 +154,7 @@ jobs:
           node -e "const fs=require('fs'),p=JSON.parse(fs.readFileSync('package.json','utf8'));if(process.env.GITHUB_REPOSITORY){p.repository='https://github.com/'+process.env.GITHUB_REPOSITORY;}fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n');"
 
       - name: Install Electron desktop packaging toolchain
-        run: npm install --no-save --no-audit --no-fund electron@35.1.5 electron-builder@26.0.12
+        run: npm install --no-save --no-audit --no-fund electron@38.8.6 electron-builder@26.0.12
 
       - name: Sync publish adapters, icons & build frontend
         shell: bash

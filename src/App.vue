@@ -303,7 +303,9 @@ onMounted(() => {
   window.addEventListener('dragover', preventWindowFileNavigation);
   window.addEventListener('drop', preventWindowFileNavigation);
   detachLiquidRipples = attachMobileLiquidRipples(document);
-  detachDesktopLiquidGlass = installLiquidGlassInteractions();
+  detachDesktopLiquidGlass = installLiquidGlassInteractions({
+    isDesktopClient: isDesktopClient.value,
+  });
   mobileViewportLock = attachMobileViewportLock({
     isEnabled: () => currentView.value !== 'home',
   });

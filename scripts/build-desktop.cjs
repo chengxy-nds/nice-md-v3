@@ -15,7 +15,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const ELECTRON_VERSION = '35.1.5';
+const ELECTRON_VERSION = '38.8.6';
 const ELECTRON_BUILDER_VERSION = '26.0.12';
 
 const VALID_MODES = new Set([

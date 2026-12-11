@@ -268,9 +268,7 @@ defineExpose({
   min-width: 214px;
   padding: 5px;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  background: #ffffff;
   border: 1px solid rgba(24, 24, 27, 0.09);
   box-shadow: 0 12px 32px -6px rgba(15, 23, 42, 0.14), 0 2px 8px rgba(15, 23, 42, 0.05);
   display: flex;

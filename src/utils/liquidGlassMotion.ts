@@ -14,6 +14,15 @@ export interface RippleEligibilityInput {
   matchesInteractiveSurface: boolean;
 }
 
+export interface SpecularTrackingEligibilityInput {
+  isDesktopClient: boolean;
+  reducedMotion: boolean;
+}
+
+export interface LiquidGlassInteractionOptions {
+  isDesktopClient?: boolean;
+}
+
 export function clampNumber(value: number, min: number, max: number): number {
   if (!Number.isFinite(value)) return min;
   return Math.min(max, Math.max(min, value));
@@ -53,6 +62,16 @@ export function shouldEmitDropletRipple(input: RippleEligibilityInput): boolean 
   if (input.button !== 0) return false;
   if (input.isTextInput) return false;
   return input.matchesInteractiveSurface;
+}
+
+/**
+ * Decide whether continuous pointermove specular lighting should run.
+ * Disabled in the desktop client to prevent per-frame style/background repaints on macOS Retina.
+ */
+export function shouldEnableSpecularTracking(input: SpecularTrackingEligibilityInput): boolean {
+  if (input.isDesktopClient) return false;
+  if (input.reducedMotion) return false;
+  return true;
 }
 
 const SPECULAR_SURFACE_SELECTOR = [
@@ -122,10 +141,18 @@ function prefersReducedMotion(): boolean {
  * Install lightweight delegated pointer specular tracking + tactile water-droplet ripples
  * for Web desktop Liquid Glass surfaces. Returns a cleanup disposer.
  */
-export function installLiquidGlassInteractions(): () => void {
+export function installLiquidGlassInteractions(
+  options: LiquidGlassInteractionOptions = {}
+): () => void {
   if (typeof document === 'undefined' || typeof window === 'undefined') {
     return () => {};
   }
+
+  const isDesktopClient = Boolean(options.isDesktopClient);
+  const trackSpecular = shouldEnableSpecularTracking({
+    isDesktopClient,
+    reducedMotion: false
+  });
 
   let rafId = 0;
   let pendingClientX = 0;
@@ -238,15 +265,19 @@ export function installLiquidGlassInteractions(): () => void {
     clearActiveSpecular();
   };
 
-  document.addEventListener('pointermove', handlePointerMove, { passive: true });
+  if (trackSpecular) {
+    document.addEventListener('pointermove', handlePointerMove, { passive: true });
+    window.addEventListener('blur', handleWindowBlur, { passive: true });
+  }
   document.addEventListener('pointerdown', handlePointerDown, { passive: true });
-  window.addEventListener('blur', handleWindowBlur, { passive: true });
 
   return () => {
     if (rafId) window.cancelAnimationFrame(rafId);
     clearActiveSpecular();
-    document.removeEventListener('pointermove', handlePointerMove);
+    if (trackSpecular) {
+      document.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('blur', handleWindowBlur);
+    }
     document.removeEventListener('pointerdown', handlePointerDown);
-    window.removeEventListener('blur', handleWindowBlur);
   };
 }

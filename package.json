@@ -40,7 +40,7 @@
   "build": {
     "appId": "com.easymd.app",
     "productName": "EasyMD",
-    "electronVersion": "35.1.5",
+    "electronVersion": "38.8.6",
     "compression": "maximum",
     "electronLanguages": [
       "zh-CN",

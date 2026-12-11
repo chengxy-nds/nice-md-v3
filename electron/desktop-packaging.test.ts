@@ -47,7 +47,12 @@ test('package.json electron-builder config supports free macOS (.dmg/.zip) and W
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   assert.equal(pkg.main, 'electron/main.cjs');
   assert.equal(pkg.build.productName, 'EasyMD');
-  assert.equal(pkg.build.electronVersion, '35.1.5');
+  assert.equal(pkg.build.electronVersion, '38.8.6');
+  const buildScriptSrc = fs.readFileSync(path.join(ROOT, 'scripts/build-desktop.cjs'), 'utf8');
+  assert.match(buildScriptSrc, /ELECTRON_VERSION\s*=\s*'38\.8\.6'/);
+  const workflowSrc = fs.readFileSync(path.join(ROOT, '.github/workflows/build-desktop.yml'), 'utf8');
+  assert.match(workflowSrc, /electron@38\.8\.6/);
+  assert.doesNotMatch(workflowSrc, /electron@35\./, 'Electron 35.x triggers macOS 26+ WindowServer GPU lag');
   assert.equal(pkg.build.nsis.shortcutName, 'EasyMD');
   assert.ok(pkg.build.files.includes('api/lib/proxy-shared.js'), 'embedded proxy-shared.js must be packaged');
 
