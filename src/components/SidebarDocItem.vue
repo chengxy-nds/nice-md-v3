@@ -36,16 +36,16 @@ const menuStyle = ref({
   visibility: 'hidden'
 });
 
-function formatDocTime(ts) {
+function formatDocTimeFull(ts) {
   if (!ts) return '';
   const date = new Date(ts);
   const now = new Date();
-  
+
   const isToday = date.toDateString() === now.toDateString();
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
   const isYesterday = date.toDateString() === yesterday.toDateString();
-  
+
   const pad = (n) => String(n).padStart(2, '0');
   const hours = pad(date.getHours());
   const minutes = pad(date.getMinutes());
@@ -59,13 +59,40 @@ function formatDocTime(ts) {
   } else if (date.getFullYear() === now.getFullYear()) {
     return `${month}/${day} ${hours}:${minutes}`;
   } else {
-    return `${date.getFullYear()}/${month}/${day}`;
+    return `${date.getFullYear()}/${month}/${day} ${hours}:${minutes}`;
   }
 }
 
-const docTime = computed(() => {
-  return formatDocTime(props.doc.updatedAt || props.doc.createdAt || Date.now());
-});
+function formatDocTimeCompact(ts) {
+  if (!ts) return '';
+  const date = new Date(ts);
+  const now = new Date();
+
+  const isToday = date.toDateString() === now.toDateString();
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  const isYesterday = date.toDateString() === yesterday.toDateString();
+
+  const pad = (n) => String(n).padStart(2, '0');
+  const hours = pad(date.getHours());
+  const minutes = pad(date.getMinutes());
+  const month = pad(date.getMonth() + 1);
+  const day = pad(date.getDate());
+
+  if (isToday) {
+    return `${hours}:${minutes}`;
+  } else if (isYesterday) {
+    return '昨天';
+  } else if (date.getFullYear() === now.getFullYear()) {
+    return `${month}/${day}`;
+  } else {
+    return `${String(date.getFullYear()).slice(-2)}/${month}/${day}`;
+  }
+}
+
+const docTimestamp = computed(() => props.doc.updatedAt || props.doc.createdAt || Date.now());
+const docTimeCompact = computed(() => formatDocTimeCompact(docTimestamp.value));
+const docTimeFull = computed(() => formatDocTimeFull(docTimestamp.value));
 
 // 标题匹配高亮：把标题按搜索词切成片段渲染（纯文本插值，无 v-html，
 // 避免标题里的 HTML 被执行）。无搜索词时只有一个片段，渲染与原来一致。
@@ -400,9 +427,9 @@ onUnmounted(() => {
           @click.stop
         />
 
-        <!-- Meta Row (Time inline on the far right) -->
-        <div v-if="!isRenaming" class="meta">
-          {{ docTime }}
+        <!-- Meta Row (Hidden by default to give title full width; fades in on hover/selected) -->
+        <div v-if="!isRenaming" class="meta" :title="docTimeFull">
+          {{ docTimeCompact }}
         </div>
       </div>
 
@@ -469,7 +496,7 @@ onUnmounted(() => {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 0;
   padding: 4.5px 9px;
   min-height: 30px;
   margin: 1px 0;
@@ -592,7 +619,7 @@ html.dark .file-row.is-drop-after::after {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 0;
   min-width: 0;
 }
 
@@ -655,17 +682,28 @@ html.dark .pin-badge {
 
 .meta {
   flex: 0 0 auto;
-  margin-left: auto;
+  max-width: 0;
+  margin-left: 0;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
   color: #94A3B8;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   line-height: 1.25;
   text-align: right;
-  transition: opacity 0.15s ease;
+  transition:
+    opacity 140ms ease,
+    max-width 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    margin-left 160ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .file-row.selected .meta {
+  max-width: 60px;
+  margin-left: 6px;
+  opacity: 1;
+  pointer-events: auto;
   color: #64748B;
 }
 
@@ -678,38 +716,48 @@ html.dark .file-row.selected .meta {
 }
 
 .more {
-  /* 桌面端“···”绝对定位在最右侧，与时间同位置无缝交叉淡入淡出，避免挤压标题或留出右侧空白 */
-  position: absolute;
-  right: 7px;
-  top: 50%;
-  transform: translateY(-50%);
+  /* 默认收起宽度，让标题完整占满整行；悬停/焦点/菜单打开时在时间右侧平滑展开 */
+  position: static;
+  transform: none;
+  width: 0;
+  height: 24px;
+  margin-left: 0;
+  padding: 0;
   opacity: 0;
+  overflow: hidden;
   pointer-events: none;
   color: #475569;
   border: none;
   background: transparent;
   cursor: pointer;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border-radius: var(--sidebar-radius-sm, 8px);
-  display: flex;
+  border-radius: var(--sidebar-radius-sm, 7px);
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: opacity 0.15s, background 0.15s, color 0.15s;
   flex-shrink: 0;
+  transition:
+    opacity 140ms ease,
+    width 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    margin-left 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    background 140ms ease,
+    color 140ms ease;
 }
 
 .file-row:hover .meta,
 .file-row:focus-within .meta,
 .file-row.is-menu-open .meta {
-  opacity: 0;
+  max-width: 60px;
+  margin-left: 6px;
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .file-row:hover .more,
 .file-row:focus-within .more,
 .file-row.is-menu-open .more,
 .more.is-active {
+  width: 24px;
+  margin-left: 2px;
   opacity: 1;
   pointer-events: auto;
 }
@@ -718,22 +766,31 @@ html.dark .more {
   color: #94a3b8;
 }
 
-/* 触屏及手机窄屏无 hover：文档行“···”回到流式最右，时间紧贴其左侧并保持可见 */
+/* 触屏及手机窄屏无 hover：“···”常驻，未选中行保持隐藏时间给标题最大宽度，选中行展示精简时间 */
 @media (hover: none), (max-width: 960px) {
   .more {
-    position: static;
-    transform: none;
+    width: 30px;
+    height: 30px;
+    margin-left: 4px;
+    margin-right: -4px;
     opacity: 1;
     pointer-events: auto;
-    width: 32px;
-    height: 32px;
-    margin-right: -4px;
   }
 
   .file-row:hover .meta,
   .file-row:focus-within .meta,
   .file-row.is-menu-open .meta {
+    max-width: 0;
+    margin-left: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .file-row.selected .meta {
+    max-width: 60px;
+    margin-left: 6px;
     opacity: 1;
+    pointer-events: auto;
   }
 }
 
