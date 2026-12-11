@@ -4258,6 +4258,14 @@ html.dark .btn-header-settings:hover {
 }
 
 /* ── Integrated Single-Row Desktop Client Frame (Codex-style seamless chrome) ── */
+:root {
+  --desktop-titlebar-offset: 0px;
+}
+
+html.has-desktop-titlebar {
+  --desktop-titlebar-offset: 36px;
+}
+
 .app-container.has-desktop-titlebar {
   background-image: none;
   background-color: #faf9f6;

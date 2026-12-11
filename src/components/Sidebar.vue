@@ -32,7 +32,8 @@ import {
   isGroupOrDescendant,
   resolveFolderDropPosition,
   computeGroupExpansionState,
-  applyGroupExpansionAction
+  applyGroupExpansionAction,
+  collapseGroupWithDescendants
 } from '../utils/groupTreeOrder';
 import {
   hasExternalFilesInDataTransfer,
@@ -463,15 +464,29 @@ const renameGroupInputRef = ref(null);
 
 function toggleGroup(groupId) {
   if (groupId === '__trash__' && deletedDocs.value.length === 0) return;
-  const s = new Set(expandedGroups.value);
-  if (s.has(groupId)) {
-    s.delete(groupId);
-    if (groupId !== '__trash__') markGroupClosing(groupId);
+  if (expandedGroups.value.has(groupId)) {
+    if (groupId === '__trash__') {
+      const s = new Set(expandedGroups.value);
+      s.delete(groupId);
+      expandedGroups.value = s;
+    } else {
+      const { nextExpanded, collapsedIds } = collapseGroupWithDescendants(
+        expandedGroups.value,
+        props.groups,
+        groupId
+      );
+      expandedGroups.value = nextExpanded;
+      for (const id of collapsedIds) {
+        if (id !== groupId) clearGroupClosing(id);
+      }
+      markGroupClosing(groupId);
+    }
   } else {
     clearGroupClosing(groupId);
+    const s = new Set(expandedGroups.value);
     s.add(groupId);
+    expandedGroups.value = s;
   }
-  expandedGroups.value = s;
   saveExpandedGroups();
 }
 

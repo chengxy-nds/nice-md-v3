@@ -1463,4 +1463,154 @@ html[data-color-mode="dark"] .mc-modal-primary:hover {
   background: #FFFFFF;
   border-color: #FFFFFF;
 }
+
+/* ============================================================================
+   Unified Ceramic Micro-Bevel & Soft Layered Elevation (Synced with Launchpad)
+   ============================================================================ */
+.mc-card {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.94) 0%, rgba(246, 249, 253, 0.84) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.03),
+    0 6px 18px -7px rgba(15, 23, 42, 0.09),
+    0 0 0 1px rgba(15, 23, 42, 0.055);
+  transition: background 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.mc-card:hover {
+  transform: none;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.99) 0%, rgba(244, 248, 253, 0.92) 100%);
+  border-color: rgba(255, 255, 255, 1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.035),
+    0 12px 26px -9px rgba(15, 23, 42, 0.135),
+    0 0 0 1px rgba(15, 23, 42, 0.08);
+}
+
+.mc-card-footer {
+  background: linear-gradient(180deg, rgba(252, 253, 255, 0.86) 0%, rgba(246, 249, 253, 0.92) 100%);
+  border-top: 1px solid rgba(15, 23, 42, 0.055);
+}
+
+.mc-search-box input {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 253, 0.90) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow:
+    inset 0 1px 2px rgba(15, 23, 42, 0.035),
+    0 1px 3px rgba(15, 23, 42, 0.045),
+    0 0 0 1px rgba(15, 23, 42, 0.07);
+}
+
+.mc-search-box input:focus {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.28);
+  box-shadow:
+    0 3px 10px -3px rgba(15, 23, 42, 0.10),
+    0 0 0 2px rgba(15, 23, 42, 0.065);
+}
+
+.mc-style-tab:not(.is-active),
+.mc-reset-btn,
+.mc-modal-secondary,
+.mc-preview-trigger {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.90) 0%, rgba(243, 246, 251, 0.78) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.94);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 2px 7px -2px rgba(15, 23, 42, 0.08),
+    0 0 0 1px rgba(15, 23, 42, 0.06);
+  transition: background 160ms ease, border-color 160ms ease, box-shadow 160ms ease, color 160ms ease, opacity 160ms ease;
+}
+
+.mc-style-tab:not(.is-active):hover,
+.mc-modal-secondary:hover,
+.mc-preview-trigger:hover {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.98) 0%, rgba(244, 247, 251, 0.92) 100%);
+  border-color: rgba(255, 255, 255, 1);
+  color: #0f172a;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 4px 12px -4px rgba(15, 23, 42, 0.11),
+    0 0 0 1px rgba(15, 23, 42, 0.085);
+}
+
+.mc-card-action:hover,
+.mc-card-action.is-copied {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.96) 0%, rgba(243, 246, 251, 0.86) 100%);
+  border-color: rgba(255, 255, 255, 0.96);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 2px 7px -2px rgba(15, 23, 42, 0.09),
+    0 0 0 1px rgba(15, 23, 42, 0.065);
+}
+
+.mc-preview-modal {
+  border: 1px solid rgba(255, 255, 255, 0.94);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 24px 60px -18px rgba(15, 23, 42, 0.24),
+    0 0 0 1px rgba(15, 23, 42, 0.065);
+}
+
+html.dark .mc-card,
+html[data-color-mode="dark"] .mc-card {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.075) 0%, rgba(255, 255, 255, 0.035) 100%);
+  border-color: rgba(255, 255, 255, 0.11);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.11),
+    0 10px 24px -10px rgba(0, 0, 0, 0.48),
+    0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+
+html.dark .mc-card:hover,
+html[data-color-mode="dark"] .mc-card:hover {
+  transform: none;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.105) 0%, rgba(255, 255, 255, 0.05) 100%);
+  border-color: rgba(255, 255, 255, 0.17);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 14px 32px -10px rgba(0, 0, 0, 0.58),
+    0 0 0 1px rgba(0, 0, 0, 0.30);
+}
+
+html.dark .mc-card-footer,
+html[data-color-mode="dark"] .mc-card-footer {
+  background: rgba(255, 255, 255, 0.025);
+  border-top-color: rgba(255, 255, 255, 0.08);
+}
+
+html.dark .mc-style-tab:not(.is-active),
+html[data-color-mode="dark"] .mc-style-tab:not(.is-active),
+html.dark .mc-reset-btn,
+html[data-color-mode="dark"] .mc-reset-btn,
+html.dark .mc-modal-secondary,
+html[data-color-mode="dark"] .mc-modal-secondary,
+html.dark .mc-preview-trigger,
+html[data-color-mode="dark"] .mc-preview-trigger {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.04) 100%);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    0 4px 12px -6px rgba(0, 0, 0, 0.42),
+    0 0 0 1px rgba(0, 0, 0, 0.22);
+}
+
+html.dark .mc-card-action:hover,
+html[data-color-mode="dark"] .mc-card-action:hover,
+html.dark .mc-card-action.is-copied,
+html[data-color-mode="dark"] .mc-card-action.is-copied {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+html.dark .mc-preview-modal,
+html[data-color-mode="dark"] .mc-preview-modal {
+  border-color: rgba(255, 255, 255, 0.13);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    0 28px 64px -18px rgba(0, 0, 0, 0.65);
+}
 </style>

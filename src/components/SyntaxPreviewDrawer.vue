@@ -344,7 +344,10 @@ onUnmounted(() => {
 <style scoped>
 .syntax-drawer-backdrop {
   position: fixed;
-  inset: 0;
+  top: var(--desktop-titlebar-offset, 0px);
+  left: 0;
+  right: 0;
+  bottom: 0;
   z-index: 2600;
   background: rgba(15, 23, 42, 0.24);
   backdrop-filter: blur(4px);
@@ -367,6 +370,11 @@ onUnmounted(() => {
   font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif);
 }
 
+html.has-desktop-titlebar .syntax-drawer-panel {
+  border-top-left-radius: 12px;
+  border-top: 1px solid var(--glass-modal-border);
+}
+
 html.dark .syntax-drawer-panel,
 html[data-color-mode="dark"] .syntax-drawer-panel {
   background: var(--glass-modal-bg);
@@ -382,6 +390,7 @@ html[data-color-mode="dark"] .syntax-drawer-panel {
   border-bottom: 1px solid var(--border-subtle, #edf1f7);
   background: rgba(255, 255, 255, 0.5);
   flex-shrink: 0;
+  -webkit-app-region: no-drag;
 }
 
 html.dark .syntax-drawer-header,

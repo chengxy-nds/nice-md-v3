@@ -32,7 +32,6 @@ import { compileToWeChatHtml, stripOssProcessFromHtml } from '../utils/wechatSty
 import { themes } from '../utils/themePresets';
 import { resolveEffectivePreviewStyles, resolveEffectiveCustomCss } from '../utils/previewStyles';
 import { fireConfetti } from '../utils/celebrate';
-import BrandLogo from './BrandLogo.vue';
 import { logger } from '../utils/logger.js';
 import {
   MANAGE_CATEGORIES,
@@ -2411,13 +2410,15 @@ onUnmounted(() => {
       <!-- Drawer header -->
       <div class="drawer-top-bar">
         <div class="brand-header-left">
-          <BrandLogo :size="36" />
+          <div class="brand-icon-badge" aria-hidden="true">
+            <Send :size="18" :stroke-width="2" class="brand-plane-icon" />
+          </div>
           <div class="brand-title-wrap">
             <h2 class="brand-title-cn">多渠道内容分发</h2>
             <p class="brand-subtitle-cn">一键发布到多个平台</p>
           </div>
         </div>
-        <button @click="emit('close')" class="btn-drawer-close">
+        <button @click="emit('close')" class="btn-drawer-close" aria-label="关闭分发弹窗">
           <X size="16" />
         </button>
       </div>

@@ -141,6 +141,34 @@ export function applyGroupExpansionAction(
 }
 
 /**
+ * Collapse a folder and all of its descendant subfolders.
+ * Returns the updated expanded Set and the list of IDs that were removed.
+ */
+export function collapseGroupWithDescendants(
+  currentExpanded: Set<string>,
+  groups: TreeGroup[],
+  groupId: string
+): { nextExpanded: Set<string>; collapsedIds: string[] } {
+  const nextExpanded = new Set(currentExpanded);
+  const collapsedIds: string[] = [];
+  if (!groupId) {
+    return { nextExpanded, collapsedIds };
+  }
+
+  const list = Array.isArray(groups) ? groups : [];
+  if (nextExpanded.delete(groupId)) {
+    collapsedIds.push(groupId);
+  }
+  for (const g of list) {
+    if (!g || !g.id || g.id === groupId) continue;
+    if (isGroupOrDescendant(list, groupId, g.id) && nextExpanded.delete(g.id)) {
+      collapsedIds.push(g.id);
+    }
+  }
+  return { nextExpanded, collapsedIds };
+}
+
+/**
  * Resolve a clean document title string for copying to the clipboard.
  */
 export function resolveDocCopyTitle(doc?: { title?: string | null } | null): string {

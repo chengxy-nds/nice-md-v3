@@ -3448,6 +3448,16 @@ const desktopTitleBarConfig = computed(() => {
   });
 });
 
+watch(
+  () => desktopTitleBarConfig.value.visible,
+  (visible) => {
+    if (typeof document === 'undefined') return;
+    document.documentElement.classList.toggle('has-desktop-titlebar', Boolean(visible));
+    document.documentElement.style.setProperty('--desktop-titlebar-offset', visible ? '36px' : '0px');
+  },
+  { immediate: true }
+);
+
 function handleDesktopMenuCommand(item) {
   if (!item || !item.id) return;
   closeAllToolbarMenus();
@@ -4208,6 +4218,10 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
+  if (typeof document !== 'undefined') {
+    document.documentElement.classList.remove('has-desktop-titlebar');
+    document.documentElement.style.removeProperty('--desktop-titlebar-offset');
+  }
   stopTabDrag();
   closeTabMenu();
   clearTimeout(suppressClickTimer);

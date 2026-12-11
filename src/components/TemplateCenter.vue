@@ -2013,4 +2013,198 @@ html[data-color-mode="dark"] .tc-btn-submit {
     justify-content: center;
   }
 }
+
+/* ============================================================================
+   Unified Ceramic Micro-Bevel & Soft Layered Elevation (Synced with Launchpad)
+   ============================================================================ */
+.tc-preview-frame {
+  border: 1px solid rgba(255, 255, 255, 0.94);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 18px 42px -18px rgba(15, 23, 42, 0.14),
+    0 4px 14px -4px rgba(15, 23, 42, 0.06),
+    0 0 0 1px rgba(15, 23, 42, 0.055);
+}
+
+.tc-theme-row {
+  border: 1px solid transparent;
+  transition: background 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.tc-theme-row:hover {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.72) 0%, rgba(246, 249, 253, 0.56) 100%);
+  border-color: rgba(255, 255, 255, 0.84);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 2px 8px -3px rgba(15, 23, 42, 0.06),
+    0 0 0 1px rgba(15, 23, 42, 0.04);
+}
+
+.tc-theme-row.is-selected {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.96) 0%, rgba(246, 249, 253, 0.86) 100%);
+  border-color: rgba(255, 255, 255, 0.96);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.03),
+    0 5px 14px -5px rgba(15, 23, 42, 0.10),
+    0 0 0 1px rgba(15, 23, 42, 0.06);
+}
+
+.tc-viewport-switch,
+.tc-tabs {
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.055) 0%, rgba(15, 23, 42, 0.035) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.74);
+  box-shadow:
+    inset 0 1px 3px rgba(15, 23, 42, 0.06),
+    0 1px 0 rgba(255, 255, 255, 0.82);
+}
+
+.tc-viewport-glider,
+.tc-tabs-glider {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.98) 0%, rgba(244, 249, 254, 0.90) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.98);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 3px 9px -2px rgba(15, 23, 42, 0.11),
+    0 0 0 0.5px rgba(15, 23, 42, 0.055);
+}
+
+.tc-ghost-btn,
+.tc-new-theme-btn,
+.tc-btn-cancel {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.90) 0%, rgba(243, 246, 251, 0.78) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.94);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 2px 7px -2px rgba(15, 23, 42, 0.08),
+    0 0 0 1px rgba(15, 23, 42, 0.06);
+  transition: background 160ms ease, border-color 160ms ease, box-shadow 160ms ease, color 160ms ease;
+}
+
+.tc-ghost-btn:hover,
+.tc-new-theme-btn:hover,
+.tc-btn-cancel:hover {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.98) 0%, rgba(244, 247, 251, 0.92) 100%);
+  border-color: rgba(255, 255, 255, 1);
+  color: #0f172a;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 4px 12px -4px rgba(15, 23, 42, 0.11),
+    0 0 0 1px rgba(15, 23, 42, 0.085);
+}
+
+.tc-search-box {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 253, 0.90) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow:
+    inset 0 1px 2px rgba(15, 23, 42, 0.035),
+    0 1px 3px rgba(15, 23, 42, 0.04),
+    0 0 0 1px rgba(15, 23, 42, 0.065);
+}
+
+.tc-search-box:focus-within {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.28);
+  box-shadow:
+    0 3px 10px -3px rgba(15, 23, 42, 0.10),
+    0 0 0 2px rgba(15, 23, 42, 0.065);
+}
+
+.tc-modal-card {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.98) 0%, rgba(247, 249, 253, 0.94) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.96);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 24px 56px -16px rgba(15, 23, 42, 0.24),
+    0 0 0 1px rgba(15, 23, 42, 0.065);
+}
+
+html.dark .tc-preview-frame,
+html[data-color-mode="dark"] .tc-preview-frame {
+  border-color: rgba(255, 255, 255, 0.11);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 22px 48px -18px rgba(0, 0, 0, 0.56),
+    0 0 0 1px rgba(0, 0, 0, 0.28);
+}
+
+html.dark .tc-theme-row:hover,
+html[data-color-mode="dark"] .tc-theme-row:hover {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+html.dark .tc-theme-row.is-selected,
+html[data-color-mode="dark"] .tc-theme-row.is-selected {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.05) 100%);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 8px 20px -8px rgba(0, 0, 0, 0.48),
+    0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+
+html.dark .tc-viewport-switch,
+html[data-color-mode="dark"] .tc-viewport-switch,
+html.dark .tc-tabs,
+html[data-color-mode="dark"] .tc-tabs {
+  background: rgba(0, 0, 0, 0.32);
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.40);
+}
+
+html.dark .tc-viewport-glider,
+html[data-color-mode="dark"] .tc-viewport-glider,
+html.dark .tc-tabs-glider,
+html[data-color-mode="dark"] .tc-tabs-glider {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.09) 100%);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.20),
+    0 3px 10px -2px rgba(0, 0, 0, 0.46);
+}
+
+html.dark .tc-ghost-btn,
+html[data-color-mode="dark"] .tc-ghost-btn,
+html.dark .tc-new-theme-btn,
+html[data-color-mode="dark"] .tc-new-theme-btn,
+html.dark .tc-btn-cancel,
+html[data-color-mode="dark"] .tc-btn-cancel {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.04) 100%);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    0 4px 12px -6px rgba(0, 0, 0, 0.42),
+    0 0 0 1px rgba(0, 0, 0, 0.22);
+}
+
+html.dark .tc-ghost-btn:hover,
+html[data-color-mode="dark"] .tc-ghost-btn:hover,
+html.dark .tc-new-theme-btn:hover,
+html[data-color-mode="dark"] .tc-new-theme-btn:hover,
+html.dark .tc-btn-cancel:hover,
+html[data-color-mode="dark"] .tc-btn-cancel:hover {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.07) 100%);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #f8fafc;
+}
+
+html.dark .tc-search-box,
+html[data-color-mode="dark"] .tc-search-box {
+  background: rgba(16, 17, 20, 0.72);
+  border-color: rgba(255, 255, 255, 0.11);
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.34),
+    0 0 0 1px rgba(0, 0, 0, 0.22);
+}
+
+html.dark .tc-modal-card,
+html[data-color-mode="dark"] .tc-modal-card {
+  background: linear-gradient(160deg, rgba(32, 33, 36, 0.98) 0%, rgba(24, 25, 28, 0.98) 100%);
+  border-color: rgba(255, 255, 255, 0.13);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    0 28px 60px -16px rgba(0, 0, 0, 0.65);
+}
 </style>

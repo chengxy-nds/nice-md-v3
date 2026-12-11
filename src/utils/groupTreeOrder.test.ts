@@ -4,6 +4,7 @@ import {
   isGroupOrDescendant,
   resolveFolderDropPosition,
   applyFolderDrop,
+  collapseGroupWithDescendants,
 } from './groupTreeOrder';
 
 test('resolveFolderDropPosition partitions row height into before/inside/after zones', () => {
@@ -65,4 +66,37 @@ test('applyFolderDrop nests folder inside target and promotes subfolder back to 
 
   // Reject dropping parent into its own child
   assert.equal(applyFolderDrop(groups, 'r1', 'c1', 'inside', 4000), null);
+});
+
+test('collapseGroupWithDescendants collapses target folder and all nested subfolders without affecting sibling trees', () => {
+  const groups = [
+    { id: 'p1', name: '父级A', parentId: null },
+    { id: 'c1', name: '子级A1', parentId: 'p1' },
+    { id: 'g1', name: '孙级A1-1', parentId: 'c1' },
+    { id: 'c2', name: '子级A2', parentId: 'p1' },
+    { id: 'p2', name: '父级B', parentId: null },
+    { id: 'b1', name: '子级B1', parentId: 'p2' },
+  ];
+  const expanded = new Set(['p1', 'c1', 'g1', 'c2', 'p2', 'b1']);
+
+  const { nextExpanded, collapsedIds } = collapseGroupWithDescendants(expanded, groups, 'p1');
+  assert.deepEqual([...nextExpanded].sort(), ['b1', 'p2']);
+  assert.deepEqual([...collapsedIds].sort(), ['c1', 'c2', 'g1', 'p1']);
+  // Original set must not be mutated
+  assert.equal(expanded.size, 6);
+
+  // Collapsing an intermediate folder collapses itself and its children, leaving parent intact
+  const mid = collapseGroupWithDescendants(expanded, groups, 'c1');
+  assert.deepEqual([...mid.nextExpanded].sort(), ['b1', 'c2', 'p1', 'p2']);
+  assert.deepEqual([...mid.collapsedIds].sort(), ['c1', 'g1']);
+});
+
+test('collapseGroupWithDescendants handles cyclic parent links safely', () => {
+  const cyclic = [
+    { id: 'a', name: 'A', parentId: 'b' },
+    { id: 'b', name: 'B', parentId: 'a' },
+  ];
+  const expanded = new Set(['a', 'b']);
+  const { nextExpanded } = collapseGroupWithDescendants(expanded, cyclic, 'a');
+  assert.equal(nextExpanded.size, 0);
 });
