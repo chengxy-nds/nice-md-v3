@@ -171,28 +171,141 @@
         </Transition>
       </div>
 
-      <button
-        v-if="showUpdateButton"
-        type="button"
-        class="nav-rail-btn nav-target nav-update-btn"
-        data-key="update"
-        :class="{
-          'is-active': isUpdateOpen,
-          'has-update': updateInfo?.hasUpdate,
-          'is-checking': updateInfo?.checking
-        }"
-        :aria-label="updateTooltipLabel"
-        @click="handleNavClick($event, 'open-update')"
-        @mouseenter="onButtonHover"
-        @focus="onButtonHover"
-      >
-        <span class="nav-btn-icon ic-update"><ArrowUpCircle size="18" stroke-width="1.7" /></span>
-        <span v-if="updateInfo?.hasUpdate" class="nav-update-dot" aria-hidden="true"></span>
-        <div class="nav-tooltip" role="tooltip">
-          <span class="nav-tooltip-label">{{ updateTooltipLabel }}</span>
-          <span v-if="updateTooltipMeta" class="nav-tooltip-meta">{{ updateTooltipMeta }}</span>
-        </div>
-      </button>
+      <div v-if="showUpdateButton" class="nav-update-wrapper" ref="updatePopoverRef">
+        <button
+          type="button"
+          class="nav-rail-btn nav-target nav-update-btn"
+          data-key="update"
+          :class="{
+            'is-active': isUpdateOpen || showUpdateCard,
+            'has-update': updateInfo?.hasUpdate && !isUpdateDownloading && !isUpdateDownloaded,
+            'is-downloading': isUpdateDownloading,
+            'is-downloaded': isUpdateDownloaded,
+            'is-checking': updateInfo?.checking
+          }"
+          :aria-label="updateTooltipLabel"
+          @click="handleUpdateButtonClick($event)"
+          @mouseenter="onButtonHover"
+          @focus="onButtonHover"
+        >
+          <!-- Precision rounded-rect perimeter border progress ring -->
+          <svg
+            v-if="isUpdateDownloading || isUpdateDownloaded"
+            class="nav-update-ring"
+            viewBox="0 0 38 38"
+            aria-hidden="true"
+          >
+            <rect
+              class="nav-update-ring-track"
+              x="1.5"
+              y="1.5"
+              width="35"
+              height="35"
+              rx="10"
+              ry="10"
+            />
+            <rect
+              class="nav-update-ring-progress"
+              :class="{ 'is-indeterminate': isUpdateDownloading && updateDownloadPercent <= 0 }"
+              x="1.5"
+              y="1.5"
+              width="35"
+              height="35"
+              rx="10"
+              ry="10"
+              :stroke-dasharray="UPDATE_RING_PERIMETER"
+              :stroke-dashoffset="updateRingDashOffset"
+            />
+          </svg>
+
+          <span v-if="isUpdateDownloading && updateDownloadPercent > 0" class="nav-update-pct">
+            {{ updateDownloadPercent }}%
+          </span>
+          <span v-else-if="isUpdateDownloaded" class="nav-btn-icon ic-update-done">
+            <Check size="17" stroke-width="2.2" />
+          </span>
+          <span v-else-if="isUpdateDownloading" class="nav-btn-icon ic-update-dl">
+            <Download size="16" stroke-width="1.9" />
+          </span>
+          <span v-else class="nav-btn-icon ic-update">
+            <ArrowUpCircle size="18" stroke-width="1.75" />
+          </span>
+
+          <div v-show="!showUpdateCard" class="nav-tooltip" role="tooltip">
+            <span class="nav-tooltip-label">{{ updateTooltipLabel }}</span>
+            <span v-if="updateTooltipMeta" class="nav-tooltip-meta">{{ updateTooltipMeta }}</span>
+          </div>
+        </button>
+
+        <!-- Downloading / Downloaded compact popover beside rail -->
+        <Transition name="nav-sync-pop">
+          <div
+            v-if="showUpdateCard && (isUpdateDownloading || isUpdateDownloaded)"
+            class="nav-update-popover"
+            role="status"
+            aria-live="polite"
+          >
+            <div class="nav-update-pop-head">
+              <span class="nav-update-pop-title">
+                {{
+                  isUpdateDownloaded
+                    ? `v${updateDownloadVersion} 已下载完成`
+                    : `正在下载 v${updateDownloadVersion}`
+                }}
+              </span>
+              <span v-if="isUpdateDownloading" class="nav-update-pop-pct">
+                {{ updateDownloadPercent }}%
+              </span>
+            </div>
+
+            <div v-if="isUpdateDownloading" class="nav-update-pop-bar">
+              <div
+                class="nav-update-pop-bar-fill"
+                :style="{ width: `${Math.max(4, updateDownloadPercent)}%` }"
+              ></div>
+            </div>
+
+            <div v-if="updateDownloadDetailMeta" class="nav-update-pop-meta">
+              {{ updateDownloadDetailMeta }}
+            </div>
+
+            <div class="nav-update-pop-actions">
+              <template v-if="isUpdateDownloaded">
+                <button
+                  type="button"
+                  class="nav-update-pop-primary"
+                  @click="handleInstallDownloaded"
+                >
+                  立即安装
+                </button>
+                <button
+                  type="button"
+                  class="nav-update-pop-ghost"
+                  @click="handleRevealDownloaded"
+                >
+                  打开目录
+                </button>
+              </template>
+              <template v-else>
+                <button
+                  type="button"
+                  class="nav-update-pop-ghost"
+                  @click="handleOpenUpdateDetails"
+                >
+                  更新详情
+                </button>
+                <button
+                  type="button"
+                  class="nav-update-pop-ghost is-danger"
+                  @click="handleCancelUpdateDownload"
+                >
+                  取消
+                </button>
+              </template>
+            </div>
+          </div>
+        </Transition>
+      </div>
 
       <button
         type="button" class="nav-rail-btn nav-target" data-key="settings"
@@ -233,6 +346,11 @@ import {
   formatSyncHHMM,
   getCloudProviderLabel
 } from '../utils/cloudSyncDisplay';
+import {
+  buildBorderProgressDashOffset,
+  formatDownloadBytes,
+  formatDownloadSpeed
+} from '../utils/appUpdater';
 
 const props = defineProps({
   currentView: { type: String, default: 'editor' },
@@ -247,7 +365,17 @@ const props = defineProps({
       hasUpdate: false,
       checking: false,
       currentVersion: '',
-      latestVersion: ''
+      latestVersion: '',
+      download: {
+        state: 'idle',
+        percent: 0,
+        receivedBytes: 0,
+        totalBytes: 0,
+        bytesPerSecond: 0,
+        fileName: '',
+        filePath: '',
+        version: ''
+      }
     })
   }
 });
@@ -255,7 +383,9 @@ const props = defineProps({
 const emit = defineEmits([
   'go-home', 'open-templates', 'open-materials',
   'open-settings', 'open-update', 'toggle-docs',
-  'cloud-sync-action', 'open-cloud-settings'
+  'cloud-sync-action', 'open-cloud-settings',
+  'start-update-download', 'cancel-update-download',
+  'install-downloaded-update', 'reveal-downloaded-update'
 ]);
 
 const cloudSyncInfo = ref(getConfiguredCloudSyncInfo());
@@ -290,13 +420,57 @@ const syncTooltipMeta = computed(() => {
   return formattedLastSyncTime.value || '已就绪';
 });
 
+// Perimeter of 35x35 rounded rect with rx=10: 4*(35 - 20) + 2*pi*10 ≈ 122.83
+const UPDATE_RING_PERIMETER = 122.84;
+const showUpdateCard = ref(false);
+const updatePopoverRef = ref(null);
+
+const updateDownload = computed(() => props.updateInfo?.download || { state: 'idle', percent: 0 });
+const isUpdateDownloading = computed(() => updateDownload.value?.state === 'downloading');
+const isUpdateDownloaded = computed(() => updateDownload.value?.state === 'completed');
+const updateDownloadPercent = computed(() => {
+  if (isUpdateDownloaded.value) return 100;
+  return Number(updateDownload.value?.percent) || 0;
+});
+const updateDownloadVersion = computed(
+  () => updateDownload.value?.version || props.updateInfo?.latestVersion || ''
+);
+const updateRingDashOffset = computed(() => {
+  if (isUpdateDownloaded.value) return 0;
+  if (isUpdateDownloading.value && updateDownloadPercent.value <= 0) {
+    return buildBorderProgressDashOffset(22, UPDATE_RING_PERIMETER);
+  }
+  return buildBorderProgressDashOffset(updateDownloadPercent.value, UPDATE_RING_PERIMETER);
+});
+
+const updateDownloadDetailMeta = computed(() => {
+  const d = updateDownload.value;
+  if (!d) return '';
+  if (isUpdateDownloaded.value) {
+    return d.fileName || '点击立即打开安装包';
+  }
+  const parts = [];
+  if (d.totalBytes > 0) {
+    parts.push(`${formatDownloadBytes(d.receivedBytes)} / ${formatDownloadBytes(d.totalBytes)}`);
+  } else if (d.receivedBytes > 0) {
+    parts.push(formatDownloadBytes(d.receivedBytes));
+  }
+  const speed = formatDownloadSpeed(d.bytesPerSecond);
+  if (speed) parts.push(speed);
+  return parts.join(' · ') || '正在连接 GitHub 下载…';
+});
+
 const updateTooltipLabel = computed(() => {
+  if (isUpdateDownloading.value) return `正在下载 v${updateDownloadVersion.value}`;
+  if (isUpdateDownloaded.value) return '安装包已就绪';
   if (props.updateInfo?.checking) return '正在检查更新';
-  if (props.updateInfo?.hasUpdate) return '发现新版本';
+  if (props.updateInfo?.hasUpdate) return '点击下载新版本';
   return '检查更新';
 });
 
 const updateTooltipMeta = computed(() => {
+  if (isUpdateDownloading.value) return `${updateDownloadPercent.value}%`;
+  if (isUpdateDownloaded.value) return '点击安装';
   if (props.updateInfo?.checking) return '';
   if (props.updateInfo?.hasUpdate && props.updateInfo?.latestVersion) {
     return `v${props.updateInfo.latestVersion}`;
@@ -306,6 +480,65 @@ const updateTooltipMeta = computed(() => {
   }
   return '';
 });
+
+function handleUpdateButtonClick(e) {
+  const target = e?.currentTarget;
+  suppressTooltips.value = true;
+  lastClickedKey.value = target?.dataset?.key || '';
+  if (target && typeof target.blur === 'function') {
+    target.blur();
+  }
+  if (gliderRef.value) {
+    gliderRef.value.classList.remove('is-visible');
+  }
+
+  if (isUpdateDownloading.value) {
+    showUpdateCard.value = !showUpdateCard.value;
+    return;
+  }
+  if (isUpdateDownloaded.value) {
+    showUpdateCard.value = false;
+    emit('install-downloaded-update');
+    return;
+  }
+  if (props.updateInfo?.hasUpdate) {
+    showUpdateCard.value = true;
+    emit('start-update-download');
+    return;
+  }
+  emit('open-update');
+}
+
+function handleCancelUpdateDownload() {
+  showUpdateCard.value = false;
+  emit('cancel-update-download');
+}
+
+function handleInstallDownloaded() {
+  showUpdateCard.value = false;
+  emit('install-downloaded-update');
+}
+
+function handleRevealDownloaded() {
+  showUpdateCard.value = false;
+  emit('reveal-downloaded-update');
+}
+
+function handleOpenUpdateDetails() {
+  showUpdateCard.value = false;
+  emit('open-update');
+}
+
+watch(
+  () => updateDownload.value?.state,
+  (nextState, prevState) => {
+    if (nextState === 'completed' && prevState === 'downloading') {
+      showUpdateCard.value = true;
+    } else if (nextState === 'idle' || nextState === 'canceled' || nextState === 'error') {
+      showUpdateCard.value = false;
+    }
+  }
+);
 
 const syncMenuOptions = [
   {
@@ -361,11 +594,15 @@ function handleSyncMenuPointerDown(e) {
   if (showSyncMenu.value && syncMenuRef.value && !syncMenuRef.value.contains(e.target)) {
     showSyncMenu.value = false;
   }
+  if (showUpdateCard.value && updatePopoverRef.value && !updatePopoverRef.value.contains(e.target)) {
+    showUpdateCard.value = false;
+  }
 }
 
 function handleSyncMenuKeyDown(e) {
-  if (e.key === 'Escape' && showSyncMenu.value) {
-    showSyncMenu.value = false;
+  if (e.key === 'Escape') {
+    if (showSyncMenu.value) showSyncMenu.value = false;
+    if (showUpdateCard.value) showUpdateCard.value = false;
   }
 }
 
@@ -412,7 +649,7 @@ function moveGliderToEl(btn, stretch = true) {
 
   gliderRef.value.style.width = `${btnRect.width}px`;
   gliderRef.value.style.height = `${btnRect.height}px`;
-  gliderRef.value.style.borderRadius = btn.classList.contains('nav-sync-btn') ? '11px' : '999px';
+  gliderRef.value.style.borderRadius = btn.classList.contains('nav-brand') ? '999px' : '11px';
   gliderRef.value.style.transform = `translate(${left}px, ${top}px) scaleY(${stretchY})`;
   gliderRef.value.classList.add('is-visible');
 
@@ -514,8 +751,8 @@ onUnmounted(() => {
   border-right-color: transparent;
 }
 .nav-sidebar.is-unified-with-docs::before {
-  background: linear-gradient(175deg, rgba(255, 255, 255, 0.74) 0%, rgba(242, 247, 253, 0.64) 100%);
-  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.56);
+  background: linear-gradient(175deg, rgba(246, 245, 241, 0.94) 0%, rgba(243, 242, 237, 0.88) 100%);
+  box-shadow: inset -1px 0 0 rgba(24, 24, 27, 0.045);
 }
 html.dark .nav-sidebar {
   border-right-color: rgba(255, 255, 255, 0.07);
@@ -657,21 +894,24 @@ html.dark .nav-glider {
   width: 38px;
   height: 38px;
   border: none;
-  border-radius: 50%;
+  border-radius: 11px;
   background: transparent;
   color: var(--text-muted, #64748B);
   cursor: pointer;
   flex-shrink: 0;
-  transition: color 0.2s ease, background 0.2s ease, transform 0.12s;
+  transition: color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease, transform 0.12s;
   z-index: 2;
   outline: none;
   -webkit-tap-highlight-color: transparent;
 }
 .nav-rail-btn:hover {
-  color: var(--text-main, #0F172A);
+  color: var(--text-main, #18181B);
+}
+html.dark .nav-rail-btn {
+  color: #94A3B8;
 }
 html.dark .nav-rail-btn:hover {
-  color: #FFFFFF;
+  color: #F5F4F0;
 }
 /* 水滴按压微形变回弹 */
 .nav-rail-btn:active {
@@ -679,17 +919,17 @@ html.dark .nav-rail-btn:hover {
 }
 .nav-rail-btn.is-active {
   color: var(--brand-primary, #18181B);
-  background: rgba(24, 24, 27, 0.07);
+  background: rgba(24, 24, 27, 0.075);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.72),
-    0 0 0 1px rgba(24, 24, 27, 0.14);
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 1px 3px rgba(24, 24, 27, 0.06);
 }
 html.dark .nav-rail-btn.is-active {
-  color: var(--brand-primary, #F4F3EF);
-  background: rgba(244, 243, 239, 0.12);
+  color: #F4F3EF;
+  background: rgba(244, 243, 239, 0.13);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    0 0 0 1px rgba(244, 243, 239, 0.20);
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 2px 8px -1px rgba(0, 0, 0, 0.36);
 }
 
 /* ── 云同步按钮：上下结构（上方同步图标变色表征状态 + 下方精简时间） ── */
@@ -815,7 +1055,7 @@ html.dark .nav-sync-btn.is-syncing .nav-sync-caption-text {
   align-items: center;
   gap: 6px;
   font-size: 11.5px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-main, #1e293b);
   line-height: 1.2;
 }
@@ -889,7 +1129,7 @@ html.dark .nav-sync-btn.is-syncing .nav-sync-caption-text {
   text-overflow: ellipsis;
 }
 .nav-sync-channel.is-active .nav-sync-channel-name {
-  font-weight: 600;
+  font-weight: 500;
   color: #047857;
 }
 .nav-sync-channel-meta {
@@ -1102,33 +1342,276 @@ html.dark .nav-sync-item:hover .nav-sync-item-svg {
   animation: gearSpin 0.6s var(--ease-out);
 }
 
-/* 客户端升级按钮：新版本状态提示与轻盈上扬微动效 */
+/* 客户端升级按钮：新版本克制质感绿 + 精准圆角边框进度轨 + 悬浮详情卡片 */
+.nav-update-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .nav-update-btn.has-update {
-  color: #059669;
-}
-.nav-update-btn.has-update:hover {
   color: #047857;
+  background: rgba(16, 185, 129, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    0 0 0 1px rgba(16, 185, 129, 0.28);
 }
+
+.nav-update-btn.has-update:hover {
+  color: #065f46;
+  background: rgba(16, 185, 129, 0.21);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    0 0 0 1px rgba(16, 185, 129, 0.38);
+}
+
+.nav-update-btn.is-downloading {
+  color: #047857;
+  background: rgba(16, 185, 129, 0.08);
+}
+
+.nav-update-btn.is-downloaded {
+  color: #ffffff;
+  background: linear-gradient(180deg, #10b981 0%, #059669 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 2px 6px rgba(5, 150, 105, 0.28);
+}
+
+.nav-update-btn.is-downloaded:hover {
+  color: #ffffff;
+  filter: brightness(1.04);
+}
+
 html.dark .nav-update-btn.has-update {
   color: #34d399;
+  background: rgba(16, 185, 129, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(52, 211, 153, 0.16),
+    0 0 0 1px rgba(52, 211, 153, 0.32);
 }
+
 html.dark .nav-update-btn.has-update:hover {
   color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.25);
+  box-shadow:
+    inset 0 1px 0 rgba(52, 211, 153, 0.22),
+    0 0 0 1px rgba(52, 211, 153, 0.44);
 }
-.nav-update-dot {
+
+html.dark .nav-update-btn.is-downloading {
+  color: #34d399;
+  background: rgba(16, 185, 129, 0.12);
+}
+
+html.dark .nav-update-btn.is-downloaded {
+  color: #052e16;
+  background: linear-gradient(180deg, #34d399 0%, #10b981 100%);
+}
+
+.nav-update-ring {
   position: absolute;
-  top: 7px;
-  right: 7px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #10b981;
-  border: 1.5px solid var(--bg-rail, #ffffff);
+  inset: 0;
+  width: 38px;
+  height: 38px;
   pointer-events: none;
+  overflow: visible;
 }
-html.dark .nav-update-dot {
-  border-color: #181817;
+
+.nav-update-ring-track {
+  fill: none;
+  stroke: rgba(16, 185, 129, 0.2);
+  stroke-width: 2;
 }
+
+.nav-update-ring-progress {
+  fill: none;
+  stroke: #10b981;
+  stroke-width: 2;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 180ms ease-out;
+}
+
+html.dark .nav-update-ring-track {
+  stroke: rgba(52, 211, 153, 0.22);
+}
+
+html.dark .nav-update-ring-progress {
+  stroke: #34d399;
+}
+
+.nav-update-btn.is-downloaded .nav-update-ring-track,
+.nav-update-btn.is-downloaded .nav-update-ring-progress {
+  stroke: transparent;
+}
+
+@keyframes updateRingPulse {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
+}
+
+.nav-update-ring-progress.is-indeterminate {
+  animation: updateRingPulse 1.1s ease-in-out infinite;
+}
+
+.nav-update-pct {
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.nav-update-popover {
+  position: absolute;
+  left: calc(100% + 12px);
+  bottom: 0;
+  width: 224px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: var(--glass-popover-bg);
+  backdrop-filter: var(--glass-popover-blur);
+  -webkit-backdrop-filter: var(--glass-popover-blur);
+  border: 1px solid var(--glass-popover-border);
+  box-shadow: var(--glass-popover-shadow);
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+
+.nav-update-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.nav-update-pop-title {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-main, #18181b);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html.dark .nav-update-pop-title {
+  color: #f4f4f5;
+}
+
+.nav-update-pop-pct {
+  font-size: 11.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: #059669;
+  flex-shrink: 0;
+}
+
+html.dark .nav-update-pop-pct {
+  color: #34d399;
+}
+
+.nav-update-pop-bar {
+  width: 100%;
+  height: 3.5px;
+  border-radius: 999px;
+  background: rgba(24, 24, 27, 0.08);
+  overflow: hidden;
+}
+
+html.dark .nav-update-pop-bar {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.nav-update-pop-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #10b981;
+  transition: width 160ms ease-out;
+}
+
+.nav-update-pop-meta {
+  font-size: 11px;
+  color: var(--text-muted, #71717a);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html.dark .nav-update-pop-meta {
+  color: #a1a1aa;
+}
+
+.nav-update-pop-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+.nav-update-pop-primary {
+  flex: 1;
+  height: 26px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 7px;
+  background: #059669;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  transition: filter 0.14s ease;
+}
+
+.nav-update-pop-primary:hover {
+  filter: brightness(1.06);
+}
+
+.nav-update-pop-ghost {
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid rgba(24, 24, 27, 0.1);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-main, #3f3f46);
+  font-size: 11.5px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.nav-update-pop-ghost:hover {
+  background: rgba(24, 24, 27, 0.055);
+}
+
+.nav-update-pop-ghost.is-danger:hover {
+  color: #dc2626;
+  border-color: rgba(220, 38, 38, 0.25);
+  background: rgba(220, 38, 38, 0.06);
+}
+
+html.dark .nav-update-pop-ghost {
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #d4d4d8;
+}
+
+html.dark .nav-update-pop-ghost:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+html.dark .nav-update-pop-ghost.is-danger:hover {
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.3);
+  background: rgba(248, 113, 113, 0.12);
+}
+
 @keyframes updateLift {
   0%, 100% { transform: translateY(0); }
   45% { transform: translateY(-2.5px); }

@@ -8,6 +8,10 @@ import {
   extractReleaseNotesSummary,
   formatAssetDisplayLabel,
   checkGithubReleaseUpdate,
+  computeDownloadPercent,
+  formatDownloadBytes,
+  formatDownloadSpeed,
+  buildBorderProgressDashOffset,
 } from './appUpdater.ts';
 
 test('parseGithubRepoSlug normalizes owner/repo and full GitHub URLs', () => {
@@ -81,7 +85,68 @@ test('formatAssetDisplayLabel labels Mac and Windows installers concisely', () =
   );
 });
 
-test('checkGithubReleaseUpdate prefers rate-limit-free latest.json CDN manifest', async () => {
+test('download progress helpers format bytes, speed, percent, and SVG border dash offset accurately', () => {
+  assert.equal(computeDownloadPercent(0, 100), 0);
+  assert.equal(computeDownloadPercent(50, 100), 50);
+  assert.equal(computeDownloadPercent(120, 100), 100);
+  assert.equal(computeDownloadPercent(50, 0), 0);
+
+  assert.equal(formatDownloadBytes(0), '0 B');
+  assert.equal(formatDownloadBytes(512 * 1024), '512 KB');
+  assert.equal(formatDownloadBytes(24.5 * 1024 * 1024), '24.5 MB');
+
+  assert.equal(formatDownloadSpeed(0), '');
+  assert.equal(formatDownloadSpeed(650 * 1024), '650 KB/s');
+  assert.equal(formatDownloadSpeed(4.2 * 1024 * 1024), '4.2 MB/s');
+
+  assert.equal(buildBorderProgressDashOffset(0, 140), 140);
+  assert.equal(buildBorderProgressDashOffset(50, 140), 70);
+  assert.equal(buildBorderProgressDashOffset(100, 140), 0);
+});
+
+test('checkGithubReleaseUpdate queries easymd.xiaofucode.com/api/latest-version first without hitting GitHub API', async () => {
+  const calledUrls: string[] = [];
+  const mockFetch = async (url: string) => {
+    calledUrls.push(url);
+    if (url.startsWith('https://easymd.xiaofucode.com/api/latest-version')) {
+      return new Response(
+        JSON.stringify({
+          version: '1.0.7',
+          tag: 'v1.0.7',
+          name: 'EasyMD v1.0.7',
+          publishedAt: '2026-12-10T05:00:00Z',
+          releaseUrl: 'https://github.com/chengxy-nds/nice-md-v3/releases/tag/v1.0.7',
+          assets: [
+            {
+              name: 'EasyMD-1.0.7-mac-arm64.dmg',
+              browser_download_url: 'https://github.com/chengxy-nds/nice-md-v3/releases/download/v1.0.7/EasyMD-1.0.7-mac-arm64.dmg',
+              size: 92_000_000,
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    return new Response('Should not hit GitHub directly', { status: 500 });
+  };
+
+  const result = await checkGithubReleaseUpdate({
+    currentVersion: '1.0.6',
+    repoSlug: 'chengxy-nds/nice-md-v3',
+    platform: 'darwin',
+    arch: 'arm64',
+    fetchImpl: mockFetch as typeof fetch,
+  });
+
+  assert.equal(result.status, 'update-available');
+  assert.equal(result.latestVersion, '1.0.7');
+  assert.equal(result.primaryAsset?.name, 'EasyMD-1.0.7-mac-arm64.dmg');
+  assert.match(result.primaryAsset?.browser_download_url || '', /^https:\/\/github\.com\//);
+  assert.equal(calledUrls.length, 1);
+  assert.match(calledUrls[0], /^https:\/\/easymd\.xiaofucode\.com\/api\/latest-version/);
+});
+
+test('checkGithubReleaseUpdate prefers rate-limit-free latest.json CDN manifest when site endpoint is unavailable', async () => {
   const calledUrls: string[] = [];
   const mockFetch = async (url: string) => {
     calledUrls.push(url);
@@ -104,7 +169,7 @@ test('checkGithubReleaseUpdate prefers rate-limit-free latest.json CDN manifest'
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       );
     }
-    return new Response('Should not hit api.github.com', { status: 500 });
+    return new Response('Not Found', { status: 404 });
   };
 
   const result = await checkGithubReleaseUpdate({
@@ -112,6 +177,7 @@ test('checkGithubReleaseUpdate prefers rate-limit-free latest.json CDN manifest'
     repoSlug: 'alice/easymd',
     platform: 'win32',
     arch: 'x64',
+    manifestBaseUrl: '',
     fetchImpl: mockFetch as typeof fetch,
   });
 
@@ -123,7 +189,7 @@ test('checkGithubReleaseUpdate prefers rate-limit-free latest.json CDN manifest'
 
 test('checkGithubReleaseUpdate returns update-available when GitHub latest release API is newer', async () => {
   const mockFetch = async (url: string) => {
-    if (url.endsWith('/latest.json')) {
+    if (url.endsWith('/latest.json') || url.endsWith('/releases.atom')) {
       return new Response('Not Found', { status: 404 });
     }
     assert.equal(url, 'https://api.github.com/repos/alice/easymd/releases/latest');
@@ -151,6 +217,7 @@ test('checkGithubReleaseUpdate returns update-available when GitHub latest relea
     repoSlug: 'alice/easymd',
     platform: 'darwin',
     arch: 'arm64',
+    manifestBaseUrl: '',
     fetchImpl: mockFetch as typeof fetch,
   });
 
@@ -185,6 +252,7 @@ test('checkGithubReleaseUpdate bypasses 403 API rate limit via releases.atom fee
     repoSlug: 'chengxy-nds/nice-md-v3',
     platform: 'win32',
     arch: 'x64',
+    manifestBaseUrl: '',
     fetchImpl: mockFetch as typeof fetch,
   });
 
@@ -203,13 +271,14 @@ test('checkGithubReleaseUpdate returns unconfigured when repoSlug is empty', asy
   assert.equal(result.status, 'unconfigured');
 });
 
-test('checkGithubReleaseUpdate clarifies 404 may indicate a private repository', async () => {
+test('checkGithubReleaseUpdate returns concise error when all tiers return 404', async () => {
   const mockFetch = async () => new Response('Not Found', { status: 404 });
   const result = await checkGithubReleaseUpdate({
     currentVersion: '1.0.1',
     repoSlug: 'chengxy-nds/nice-md-v3',
+    manifestBaseUrl: '',
     fetchImpl: mockFetch as typeof fetch,
   });
   assert.equal(result.status, 'error');
-  assert.ok(result.error?.includes('私有'));
+  assert.ok(result.error && result.error.length > 0);
 });

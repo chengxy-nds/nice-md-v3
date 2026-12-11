@@ -246,7 +246,7 @@ onBeforeUnmount(() => {
   padding: 20px;
   overflow: hidden;
   background-color: var(--bl-bg);
-  font-family: 'Plus Jakarta Sans', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, sans-serif;
+  font-family: var(--font-sans);
   user-select: none;
 }
 

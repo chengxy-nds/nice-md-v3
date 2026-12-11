@@ -101,24 +101,84 @@ function getWechatImgDimensionsCss(img) {
   };
 }
 
-function buildCalloutCardElement(doc, rawType, titleText, bodyHtml) {
+function normalizeCalloutBodyHtml(doc, bodyHtml, textColor = '#27272a') {
+  const temp = doc.createElement('div');
+  temp.innerHTML = bodyHtml || '';
+
+  const isBlankNode = (node) => {
+    if (!node) return true;
+    if (node.nodeType === 3) return /^[\u200B-\u200D\uFEFF\u00A0\s]*$/.test(node.nodeValue || '');
+    if (node.nodeType === 1 && node.tagName === 'BR') return true;
+    if (node.nodeType === 1 && node.tagName === 'P') {
+      const hasMedia = node.querySelector('img, svg, code, pre, kbd, span');
+      return !hasMedia && /^[\u200B-\u200D\uFEFF\u00A0\s]*$/.test(node.textContent || '');
+    }
+    return false;
+  };
+  while (temp.lastChild && isBlankNode(temp.lastChild)) {
+    temp.removeChild(temp.lastChild);
+  }
+  while (temp.firstChild && isBlankNode(temp.firstChild)) {
+    temp.removeChild(temp.firstChild);
+  }
+
+  const blockChildren = Array.from(temp.children);
+  blockChildren.forEach((child, idx) => {
+    const isLast = idx === blockChildren.length - 1;
+    const tag = child.tagName?.toLowerCase();
+    if (tag === 'p') {
+      child.setAttribute('style', cleanCss(`
+        margin-top: 0px;
+        margin-bottom: ${isLast ? '0px' : '8px'};
+        padding: 0px;
+        font-size: 14.5px;
+        line-height: 1.75;
+        ${textColor ? `color: ${textColor};` : 'color: inherit;'}
+        letter-spacing: 0.01em;
+        text-align: left;
+      `));
+    } else if (tag === 'ul' || tag === 'ol') {
+      child.setAttribute('style', cleanCss(`
+        margin-top: 0px;
+        margin-bottom: ${isLast ? '0px' : '8px'};
+        padding-left: 18px;
+        list-style-type: ${tag === 'ul' ? 'disc' : 'decimal'};
+      `));
+      child.querySelectorAll('li').forEach((li, liIdx, allLis) => {
+        const existingLi = li.getAttribute('style') || '';
+        li.setAttribute('style', cleanCss(`${existingLi}; margin-bottom: ${liIdx === allLis.length - 1 ? '0px' : '4px'}; line-height: 1.7; font-size: 14.5px; ${textColor ? `color: ${textColor};` : 'color: inherit;'}`));
+      });
+    }
+  });
+
+  return temp.innerHTML;
+}
+
+export function buildCalloutCardElement(doc, rawType, titleText, bodyHtml) {
   const normType = (rawType || 'note').toLowerCase();
   const cfg = CONTAINER_CONFIGS[normType] || CONTAINER_CONFIGS.note;
   const card = doc.createElement('section');
   card.setAttribute('data-material', 'true');
   card.setAttribute('data-tag', 'callout');
-  card.setAttribute('style', `margin: 20px 0; padding: 14px 18px; background: ${cfg.bg}; border: 1px solid ${cfg.border}; border-left: 4px solid ${cfg.accent}; border-radius: 8px; display: flex; align-items: flex-start; box-sizing: border-box;`);
+  card.setAttribute('data-callout-type', normType);
+  card.setAttribute('style', cleanCss(`
+    margin: 20px 0;
+    background-color: ${cfg.bg};
+    border-top: 2.5px solid ${cfg.accent};
+    border-right: 1px solid ${cfg.border};
+    border-bottom: 1px solid ${cfg.border};
+    border-left: 1px solid ${cfg.border};
+    border-radius: 8px;
+    overflow: hidden;
+    box-sizing: border-box;
+  `));
   const safeTitle = String(titleText || cfg.label)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
-  card.innerHTML = `
-    <span style="font-size: 18px; line-height: 1; flex-shrink: 0; margin-top: 2px; margin-right: 12px;">${cfg.icon}</span>
-    <section style="flex: 1; min-width: 0;">
-      <section style="font-size: 14px; font-weight: 700; color: ${cfg.titleColor}; margin-bottom: 4px;">${safeTitle}</section>
-      <section style="font-size: 13.5px; color: ${cfg.textColor}; line-height: 1.65;">${bodyHtml}</section>
-    </section>
-  `;
+  const normalizedBody = normalizeCalloutBodyHtml(doc, bodyHtml, cfg.textColor);
+  const iconSvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="display: block; flex-shrink: 0; margin-right: 8px;">${cfg.svgBody}</svg>`;
+  card.innerHTML = `<section style="padding: 9px 16px; background-color: ${cfg.headerBg}; border-bottom: 1px solid ${cfg.divider}; display: flex; align-items: center; box-sizing: border-box;">${iconSvg}<strong style="font-size: 13.5px; font-weight: 700; color: ${cfg.titleColor}; letter-spacing: 0.02em; line-height: 1.4;">${safeTitle}</strong></section><section style="padding: 13px 16px 14px 16px; background-color: ${cfg.bg}; font-size: 14.5px; color: ${cfg.textColor}; line-height: 1.75; letter-spacing: 0.01em; text-align: left; word-break: break-word; box-sizing: border-box;">${normalizedBody}</section>`;
   return card;
 }
 
@@ -1758,6 +1818,7 @@ export function compileToWeChatHtml(htmlContent, themeId = 'raw-markdown', codeT
   // 7. Inline Codes (Strictly isolated: ONLY target inline <code>, never code inside <pre>)
   const inlineCodeColor = customStyles?.code?.color || colors.codeTextTheme || colors.codeText || '#bb2243';
   const inlineCodeBg = customStyles?.code?.backgroundColor || colors.codeBg || 'rgba(27, 31, 35, 0.05)';
+  const inlineCodeRadius = customStyles?.code?.borderRadius || '4px';
   root.querySelectorAll('code').forEach(codeEl => {
     if (codeEl.closest('pre') || isMaterialEl(codeEl)) return;
     const existing = codeEl.getAttribute('style') || '';
@@ -1767,7 +1828,7 @@ export function compileToWeChatHtml(htmlContent, themeId = 'raw-markdown', codeT
       color: ${inlineCodeColor};
       background-color: ${inlineCodeBg};
       padding: 2px 5px;
-      border-radius: 4px;
+      border-radius: ${inlineCodeRadius};
       display: inline;
       word-break: break-word;
     `);
@@ -2441,7 +2502,8 @@ export function compileToWeChatHtml(htmlContent, themeId = 'raw-markdown', codeT
     const type = el.getAttribute('data-container');
     const titleText = el.getAttribute('data-container-title') || '';
     if (calloutTemplate && typeof calloutTemplate.render === 'function') {
-      const matHtml = calloutTemplate.render(el.innerHTML, titleText);
+      const normalizedTplBody = normalizeCalloutBodyHtml(doc, el.innerHTML, null);
+      const matHtml = calloutTemplate.render(normalizedTplBody, titleText);
       if (matHtml) {
         const temp = doc.createElement('div');
         temp.innerHTML = sanitizeWeChatHtml(matHtml);

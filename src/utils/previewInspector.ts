@@ -11,7 +11,8 @@ export interface PreviewInspectMatch {
 }
 
 const INSPECT_PRIORITY_RULES: Array<{ key: string; selector: string }> = [
-  { key: 'code', selector: '[data-code-block="true"], .code-snippet__fix, pre, .hljs, code' },
+  { key: 'code', selector: '[data-code-block="true"], .code-snippet__fix, pre, .hljs' },
+  { key: 'inline-code', selector: 'code, [data-tag="code"]' },
   { key: 'mark', selector: 'mark, [data-tag="mark"]' },
   { key: 'kbd', selector: 'kbd, [data-tag="kbd"]' },
   { key: 'del', selector: 'del, s, strike, [data-tag="del"]' },
@@ -103,11 +104,15 @@ export function resolvePreviewInspectMatch(
     if (boundaryEl && !boundaryEl.contains(matched)) continue;
     // Prefer outer code-block wrapper / pre so the whole code card highlights cleanly
     if (rule.key === 'code') {
-      const codeHost =
-        matched.closest('[data-code-block="true"], .code-snippet__fix') ||
-        (matched.tagName?.toLowerCase() === 'code' ? matched.closest('pre') : null);
+      const codeHost = matched.closest('[data-code-block="true"], .code-snippet__fix, pre');
       if (codeHost && (!boundaryEl || boundaryEl.contains(codeHost))) {
         return { key: 'code', label: getPreviewInspectLabel('code'), el: codeHost };
+      }
+    }
+    if (rule.key === 'inline-code') {
+      const parentCodeHost = matched.closest('[data-code-block="true"], .code-snippet__fix, pre, .hljs');
+      if (parentCodeHost) {
+        return { key: 'code', label: getPreviewInspectLabel('code'), el: parentCodeHost };
       }
     }
     return {

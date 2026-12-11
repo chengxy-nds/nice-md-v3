@@ -1820,7 +1820,7 @@ html.dark .sidebar-fab-create {
 }
 .sidebar-brand-name {
   font-size: 17px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--text-main);
 }
@@ -2162,7 +2162,7 @@ html.dark .toolbar-actions-sep {
 
 .sync-channel-name {
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 500;
   color: #64748b;
 }
 
@@ -2184,7 +2184,7 @@ html.dark .toolbar-actions-sep {
   color: var(--brand-primary, #00B8C9);
   font-family: inherit;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
   transition: background 0.12s var(--ease-glide);
 }
@@ -2247,7 +2247,7 @@ html.dark .toolbar-actions-sep {
 
 .sync-item-copy strong {
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   color: #1e293b;
   line-height: 1.25;
 }
@@ -2421,12 +2421,10 @@ html.dark .search-row {
   align-items: center;
   gap: 7px;
   padding: 0 11px;
-  border: 1px solid rgba(15, 23, 42, 0.085);
+  border: 1px solid rgba(15, 23, 42, 0.08);
   border-radius: 999px;
-  background: linear-gradient(160deg, rgba(248, 250, 252, 0.92) 0%, rgba(238, 243, 249, 0.84) 100%);
-  box-shadow:
-    inset 0 1.5px 3px rgba(15, 23, 42, 0.045),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.03);
   margin-bottom: 0;
   box-sizing: border-box;
   transition:
@@ -2447,12 +2445,11 @@ html.dark .search-row {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.98) 0%, rgba(245, 243, 238, 0.94) 100%);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 247, 243, 0.92) 100%);
   color: #334155;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.98),
-    inset 0 -1px 0 rgba(15, 23, 42, 0.05),
-    0 2px 8px -2px rgba(15, 23, 42, 0.10);
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 2px 6px -2px rgba(15, 23, 42, 0.08);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition:
@@ -2480,14 +2477,13 @@ html.dark .search-row {
 }
 
 .sidebar-search-create-btn:hover {
-  border-color: var(--brand-primary-border, rgba(24, 24, 27, 0.24));
-  background: linear-gradient(155deg, rgba(255, 255, 255, 1) 0%, rgba(245, 243, 238, 0.96) 100%);
-  color: var(--brand-primary, #18181B);
+  border-color: rgba(24, 24, 27, 0.22);
+  background: #FFFFFF;
+  color: #18181B;
   transform: translateY(-1px) scale(1.06);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 1),
-    inset 0 -1px 0 rgba(24, 24, 27, 0.06),
-    0 6px 14px -4px rgba(24, 24, 27, 0.14);
+    0 4px 10px -2px rgba(24, 24, 27, 0.12);
 }
 
 .sidebar-search-create-btn:hover::after {
@@ -3007,24 +3003,23 @@ html.dark .folder-row.is-drop-after::after {
   transform: rotate(90deg);
 }
 
-/* CapCut 风格文件夹图标：统一高雅中性碳灰，告别跳脱的亮黄色 */
 .folder-lucide {
-  color: #475569;
+  color: #64748B;
   flex: none;
   display: flex;
   align-items: center;
 }
 
 html.dark .folder-lucide {
-  color: #cbd5e1;
+  color: #94A3B8;
 }
 
 .folder-lucide.gray {
-  color: #64748b;
+  color: #94A3B8;
 }
 
 html.dark .folder-lucide.gray {
-  color: #94a3b8;
+  color: #64748B;
 }
 
 .folder-name {
@@ -3035,11 +3030,11 @@ html.dark .folder-lucide.gray {
   white-space: nowrap;
   font-size: 12.5px;
   font-weight: 500;
-  color: #1F2937;
+  color: var(--text-main, #1E293B);
 }
 
 html.dark .folder-name {
-  color: #f1f5f9;
+  color: #F1F5F9;
 }
 
 /* 仅在 hover / 按钮聚焦时为右侧 4 个操作按钮留出空间，常态下名字可直达数字角标旁，不再提前截断 */
@@ -3053,7 +3048,7 @@ html.dark .folder-name {
   min-width: 0;
   height: 24px;
   font-size: 0.8125rem;
-  font-weight: 600;
+  font-weight: 500;
   padding: 0 5px;
   border: 1px solid var(--brand-primary, #18181B);
   border-radius: 4px;
@@ -3104,7 +3099,7 @@ html.dark .group-rename-input {
   background: rgba(15, 23, 42, 0.055);
   color: #64748B;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
@@ -3269,9 +3264,9 @@ html.dark .children {
   transition: background-color 0.14s var(--ease-glide);
 }
 
-/* 当根目录下存在文件夹时，根目录文档标题左边缘与根文件夹图标对齐（7px padding + 14px 箭头 + 6px 间距 + ~1px 图标内距 = 28px，含 1px 边框即 27px） */
+/* 当根目录下存在文件夹时，根目录文档标题左边缘与根文件夹图标对齐（7px padding + 14px 箭头 + 6px 间距 + ~1.5px 图标视觉内距 - 1px 边框 ≈ 28px） */
 .root-doc-list.has-root-folders :deep(.file-row) {
-  padding-left: 27px;
+  padding-left: 28px;
   border-radius: 8px;
 }
 
@@ -3359,7 +3354,7 @@ html.dark .empty-group-drop-hint {
 
 /* ── 6. Bottom / Recycle Bin (.bottom / .trash) ── */
 .bottom {
-  border-top: 1px solid #EAEFF5;
+  border-top: 1px solid var(--border-subtle, rgba(24, 24, 27, 0.08));
   padding: 8px 10px 10px 10px;
   margin-top: 0;
   flex-shrink: 0;
@@ -3367,7 +3362,7 @@ html.dark .empty-group-drop-hint {
 }
 
 html.dark .bottom {
-  border-top-color: rgba(255, 255, 255, 0.08);
+  border-top-color: rgba(255, 255, 255, 0.085);
 }
 
 .trash {
@@ -3729,6 +3724,10 @@ html.dark .trash-doc-item .meta {
     min-height: 38px;
     padding-inline: 7px;
     gap: 7px;
+  }
+
+  .root-doc-list.has-root-folders :deep(.file-row) {
+    padding-left: 29px;
   }
 
   .children {

@@ -494,28 +494,28 @@ html.dark .file-row:hover {
 
 .file-row.selected {
   background: var(--sidebar-selected, #EBE8E0);
-  border-color: rgba(24, 24, 27, 0.14);
+  border-color: rgba(24, 24, 27, 0.12);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.72),
-    0 1px 4px -2px rgba(24, 24, 27, 0.08);
+    0 1px 3px -1px rgba(24, 24, 27, 0.06);
 }
 
 .file-row.selected:hover {
-  background: #E5E1D8;
-  border-color: rgba(24, 24, 27, 0.18);
+  background: #E4E0D6;
+  border-color: rgba(24, 24, 27, 0.16);
 }
 
 html.dark .file-row.selected {
-  background: rgba(244, 243, 239, 0.10);
-  border-color: rgba(244, 243, 239, 0.18);
+  background: rgba(244, 243, 239, 0.12);
+  border-color: rgba(244, 243, 239, 0.22);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.08),
     0 3px 10px -3px rgba(0, 0, 0, 0.36);
 }
 
 html.dark .file-row.selected:hover {
-  background: rgba(244, 243, 239, 0.14);
-  border-color: rgba(244, 243, 239, 0.24);
+  background: rgba(244, 243, 239, 0.16);
+  border-color: rgba(244, 243, 239, 0.28);
 }
 
 .file-row.is-drag-source {
@@ -633,7 +633,7 @@ html.dark .search-match {
 
 .file-row.selected .file-name {
   color: var(--brand-primary, #18181B);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 html.dark .file-name {
@@ -646,11 +646,11 @@ html.dark .file-row.selected .file-name {
 
 .pin-badge {
   flex-shrink: 0;
-  color: #B47420;
+  color: #64748B;
 }
 
 html.dark .pin-badge {
-  color: #E2A952;
+  color: #94A3B8;
 }
 
 .meta {
@@ -670,11 +670,11 @@ html.dark .pin-badge {
 }
 
 html.dark .meta {
-  color: #64748B;
+  color: #78736B;
 }
 
 html.dark .file-row.selected .meta {
-  color: #94A3B8;
+  color: #A8A298;
 }
 
 .more {
@@ -943,7 +943,7 @@ html.dark .menu-divider {
   }
   .file-row.selected .file-name {
     color: #18181B;
-    font-weight: 600;
+    font-weight: 500;
   }
   .file-row .meta {
     color: #71717A;

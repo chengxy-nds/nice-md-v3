@@ -9,7 +9,6 @@ import {
   ChevronDown,
   Upload,
   Image as ImageIcon,
-  Sparkles,
   Undo2,
   Redo2,
   AlignLeft,
@@ -243,6 +242,7 @@ function getSectionSwatch(key) {
   if (key === 'body') return s.backgroundColor || '';
   if (key === 'blockquote' || key === 'callout') return s.borderLeftColor || s.borderColor || s.backgroundColor || '';
   if (key === 'mark') return s.backgroundColor || '';
+  if (key === 'inline-code') return getStyle('code').color || getStyle('code').backgroundColor || '';
   if (key === 'table') return s.headerBg || getStyle('th').backgroundColor || '';
   return s.color || '';
 }
@@ -265,6 +265,9 @@ function getSectionSummary(key) {
   if (key === 'code') {
     const ct = codeThemes.find(t => t.id === (s.codeThemeId || props.codeThemeId));
     return ct ? ct.name : (s.fontSize || '13px');
+  }
+  if (key === 'inline-code') {
+    return getStyle('code').color || '';
   }
   if (key === 'img') {
     return `${s.borderRadius || '8px'} · ${s.maxWidth || '100%'}`;
@@ -696,6 +699,7 @@ const elements = [
   { key: 'h5', label: '标题 H5 ( ##### )', icon: 'H5' },
   { key: 'h6', label: '标题 H6 ( ###### )', icon: 'H6' },
   { key: 'code', label: '代码块设置 ( code / pre )', icon: '</>' },
+  { key: 'inline-code', label: '行内代码 ( `code` )', icon: '`' },
   { key: 'strong', label: '加粗强调 ( **bold** )', icon: 'B' },
   { key: 'em', label: '斜体文本 ( *italic* )', icon: 'I' },
   { key: 'del', label: '删除线 ( ~~del~~ )', icon: '~' },
@@ -705,7 +709,7 @@ const elements = [
   { key: 'sub', label: '下标 ( H<sub>2</sub>O )', icon: 'sub' },
   { key: 'sup', label: '上标 ( X<sup>2</sup> )', icon: 'sup' },
   { key: 'blockquote', label: '引用块 ( > quote )', icon: '❝' },
-  { key: 'callout', label: '提示卡片 ( ::: tip )', icon: '💡' },
+  { key: 'callout', label: '提示卡片 ( ::: tip )', icon: '▣' },
   { key: 'ul', label: '无序列表 ( - / * )', icon: '•' },
   { key: 'ol', label: '有序列表 ( 1. 2. )', icon: '1.' },
   { key: 'li', label: '列表项 ( li )', icon: '—' },
@@ -940,7 +944,7 @@ function hasActiveMaterial(key) {
 const defaultPFontSize = computed(() => getThemeDefaultStyles(props.themeId)?.p?.fontSize || '16px');
 
 function hasEditableControls(category) {
-  if (['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'code', 'pre', 'table', 'img'].includes(category)) return true;
+  if (['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'code', 'pre', 'inline-code', 'table', 'img'].includes(category)) return true;
   const style = getStyle(category);
   const editableProps = [
     'color', 'backgroundColor', 'borderLeftColor', 'borderColor', 'headerBg',
@@ -1013,12 +1017,48 @@ function updateStyle(category, prop, value) {
   scheduleHistoryRecord();
 }
 
+const INLINE_CODE_STYLE_KEYS = ['color', 'backgroundColor', 'borderRadius'];
+
+function hasSectionOverrides(category) {
+  if (category === 'inline-code') {
+    const c = localStyles.value?.code;
+    return Boolean(c && INLINE_CODE_STYLE_KEYS.some(k => c[k] !== undefined));
+  }
+  if (category === 'code') {
+    const c = localStyles.value?.code;
+    return Boolean(c && Object.keys(c).some(k => !INLINE_CODE_STYLE_KEYS.includes(k)));
+  }
+  return Boolean(localStyles.value?.[category]);
+}
+
 function resetCategory(category) {
   if (localStyles.value) {
-    delete localStyles.value[category];
-    if (category === 'table') {
-      delete localStyles.value.th;
-      delete localStyles.value.td;
+    if (category === 'inline-code') {
+      if (localStyles.value.code) {
+        for (const k of INLINE_CODE_STYLE_KEYS) {
+          delete localStyles.value.code[k];
+        }
+        if (Object.keys(localStyles.value.code).length === 0) {
+          delete localStyles.value.code;
+        }
+      }
+    } else if (category === 'code') {
+      if (localStyles.value.code) {
+        for (const k of Object.keys(localStyles.value.code)) {
+          if (!INLINE_CODE_STYLE_KEYS.includes(k)) {
+            delete localStyles.value.code[k];
+          }
+        }
+        if (Object.keys(localStyles.value.code).length === 0) {
+          delete localStyles.value.code;
+        }
+      }
+    } else {
+      delete localStyles.value[category];
+      if (category === 'table') {
+        delete localStyles.value.th;
+        delete localStyles.value.td;
+      }
     }
   }
   syncFormToCssText(true);
@@ -1245,7 +1285,7 @@ function mergeIncrementalCss(existingCss, styles) {
 
   if (S.callout) {
     updateRuleBlock('(?:section\\[data-container\\]|callout)', {
-      borderLeft: S.callout.borderLeftColor ? `4px solid ${S.callout.borderLeftColor}` : undefined,
+      borderTop: S.callout.borderLeftColor ? `2.5px solid ${S.callout.borderLeftColor}` : undefined,
       backgroundColor: S.callout.backgroundColor,
       color: S.callout.textColor
     }, {
@@ -1282,6 +1322,14 @@ function mergeIncrementalCss(existingCss, styles) {
       borderTop: S.hr.borderColor ? `1px solid ${S.hr.borderColor}` : undefined
     }, {
       material: S.hr.materialTemplateId
+    });
+  }
+
+  if (S.code) {
+    updateRuleBlock('code', {
+      color: S.code.color,
+      backgroundColor: S.code.backgroundColor,
+      borderRadius: S.code.borderRadius
     });
   }
 
@@ -1405,7 +1453,7 @@ function generateCssFromStyles(styles) {
     const matId = S.callout.materialTemplateId || 'none';
     const meta = matId && matId !== 'none' ? { material: matId } : {};
     css += addRule('section[data-container]', {
-      borderLeft: S.callout.borderLeftColor ? `4px solid ${S.callout.borderLeftColor}` : undefined,
+      borderTop: S.callout.borderLeftColor ? `2.5px solid ${S.callout.borderLeftColor}` : undefined,
       backgroundColor: S.callout.backgroundColor,
       color: S.callout.textColor
     }, meta);
@@ -1454,7 +1502,7 @@ function generateCssFromStyles(styles) {
       fontSize: S.code?.fontSize || '13px',
       fontFamily: S.code?.fontFamily || '"SF Mono", Consolas, Monaco, monospace',
       padding: '2px 5px',
-      borderRadius: '4px'
+      borderRadius: S.code?.borderRadius || '4px'
     });
   }
 
@@ -1979,6 +2027,7 @@ defineExpose({ scrollToSection });
           :style="{ backgroundColor: themeAccentDotColor }"
           aria-hidden="true"
         ></span>
+        <span class="header-theme-kicker">主题</span>
         <template v-if="isCustomTheme && isEditingThemeName">
           <input
             ref="themeNameInputRef"
@@ -2084,222 +2133,233 @@ defineExpose({ scrollToSection });
 
     <!-- Mode 1: Form View (可视化配置) -->
     <div v-show="activeTab === 'form'" class="customizer-body" ref="customizerBodyRef">
-      <!-- Dedicated Widgets Tab (文章头尾挂件) -->
-      <div
-        v-if="activeGroup === 'widgets'"
-        class="style-section global-widgets-card"
-        data-section="global-widgets"
-      >
-        <div class="section-header-row is-static">
-          <span class="section-title-text">文章头尾挂件</span>
-        </div>
+      <!-- Dedicated Widgets Tab (文章头尾挂件：独立两张层级清晰的卡片) -->
+      <template v-if="activeGroup === 'widgets'">
+        <!-- Card 1: Header Widget -->
+        <div
+          class="style-section widget-slot-card"
+          :class="{ 'has-widget': activeHeaderWidgetId !== 'none' }"
+          data-section="global-widgets"
+          data-widget-slot="header"
+        >
+          <div class="widget-slot-header">
+            <div class="widget-slot-title-col">
+              <span class="widget-slot-title">文章开头导读卡</span>
+              <span v-if="activeHeaderWidgetId === 'none'" class="widget-slot-desc">正文顶部导读与栏目名片</span>
+            </div>
+            <button type="button" class="widget-choose-btn" @click="openMaterialModal('header_widget')">
+              {{ activeHeaderWidgetId !== 'none' ? '更换' : '选择素材' }}
+            </button>
+          </div>
 
-        <div class="section-content">
-          <!-- Header Widget Picker & Inline Editor -->
-          <div class="widget-row-box" data-widget-slot="header">
-            <div class="widget-row-header">
-              <span class="widget-title">文章开头导读卡</span>
-              <button type="button" class="widget-choose-btn" @click="openMaterialModal('header_widget')">
-                {{ activeHeaderWidgetId !== 'none' ? '更换' : '选择素材' }}
+          <div v-if="activeHeaderWidgetId !== 'none'" class="widget-selected-bar">
+            <span class="widget-selected-label">已选</span>
+            <span class="widget-active-name">{{ getMaterialTemplateName(activeHeaderWidgetId) }}</span>
+            <div class="widget-banner-actions">
+              <button
+                v-if="hasCustomWidgetContent(activeHeaderWidgetId)"
+                type="button"
+                class="reset-btn"
+                @click="resetWidgetContent(activeHeaderWidgetId)"
+              >重置文案</button>
+              <button
+                type="button"
+                class="clear-widget-btn"
+                aria-label="清除头部挂件"
+                title="移除挂件"
+                @click="updateGlobalWidget('headerWidgetId', 'none')"
+              >
+                <X :size="12" />
               </button>
             </div>
-            <div v-if="activeHeaderWidgetId !== 'none'" class="active-widget-banner">
-              <span class="widget-active-name">{{ getMaterialTemplateName(activeHeaderWidgetId) }}</span>
-              <div class="widget-banner-actions">
-                <button
-                  v-if="hasCustomWidgetContent(activeHeaderWidgetId)"
-                  type="button"
-                  class="reset-btn"
-                  @click="resetWidgetContent(activeHeaderWidgetId)"
-                >重置文案</button>
-                <button
-                  type="button"
-                  class="clear-widget-btn"
-                  aria-label="清除头部挂件"
-                  @click="updateGlobalWidget('headerWidgetId', 'none')"
+          </div>
+
+          <div v-if="activeHeaderWidgetSchema" class="widget-editor-panel">
+            <label
+              v-for="field in activeHeaderWidgetSchema.fields"
+              :key="field.key"
+              class="style-field style-field-wide"
+            >
+              <span class="field-label">{{ field.label }}</span>
+              <textarea
+                v-if="field.type === 'textarea'"
+                :rows="field.rows || 2"
+                :value="getWidgetFieldValue(field)"
+                :placeholder="field.placeholder || ''"
+                class="widget-textarea"
+                @input="updateGlobalWidget(field.key, $event.target.value)"
+              ></textarea>
+              <input
+                v-else
+                type="text"
+                :value="getWidgetFieldValue(field)"
+                :placeholder="field.placeholder || ''"
+                class="widget-text-input"
+                @input="updateGlobalWidget(field.key, $event.target.value)"
+              />
+            </label>
+
+            <div v-if="activeHeaderWidgetSchema.image" class="widget-image-field">
+              <span class="field-label">{{ activeHeaderWidgetSchema.image.label }}</span>
+              <div class="widget-image-row">
+                <div
+                  class="widget-image-thumb"
+                  :class="`is-${activeHeaderWidgetSchema.image.shape || 'square'}`"
                 >
-                  <X :size="12" />
-                </button>
-              </div>
-            </div>
-
-            <div v-if="activeHeaderWidgetSchema" class="widget-editor-panel">
-              <label
-                v-for="field in activeHeaderWidgetSchema.fields"
-                :key="field.key"
-                class="style-field style-field-wide"
-              >
-                <span class="field-label">{{ field.label }}</span>
-                <textarea
-                  v-if="field.type === 'textarea'"
-                  :rows="field.rows || 2"
-                  :value="getWidgetFieldValue(field)"
-                  :placeholder="field.placeholder || ''"
-                  class="widget-textarea"
-                  @input="updateGlobalWidget(field.key, $event.target.value)"
-                ></textarea>
-                <input
-                  v-else
-                  type="text"
-                  :value="getWidgetFieldValue(field)"
-                  :placeholder="field.placeholder || ''"
-                  class="widget-text-input"
-                  @input="updateGlobalWidget(field.key, $event.target.value)"
-                />
-              </label>
-
-              <div v-if="activeHeaderWidgetSchema.image" class="widget-image-field">
-                <span class="field-label">{{ activeHeaderWidgetSchema.image.label }}</span>
-                <div class="widget-image-card">
-                  <div
-                    class="widget-image-thumb"
-                    :class="`is-${activeHeaderWidgetSchema.image.shape || 'square'}`"
-                  >
-                    <img
+                  <img
+                    v-if="getWidgetImageUrl(activeHeaderWidgetSchema.image.key)"
+                    :src="getWidgetImageUrl(activeHeaderWidgetSchema.image.key)"
+                    :alt="activeHeaderWidgetSchema.image.label"
+                  />
+                  <ImageIcon v-else :size="16" class="widget-image-placeholder-icon" />
+                </div>
+                <div class="widget-image-meta">
+                  <span class="widget-image-hint">{{ activeHeaderWidgetSchema.image.hint }}</span>
+                  <div class="widget-image-actions">
+                    <button
+                      type="button"
+                      class="widget-upload-btn"
+                      :disabled="widgetImageUploadingKey === activeHeaderWidgetSchema.image.key"
+                      @click="triggerWidgetImageUpload(activeHeaderWidgetSchema.image.key)"
+                    >
+                      <Upload :size="12" />
+                      <span>{{ widgetImageUploadingKey === activeHeaderWidgetSchema.image.key ? '上传中...' : (getWidgetImageUrl(activeHeaderWidgetSchema.image.key) ? '更换图片' : '上传图片') }}</span>
+                    </button>
+                    <button
                       v-if="getWidgetImageUrl(activeHeaderWidgetSchema.image.key)"
-                      :src="getWidgetImageUrl(activeHeaderWidgetSchema.image.key)"
-                      :alt="activeHeaderWidgetSchema.image.label"
-                    />
-                    <ImageIcon v-else :size="16" class="widget-image-placeholder-icon" />
-                  </div>
-                  <div class="widget-image-meta">
-                    <span class="widget-image-hint">{{ activeHeaderWidgetSchema.image.hint }}</span>
-                    <div class="widget-image-actions">
-                      <button
-                        type="button"
-                        class="widget-upload-btn"
-                        :disabled="widgetImageUploadingKey === activeHeaderWidgetSchema.image.key"
-                        @click="triggerWidgetImageUpload(activeHeaderWidgetSchema.image.key)"
-                      >
-                        <Upload :size="12" />
-                        <span>{{ widgetImageUploadingKey === activeHeaderWidgetSchema.image.key ? '上传中...' : (getWidgetImageUrl(activeHeaderWidgetSchema.image.key) ? '更换图片' : '上传图片') }}</span>
-                      </button>
-                      <button
-                        v-if="getWidgetImageUrl(activeHeaderWidgetSchema.image.key)"
-                        type="button"
-                        class="widget-remove-img-btn"
-                        @click="handleWidgetImageUrlInput(activeHeaderWidgetSchema.image.key, '')"
-                      >移除</button>
-                    </div>
+                      type="button"
+                      class="widget-remove-img-btn"
+                      @click="handleWidgetImageUrlInput(activeHeaderWidgetSchema.image.key, '')"
+                    >移除</button>
                   </div>
                 </div>
-                <input
-                  type="text"
-                  :value="getWidgetImageUrl(activeHeaderWidgetSchema.image.key).startsWith('data:') ? '' : getWidgetImageUrl(activeHeaderWidgetSchema.image.key)"
-                  :placeholder="getWidgetImageUrl(activeHeaderWidgetSchema.image.key).startsWith('data:') ? '已使用本地上传图片（也可粘贴图片 URL 替换）' : '或粘贴图片链接 https://...'"
-                  class="widget-text-input widget-url-input"
-                  @change="handleWidgetImageUrlInput(activeHeaderWidgetSchema.image.key, $event.target.value)"
-                />
-                <span v-if="widgetImageErrorMap[activeHeaderWidgetSchema.image.key]" class="widget-field-error">
-                  {{ widgetImageErrorMap[activeHeaderWidgetSchema.image.key] }}
-                </span>
               </div>
-            </div>
-          </div>
-
-          <!-- Footer Widget Picker & Inline Editor -->
-          <div class="widget-row-box" data-widget-slot="footer">
-            <div class="widget-row-header">
-              <span class="widget-title">文末名片 / 关注引导</span>
-              <button type="button" class="widget-choose-btn" @click="openMaterialModal('footer_widget')">
-                {{ activeFooterWidgetId !== 'none' ? '更换' : '选择素材' }}
-              </button>
-            </div>
-            <div v-if="activeFooterWidgetId !== 'none'" class="active-widget-banner">
-              <span class="widget-active-name">{{ getMaterialTemplateName(activeFooterWidgetId) }}</span>
-              <div class="widget-banner-actions">
-                <button
-                  v-if="hasCustomWidgetContent(activeFooterWidgetId)"
-                  type="button"
-                  class="reset-btn"
-                  @click="resetWidgetContent(activeFooterWidgetId)"
-                >重置文案</button>
-                <button
-                  type="button"
-                  class="clear-widget-btn"
-                  aria-label="清除文末挂件"
-                  @click="updateGlobalWidget('footerWidgetId', 'none')"
-                >
-                  <X :size="12" />
-                </button>
-              </div>
-            </div>
-
-            <div v-if="activeFooterWidgetSchema" class="widget-editor-panel">
-              <label
-                v-for="field in activeFooterWidgetSchema.fields"
-                :key="field.key"
-                class="style-field style-field-wide"
-              >
-                <span class="field-label">{{ field.label }}</span>
-                <textarea
-                  v-if="field.type === 'textarea'"
-                  :rows="field.rows || 2"
-                  :value="getWidgetFieldValue(field)"
-                  :placeholder="field.placeholder || ''"
-                  class="widget-textarea"
-                  @input="updateGlobalWidget(field.key, $event.target.value)"
-                ></textarea>
-                <input
-                  v-else
-                  type="text"
-                  :value="getWidgetFieldValue(field)"
-                  :placeholder="field.placeholder || ''"
-                  class="widget-text-input"
-                  @input="updateGlobalWidget(field.key, $event.target.value)"
-                />
-              </label>
-
-              <div v-if="activeFooterWidgetSchema.image" class="widget-image-field">
-                <span class="field-label">{{ activeFooterWidgetSchema.image.label }}</span>
-                <div class="widget-image-card">
-                  <div
-                    class="widget-image-thumb"
-                    :class="`is-${activeFooterWidgetSchema.image.shape || 'square'}`"
-                  >
-                    <img
-                      v-if="getWidgetImageUrl(activeFooterWidgetSchema.image.key)"
-                      :src="getWidgetImageUrl(activeFooterWidgetSchema.image.key)"
-                      :alt="activeFooterWidgetSchema.image.label"
-                    />
-                    <ImageIcon v-else :size="16" class="widget-image-placeholder-icon" />
-                  </div>
-                  <div class="widget-image-meta">
-                    <span class="widget-image-hint">{{ activeFooterWidgetSchema.image.hint }}</span>
-                    <div class="widget-image-actions">
-                      <button
-                        type="button"
-                        class="widget-upload-btn"
-                        :disabled="widgetImageUploadingKey === activeFooterWidgetSchema.image.key"
-                        @click="triggerWidgetImageUpload(activeFooterWidgetSchema.image.key)"
-                      >
-                        <Upload :size="12" />
-                        <span>{{ widgetImageUploadingKey === activeFooterWidgetSchema.image.key ? '上传中...' : (getWidgetImageUrl(activeFooterWidgetSchema.image.key) ? '更换图片' : '上传图片') }}</span>
-                      </button>
-                      <button
-                        v-if="getWidgetImageUrl(activeFooterWidgetSchema.image.key)"
-                        type="button"
-                        class="widget-remove-img-btn"
-                        @click="handleWidgetImageUrlInput(activeFooterWidgetSchema.image.key, '')"
-                      >移除</button>
-                    </div>
-                  </div>
-                </div>
-                <input
-                  type="text"
-                  :value="getWidgetImageUrl(activeFooterWidgetSchema.image.key).startsWith('data:') ? '' : getWidgetImageUrl(activeFooterWidgetSchema.image.key)"
-                  :placeholder="getWidgetImageUrl(activeFooterWidgetSchema.image.key).startsWith('data:') ? '已使用本地上传图片（也可粘贴图片 URL 替换）' : '或粘贴图片链接 https://...'"
-                  class="widget-text-input widget-url-input"
-                  @change="handleWidgetImageUrlInput(activeFooterWidgetSchema.image.key, $event.target.value)"
-                />
-                <span v-if="widgetImageErrorMap[activeFooterWidgetSchema.image.key]" class="widget-field-error">
-                  {{ widgetImageErrorMap[activeFooterWidgetSchema.image.key] }}
-                </span>
-              </div>
+              <input
+                type="text"
+                :value="getWidgetImageUrl(activeHeaderWidgetSchema.image.key).startsWith('data:') ? '' : getWidgetImageUrl(activeHeaderWidgetSchema.image.key)"
+                :placeholder="getWidgetImageUrl(activeHeaderWidgetSchema.image.key).startsWith('data:') ? '已使用本地上传图片（也可粘贴图片 URL 替换）' : '或粘贴图片链接 https://...'"
+                class="widget-text-input widget-url-input"
+                @change="handleWidgetImageUrlInput(activeHeaderWidgetSchema.image.key, $event.target.value)"
+              />
+              <span v-if="widgetImageErrorMap[activeHeaderWidgetSchema.image.key]" class="widget-field-error">
+                {{ widgetImageErrorMap[activeHeaderWidgetSchema.image.key] }}
+              </span>
             </div>
           </div>
         </div>
-      </div>
+
+        <!-- Card 2: Footer Widget -->
+        <div
+          class="style-section widget-slot-card"
+          :class="{ 'has-widget': activeFooterWidgetId !== 'none' }"
+          data-widget-slot="footer"
+        >
+          <div class="widget-slot-header">
+            <div class="widget-slot-title-col">
+              <span class="widget-slot-title">文末名片 / 关注引导</span>
+              <span v-if="activeFooterWidgetId === 'none'" class="widget-slot-desc">文末点赞关注、署名或往期推荐</span>
+            </div>
+            <button type="button" class="widget-choose-btn" @click="openMaterialModal('footer_widget')">
+              {{ activeFooterWidgetId !== 'none' ? '更换' : '选择素材' }}
+            </button>
+          </div>
+
+          <div v-if="activeFooterWidgetId !== 'none'" class="widget-selected-bar">
+            <span class="widget-selected-label">已选</span>
+            <span class="widget-active-name">{{ getMaterialTemplateName(activeFooterWidgetId) }}</span>
+            <div class="widget-banner-actions">
+              <button
+                v-if="hasCustomWidgetContent(activeFooterWidgetId)"
+                type="button"
+                class="reset-btn"
+                @click="resetWidgetContent(activeFooterWidgetId)"
+              >重置文案</button>
+              <button
+                type="button"
+                class="clear-widget-btn"
+                aria-label="清除文末挂件"
+                title="移除挂件"
+                @click="updateGlobalWidget('footerWidgetId', 'none')"
+              >
+                <X :size="12" />
+              </button>
+            </div>
+          </div>
+
+          <div v-if="activeFooterWidgetSchema" class="widget-editor-panel">
+            <label
+              v-for="field in activeFooterWidgetSchema.fields"
+              :key="field.key"
+              class="style-field style-field-wide"
+            >
+              <span class="field-label">{{ field.label }}</span>
+              <textarea
+                v-if="field.type === 'textarea'"
+                :rows="field.rows || 2"
+                :value="getWidgetFieldValue(field)"
+                :placeholder="field.placeholder || ''"
+                class="widget-textarea"
+                @input="updateGlobalWidget(field.key, $event.target.value)"
+              ></textarea>
+              <input
+                v-else
+                type="text"
+                :value="getWidgetFieldValue(field)"
+                :placeholder="field.placeholder || ''"
+                class="widget-text-input"
+                @input="updateGlobalWidget(field.key, $event.target.value)"
+              />
+            </label>
+
+            <div v-if="activeFooterWidgetSchema.image" class="widget-image-field">
+              <span class="field-label">{{ activeFooterWidgetSchema.image.label }}</span>
+              <div class="widget-image-row">
+                <div
+                  class="widget-image-thumb"
+                  :class="`is-${activeFooterWidgetSchema.image.shape || 'square'}`"
+                >
+                  <img
+                    v-if="getWidgetImageUrl(activeFooterWidgetSchema.image.key)"
+                    :src="getWidgetImageUrl(activeFooterWidgetSchema.image.key)"
+                    :alt="activeFooterWidgetSchema.image.label"
+                  />
+                  <ImageIcon v-else :size="16" class="widget-image-placeholder-icon" />
+                </div>
+                <div class="widget-image-meta">
+                  <span class="widget-image-hint">{{ activeFooterWidgetSchema.image.hint }}</span>
+                  <div class="widget-image-actions">
+                    <button
+                      type="button"
+                      class="widget-upload-btn"
+                      :disabled="widgetImageUploadingKey === activeFooterWidgetSchema.image.key"
+                      @click="triggerWidgetImageUpload(activeFooterWidgetSchema.image.key)"
+                    >
+                      <Upload :size="12" />
+                      <span>{{ widgetImageUploadingKey === activeFooterWidgetSchema.image.key ? '上传中...' : (getWidgetImageUrl(activeFooterWidgetSchema.image.key) ? '更换图片' : '上传图片') }}</span>
+                    </button>
+                    <button
+                      v-if="getWidgetImageUrl(activeFooterWidgetSchema.image.key)"
+                      type="button"
+                      class="widget-remove-img-btn"
+                      @click="handleWidgetImageUrlInput(activeFooterWidgetSchema.image.key, '')"
+                    >移除</button>
+                  </div>
+                </div>
+              </div>
+              <input
+                type="text"
+                :value="getWidgetImageUrl(activeFooterWidgetSchema.image.key).startsWith('data:') ? '' : getWidgetImageUrl(activeFooterWidgetSchema.image.key)"
+                :placeholder="getWidgetImageUrl(activeFooterWidgetSchema.image.key).startsWith('data:') ? '已使用本地上传图片（也可粘贴图片 URL 替换）' : '或粘贴图片链接 https://...'"
+                class="widget-text-input widget-url-input"
+                @change="handleWidgetImageUrlInput(activeFooterWidgetSchema.image.key, $event.target.value)"
+              />
+              <span v-if="widgetImageErrorMap[activeFooterWidgetSchema.image.key]" class="widget-field-error">
+                {{ widgetImageErrorMap[activeFooterWidgetSchema.image.key] }}
+              </span>
+            </div>
+          </div>
+        </div>
+      </template>
 
       <!-- Focused Element Sections for Current Group -->
       <div
@@ -2326,11 +2386,12 @@ defineExpose({ scrollToSection });
             />
             <span class="section-title-text">{{ sectionDisplayTitle(el) }}</span>
             <span
-              v-if="hasActiveMaterial(el.key)"
+              v-if="hasActiveMaterial(el.key) && !isSectionExpanded(el.key)"
               class="section-material-chip"
               :title="getMaterialTemplateName(getStyle(el.key).materialTemplateId)"
             >
-              {{ getMaterialTemplateName(getStyle(el.key).materialTemplateId) }}
+              <span class="section-material-dot" aria-hidden="true"></span>
+              <span class="section-material-label">{{ getMaterialTemplateName(getStyle(el.key).materialTemplateId) }}</span>
             </span>
             <span v-else-if="!isSectionExpanded(el.key)" class="section-inline-preview">
               <span
@@ -2352,11 +2413,11 @@ defineExpose({ scrollToSection });
               @click.stop="openMaterialModal(el.key)"
               :title="`选择${getMaterialTypeLabel(el.key)}素材模版`"
             >
-              <Sparkles :size="11" />
+              <Layers :size="11.5" />
               <span>素材</span>
             </button>
             <button
-              v-if="localStyles[el.key]"
+              v-if="hasSectionOverrides(el.key)"
               type="button"
               class="section-reset-icon-btn"
               title="重置此项"
@@ -2680,7 +2741,7 @@ defineExpose({ scrollToSection });
             </label>
 
             <!-- Code Font Family -->
-            <label class="style-field">
+            <label class="style-field style-field-wide">
               <span class="field-label">字体</span>
               <select
                 :value="getStyle('code').fontFamily || '&quot;SF Mono&quot;, Consolas, Monaco, monospace'"
@@ -2693,10 +2754,12 @@ defineExpose({ scrollToSection });
                 <option value="Consolas, Monaco, monospace">Consolas (经典 Windows)</option>
               </select>
             </label>
+          </template>
 
-            <!-- Inline Code Colors -->
+          <!-- 1b. Dedicated Inline Code Customizer (行内代码) -->
+          <template v-else-if="el.key === 'inline-code'">
             <div class="style-field">
-              <span class="field-label">行内字色</span>
+              <span class="field-label">文字色</span>
               <ThemeColorField
                 :modelValue="getStyle('code').color || '#bb2243'"
                 fallback="#bb2243"
@@ -2707,13 +2770,27 @@ defineExpose({ scrollToSection });
             </div>
 
             <div class="style-field">
-              <span class="field-label">行内底色</span>
+              <span class="field-label">背景色</span>
               <ThemeColorField
                 :modelValue="getStyle('code').backgroundColor || '#f5f7fa'"
                 fallback="#f5f7fa"
                 :swatches="themePaletteSwatches"
-                ariaLabel="行内代码底色"
+                ariaLabel="行内代码背景色"
                 @update:modelValue="v => updateStyle('code', 'backgroundColor', v)"
+              />
+            </div>
+
+            <div class="style-field">
+              <ThemeUnitField
+                label="圆角"
+                :modelValue="getStyle('code').borderRadius || '5px'"
+                defaultUnit="px"
+                placeholder="5px"
+                :presets="[0, 4, 6]"
+                :min="0"
+                :max="16"
+                :step="1"
+                @update:modelValue="v => updateStyle('code', 'borderRadius', v)"
               />
             </div>
           </template>

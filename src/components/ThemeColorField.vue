@@ -22,6 +22,15 @@ const displayColor = computed(() => {
   return raw || props.fallback;
 });
 
+const isTransparent = computed(() => {
+  const raw = String(props.modelValue || '').trim().toLowerCase();
+  if (!raw) return false;
+  if (raw === 'transparent' || raw === 'none') return true;
+  if (/^(rgba|hsla)\([^)]*,\s*0(?:\.0+)?\s*\)$/.test(raw)) return true;
+  if (/^#[0-9a-f]{8}$/.test(raw) && raw.endsWith('00')) return true;
+  return false;
+});
+
 const safeHex = computed(() => {
   return (normalizeHexColor(props.modelValue) || normalizeHexColor(props.fallback) || '#18181B').toLowerCase();
 });
@@ -132,7 +141,11 @@ onBeforeUnmount(() => {
       :aria-expanded="popoverOpen"
       @click="togglePopover"
     >
-      <span class="theme-color-swatch-fill" :style="{ backgroundColor: safeHex }"></span>
+      <span
+        class="theme-color-swatch-fill"
+        :class="{ 'is-transparent': isTransparent }"
+        :style="isTransparent ? undefined : { backgroundColor: safeHex }"
+      ></span>
     </button>
     <input
       type="text"
@@ -197,36 +210,36 @@ onBeforeUnmount(() => {
   width: 100%;
   min-width: 0;
   height: 30px;
-  padding: 0 7px;
+  padding: 0 6px;
   border-radius: 7px;
-  border: 1px solid rgba(24, 24, 27, 0.095);
-  background: rgba(255, 255, 255, 0.72);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 1px 2px rgba(24, 24, 27, 0.025);
+  border: 1px solid rgba(24, 24, 27, 0.09);
+  background: #F6F5F1;
+  box-shadow: inset 0 1px 2px rgba(24, 24, 27, 0.045);
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 5px;
   box-sizing: border-box;
   transition: border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
 }
 
 .theme-color-field:hover {
-  border-color: rgba(24, 24, 27, 0.18);
-  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(24, 24, 27, 0.16);
+  background: #FAF9F6;
 }
 
 .theme-color-field:focus-within,
 .theme-color-field.is-open {
-  border-color: rgba(24, 24, 27, 0.42);
-  background: rgba(255, 255, 255, 0.98);
-  box-shadow: 0 0 0 2.5px rgba(24, 24, 27, 0.08);
+  border-color: rgba(24, 24, 27, 0.36);
+  background: #ffffff;
+  box-shadow: 0 0 0 2.5px rgba(24, 24, 27, 0.075);
 }
 
 .theme-color-swatch-btn {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
   padding: 0;
   border-radius: 4px;
-  border: 1px solid rgba(24, 24, 27, 0.16);
+  border: none;
   background: transparent;
   cursor: pointer;
   flex-shrink: 0;
@@ -245,6 +258,19 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
   display: block;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px rgba(24, 24, 27, 0.16);
+}
+
+.theme-color-swatch-fill.is-transparent {
+  background-color: #ffffff;
+  background-image: conic-gradient(
+    #d4d4d8 90deg,
+    #ffffff 90deg 180deg,
+    #d4d4d8 180deg 270deg,
+    #ffffff 270deg
+  );
+  background-size: 8px 8px;
 }
 
 .theme-color-hex-input {
@@ -256,38 +282,50 @@ onBeforeUnmount(() => {
   outline: none;
   background: transparent;
   color: #18181b;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 400;
-  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  letter-spacing: -0.02em;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   padding: 0;
 }
 
 html.dark .theme-color-field,
 html[data-color-mode="dark"] .theme-color-field {
-  background: rgba(255, 255, 255, 0.065);
-  border-color: rgba(255, 255, 255, 0.11);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  background: rgba(0, 0, 0, 0.26);
+  border-color: rgba(255, 255, 255, 0.095);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.36);
 }
 
 html.dark .theme-color-field:hover,
 html[data-color-mode="dark"] .theme-color-field:hover {
-  border-color: rgba(255, 255, 255, 0.22);
-  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.18);
+  background: rgba(0, 0, 0, 0.18);
 }
 
 html.dark .theme-color-field:focus-within,
 html.dark .theme-color-field.is-open,
 html[data-color-mode="dark"] .theme-color-field:focus-within,
 html[data-color-mode="dark"] .theme-color-field.is-open {
-  border-color: rgba(244, 243, 239, 0.42);
-  background: rgba(255, 255, 255, 0.11);
-  box-shadow: 0 0 0 2.5px rgba(244, 243, 239, 0.10);
+  border-color: rgba(244, 243, 239, 0.36);
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: 0 0 0 2.5px rgba(244, 243, 239, 0.09);
 }
 
-html.dark .theme-color-swatch-btn,
-html[data-color-mode="dark"] .theme-color-swatch-btn {
-  border-color: rgba(255, 255, 255, 0.24);
+html.dark .theme-color-swatch-fill,
+html[data-color-mode="dark"] .theme-color-swatch-fill {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+}
+
+html.dark .theme-color-swatch-fill.is-transparent,
+html[data-color-mode="dark"] .theme-color-swatch-fill.is-transparent {
+  background-color: #27272a;
+  background-image: conic-gradient(
+    #52525b 90deg,
+    #27272a 90deg 180deg,
+    #52525b 180deg 270deg,
+    #27272a 270deg
+  );
 }
 
 html.dark .theme-color-hex-input,
@@ -456,7 +494,7 @@ html[data-color-mode="dark"] .theme-palette-custom-trigger {
 
 .theme-palette-custom-hex {
   font-size: 11.5px;
-  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
   color: #18181b;
 }
 

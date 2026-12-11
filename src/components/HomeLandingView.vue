@@ -863,7 +863,7 @@ onBeforeUnmount(() => {
   overflow-x: hidden;
   background-color: var(--ld-bg);
   color: var(--ld-ink);
-  font-family: 'Plus Jakarta Sans', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', 'Noto Sans CJK SC', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--font-sans);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }

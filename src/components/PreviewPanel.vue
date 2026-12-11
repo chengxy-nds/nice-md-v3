@@ -953,14 +953,14 @@ html.dark .theme-sidebar-wrapper {
 
 .preview-header-title {
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text-main);
   font-family: var(--font-heading);
 }
 
 .preview-header-subtitle {
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-muted);
   font-family: var(--font-sans);
 }
@@ -1145,13 +1145,13 @@ html.dark .preview-right-bar::before {
   left: 0;
   width: 36px;
   height: 36px;
-  border-radius: 999px;
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.90) 0%, rgba(238, 245, 252, 0.74) 100%);
+  border-radius: 11px;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.92) 100%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 1),
-    inset 0 -1px 0 rgba(15, 23, 42, 0.045),
-    0 3px 10px -2px rgba(15, 23, 42, 0.10),
-    0 0 0 1px rgba(15, 23, 42, 0.055);
+    inset 0 -1px 0 rgba(15, 23, 42, 0.04),
+    0 3px 10px -2px rgba(15, 23, 42, 0.09),
+    0 0 0 1px rgba(15, 23, 42, 0.07);
   opacity: 0;
   pointer-events: none;
   z-index: 1;
@@ -1209,42 +1209,41 @@ html.dark .bar-divider {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 50%;
+  border-radius: 10px;
   background: transparent;
-  border: none;
-  color: var(--text-muted, #555770);
+  border: 1px solid transparent;
+  color: var(--text-muted, #64748B);
   cursor: pointer;
   padding: 0;
   z-index: 2;
   outline: none;
-  transition: color 0.2s ease, transform 0.12s;
+  transition: color 0.2s ease, background 0.18s ease, border-color 0.18s ease, transform 0.12s;
   -webkit-tap-highlight-color: transparent;
 }
 
 .bar-publish-btn,
 .bar-action-btn.copy-main-btn {
-  color: var(--brand-primary, #18181B);
+  color: var(--text-main, #18181B);
 }
 
 .bar-publish-btn:hover,
-.bar-action-btn.copy-main-btn:hover {
-  color: var(--brand-primary-hover, #09090B);
+.bar-action-btn.copy-main-btn:hover,
+.bar-action-btn:hover {
+  color: var(--text-main, #09090B);
 }
 
-.bar-action-btn:hover {
-  color: var(--text-main, #0F172A);
+html.dark .bar-publish-btn,
+html.dark .bar-action-btn {
+  color: #94A3B8;
 }
 
 html.dark .bar-publish-btn,
 html.dark .bar-action-btn.copy-main-btn {
-  color: var(--brand-primary, #F4F3EF);
+  color: #F4F3EF;
 }
 
 html.dark .bar-publish-btn:hover,
-html.dark .bar-action-btn.copy-main-btn:hover {
-  color: var(--brand-primary-hover, #FFFFFF);
-}
-
+html.dark .bar-action-btn.copy-main-btn:hover,
 html.dark .bar-action-btn:hover {
   color: #FFFFFF;
 }
@@ -1256,11 +1255,15 @@ html.dark .bar-action-btn:hover {
 }
 
 .bar-action-btn.is-active {
-  color: var(--brand-primary, #00B8C9);
+  color: var(--brand-primary, #18181B);
+  background: rgba(24, 24, 27, 0.075);
+  border-color: rgba(24, 24, 27, 0.10);
 }
 
 html.dark .bar-action-btn.is-active {
-  color: var(--brand-primary, #1FD1E0);
+  color: #F4F3EF;
+  background: rgba(244, 243, 239, 0.14);
+  border-color: rgba(244, 243, 239, 0.20);
 }
 
 /* ── 右侧图标微动效 (Icon Micro-motions) ── */
@@ -1453,7 +1456,7 @@ html.dark .right-tooltip-shortcut {
 
 .popout-title {
   font-size: 10.5px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--text-muted, #71717a);
   text-transform: uppercase;
   letter-spacing: 0.4px;

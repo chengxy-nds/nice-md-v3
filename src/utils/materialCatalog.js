@@ -517,13 +517,13 @@ export const materials = [
     <span style="font-size: 14px; font-weight: 700; color: #0f172a; letter-spacing: 0.3px;">本章核心避坑指南</span>
   </div>
   <div style="padding: 14px 16px;">
-    <div style="background: #fff5f5; border: 1px solid #fecaca; border-radius: 7px; padding: 9px 13px; color: #7f1d1d; font-size: 13.5px; line-height: 1.65; margin-bottom: 8px; word-break: break-word;">
+    <div style="background: #fdf6f6; border: 1px solid #f2dada; border-radius: 7px; padding: 9px 13px; color: #27272a; font-size: 13.5px; line-height: 1.65; margin-bottom: 8px; word-break: break-word;">
       <strong style="color: #b91c1c; margin-right: 6px; font-variant-numeric: tabular-nums;">01 · 一忌</strong>盲目追求全量微服务拆分，徒增跨服务运维与排障成本。
     </div>
-    <div style="background: #fffaf0; border: 1px solid #fed7aa; border-radius: 7px; padding: 9px 13px; color: #7c2d12; font-size: 13.5px; line-height: 1.65; margin-bottom: 8px; word-break: break-word;">
-      <strong style="color: #c2410c; margin-right: 6px; font-variant-numeric: tabular-nums;">02 · 二忌</strong>缺少统一的可观测性监控与关键链路追踪告警。
+    <div style="background: #fdfaf2; border: 1px solid #efe2c8; border-radius: 7px; padding: 9px 13px; color: #27272a; font-size: 13.5px; line-height: 1.65; margin-bottom: 8px; word-break: break-word;">
+      <strong style="color: #b45309; margin-right: 6px; font-variant-numeric: tabular-nums;">02 · 二忌</strong>缺少统一的可观测性监控与关键链路追踪告警。
     </div>
-    <div style="background: #f2fbf6; border: 1px solid #bbf7d0; border-radius: 7px; padding: 9px 13px; color: #14532d; font-size: 13.5px; line-height: 1.65; word-break: break-word;">
+    <div style="background: #f5fbf8; border: 1px solid #d9ece3; border-radius: 7px; padding: 9px 13px; color: #27272a; font-size: 13.5px; line-height: 1.65; word-break: break-word;">
       <strong style="color: #047857; margin-right: 6px; font-variant-numeric: tabular-nums;">03 · 三宜</strong>保持演进式架构，随业务体量与团队规模按需拆分。
     </div>
   </div>
@@ -576,13 +576,13 @@ export const materials = [
     category: 'callouts',
     tag: '极简彩卡',
     styleCategory: 'business',
-    title: '极简彩卡·天蓝信息提示盒',
-    description: '极简浅蓝底色 + 线性信息图标 + 清晰层级排版',
+    title: '素净轻卡·钴蓝信息框',
+    description: '轻透浅蓝底色 + 细线眉题分隔 + 深墨正文',
     tags: ['Notion', 'Info', '信息', '提示', '蓝调'],
     html: renderTpl(
       'c-notion-info',
       '系统默认在每周一凌晨 03:00 自动执行冷数据归档与索引重建，期间只读请求不受影响。',
-      '核心信息提示'
+      '信息提示'
     )
   },
   {
@@ -590,13 +590,13 @@ export const materials = [
     category: 'callouts',
     tag: '极简彩卡',
     styleCategory: 'fresh',
-    title: '极简彩卡·薄荷绿技巧贴士',
-    description: '清爽薄荷绿底色 + 线性技巧图标 + 实操建议',
+    title: '素净轻卡·青松技巧框',
+    description: '轻透青绿底色 + 细线眉题分隔 + 实操正文',
     tags: ['Notion', 'Tip', '技巧', '小贴士', '绿色'],
     html: renderTpl(
       'c-notion-tip',
-      '使用快捷键 <code style="background:#dcfce7;color:#15803d;padding:2px 6px;border-radius:4px;font-family:monospace;font-size:12px;">Cmd + K</code> 可以快速调出全局命令面板，减少鼠标切换成本。',
-      '效率提升技巧'
+      '使用快捷键 <code style="background:#e6f4ed;color:#047857;padding:2px 6px;border-radius:4px;font-family:monospace;font-size:12px;">Cmd + K</code> 可以快速调出全局命令面板，减少鼠标切换成本。',
+      '实用技巧'
     )
   },
   {
@@ -604,13 +604,13 @@ export const materials = [
     category: 'callouts',
     tag: '极简彩卡',
     styleCategory: 'business',
-    title: '极简彩卡·暖橙警示指南',
-    description: '暖橙浅底 + 线性三角警示图标 + 避坑要点',
+    title: '素净轻卡·琥珀注意框',
+    description: '温润象牙底色 + 细线眉题分隔 + 注意要点',
     tags: ['Notion', 'Warning', '警告', '避坑', '橙色'],
     html: renderTpl(
       'c-notion-warning',
       '在修改生产环境核心配置前，请先在预发环境完成压测回归并保留完整数据库快照。',
-      '重点注意要点'
+      '注意事项'
     )
   },
   {
@@ -618,13 +618,13 @@ export const materials = [
     category: 'callouts',
     tag: '极简彩卡',
     styleCategory: 'minimal',
-    title: '极简彩卡·绯红高危警示箱',
-    description: '绯红浅底 + 线性禁止图标 + 高危红线提示',
+    title: '素净轻卡·朱红警示框',
+    description: '淡绯红底色 + 细线眉题分隔 + 风险红线',
     tags: ['Notion', 'Danger', '危险', '红线', '禁止'],
     html: renderTpl(
       'c-notion-danger',
       '严禁在未经脱敏的代码仓库中硬编码生产 API Key、密码或私钥，务必通过环境变量注入。',
-      '高危红线警示'
+      '风险提示'
     )
   },
   {

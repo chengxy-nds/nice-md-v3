@@ -220,9 +220,9 @@ onBeforeUnmount(() => {
   height: 30px;
   padding: 0 8px;
   border-radius: 7px;
-  border: 1px solid rgba(24, 24, 27, 0.095);
-  background: rgba(255, 255, 255, 0.72);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 1px 2px rgba(24, 24, 27, 0.025);
+  border: 1px solid rgba(24, 24, 27, 0.09);
+  background: #F6F5F1;
+  box-shadow: inset 0 1px 2px rgba(24, 24, 27, 0.045);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -230,10 +230,15 @@ onBeforeUnmount(() => {
   transition: border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
 }
 
+.theme-unit-input-box:hover {
+  border-color: rgba(24, 24, 27, 0.16);
+  background: #FAF9F6;
+}
+
 .theme-unit-input-box:focus-within {
-  border-color: rgba(24, 24, 27, 0.42);
-  background: rgba(255, 255, 255, 0.98);
-  box-shadow: 0 0 0 2.5px rgba(24, 24, 27, 0.08);
+  border-color: rgba(24, 24, 27, 0.36);
+  background: #ffffff;
+  box-shadow: 0 0 0 2.5px rgba(24, 24, 27, 0.075);
 }
 
 .theme-unit-input {
@@ -247,7 +252,7 @@ onBeforeUnmount(() => {
   color: #18181b;
   font-size: 12px;
   font-weight: 400;
-  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   padding: 0;
 }
@@ -290,16 +295,22 @@ html[data-color-mode="dark"] .theme-unit-preset-btn.is-active {
 
 html.dark .theme-unit-input-box,
 html[data-color-mode="dark"] .theme-unit-input-box {
-  background: rgba(255, 255, 255, 0.065);
-  border-color: rgba(255, 255, 255, 0.11);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  background: rgba(0, 0, 0, 0.26);
+  border-color: rgba(255, 255, 255, 0.095);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.36);
+}
+
+html.dark .theme-unit-input-box:hover,
+html[data-color-mode="dark"] .theme-unit-input-box:hover {
+  border-color: rgba(255, 255, 255, 0.18);
+  background: rgba(0, 0, 0, 0.18);
 }
 
 html.dark .theme-unit-input-box:focus-within,
 html[data-color-mode="dark"] .theme-unit-input-box:focus-within {
-  border-color: rgba(244, 243, 239, 0.42);
-  background: rgba(255, 255, 255, 0.11);
-  box-shadow: 0 0 0 2.5px rgba(244, 243, 239, 0.10);
+  border-color: rgba(244, 243, 239, 0.36);
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: 0 0 0 2.5px rgba(244, 243, 239, 0.09);
 }
 
 html.dark .theme-unit-input,

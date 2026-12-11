@@ -326,6 +326,45 @@ function createArticleProxyMiddleware() {
   };
 }
 
+function createLatestVersionMiddleware() {
+  return async (req, res, next) => {
+    const rawUrl = req.url || '';
+    const pathname = rawUrl.split('?')[0];
+    if (pathname !== '/api/latest-version') {
+      next();
+      return;
+    }
+
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', '*');
+
+    if (req.method === 'OPTIONS') {
+      res.statusCode = 204;
+      res.end();
+      return;
+    }
+
+    const staticManifestPath = path.resolve(__dirname, 'public/latest-version.json');
+    try {
+      if (fs.existsSync(staticManifestPath)) {
+        const content = fs.readFileSync(staticManifestPath, 'utf8');
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader('Cache-Control', 'public, max-age=60');
+        res.end(content);
+        return;
+      }
+    } catch {
+      // fall through
+    }
+
+    res.statusCode = 404;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.end(JSON.stringify({ error: 'Version manifest not found' }));
+  };
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   base: process.env.ELECTRON_BUILD === '1' ? './' : '/',
@@ -355,11 +394,13 @@ export default defineConfig({
         server.middlewares.use(createOssProxyMiddleware());
         server.middlewares.use(createTidbProxyMiddleware());
         server.middlewares.use(createArticleProxyMiddleware());
+        server.middlewares.use(createLatestVersionMiddleware());
       },
       configurePreviewServer(server) {
         server.middlewares.use(createOssProxyMiddleware());
         server.middlewares.use(createTidbProxyMiddleware());
         server.middlewares.use(createArticleProxyMiddleware());
+        server.middlewares.use(createLatestVersionMiddleware());
       }
     }
   ],

@@ -439,7 +439,7 @@ function handleApplyBackground(mat) {
   width: 100%;
   background: var(--bg-app, #F8FAFC);
   color: var(--text-main, #0F172A);
-  font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", sans-serif);
+  font-family: var(--font-sans);
   overflow: hidden;
 }
 
@@ -494,17 +494,17 @@ function handleApplyBackground(mat) {
 }
 
 .mc-title {
-  font-family: "Songti SC", "Noto Serif SC", "STSong", Georgia, serif;
-  font-size: 1.5rem;
-  font-weight: 700;
+  font-family: var(--font-sans);
+  font-size: 1.4375rem;
+  font-weight: 600;
   color: var(--text-main, #0F172A);
   margin: 0;
-  letter-spacing: 0.02em;
+  letter-spacing: -0.015em;
   line-height: 1.25;
 }
 
 .mc-count {
-  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  font-family: var(--font-mono);
   font-size: 0.75rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
@@ -626,8 +626,8 @@ function handleApplyBackground(mat) {
 
 .mc-filter-label {
   font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
+  font-weight: 500;
+  letter-spacing: 0.06em;
   color: var(--text-subtle, #94A3B8);
   min-width: 2.25rem;
   flex-shrink: 0;
@@ -665,7 +665,7 @@ function handleApplyBackground(mat) {
   background: transparent;
   color: var(--text-muted, #64748B);
   font-size: 0.8125rem;
-  font-weight: 500;
+  font-weight: 400;
   cursor: pointer;
   white-space: nowrap;
   user-select: none;
@@ -678,7 +678,7 @@ function handleApplyBackground(mat) {
 
 .mc-type-tab.is-active {
   color: var(--text-main, #0F172A);
-  font-weight: 600;
+  font-weight: 500;
   border-bottom-color: var(--text-main, #0F172A);
 }
 
@@ -970,9 +970,9 @@ function handleApplyBackground(mat) {
 .mc-card-title {
   margin: 0;
   font-size: 0.8125rem;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-main, #0F172A);
-  letter-spacing: 0.01em;
+  letter-spacing: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1087,9 +1087,9 @@ function handleApplyBackground(mat) {
   margin: 0;
   overflow: hidden;
   color: var(--text-main, #0F172A);
-  font-family: "Songti SC", "Noto Serif SC", "STSong", Georgia, serif;
+  font-family: var(--font-sans);
   font-size: 1rem;
-  font-weight: 700;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

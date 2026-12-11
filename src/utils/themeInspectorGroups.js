@@ -7,7 +7,7 @@ export const INSPECTOR_GROUPS = [
   { id: 'base', label: '基础', keys: ['body', 'p', 'h1', 'h2'] },
   { id: 'headings', label: '标题', keys: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'] },
   { id: 'blocks', label: '模块', keys: ['blockquote', 'callout', 'code', 'table', 'ul', 'ol', 'li', 'img', 'hr'] },
-  { id: 'inline', label: '行内', keys: ['strong', 'em', 'a', 'u', 'mark', 'del', 'kbd', 'sub', 'sup'] },
+  { id: 'inline', label: '行内', keys: ['strong', 'em', 'inline-code', 'a', 'u', 'mark', 'del', 'kbd', 'sub', 'sup'] },
   { id: 'widgets', label: '挂件', keys: ['global-widgets'] }
 ];
 
@@ -21,6 +21,7 @@ export const ELEMENT_DISPLAY_NAMES = {
   h5: '五级标题 H5',
   h6: '六级标题 H6',
   code: '代码块',
+  'inline-code': '行内代码',
   strong: '加粗强调',
   em: '斜体',
   del: '删除线',
@@ -55,6 +56,7 @@ export const DEFAULT_EXPANDED_BY_GROUP = {
 export function normalizeInspectorTargetKey(rawKey) {
   const key = String(rawKey || '').trim().toLowerCase();
   if (!key) return 'body';
+  if (key === 'inline-code' || key === 'inlinecode' || key === 'inline_code') return 'inline-code';
   if (key === 'pre' || key === 'code') return 'code';
   if (['th', 'td', 'thead', 'tbody', 'tr', 'tables'].includes(key)) return 'table';
   return key;

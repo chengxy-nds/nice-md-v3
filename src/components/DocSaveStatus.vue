@@ -89,12 +89,12 @@ const status = computed(() => resolveDocSaveStatus({
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 28px;
+  height: 26px;
   padding: 0 7px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: 7px;
   background: transparent;
-  color: #64748b;
+  color: var(--text-muted, #64748B);
   font-size: 12px;
   font-weight: 500;
   font-family: var(--font-sans, inherit);
@@ -105,10 +105,10 @@ const status = computed(() => resolveDocSaveStatus({
 }
 
 .doc-save-status-btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.78);
-  border-color: rgba(255, 255, 255, 0.90);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.98), 0 2px 6px rgba(15, 23, 42, 0.06);
-  color: #0F172A;
+  background: rgba(255, 255, 255, 0.85);
+  border-color: rgba(15, 23, 42, 0.08);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+  color: var(--text-main, #0F172A);
 }
 
 @media (hover: hover) and (min-width: 961px) {
@@ -120,7 +120,7 @@ const status = computed(() => resolveDocSaveStatus({
   }
 
   .doc-save-status-btn:hover:not(:disabled) .doc-save-icon:not(.is-spinning) {
-    transform: scale(1.12);
+    transform: scale(1.1);
   }
 }
 
@@ -152,11 +152,7 @@ const status = computed(() => resolveDocSaveStatus({
 .doc-save-status-btn.is-saving .doc-save-icon,
 .doc-save-status-btn.is-pending-backup .doc-save-icon,
 .doc-save-status-btn.is-syncing .doc-save-icon {
-  color: var(--accent-coral, #0F766E);
-}
-
-.doc-save-status-btn.is-syncing {
-  color: var(--accent-coral, #0F766E);
+  color: var(--text-muted, #64748B);
 }
 
 .doc-save-status-btn.is-error {
@@ -164,7 +160,7 @@ const status = computed(() => resolveDocSaveStatus({
 }
 
 .doc-save-status-btn.is-error .doc-save-icon {
-  color: #ef4444;
+  color: #dc2626;
 }
 
 .doc-save-label {
@@ -268,11 +264,11 @@ html.dark .doc-save-status-btn.is-backed-up .doc-save-icon {
   color: #34d399;
 }
 
-html.dark .doc-save-status-btn.is-syncing {
-  color: var(--accent-coral, #2DD4BF);
+html.dark .doc-save-status-btn.is-error {
+  color: #f87171;
 }
 
-html.dark .doc-save-status-btn.is-error {
+html.dark .doc-save-status-btn.is-error .doc-save-icon {
   color: #f87171;
 }
 

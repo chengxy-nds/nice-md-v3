@@ -136,8 +136,8 @@ onUnmounted(() => {
 
 .dialog-title {
   font-family: var(--font-sans);
-  font-size: 17px;
-  font-weight: 700;
+  font-size: 16.5px;
+  font-weight: 600;
   color: var(--text-main, #1F2937);
   letter-spacing: -0.01em;
   margin: 0;

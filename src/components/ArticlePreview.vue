@@ -330,6 +330,9 @@ function queryInspectCandidates(rawKey) {
   const sel = getInspectSelectorForKey(rawKey);
   if (!sel) return [];
   return Array.from(root.querySelectorAll(sel)).filter((node) => {
+    if (rawKey === 'inline-code' && node.closest('pre, [data-code-block="true"], .code-snippet__fix, .hljs')) {
+      return false;
+    }
     const matHost = node.closest('[data-material="true"]');
     if (!matHost) return true;
     const match = resolvePreviewInspectMatch(node, root);
@@ -386,7 +389,7 @@ function buildClampedElementBox(el, vpRect) {
   let badgeInside = false;
   let badgeBelow = false;
   let badgeRight = false;
-  if (rawBox.top < 22) {
+  if (rawBox.top < 24) {
     if (bottom + 24 <= vpRect.height && height <= vpRect.height * 0.65) {
       badgeBelow = true;
     } else {
@@ -478,7 +481,7 @@ function syncInspectBoxes() {
       const right = Math.min(Math.round(vpRect.width - 2), Math.round(cRect.right - vpRect.left));
       const bottom = Math.min(Math.round(vpRect.height - 2), Math.round(cRect.bottom - vpRect.top));
       if (right - left > 20 && bottom - top > 20) {
-        const badgeInside = rawTop < 22;
+        const badgeInside = rawTop < 24;
         const showBadge = rawTop >= -4 || selectedInspectKey.value === 'body';
         const cBadgeTop = badgeInside ? top + 4 : top - 21;
         const activeBadges = [selectedInspectBox.value, hoverInspectBox.value].filter(Boolean);
@@ -894,6 +897,7 @@ const customStyleVars = computed(() => {
 
   if (s.code?.backgroundColor) vars['--ct-code-bg'] = s.code.backgroundColor;
   if (s.code?.color) vars['--ct-code-color'] = s.code.color;
+  if (s.code?.borderRadius) vars['--ct-inline-code-radius'] = s.code.borderRadius;
   if (s.code?.fontSize) vars['--ct-code-size'] = s.code.fontSize;
   if (s.code?.lineHeight) vars['--ct-code-lineheight'] = s.code.lineHeight;
   if (s.code?.letterSpacing) vars['--ct-code-spacing'] = s.code.letterSpacing;
@@ -1343,7 +1347,8 @@ const handleScroll = () => {
     updateHoveredMermaidPosition(hoveredMermaidEl.value);
   }
   if (props.inspectorActive) {
-    scheduleInspectOverlaySync();
+    cancelAnimationFrame(inspectSyncRaf);
+    syncInspectBoxes();
   }
   const el = getScrollableElement();
   if (el && props.activePane === 'preview') {
@@ -1549,8 +1554,8 @@ function handlePreviewElementClick(e) {
     return;
   }
 
-  // 1. Check pre / code block / hljs first
-  if (target.closest('pre, code, .hljs')) {
+  // 1. Check fenced pre / code block / hljs first
+  if (target.closest('[data-code-block="true"], .code-snippet__fix, pre, .hljs')) {
     emit('element-click', 'code');
     return;
   }
@@ -1559,7 +1564,7 @@ function handlePreviewElementClick(e) {
   const inlinePriorityTags = [
     ['mark', 'mark', '[data-tag="mark"]'],
     ['kbd', 'kbd', '[data-tag="kbd"]'],
-    ['code', 'code', '[data-tag="code"]'],
+    ['code', 'inline-code', '[data-tag="code"]'],
     ['del', 'del', 's, strike, [data-tag="del"], [data-tag="s"], [data-tag="strike"]'],
     ['u', 'u', 'ins, [data-tag="u"], [data-tag="ins"]'],
     ['strong', 'strong', 'b'],
@@ -1775,6 +1780,7 @@ function handlePopupClose() {
       :style="[activeThemeStyles, isPreviewOnlyDesktop ? { '--preview-only-max-width': previewOnlyMaxWidthCss } : null]"
       :data-theme="props.themeId"
       @scroll="handleScroll"
+      @transitionend="scheduleInspectOverlaySync"
     >
       <div
         ref="contentFrameRef"
@@ -2187,7 +2193,7 @@ function handlePopupClose() {
   padding: 0;
   background-color: var(--bg-preview);
   color: var(--text-main);
-  transition: background-color 0.38s ease, color 0.3s ease, padding 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: background-color 0.38s ease, color 0.3s ease;
 }
 
 .preview-body::-webkit-scrollbar {
@@ -2471,7 +2477,7 @@ html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body :deep(.footnote-b
   background: var(--ct-code-bg, var(--code-bg));
   color: var(--ct-code-color, var(--code-text));
   padding: 2px 7px;
-  border-radius: 5px;
+  border-radius: var(--ct-inline-code-radius, 5px);
 }
 
 .markdown-body :deep(pre.custom),
@@ -3452,7 +3458,7 @@ html.dark .preview-scroll-quick-btn:hover {
   pointer-events: none;
   border-radius: 6px;
   box-sizing: border-box;
-  transition: left 90ms ease-out, top 90ms ease-out, width 90ms ease-out, height 90ms ease-out, border-color 120ms ease;
+  transition: border-color 120ms ease;
 }
 
 .inspect-box.is-canvas {

@@ -23,6 +23,7 @@ let isQuitting = false;
 let desktopPrefs = { closeToTray: true };
 let localServerInstance = null;
 let proxySharedPromise = null;
+let activeUpdateDownload = null;
 
 function loadProxyShared() {
   if (!proxySharedPromise) {
@@ -526,6 +527,266 @@ app.whenReady().then(async () => {
     } catch (e) {
       return { success: false, error: e?.message || '无法打开外部链接' };
     }
+  });
+
+  function sendUpdateDownloadProgress(payload) {
+    if (mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents) {
+      mainWindow.webContents.send('nicemd-update-download-progress', payload);
+    }
+  }
+
+  function sanitizeInstallerFileName(rawName, fallbackUrl = '') {
+    let base = typeof rawName === 'string' ? rawName.trim() : '';
+    if (!base && fallbackUrl) {
+      try {
+        const u = new URL(fallbackUrl);
+        base = decodeURIComponent(path.basename(u.pathname || ''));
+      } catch {
+        base = '';
+      }
+    }
+    base = path.basename(base).replace(/[\\/:*?"<>|\0]+/g, '_').trim();
+    if (!base || base === '.' || base === '..') {
+      return 'EasyMD-Installer';
+    }
+    return base;
+  }
+
+  function resolveInsideDownloads(targetPath) {
+    if (!targetPath || typeof targetPath !== 'string') return null;
+    const downloadsDir = path.resolve(app.getPath('downloads'));
+    const resolved = path.resolve(targetPath);
+    if (resolved !== downloadsDir && !resolved.startsWith(downloadsDir + path.sep)) {
+      return null;
+    }
+    return resolved;
+  }
+
+  ipcMain.handle('nicemd-download-update', async (event, payload = {}) => {
+    const rawUrl = typeof payload?.url === 'string' ? payload.url.trim() : '';
+    const version = typeof payload?.version === 'string' ? payload.version.trim() : '';
+    const fileName = sanitizeInstallerFileName(payload?.fileName, rawUrl);
+
+    let shared;
+    try {
+      shared = await loadProxyShared();
+    } catch (e) {
+      return { success: false, error: e?.message || '安全校验模块加载失败' };
+    }
+
+    const urlCheck = shared.validateExternalFetchUrl(rawUrl);
+    if (!urlCheck.ok) {
+      return { success: false, error: urlCheck.error || '下载地址不合法' };
+    }
+
+    // Cancel any existing in-flight download before starting a fresh one
+    if (activeUpdateDownload?.controller) {
+      try {
+        activeUpdateDownload.controller.abort();
+      } catch {
+        // ignore
+      }
+      activeUpdateDownload = null;
+    }
+
+    const downloadsDir = app.getPath('downloads');
+    fs.mkdirSync(downloadsDir, { recursive: true });
+    const finalPath = path.join(downloadsDir, fileName);
+    const partPath = `${finalPath}.${Date.now()}.part`;
+    const controller = new AbortController();
+    const downloadSession = { controller, partPath, finalPath, canceled: false };
+    activeUpdateDownload = downloadSession;
+
+    sendUpdateDownloadProgress({
+      state: 'downloading',
+      percent: 0,
+      receivedBytes: 0,
+      totalBytes: 0,
+      bytesPerSecond: 0,
+      fileName,
+      filePath: '',
+      version,
+    });
+
+    let writeStream = null;
+    try {
+      const res = await net.fetch(urlCheck.url.href, {
+        method: 'GET',
+        redirect: 'follow',
+        signal: controller.signal,
+      });
+
+      const finalCheck = shared.validateExternalFetchUrl(res.url || urlCheck.url.href);
+      if (!finalCheck.ok) {
+        throw new Error(`已拦截不安全的重定向目标：${finalCheck.error}`);
+      }
+      if (!res.ok || !res.body) {
+        throw new Error(`安装包下载失败 (HTTP ${res.status})`);
+      }
+
+      const totalBytes = Number(res.headers.get('content-length') || '0') || 0;
+      let receivedBytes = 0;
+      let lastTickTime = Date.now();
+      let lastTickBytes = 0;
+      let lastEmitTime = 0;
+
+      writeStream = fs.createWriteStream(partPath);
+      const reader = res.body.getReader();
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (downloadSession.canceled) {
+          throw new Error('DOWNLOAD_CANCELED');
+        }
+        const chunk = Buffer.from(value);
+        receivedBytes += chunk.length;
+        if (!writeStream.write(chunk)) {
+          await new Promise((resolve, reject) => {
+            writeStream.once('drain', resolve);
+            writeStream.once('error', reject);
+          });
+        }
+
+        const now = Date.now();
+        if (now - lastEmitTime >= 110) {
+          const dtSec = Math.max(0.1, (now - lastTickTime) / 1000);
+          const bytesPerSecond = Math.round((receivedBytes - lastTickBytes) / dtSec);
+          const percent = totalBytes > 0
+            ? Math.max(0, Math.min(99, Math.round((receivedBytes / totalBytes) * 100)))
+            : 0;
+          sendUpdateDownloadProgress({
+            state: 'downloading',
+            percent,
+            receivedBytes,
+            totalBytes,
+            bytesPerSecond,
+            fileName,
+            filePath: '',
+            version,
+          });
+          lastEmitTime = now;
+          if (now - lastTickTime >= 500) {
+            lastTickTime = now;
+            lastTickBytes = receivedBytes;
+          }
+        }
+      }
+
+      await new Promise((resolve, reject) => {
+        writeStream.end((err) => (err ? reject(err) : resolve()));
+      });
+      writeStream = null;
+
+      if (fs.existsSync(finalPath)) {
+        try {
+          fs.unlinkSync(finalPath);
+        } catch {
+          // If locked, create a uniquely suffixed filename
+        }
+      }
+      let targetPath = finalPath;
+      try {
+        fs.renameSync(partPath, targetPath);
+      } catch {
+        const ext = path.extname(fileName);
+        const stem = path.basename(fileName, ext);
+        targetPath = path.join(downloadsDir, `${stem}-${Date.now()}${ext}`);
+        fs.renameSync(partPath, targetPath);
+      }
+
+      if (activeUpdateDownload === downloadSession) {
+        activeUpdateDownload = null;
+      }
+
+      sendUpdateDownloadProgress({
+        state: 'completed',
+        percent: 100,
+        receivedBytes,
+        totalBytes: totalBytes || receivedBytes,
+        bytesPerSecond: 0,
+        fileName: path.basename(targetPath),
+        filePath: targetPath,
+        version,
+      });
+
+      return { success: true, filePath: targetPath, fileName: path.basename(targetPath) };
+    } catch (err) {
+      if (writeStream) {
+        try {
+          writeStream.destroy();
+        } catch {
+          // ignore
+        }
+      }
+      try {
+        if (fs.existsSync(partPath)) fs.unlinkSync(partPath);
+      } catch {
+        // ignore
+      }
+      if (activeUpdateDownload === downloadSession) {
+        activeUpdateDownload = null;
+      }
+
+      if (downloadSession.canceled || err?.name === 'AbortError' || err?.message === 'DOWNLOAD_CANCELED') {
+        sendUpdateDownloadProgress({
+          state: 'canceled',
+          percent: 0,
+          receivedBytes: 0,
+          totalBytes: 0,
+          bytesPerSecond: 0,
+          fileName,
+          filePath: '',
+          version,
+        });
+        return { success: false, canceled: true };
+      }
+
+      const errorMsg = err?.message || '安装包下载失败';
+      sendUpdateDownloadProgress({
+        state: 'error',
+        percent: 0,
+        receivedBytes: 0,
+        totalBytes: 0,
+        bytesPerSecond: 0,
+        fileName,
+        filePath: '',
+        version,
+        error: errorMsg,
+      });
+      return { success: false, error: errorMsg };
+    }
+  });
+
+  ipcMain.handle('nicemd-cancel-update-download', () => {
+    if (activeUpdateDownload) {
+      activeUpdateDownload.canceled = true;
+      try {
+        activeUpdateDownload.controller.abort();
+      } catch {
+        // ignore
+      }
+      return { success: true };
+    }
+    return { success: false };
+  });
+
+  ipcMain.handle('nicemd-open-downloaded-installer', async (event, filePath) => {
+    const safePath = resolveInsideDownloads(filePath);
+    if (!safePath || !fs.existsSync(safePath)) {
+      return { success: false, error: '未找到已下载的安装包' };
+    }
+    const errStr = await shell.openPath(safePath);
+    return errStr ? { success: false, error: errStr } : { success: true };
+  });
+
+  ipcMain.handle('nicemd-reveal-downloaded-installer', (event, filePath) => {
+    const safePath = resolveInsideDownloads(filePath);
+    if (!safePath || !fs.existsSync(safePath)) {
+      return { success: false, error: '未找到已下载的安装包' };
+    }
+    shell.showItemInFolder(safePath);
+    return { success: true };
   });
 
   ipcMain.handle('nicemd-fetch-url', async (event, url) => {

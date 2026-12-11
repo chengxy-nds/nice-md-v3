@@ -108,7 +108,8 @@ import {
   getSavedUpdateRepoOverride,
   getBuildTimeAppVersion,
   getBuildTimeRepoSlug,
-  checkGithubReleaseUpdate
+  checkGithubReleaseUpdate,
+  openExternalUrl
 } from './utils/appUpdater';
 import { logger } from './utils/logger.js';
 
@@ -3525,10 +3526,35 @@ const appUpdateState = reactive({
   repoSlug: getBuildTimeRepoSlug(),
   platform: '',
   arch: '',
-  result: null
+  result: null,
+  download: {
+    state: 'idle',
+    percent: 0,
+    receivedBytes: 0,
+    totalBytes: 0,
+    bytesPerSecond: 0,
+    fileName: '',
+    filePath: '',
+    version: '',
+    error: ''
+  }
 });
 
 let startupUpdateTimer = 0;
+let detachUpdateDownloadProgress = null;
+
+function applyUpdateDownloadProgress(payload) {
+  if (!payload || typeof payload !== 'object') return;
+  appUpdateState.download.state = payload.state || 'idle';
+  appUpdateState.download.percent = Number(payload.percent) || 0;
+  appUpdateState.download.receivedBytes = Number(payload.receivedBytes) || 0;
+  appUpdateState.download.totalBytes = Number(payload.totalBytes) || 0;
+  appUpdateState.download.bytesPerSecond = Number(payload.bytesPerSecond) || 0;
+  appUpdateState.download.fileName = payload.fileName || appUpdateState.download.fileName || '';
+  appUpdateState.download.filePath = payload.filePath || appUpdateState.download.filePath || '';
+  appUpdateState.download.version = payload.version || appUpdateState.latestVersion || '';
+  appUpdateState.download.error = payload.error || '';
+}
 
 async function runAppUpdateCheck({ silent = true } = {}) {
   if (appUpdateState.checking) return;
@@ -3568,17 +3594,93 @@ async function runAppUpdateCheck({ silent = true } = {}) {
   }
 }
 
+async function startDirectUpdateDownload(assetOverride = null) {
+  if (appUpdateState.download.state === 'downloading') return;
+  const asset = assetOverride || appUpdateState.result?.primaryAsset || null;
+  const targetUrl = asset?.browser_download_url || appUpdateState.result?.releaseUrl || '';
+  if (!targetUrl) {
+    openUpdateModal();
+    return;
+  }
+
+  soundEngine.playClick();
+  const targetVersion = appUpdateState.latestVersion || '';
+  const fileName = asset?.name || `EasyMD-${targetVersion || 'latest'}`;
+
+  if (typeof window !== 'undefined' && window.electronAPI?.downloadUpdate && asset?.browser_download_url) {
+    applyUpdateDownloadProgress({
+      state: 'downloading',
+      percent: 0,
+      receivedBytes: 0,
+      totalBytes: asset.size || 0,
+      bytesPerSecond: 0,
+      fileName,
+      filePath: '',
+      version: targetVersion,
+      error: ''
+    });
+
+    const res = await window.electronAPI.downloadUpdate({
+      url: asset.browser_download_url,
+      fileName,
+      version: targetVersion
+    });
+
+    if (res?.success) {
+      triggerAppToast(`v${targetVersion} 安装包已下载完成`, 'sync');
+    } else if (res?.canceled) {
+      triggerAppToast('已取消更新下载');
+    } else if (res?.error) {
+      triggerAppToast(res.error, 'warning');
+    }
+    return;
+  }
+
+  // Browser / non-native fallback
+  void openExternalUrl(targetUrl);
+}
+
+async function cancelDirectUpdateDownload() {
+  if (typeof window !== 'undefined' && window.electronAPI?.cancelUpdateDownload) {
+    await window.electronAPI.cancelUpdateDownload();
+  }
+  applyUpdateDownloadProgress({
+    state: 'idle',
+    percent: 0,
+    receivedBytes: 0,
+    totalBytes: 0,
+    bytesPerSecond: 0,
+    fileName: '',
+    filePath: '',
+    version: '',
+    error: ''
+  });
+}
+
+async function openDownloadedUpdateInstaller() {
+  const filePath = appUpdateState.download.filePath;
+  if (!filePath || !window.electronAPI?.openDownloadedInstaller) {
+    openUpdateModal();
+    return;
+  }
+  const res = await window.electronAPI.openDownloadedInstaller(filePath);
+  if (!res?.success && res?.error) {
+    triggerAppToast(res.error, 'warning');
+  }
+}
+
+async function revealDownloadedUpdateInstaller() {
+  const filePath = appUpdateState.download.filePath;
+  if (!filePath || !window.electronAPI?.revealDownloadedInstaller) return;
+  await window.electronAPI.revealDownloadedInstaller(filePath);
+}
+
 function openUpdateModal() {
   soundEngine.playClick();
   isUpdateModalOpen.value = true;
   if (appUpdateState.status === 'idle') {
     void runAppUpdateCheck({ silent: true });
   }
-}
-
-function handleUpdateRepoChanged(slug) {
-  appUpdateState.repoSlug = slug || getBuildTimeRepoSlug();
-  void runAppUpdateCheck({ silent: true });
 }
 
 // Mobile layout views state
@@ -4032,8 +4134,13 @@ onMounted(async () => {
     runImmediateCloudSync({ isBoot: true });
   }
 
-  // 5.5 Quiet desktop update check after startup settles
+  // 5.5 Quiet desktop update check & native download progress listener
   if (isDesktopClient.value) {
+    if (typeof window !== 'undefined' && window.electronAPI?.onUpdateDownloadProgress) {
+      detachUpdateDownloadProgress = window.electronAPI.onUpdateDownloadProgress((payload) => {
+        applyUpdateDownloadProgress(payload);
+      });
+    }
     startupUpdateTimer = window.setTimeout(() => {
       void runAppUpdateCheck({ silent: true });
     }, 2200);
@@ -4109,6 +4216,10 @@ onUnmounted(() => {
   if (saveActiveDocTimer) clearTimeout(saveActiveDocTimer);
   clearTimeout(bootMinHoldTimer);
   clearTimeout(startupUpdateTimer);
+  if (typeof detachUpdateDownloadProgress === 'function') {
+    detachUpdateDownloadProgress();
+    detachUpdateDownloadProgress = null;
+  }
   cancelDeferredSnapshot();
   cancelIdlePrewarm();
   document.removeEventListener('mousedown', handleImageMenuPointerDown);
@@ -4361,6 +4472,10 @@ watch(customStyles, () => {
             @open-materials="currentView = 'materials'"
             @open-settings="openSettings()"
             @open-update="openUpdateModal"
+            @start-update-download="startDirectUpdateDownload()"
+            @cancel-update-download="cancelDirectUpdateDownload"
+            @install-downloaded-update="openDownloadedUpdateInstaller"
+            @reveal-downloaded-update="revealDownloadedUpdateInstaller"
             @toggle-docs="handleToggleDocs"
             @cloud-sync-action="handleSidebarCloudSync"
             @open-cloud-settings="openSettings('cloud')"
@@ -5327,7 +5442,10 @@ watch(customStyles, () => {
       :updateState="appUpdateState"
       @close="isUpdateModalOpen = false"
       @check-now="runAppUpdateCheck({ silent: false })"
-      @repo-updated="handleUpdateRepoChanged"
+      @start-download="startDirectUpdateDownload"
+      @cancel-download="cancelDirectUpdateDownload"
+      @install-downloaded="openDownloadedUpdateInstaller"
+      @reveal-downloaded="revealDownloadedUpdateInstaller"
     />
 
     <!-- Document Version History & Diff Modal -->

@@ -44,6 +44,48 @@ export interface UpdateCheckResult {
 }
 
 export const UPDATE_REPO_STORAGE_KEY = 'easymd_update_repo_v1';
+export const DEFAULT_UPDATE_SITE_URL = 'https://easymd.xiaofucode.com';
+export const DEFAULT_GITHUB_REPO_SLUG = 'chengxy-nds/nice-md-v3';
+
+export interface UpdateDownloadProgress {
+  state: 'idle' | 'downloading' | 'completed' | 'error' | 'canceled';
+  percent: number;
+  receivedBytes: number;
+  totalBytes: number;
+  bytesPerSecond: number;
+  fileName: string;
+  filePath: string;
+  version: string;
+  error?: string;
+}
+
+export function computeDownloadPercent(receivedBytes: number, totalBytes: number): number {
+  if (!Number.isFinite(receivedBytes) || receivedBytes <= 0) return 0;
+  if (!Number.isFinite(totalBytes) || totalBytes <= 0) return 0;
+  const raw = Math.round((receivedBytes / totalBytes) * 100);
+  return Math.max(0, Math.min(100, raw));
+}
+
+export function formatDownloadBytes(bytes?: number): string {
+  if (!bytes || !Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  if (bytes >= 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${Math.round(bytes)} B`;
+}
+
+export function formatDownloadSpeed(bytesPerSecond?: number): string {
+  if (!bytesPerSecond || !Number.isFinite(bytesPerSecond) || bytesPerSecond <= 0) return '';
+  if (bytesPerSecond >= 1024 * 1024) return `${(bytesPerSecond / (1024 * 1024)).toFixed(1)} MB/s`;
+  if (bytesPerSecond >= 1024) return `${Math.round(bytesPerSecond / 1024)} KB/s`;
+  return `${Math.round(bytesPerSecond)} B/s`;
+}
+
+export function buildBorderProgressDashOffset(percent: number, perimeter: number): number {
+  if (!Number.isFinite(perimeter) || perimeter <= 0) return 0;
+  const clamped = Number.isFinite(percent) ? Math.max(0, Math.min(100, percent)) : 0;
+  return Number((perimeter * (1 - clamped / 100)).toFixed(2));
+}
 
 export function parseGithubRepoSlug(input: string): string {
   if (!input || typeof input !== 'string') return '';
@@ -254,9 +296,11 @@ export function getBuildTimeAppVersion(): string {
 }
 
 export function getBuildTimeRepoSlug(): string {
-  return (typeof __APP_GITHUB_REPO__ !== 'undefined' && __APP_GITHUB_REPO__)
-    ? parseGithubRepoSlug(String(__APP_GITHUB_REPO__))
-    : '';
+  const fromBuild =
+    typeof __APP_GITHUB_REPO__ !== 'undefined' && __APP_GITHUB_REPO__
+      ? parseGithubRepoSlug(String(__APP_GITHUB_REPO__))
+      : '';
+  return fromBuild || DEFAULT_GITHUB_REPO_SLUG;
 }
 
 export function resolveRuntimePlatformFallback(): { platform: string; arch: string } {
@@ -451,6 +495,7 @@ export async function checkGithubReleaseUpdate(options: {
   repoSlug: string;
   platform?: string;
   arch?: string;
+  manifestBaseUrl?: string;
   fetchImpl?: typeof fetch;
 }): Promise<UpdateCheckResult> {
   const currentVersion = String(options.currentVersion || '1.0.0').replace(/^v/i, '');
@@ -458,6 +503,10 @@ export async function checkGithubReleaseUpdate(options: {
   const fetchFn = options.fetchImpl || (desktopResilientFetch as unknown as typeof fetch);
   const platform = options.platform || '';
   const arch = options.arch || '';
+  const manifestBaseUrl =
+    options.manifestBaseUrl !== undefined
+      ? String(options.manifestBaseUrl).trim().replace(/\/+$/, '')
+      : DEFAULT_UPDATE_SITE_URL;
 
   if (!repoSlug) {
     return {
@@ -475,7 +524,35 @@ export async function checkGithubReleaseUpdate(options: {
     };
   }
 
-  // Tier 1: Rate-limit-free CDN release manifest (`latest.json` uploaded by CI)
+  let lastNetworkError = '';
+
+  // Tier 0: Self-hosted version endpoint on easymd.xiaofucode.com (CDN cached, zero GitHub API rate limit)
+  if (manifestBaseUrl) {
+    const siteEndpoints = [
+      `${manifestBaseUrl}/api/latest-version?repo=${encodeURIComponent(repoSlug)}`,
+      `${manifestBaseUrl}/latest-version.json`,
+    ];
+    for (const endpoint of siteEndpoints) {
+      try {
+        const siteRes = await fetchFn(endpoint, {
+          headers: { Accept: 'application/json' },
+        });
+        if (siteRes.ok) {
+          const json = await siteRes.json().catch(() => null);
+          const siteRelease = parseLatestManifestJson(json, repoSlug);
+          if (siteRelease) {
+            return buildSuccessUpdateResult(siteRelease, repoSlug, currentVersion, platform, arch);
+          }
+        }
+      } catch (err: any) {
+        if (!lastNetworkError && err?.message) {
+          lastNetworkError = err.message;
+        }
+      }
+    }
+  }
+
+  // Tier 1: Rate-limit-free GitHub Releases CDN manifest (`latest.json` uploaded by CI)
   try {
     const manifestRes = await fetchFn(
       `https://github.com/${repoSlug}/releases/latest/download/latest.json`,
@@ -492,12 +569,29 @@ export async function checkGithubReleaseUpdate(options: {
     // Fall through to Tier 2 / Tier 3
   }
 
-  // Tier 2: GitHub Releases REST API (rich release notes & exact sizes)
+  // Tier 2: Rate-limit-free public GitHub Releases Atom feed (bypasses 60/hr REST API 403 limit)
+  try {
+    const atomRes = await fetchFn(`https://github.com/${repoSlug}/releases.atom`, {
+      headers: { Accept: 'application/atom+xml, application/xml, text/xml' },
+    });
+    if (atomRes.ok) {
+      const xml = await atomRes.text();
+      const atomRelease = parseReleasesAtomFeed(xml, repoSlug);
+      if (atomRelease) {
+        return buildSuccessUpdateResult(atomRelease, repoSlug, currentVersion, platform, arch);
+      }
+    }
+  } catch (err: any) {
+    if (!lastNetworkError && err?.message) {
+      lastNetworkError = err.message;
+    }
+  }
+
+  // Tier 3: GitHub Releases REST API fallback
   const apiHeaders = {
     Accept: 'application/vnd.github+json',
   };
   let apiErrorStatus = 0;
-  let lastNetworkError = '';
 
   try {
     let release: GithubRelease | null = null;
@@ -518,33 +612,15 @@ export async function checkGithubReleaseUpdate(options: {
     }
     apiErrorStatus = res.status;
   } catch (err: any) {
-    lastNetworkError = err?.message || '';
-  }
-
-  // Tier 3: Rate-limit-free public GitHub Releases Atom feed (bypasses 60/hr API 403 limit)
-  try {
-    const atomRes = await fetchFn(`https://github.com/${repoSlug}/releases.atom`, {
-      headers: { Accept: 'application/atom+xml, application/xml, text/xml' },
-    });
-    if (atomRes.ok) {
-      const xml = await atomRes.text();
-      const atomRelease = parseReleasesAtomFeed(xml, repoSlug);
-      if (atomRelease) {
-        return buildSuccessUpdateResult(atomRelease, repoSlug, currentVersion, platform, arch);
-      }
-    }
-  } catch (err: any) {
-    if (!lastNetworkError && err?.message) {
-      lastNetworkError = err.message;
-    }
+    lastNetworkError = err?.message || lastNetworkError;
   }
 
   const msg = apiErrorStatus === 403 || apiErrorStatus === 429
-    ? 'GitHub 访问受限，请稍后再试或点击「历史版本」手动下载'
+    ? '暂时无法连接更新服务，请稍后重试'
     : apiErrorStatus === 404
-      ? '无法读取 Release（仓库为私有或暂无已发布版本）'
+      ? '暂未检测到已发布的客户端版本'
       : apiErrorStatus
-        ? `检查失败 (HTTP ${apiErrorStatus})`
+        ? `检查更新失败 (HTTP ${apiErrorStatus})`
         : (lastNetworkError ? `网络请求失败：${lastNetworkError}` : '网络请求失败，请检查网络连接');
 
   return {

@@ -402,7 +402,7 @@ html[data-color-mode="dark"] .material-popup-backdrop {
   display: flex;
   flex-direction: column;
   z-index: 999999;
-  font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif);
+  font-family: var(--font-sans);
   user-select: none;
   will-change: transform;
 }
@@ -450,7 +450,7 @@ html[data-color-mode="dark"] .material-popup-backdrop {
 .drawer-active-tab-title {
   position: relative;
   font-size: 0.9375rem;
-  font-weight: 700;
+  font-weight: 600;
   color: #18181B;
   height: 100%;
   display: flex;
@@ -636,7 +636,7 @@ html[data-color-mode="dark"] .material-popup-backdrop {
 .color-filter-opt.is-selected {
   background: var(--bg-capsule, #F1F5F9);
   color: var(--text-main, #0F172A);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .opt-color-dot {
@@ -663,7 +663,7 @@ html[data-color-mode="dark"] .material-popup-backdrop {
 }
 
 .prefix-label {
-  font-weight: 600;
+  font-weight: 500;
   color: #52525B;
 }
 

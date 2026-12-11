@@ -656,7 +656,7 @@ html[data-color-mode="dark"] .header-icon-box {
 .modal-title {
   margin: 0;
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.015em;
   color: var(--text-main, #0f172a);
   display: flex;
@@ -677,7 +677,7 @@ html[data-color-mode="dark"] .header-icon-box {
 }
 
 .doc-name-inline {
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-main, #334155);
   max-width: 220px;
   overflow: hidden;
@@ -726,7 +726,7 @@ html[data-color-mode="dark"] .view-mode-tabs {
   background: transparent;
   color: var(--text-muted, #64748b);
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: 400;
   white-space: nowrap;
   cursor: pointer;
   transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
@@ -744,7 +744,7 @@ html[data-color-mode="dark"] .view-mode-tabs {
   background: #ffffff;
   border-color: rgba(15, 23, 42, 0.08);
   color: #0f172a;
-  font-weight: 600;
+  font-weight: 500;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
 }
 
@@ -779,7 +779,7 @@ html[data-color-mode="dark"] .mode-tab-btn.active {
   background: rgba(255, 255, 255, 0.85);
   color: var(--text-main, #0f172a);
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
   transition: background-color 150ms ease, border-color 150ms ease;

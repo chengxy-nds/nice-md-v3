@@ -153,7 +153,18 @@ contextBridge.exposeInMainWorld('electronAPI', {
   loadLocalFolder: (payload) => ipcRenderer.invoke('nicemd-load-local-folder', payload),
   // Integrated desktop titlebar theme sync & native menu commands
   setTitleBarTheme: (effectiveMode) => ipcRenderer.invoke('nicemd-set-titlebar-theme', effectiveMode),
-  runMenuAction: (action) => ipcRenderer.invoke('nicemd-menu-action', action)
+  runMenuAction: (action) => ipcRenderer.invoke('nicemd-menu-action', action),
+  // Direct desktop installer download with real-time progress
+  downloadUpdate: (payload) => ipcRenderer.invoke('nicemd-download-update', payload),
+  cancelUpdateDownload: () => ipcRenderer.invoke('nicemd-cancel-update-download'),
+  openDownloadedInstaller: (filePath) => ipcRenderer.invoke('nicemd-open-downloaded-installer', filePath),
+  revealDownloadedInstaller: (filePath) => ipcRenderer.invoke('nicemd-reveal-downloaded-installer', filePath),
+  onUpdateDownloadProgress: (listener) => {
+    if (typeof listener !== 'function') return () => {};
+    const wrapped = (_event, payload) => listener(payload);
+    ipcRenderer.on('nicemd-update-download-progress', wrapped);
+    return () => ipcRenderer.removeListener('nicemd-update-download-progress', wrapped);
+  }
 });
 
 // Automatic Bridge: Bridge window.postMessage with Electron IPC & Publish Adapters

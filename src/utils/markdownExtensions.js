@@ -9,13 +9,83 @@ import {
 } from './mathAndMermaid';
 
 export const CONTAINER_CONFIGS = {
-  note: { icon: 'ℹ️', label: '核心信息提示 (Note)', bg: '#eff6ff', border: '#bfdbfe', accent: '#2563eb', titleColor: '#1e40af', textColor: '#1e3a8a' },
-  info: { icon: 'ℹ️', label: '补充说明 (Info)', bg: '#eff6ff', border: '#bfdbfe', accent: '#2563eb', titleColor: '#1e40af', textColor: '#1e3a8a' },
-  tip: { icon: '💡', label: '效率提升技巧 (Tip)', bg: '#f0fdf4', border: '#bbf7d0', accent: '#16a34a', titleColor: '#166534', textColor: '#14532d' },
-  important: { icon: '📌', label: '关键核心要点 (Important)', bg: '#f5f3ff', border: '#ddd6fe', accent: '#7c3aed', titleColor: '#5b21b6', textColor: '#4c1d95' },
-  warning: { icon: '⚠️', label: '重点注意要点 (Warning)', bg: '#fff7ed', border: '#fed7aa', accent: '#ea580c', titleColor: '#9a3412', textColor: '#7c2d12' },
-  danger: { icon: '🛑', label: '高危红线警示 (Danger)', bg: '#fef2f2', border: '#fecaca', accent: '#dc2626', titleColor: '#991b1b', textColor: '#7f1d1d' },
-  caution: { icon: '🛑', label: '高危红线警示 (Caution)', bg: '#fef2f2', border: '#fecaca', accent: '#dc2626', titleColor: '#991b1b', textColor: '#7f1d1d' }
+  note: {
+    label: '信息提示',
+    accent: '#2563eb',
+    headerBg: '#f5f8fd',
+    border: '#e2e9f4',
+    divider: '#e8eef7',
+    titleColor: '#1e40af',
+    textColor: '#27272a',
+    bg: '#ffffff',
+    svgBody: '<circle cx="12" cy="12" r="9" stroke="#2563eb" stroke-width="1.8"/><path d="M12 11v5M12 8h.01" stroke="#2563eb" stroke-width="2" stroke-linecap="round"/>'
+  },
+  info: {
+    label: '补充说明',
+    accent: '#0284c7',
+    headerBg: '#f4f9fc',
+    border: '#dfecf4',
+    divider: '#e7f1f7',
+    titleColor: '#0369a1',
+    textColor: '#27272a',
+    bg: '#ffffff',
+    svgBody: '<circle cx="12" cy="12" r="9" stroke="#0284c7" stroke-width="1.8"/><path d="M12 11v5M12 8h.01" stroke="#0284c7" stroke-width="2" stroke-linecap="round"/>'
+  },
+  tip: {
+    label: '实用技巧',
+    accent: '#059669',
+    headerBg: '#f4faf7',
+    border: '#dcece4',
+    divider: '#e5f2ec',
+    titleColor: '#047857',
+    textColor: '#27272a',
+    bg: '#ffffff',
+    svgBody: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.7.5 1.1 1.3 1.2 2.1h4.6c.1-.8.5-1.6 1.2-2.1A6 6 0 0 0 12 3Z" stroke="#059669" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'
+  },
+  important: {
+    label: '核心要点',
+    accent: '#6366f1',
+    headerBg: '#f6f6fd',
+    border: '#e3e4f4',
+    divider: '#ebecf8',
+    titleColor: '#4338ca',
+    textColor: '#27272a',
+    bg: '#ffffff',
+    svgBody: '<path d="M5 4h14v17l-7-4-7 4V4Z" stroke="#6366f1" stroke-width="1.8" stroke-linejoin="round"/>'
+  },
+  warning: {
+    label: '注意事项',
+    accent: '#d97706',
+    headerBg: '#fcf9f2',
+    border: '#efe3cd',
+    divider: '#f4ecdc',
+    titleColor: '#b45309',
+    textColor: '#27272a',
+    bg: '#ffffff',
+    svgBody: '<path d="M12 4 3 20h18L12 4Z" stroke="#d97706" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10v4M12 17h.01" stroke="#d97706" stroke-width="2" stroke-linecap="round"/>'
+  },
+  danger: {
+    label: '风险提示',
+    accent: '#dc2626',
+    headerBg: '#fcf5f5',
+    border: '#f2dede',
+    divider: '#f6e7e7',
+    titleColor: '#b91c1c',
+    textColor: '#27272a',
+    bg: '#ffffff',
+    svgBody: '<path d="M12 3 4 6.5v5.5c0 4.6 3.4 8.2 8 9.5 4.6-1.3 8-4.9 8-9.5V6.5L12 3Z" stroke="#dc2626" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 9v4M12 16h.01" stroke="#dc2626" stroke-width="2" stroke-linecap="round"/>'
+  },
+  caution: {
+    label: '警示说明',
+    accent: '#dc2626',
+    headerBg: '#fcf5f5',
+    border: '#f2dede',
+    divider: '#f6e7e7',
+    titleColor: '#b91c1c',
+    textColor: '#27272a',
+    bg: '#ffffff',
+    svgBody: '<path d="M12 3 4 6.5v5.5c0 4.6 3.4 8.2 8 9.5 4.6-1.3 8-4.9 8-9.5V6.5L12 3Z" stroke="#dc2626" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 9v4M12 16h.01" stroke="#dc2626" stroke-width="2" stroke-linecap="round"/>'
+  }
 };
 
 export const EMOJI_SHORTCODES = {

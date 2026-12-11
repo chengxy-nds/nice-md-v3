@@ -1042,7 +1042,7 @@ export const calloutTemplates = [
     description: '使用当前主题预设的语义提示卡片样式渲染',
     tag: '默认',
     styleCategory: 'all',
-    previewHtml: `<div style="padding: 8px 12px; background: #f4f8ff; border: 1px solid #bfdbfe; border-left: 3.5px solid #2563eb; border-radius: 6px; font-size: 12px; color: #1e3a8a;">默认提示卡片样式</div>`,
+    previewHtml: `<div style="background: #ffffff; border-top: 2.5px solid #059669; border-right: 1px solid #dcece4; border-bottom: 1px solid #dcece4; border-left: 1px solid #dcece4; border-radius: 6px; overflow: hidden; font-size: 12px;"><div style="padding: 6px 10px; background: #f4faf7; border-bottom: 1px solid #e5f2ec; display: flex; align-items: center; font-weight: 700; color: #047857;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" style="margin-right: 5px; flex-shrink: 0;"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.7.5 1.1 1.3 1.2 2.1h4.6c.1-.8.5-1.6 1.2-2.1A6 6 0 0 0 12 3Z" stroke="#059669" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>默认主题提示卡</span></div><div style="padding: 8px 10px; color: #27272a; line-height: 1.55;">自动匹配当前语义色彩与正文字重。</div></div>`,
     render: () => null
   },
   {
@@ -1079,66 +1079,66 @@ export const calloutTemplates = [
   },
   {
     id: 'c-notion-info',
-    name: '极简彩卡·天蓝信息提示盒',
-    description: '清透浅蓝卡片 + 细线信息图标 + 高对比正文排布',
+    name: '素净轻卡·钴蓝信息框',
+    description: '轻透浅蓝底色 + 细线眉题分隔 + 深墨可读正文',
     tag: '极简彩卡',
     tags: ['Notion', 'Info', '信息', '提示', '蓝调'],
     styleCategory: 'business',
-    previewHtml: `<div style="background:#f4f8ff;border:1px solid #bfdbfe;border-radius:8px;padding:10px 12px;font-size:12px;display:flex;align-items:flex-start;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="margin-right:8px;margin-top:2px;flex-shrink:0;"><circle cx="12" cy="12" r="9" stroke="#2563eb" stroke-width="1.8"/><path d="M12 11v5M12 8h.01" stroke="#2563eb" stroke-width="2" stroke-linecap="round"/></svg><div><div style="font-weight:700;color:#1d4ed8;margin-bottom:2px;">信息提示</div><div style="color:#334155;font-size:11.5px;">系统默认在每周一凌晨自动进行数据归档。</div></div></div>`,
-    render: (content, titleText) => `<section style="margin: 20px 0; padding: 14px 18px; background: #f4f8ff; border: 1px solid #bfdbfe; border-radius: 10px; display: flex; align-items: flex-start; box-sizing: border-box;" data-material="true" data-tag="callout">
-  <span style="flex-shrink: 0; margin-top: 3px; margin-right: 11px; line-height: 0;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="display: block;"><circle cx="12" cy="12" r="9" stroke="#2563eb" stroke-width="1.8"/><path d="M12 11v5M12 8h.01" stroke="#2563eb" stroke-width="2" stroke-linecap="round"/></svg></span>
-  <section style="flex: 1; min-width: 0;">
-    <section style="font-size: 14px; font-weight: 700; color: #1d4ed8; margin-bottom: 3px;">${titleText || '信息提示'}</section>
-    <section style="font-size: 13.5px; color: #1e293b; line-height: 1.7; word-break: break-word;">${content}</section>
+    previewHtml: `<div style="background:#f6f9fe;border:1px solid #dce6f7;border-radius:8px;padding:10px 12px;font-size:12px;"><div style="display:flex;align-items:center;padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid #e4ecf8;font-weight:700;color:#1e40af;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" style="margin-right:6px;flex-shrink:0;"><circle cx="12" cy="12" r="9" stroke="#2563eb" stroke-width="1.8"/><path d="M12 11v5M12 8h.01" stroke="#2563eb" stroke-width="2" stroke-linecap="round"/></svg><span>信息提示</span></div><div style="color:#27272a;font-size:11.5px;line-height:1.55;">系统默认在每周一凌晨自动归档。</div></div>`,
+    render: (content, titleText) => `<section style="margin: 20px 0; padding: 14px 18px; background: #f6f9fe; border: 1px solid #dce6f7; border-radius: 8px; box-sizing: border-box;" data-material="true" data-tag="callout">
+  <section style="display: flex; align-items: center; padding-bottom: 8px; margin-bottom: 10px; border-bottom: 1px solid #e4ecf8;">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="display: block; flex-shrink: 0; margin-right: 8px;"><circle cx="12" cy="12" r="9" stroke="#2563eb" stroke-width="1.8"/><path d="M12 11v5M12 8h.01" stroke="#2563eb" stroke-width="2" stroke-linecap="round"/></svg>
+    <strong style="font-size: 13.5px; font-weight: 700; color: #1e40af;">${titleText || '信息提示'}</strong>
   </section>
+  <section style="font-size: 14px; color: #27272a; line-height: 1.75; word-break: break-word;">${content}</section>
 </section>`
   },
   {
     id: 'c-notion-tip',
-    name: '极简彩卡·薄荷绿技巧小贴士',
-    description: '清爽浅绿卡片 + 细线灵感图标 + 实操建议',
+    name: '素净轻卡·青松技巧框',
+    description: '轻透青绿底色 + 细线眉题分隔 + 高对比实操正文',
     tag: '极简彩卡',
     tags: ['Notion', 'Tip', '技巧', '小贴士', '绿色'],
     styleCategory: 'fresh',
-    previewHtml: `<div style="background:#f2fbf6;border:1px solid #bbf7d0;border-radius:8px;padding:10px 12px;font-size:12px;display:flex;align-items:flex-start;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="margin-right:8px;margin-top:2px;flex-shrink:0;"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.7.5 1.1 1.3 1.2 2.1h4.6c.1-.8.5-1.6 1.2-2.1A6 6 0 0 0 12 3Z" stroke="#059669" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div><div style="font-weight:700;color:#047857;margin-bottom:2px;">效率技巧</div><div style="color:#334155;font-size:11.5px;">使用快捷键 Cmd + K 快速调出控制台。</div></div></div>`,
-    render: (content, titleText) => `<section style="margin: 20px 0; padding: 14px 18px; background: #f2fbf6; border: 1px solid #bbf7d0; border-radius: 10px; display: flex; align-items: flex-start; box-sizing: border-box;" data-material="true" data-tag="callout">
-  <span style="flex-shrink: 0; margin-top: 3px; margin-right: 11px; line-height: 0;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="display: block;"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.7.5 1.1 1.3 1.2 2.1h4.6c.1-.8.5-1.6 1.2-2.1A6 6 0 0 0 12 3Z" stroke="#059669" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-  <section style="flex: 1; min-width: 0;">
-    <section style="font-size: 14px; font-weight: 700; color: #047857; margin-bottom: 3px;">${titleText || '效率技巧'}</section>
-    <section style="font-size: 13.5px; color: #1e293b; line-height: 1.7; word-break: break-word;">${content}</section>
+    previewHtml: `<div style="background:#f5fbf8;border:1px solid #d9ece3;border-radius:8px;padding:10px 12px;font-size:12px;"><div style="display:flex;align-items:center;padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid #e3f1ea;font-weight:700;color:#047857;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" style="margin-right:6px;flex-shrink:0;"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.7.5 1.1 1.3 1.2 2.1h4.6c.1-.8.5-1.6 1.2-2.1A6 6 0 0 0 12 3Z" stroke="#059669" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>实用技巧</span></div><div style="color:#27272a;font-size:11.5px;line-height:1.55;">使用快捷键 Cmd + K 快速调出面板。</div></div>`,
+    render: (content, titleText) => `<section style="margin: 20px 0; padding: 14px 18px; background: #f5fbf8; border: 1px solid #d9ece3; border-radius: 8px; box-sizing: border-box;" data-material="true" data-tag="callout">
+  <section style="display: flex; align-items: center; padding-bottom: 8px; margin-bottom: 10px; border-bottom: 1px solid #e3f1ea;">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="display: block; flex-shrink: 0; margin-right: 8px;"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.7.5 1.1 1.3 1.2 2.1h4.6c.1-.8.5-1.6 1.2-2.1A6 6 0 0 0 12 3Z" stroke="#059669" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <strong style="font-size: 13.5px; font-weight: 700; color: #047857;">${titleText || '实用技巧'}</strong>
   </section>
+  <section style="font-size: 14px; color: #27272a; line-height: 1.75; word-break: break-word;">${content}</section>
 </section>`
   },
   {
     id: 'c-notion-warning',
-    name: '极简彩卡·暖橙警示避坑指南',
-    description: '柔暖琥珀卡片 + 细线警示三角图标 + 注意要点',
+    name: '素净轻卡·琥珀注意框',
+    description: '温润象牙底色 + 细线眉题分隔 + 清晰注意事项',
     tag: '极简彩卡',
     tags: ['Notion', 'Warning', '警告', '避坑', '橙色'],
     styleCategory: 'business',
-    previewHtml: `<div style="background:#fffaf0;border:1px solid #fed7aa;border-radius:8px;padding:10px 12px;font-size:12px;display:flex;align-items:flex-start;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="margin-right:8px;margin-top:2px;flex-shrink:0;"><path d="M12 4 3 20h18L12 4Z" stroke="#d97706" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10v4M12 17h.01" stroke="#d97706" stroke-width="2" stroke-linecap="round"/></svg><div><div style="font-weight:700;color:#b45309;margin-bottom:2px;">注意要点</div><div style="color:#334155;font-size:11.5px;">修改生产配置前务必先在测试环境演练。</div></div></div>`,
-    render: (content, titleText) => `<section style="margin: 20px 0; padding: 14px 18px; background: #fffaf0; border: 1px solid #fed7aa; border-radius: 10px; display: flex; align-items: flex-start; box-sizing: border-box;" data-material="true" data-tag="callout">
-  <span style="flex-shrink: 0; margin-top: 3px; margin-right: 11px; line-height: 0;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="display: block;"><path d="M12 4 3 20h18L12 4Z" stroke="#d97706" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10v4M12 17h.01" stroke="#d97706" stroke-width="2" stroke-linecap="round"/></svg></span>
-  <section style="flex: 1; min-width: 0;">
-    <section style="font-size: 14px; font-weight: 700; color: #b45309; margin-bottom: 3px;">${titleText || '注意要点'}</section>
-    <section style="font-size: 13.5px; color: #1e293b; line-height: 1.7; word-break: break-word;">${content}</section>
+    previewHtml: `<div style="background:#fdfaf2;border:1px solid #efe2c8;border-radius:8px;padding:10px 12px;font-size:12px;"><div style="display:flex;align-items:center;padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid #f4ebd8;font-weight:700;color:#b45309;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" style="margin-right:6px;flex-shrink:0;"><path d="M12 4 3 20h18L12 4Z" stroke="#d97706" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10v4M12 17h.01" stroke="#d97706" stroke-width="2" stroke-linecap="round"/></svg><span>注意事项</span></div><div style="color:#27272a;font-size:11.5px;line-height:1.55;">修改生产配置前务必先完成演练。</div></div>`,
+    render: (content, titleText) => `<section style="margin: 20px 0; padding: 14px 18px; background: #fdfaf2; border: 1px solid #efe2c8; border-radius: 8px; box-sizing: border-box;" data-material="true" data-tag="callout">
+  <section style="display: flex; align-items: center; padding-bottom: 8px; margin-bottom: 10px; border-bottom: 1px solid #f4ebd8;">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="display: block; flex-shrink: 0; margin-right: 8px;"><path d="M12 4 3 20h18L12 4Z" stroke="#d97706" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10v4M12 17h.01" stroke="#d97706" stroke-width="2" stroke-linecap="round"/></svg>
+    <strong style="font-size: 13.5px; font-weight: 700; color: #b45309;">${titleText || '注意事项'}</strong>
   </section>
+  <section style="font-size: 14px; color: #27272a; line-height: 1.75; word-break: break-word;">${content}</section>
 </section>`
   },
   {
     id: 'c-notion-danger',
-    name: '极简彩卡·绯红高危操作箱',
-    description: '淡绯红警戒卡片 + 细线盾牌警示图标 + 安全红线提示',
+    name: '素净轻卡·朱红警示框',
+    description: '淡绯红底色 + 细线眉题分隔 + 边界警示正文',
     tag: '极简彩卡',
     tags: ['Notion', 'Danger', '危险', '红线', '禁止'],
     styleCategory: 'minimal',
-    previewHtml: `<div style="background:#fff5f5;border:1px solid #fecaca;border-radius:8px;padding:10px 12px;font-size:12px;display:flex;align-items:flex-start;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="margin-right:8px;margin-top:2px;flex-shrink:0;"><path d="M12 3 4 6.5v5.5c0 4.6 3.4 8.2 8 9.5 4.6-1.3 8-4.9 8-9.5V6.5L12 3Z" stroke="#dc2626" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 9v4M12 16h.01" stroke="#dc2626" stroke-width="2" stroke-linecap="round"/></svg><div><div style="font-weight:700;color:#b91c1c;margin-bottom:2px;">安全红线</div><div style="color:#334155;font-size:11.5px;">严禁在代码仓库中硬编码生产密钥或私钥。</div></div></div>`,
-    render: (content, titleText) => `<section style="margin: 20px 0; padding: 14px 18px; background: #fff5f5; border: 1px solid #fecaca; border-radius: 10px; display: flex; align-items: flex-start; box-sizing: border-box;" data-material="true" data-tag="callout">
-  <span style="flex-shrink: 0; margin-top: 3px; margin-right: 11px; line-height: 0;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="display: block;"><path d="M12 3 4 6.5v5.5c0 4.6 3.4 8.2 8 9.5 4.6-1.3 8-4.9 8-9.5V6.5L12 3Z" stroke="#dc2626" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 9v4M12 16h.01" stroke="#dc2626" stroke-width="2" stroke-linecap="round"/></svg></span>
-  <section style="flex: 1; min-width: 0;">
-    <section style="font-size: 14px; font-weight: 700; color: #b91c1c; margin-bottom: 3px;">${titleText || '安全红线'}</section>
-    <section style="font-size: 13.5px; color: #1e293b; line-height: 1.7; word-break: break-word;">${content}</section>
+    previewHtml: `<div style="background:#fdf6f6;border:1px solid #f2dada;border-radius:8px;padding:10px 12px;font-size:12px;"><div style="display:flex;align-items:center;padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid #f6e4e4;font-weight:700;color:#b91c1c;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" style="margin-right:6px;flex-shrink:0;"><path d="M12 3 4 6.5v5.5c0 4.6 3.4 8.2 8 9.5 4.6-1.3 8-4.9 8-9.5V6.5L12 3Z" stroke="#dc2626" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 9v4M12 16h.01" stroke="#dc2626" stroke-width="2" stroke-linecap="round"/></svg><span>风险提示</span></div><div style="color:#27272a;font-size:11.5px;line-height:1.55;">严禁在代码库中硬编码生产密钥。</div></div>`,
+    render: (content, titleText) => `<section style="margin: 20px 0; padding: 14px 18px; background: #fdf6f6; border: 1px solid #f2dada; border-radius: 8px; box-sizing: border-box;" data-material="true" data-tag="callout">
+  <section style="display: flex; align-items: center; padding-bottom: 8px; margin-bottom: 10px; border-bottom: 1px solid #f6e4e4;">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="display: block; flex-shrink: 0; margin-right: 8px;"><path d="M12 3 4 6.5v5.5c0 4.6 3.4 8.2 8 9.5 4.6-1.3 8-4.9 8-9.5V6.5L12 3Z" stroke="#dc2626" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 9v4M12 16h.01" stroke="#dc2626" stroke-width="2" stroke-linecap="round"/></svg>
+    <strong style="font-size: 13.5px; font-weight: 700; color: #b91c1c;">${titleText || '风险提示'}</strong>
   </section>
+  <section style="font-size: 14px; color: #27272a; line-height: 1.75; word-break: break-word;">${content}</section>
 </section>`
   },
   {
