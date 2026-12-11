@@ -48,7 +48,6 @@
     ],
     "npmRebuild": false,
     "nodeGypRebuild": false,
-    "includeSubNodeModules": false,
     "asar": true,
     "afterPack": "scripts/desktop-after-pack.cjs",
     "directories": {

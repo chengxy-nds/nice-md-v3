@@ -209,9 +209,30 @@ test('desktop packaging enforces bundle size optimizations and Electron runtime 
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   assert.equal(pkg.build.compression, 'maximum');
   assert.deepEqual(pkg.build.electronLanguages, ['zh-CN', 'en-US']);
-  assert.equal(pkg.build.includeSubNodeModules, false);
+  assert.equal('includeSubNodeModules' in pkg.build, false, 'includeSubNodeModules was removed in electron-builder 26');
   assert.equal(pkg.build.afterPack, 'scripts/desktop-after-pack.cjs');
   assert.equal(pkg.build.dmg.format, 'ULFO');
+
+  // Guard: every top-level key in package.json -> build must exist in electron-builder 26.0.12 schema
+  const validBuilder26Keys = new Set([
+    'afterAllArtifactBuild', 'afterExtract', 'afterPack', 'afterSign', 'apk', 'appId', 'appImage', 'appx',
+    'appxManifestCreated', 'artifactBuildCompleted', 'artifactBuildStarted', 'artifactName', 'asar', 'asarUnpack',
+    'beforeBuild', 'beforePack', 'buildDependenciesFromSource', 'buildNumber', 'buildVersion', 'compression',
+    'copyright', 'cscKeyPassword', 'cscLink', 'deb', 'defaultArch', 'detectUpdateChannel', 'directories',
+    'disableDefaultIgnoredFiles', 'disableSanityCheckAsar', 'dmg', 'downloadAlternateFFmpeg', 'electronBranding',
+    'electronCompile', 'electronDist', 'electronDownload', 'electronFuses', 'electronLanguages',
+    'electronUpdaterCompatibility', 'electronVersion', 'executableName', 'extends', 'extraFiles', 'extraMetadata',
+    'extraResources', 'fileAssociations', 'files', 'flatpak', 'forceCodeSigning', 'framework', 'freebsd',
+    'generateUpdatesFilesForAllChannels', 'icon', 'includePdb', 'launchUiVersion', 'linux', 'mac', 'mas', 'masDev',
+    'msi', 'msiProjectCreated', 'msiWrapped', 'nativeRebuilder', 'nodeGypRebuild', 'nodeVersion', 'npmArgs',
+    'npmRebuild', 'nsis', 'nsisWeb', 'onNodeModuleFile', 'p5p', 'pacman', 'pkg', 'portable', 'productName',
+    'protocols', 'publish', 'releaseInfo', 'removePackageKeywords', 'removePackageScripts', 'rpm', 'snap',
+    'squirrelWindows', 'target', 'win', '$schema',
+  ]);
+  for (const key of Object.keys(pkg.build)) {
+    assert.ok(validBuilder26Keys.has(key), `Unknown electron-builder 26.0.12 build property: "${key}"`);
+  }
+
   assert.ok(pkg.build.files.includes('!node_modules/**/*'), 'must exclude redundant node_modules from app.asar');
   assert.ok(pkg.build.files.includes('!dist/assets/aistudio/**/*'), 'must exclude temp aistudio screenshots');
   assert.ok(pkg.build.files.includes('!dist/images/demo-banner.png'), 'must exclude unused 2.8MB demo-banner.png');
