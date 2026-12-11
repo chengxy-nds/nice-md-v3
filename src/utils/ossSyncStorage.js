@@ -1,7 +1,14 @@
 /**
- * Aliyun OSS (Object Storage) Bidirectional Cloud Sync Engine
- * Synchronizes documents, groups, version histories, custom themes, and deletion tombstones
- * to an Aliyun OSS bucket as an atomic JSON workspace snapshot using Web Crypto HMAC-SHA1 signing.
+ * Aliyun OSS (Object Storage) Per-Document Incremental Bidirectional Cloud Sync Engine (v2)
+ *
+ * Architecture:
+ * - Compact Gzip-compressed `manifest-v2.json` holds lightweight doc/history hashes,
+ *   groups, custom themes, custom platforms, and deletion tombstones.
+ * - Each document (`docs/<id>.bin`) and per-doc history bucket (`histories/<id>.bin`)
+ *   is stored as an independent Gzip-compressed object so edits only transfer changed items.
+ * - Conditional `If-None-Match` (`ETag` -> `304 Not Modified`) eliminates redundant manifest
+ *   downloads when the remote bucket has not changed (with automatic CORS fallback).
+ * - Seamlessly reads and migrates legacy single-file `workspace-v1.json` snapshots on first sync.
  */
 
 import { builtInThemeIds } from './themePresets.js';
@@ -15,10 +22,28 @@ import {
 } from './syncTombstones.js';
 import { injectCachedSecrets, blankSecretsForSave } from './secureCredentials.js';
 import {
-  buildUploadStats,
   decodeWorkspacePayload,
   encodeWorkspacePayload,
 } from './workspaceCompression';
+import {
+  OSS_DOCS_DIR,
+  OSS_HISTORIES_DIR,
+  OSS_LEGACY_V1_FILENAME,
+  OSS_MANIFEST_V2_FILENAME,
+  aggregateIncrementalUploadStats,
+  buildFullObjectKey,
+  buildRelativeShardKey,
+  computeEntityHash,
+  computeHistoryBucketMeta,
+  createEmptyTombstones,
+  groupHistoriesByDocId,
+  hasManifestChanged,
+  isValidManifestV2,
+  normalizeTombstones,
+  planIncrementalDocSync,
+  planIncrementalHistorySync,
+  runWithConcurrency,
+} from './ossIncrementalSync';
 import { logger } from './logger.js';
 import { desktopResilientFetch } from './desktopHttp.js';
 
@@ -26,10 +51,12 @@ export { recordOssTombstone };
 
 const OSS_SYNC_CONFIG_KEY = 'nicemd_oss_sync_config_v1';
 const OSS_LAST_SYNC_KEY = 'nicemd_oss_last_sync_timestamp';
+const OSS_MANIFEST_CACHE_PREFIX = 'nicemd_oss_manifest_cache_v2::';
 const DEFAULT_SYNC_BASE_PATH = 'easymd-sync';
-const WORKSPACE_FILENAME = 'workspace-v1.json';
+const SHARD_CONCURRENCY = 6;
 
 let syncTaskChain = Promise.resolve();
+let etagHeaderBlockedInSession = false;
 
 function enqueueOssTask(taskFn) {
   const run = syncTaskChain.then(taskFn, taskFn);
@@ -141,6 +168,53 @@ export function setOssLastSyncTime(timestamp = Date.now()) {
   } catch {}
 }
 
+// ── ETag Manifest Cache Helpers ──
+
+function getManifestCacheStorageKey(ctx) {
+  return `${OSS_MANIFEST_CACHE_PREFIX}${ctx.bucketHost}::${ctx.basePath}`;
+}
+
+function loadCachedManifest(ctx) {
+  try {
+    const raw = localStorage.getItem(getManifestCacheStorageKey(ctx));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed.etag === 'string' && parsed.etag && isValidManifestV2(parsed.manifest)) {
+      return { etag: parsed.etag, manifest: parsed.manifest };
+    }
+  } catch {}
+  return null;
+}
+
+function saveCachedManifest(ctx, etag, manifest) {
+  const key = getManifestCacheStorageKey(ctx);
+  try {
+    if (!etag || !isValidManifestV2(manifest)) {
+      localStorage.removeItem(key);
+      return;
+    }
+    localStorage.setItem(
+      key,
+      JSON.stringify({
+        etag: String(etag),
+        manifest,
+        cachedAt: Date.now(),
+      })
+    );
+  } catch {
+    try {
+      localStorage.removeItem(key);
+    } catch {}
+  }
+}
+
+export function clearOssManifestCache(rawConfig = null) {
+  try {
+    const ctx = buildOssContext(rawConfig || getOssSyncConfig());
+    localStorage.removeItem(getManifestCacheStorageKey(ctx));
+  } catch {}
+}
+
 // ── Web Crypto Signing Helpers ──
 
 function toBase64(bytes) {
@@ -197,7 +271,8 @@ function buildOssContext(rawConfig) {
   }
 
   const bucketHost = buildBucketHost(bucketName, endPoint);
-  const objectKey = `${basePath}/${WORKSPACE_FILENAME}`;
+  const manifestKey = `${basePath}/${OSS_MANIFEST_V2_FILENAME}`;
+  const legacyObjectKey = `${basePath}/${OSS_LEGACY_V1_FILENAME}`;
 
   return {
     accessKey,
@@ -206,7 +281,9 @@ function buildOssContext(rawConfig) {
     endPoint,
     basePath,
     bucketHost,
-    objectKey,
+    objectKey: manifestKey,
+    manifestKey,
+    legacyObjectKey,
   };
 }
 
@@ -232,7 +309,7 @@ function wrapCorsNetworkError(err) {
     return new Error(
       '浏览器跨域请求被拦截 (CORS)。请在阿里云 OSS 控制台「数据安全 -> 跨域设置」中添加规则：\n' +
       '• 来源 (Origin): *\n' +
-      '• 允许 Methods: GET, POST, PUT, HEAD, OPTIONS\n' +
+      '• 允许 Methods: GET, POST, PUT, DELETE, HEAD, OPTIONS\n' +
       '• 允许 Headers: *\n' +
       '• 暴露 Headers: ETag'
     );
@@ -240,84 +317,80 @@ function wrapCorsNetworkError(err) {
   return err;
 }
 
-async function readRemoteWorkspace(ctx) {
-  const expires = Math.floor(Date.now() / 1000) + 300;
-  const canonicalResource = `/${ctx.bucketName}/${ctx.objectKey}`;
-  const stringToSign = `GET\n\n\n${expires}\n${canonicalResource}`;
+async function buildPresignedUrl(ctx, method, objectKey, ttlSeconds = 300) {
+  const expires = Math.floor(Date.now() / 1000) + ttlSeconds;
+  const canonicalResource = `/${ctx.bucketName}/${objectKey}`;
+  const stringToSign = `${method}\n\n\n${expires}\n${canonicalResource}`;
   const signature = await hmacSha1Base64(ctx.secretKey, stringToSign);
-
-  const encodedPath = encodeObjectKeyPath(ctx.objectKey);
-  const url =
+  const encodedPath = encodeObjectKeyPath(objectKey);
+  return (
     `https://${ctx.bucketHost}/${encodedPath}` +
     `?OSSAccessKeyId=${encodeURIComponent(ctx.accessKey)}` +
     `&Expires=${expires}` +
-    `&Signature=${encodeURIComponent(signature)}`;
+    `&Signature=${encodeURIComponent(signature)}`
+  );
+}
+
+async function readRemoteObject(ctx, objectKey, { ifNoneMatch = '' } = {}) {
+  const url = await buildPresignedUrl(ctx, 'GET', objectKey, 300);
+  const shouldSendEtag = Boolean(ifNoneMatch && !etagHeaderBlockedInSession);
 
   let response;
   try {
     response = await desktopResilientFetch(url, {
       method: 'GET',
       cache: 'no-store',
+      ...(shouldSendEtag ? { headers: { 'If-None-Match': ifNoneMatch } } : {}),
     });
   } catch (networkErr) {
-    throw wrapCorsNetworkError(networkErr);
+    // Graceful fallback if user's browser CORS does not allow If-None-Match preflight
+    if (shouldSendEtag) {
+      etagHeaderBlockedInSession = true;
+      try {
+        response = await desktopResilientFetch(url, {
+          method: 'GET',
+          cache: 'no-store',
+        });
+      } catch (retryErr) {
+        throw wrapCorsNetworkError(retryErr);
+      }
+    } else {
+      throw wrapCorsNetworkError(networkErr);
+    }
+  }
+
+  if (response.status === 304) {
+    return {
+      status: 304,
+      notModified: true,
+      notFound: false,
+      etag: response.headers?.get('etag') || ifNoneMatch || null,
+      data: null,
+    };
   }
 
   if (response.status === 404) {
-    return {
-      isEmpty: true,
-      docs: [],
-      groups: [],
-      histories: [],
-      customThemes: [],
-      customPlatforms: [],
-      tombstones: { docs: {}, groups: {}, histories: {}, themes: {}, platforms: {}, clearedHistoryDocs: {} },
-    };
+    return { status: 404, notModified: false, notFound: true, etag: null, data: null };
   }
 
   if (!response.ok) {
     const errBody = await response.text().catch(() => '');
     const parsedErr = parseOssXmlError(errBody);
     if (response.status === 403 && /NoSuchKey/i.test(errBody)) {
-      return {
-        isEmpty: true,
-        docs: [],
-        groups: [],
-        histories: [],
-        customThemes: [],
-        customPlatforms: [],
-        tombstones: { docs: {}, groups: {}, histories: {}, themes: {}, platforms: {}, clearedHistoryDocs: {} },
-      };
+      return { status: 404, notModified: false, notFound: true, etag: null, data: null };
     }
     throw new Error(`OSS 读取失败 (${response.status}): ${parsedErr || response.statusText}`);
   }
 
+  const etag = response.headers?.get('etag') || null;
   const buffer = await response.arrayBuffer();
   const data = await decodeWorkspacePayload(buffer, 'OSS');
-  if (!data) {
-    return {
-      isEmpty: true,
-      docs: [],
-      groups: [],
-      histories: [],
-      customThemes: [],
-      customPlatforms: [],
-      tombstones: { docs: {}, groups: {}, histories: {}, themes: {}, platforms: {}, clearedHistoryDocs: {} },
-    };
-  }
-
   return {
-    isEmpty: false,
-    docs: Array.isArray(data.docs) ? data.docs : [],
-    groups: Array.isArray(data.groups) ? data.groups : [],
-    histories: Array.isArray(data.histories) ? data.histories : [],
-    customThemes: Array.isArray(data.customThemes) ? data.customThemes : [],
-    customPlatforms: Array.isArray(data.customPlatforms)
-      ? data.customPlatforms.filter(isCustomPlatform).map((p) => normalizeCustomPlatform(p)).filter(Boolean)
-      : [],
-    tombstones: data.tombstones && typeof data.tombstones === 'object'
-      ? data.tombstones
-      : { docs: {}, groups: {}, histories: {}, themes: {}, platforms: {}, clearedHistoryDocs: {} },
+    status: 200,
+    notModified: false,
+    notFound: !data,
+    etag,
+    data,
   };
 }
 
@@ -335,7 +408,7 @@ async function writeRemoteObject(ctx, objectKey, content, contentType = 'applica
   const signature = await hmacSha1Base64(ctx.secretKey, policyBase64);
 
   const blob = new Blob([content], { type: contentType });
-  const file = new File([blob], objectKey.split('/').pop() || WORKSPACE_FILENAME, { type: contentType });
+  const file = new File([blob], objectKey.split('/').pop() || OSS_MANIFEST_V2_FILENAME, { type: contentType });
 
   const formData = new FormData();
   formData.append('key', objectKey);
@@ -362,118 +435,153 @@ async function writeRemoteObject(ctx, objectKey, content, contentType = 'applica
     const parsedErr = parseOssXmlError(errBody);
     throw new Error(`OSS 写入失败 (${response.status}): ${parsedErr || response.statusText}`);
   }
+
+  return {
+    etag: response.headers?.get('etag') || null,
+  };
 }
 
-async function writeRemoteWorkspace(ctx, payload) {
-  const encoded = await encodeWorkspacePayload({
-    version: 1,
-    updatedAt: Date.now(),
-    docs: payload.docs || [],
-    groups: payload.groups || [],
-    histories: payload.histories || [],
-    customThemes: payload.customThemes || [],
-    customPlatforms: payload.customPlatforms || [],
-    tombstones: payload.tombstones || {},
-  });
-  await writeRemoteObject(ctx, ctx.objectKey, encoded.bodyBytes, encoded.contentType);
-  return buildUploadStats(encoded);
+async function deleteRemoteObjectBestEffort(ctx, objectKey) {
+  try {
+    const url = await buildPresignedUrl(ctx, 'DELETE', objectKey, 180);
+    await desktopResilientFetch(url, { method: 'DELETE' });
+  } catch {
+    // Non-fatal: RAM policy or CORS may not grant DELETE permission
+  }
 }
 
-/**
- * Test Aliyun OSS bucket read & write permissions and return workspace metrics.
- */
-export async function testOssSyncConnection(rawConfig) {
-  const ctx = buildOssContext(rawConfig || getOssSyncConfig());
-  const state = await readRemoteWorkspace(ctx);
+async function writeEncodedObject(ctx, objectKey, payload) {
+  const encoded = await encodeWorkspacePayload(payload);
+  const { etag } = await writeRemoteObject(ctx, objectKey, encoded.bodyBytes, encoded.contentType);
+  return { encoded, etag };
+}
 
-  // Verify write permission with a lightweight probe object inside basePath
-  const probeKey = `${ctx.basePath}/.connection-probe.json`;
-  await writeRemoteObject(
-    ctx,
-    probeKey,
-    JSON.stringify({ ok: true, testedAt: Date.now() }),
-    'application/json'
+function normalizeCustomThemesList(list = []) {
+  return (Array.isArray(list) ? list : []).filter(
+    t => t && t.id && !builtInThemeIds.has(t.id) && (t.isCustom || String(t.id).startsWith('custom-'))
   );
+}
 
-  const activeDocs = state.docs.filter(d => d && !d.isDeleted && !d.is_deleted);
+function normalizeCustomPlatformsList(list = null) {
+  const raw = Array.isArray(list) ? list : loadCustomPlatforms();
+  return raw
+    .filter(isCustomPlatform)
+    .map((p) => normalizeCustomPlatform(p))
+    .filter(Boolean);
+}
+
+function normalizeManifestV2(raw) {
   return {
-    bucketName: ctx.bucketName,
-    endPoint: ctx.endPoint,
-    basePath: ctx.basePath,
-    objectKey: ctx.objectKey,
-    isEmpty: state.isEmpty,
-    docCount: activeDocs.length,
-    groupCount: state.groups.length,
-    historyCount: state.histories.length,
-    themeCount: state.customThemes.length,
-    platformCount: state.customPlatforms.length,
+    version: 2,
+    updatedAt: Number(raw?.updatedAt) || 0,
+    docs: raw?.docs && typeof raw.docs === 'object' && !Array.isArray(raw.docs) ? raw.docs : {},
+    histories: raw?.histories && typeof raw.histories === 'object' && !Array.isArray(raw.histories) ? raw.histories : {},
+    groups: Array.isArray(raw?.groups) ? raw.groups : [],
+    customThemes: normalizeCustomThemesList(raw?.customThemes),
+    customPlatforms: normalizeCustomPlatformsList(raw?.customPlatforms || []),
+    tombstones: normalizeTombstones(raw?.tombstones),
   };
 }
 
-/**
- * Pull all documents, groups, histories, custom themes & custom platforms from Aliyun OSS bucket.
- */
-export async function pullFromOss(rawConfig) {
-  const ctx = buildOssContext(rawConfig || getOssSyncConfig());
-  const state = await readRemoteWorkspace(ctx);
-  recordKnownTimestamps(state.docs, state.groups, state.histories, state.customThemes, state.customPlatforms);
-  setOssLastSyncTime();
-  return {
-    docs: state.docs,
-    groups: state.groups,
-    histories: state.histories,
-    customThemes: state.customThemes,
-    customPlatforms: state.customPlatforms,
-  };
-}
-
-/**
- * Push all local documents, groups, histories, custom themes & custom platforms to Aliyun OSS bucket.
- */
-export function pushAllToOss(
-  rawConfig,
-  localDocs = [],
-  localGroups = [],
-  localHistories = [],
-  localCustomThemes = [],
-  localCustomPlatforms = null
-) {
-  return enqueueOssTask(async () => {
-    const ctx = buildOssContext(rawConfig || getOssSyncConfig());
-    const remoteState = await readRemoteWorkspace(ctx);
-    const tombstones = mergeAllTombstones(loadLocalTombstones(), remoteState.tombstones);
-
-    const validThemes = (localCustomThemes || []).filter(
-      t => t && t.id && !builtInThemeIds.has(t.id) && (t.isCustom || String(t.id).startsWith('custom-'))
-    );
-    const rawPlatforms = Array.isArray(localCustomPlatforms) ? localCustomPlatforms : loadCustomPlatforms();
-    const validPlatforms = rawPlatforms
-      .filter(isCustomPlatform)
-      .map((p) => normalizeCustomPlatform(p))
-      .filter(Boolean);
-
-    const uploadStats = await writeRemoteWorkspace(ctx, {
-      docs: localDocs,
-      groups: localGroups,
-      histories: localHistories,
-      customThemes: validThemes,
-      customPlatforms: validPlatforms,
-      tombstones,
-    });
-
-    recordKnownTimestamps(localDocs, localGroups, localHistories, validThemes, validPlatforms);
-    saveLocalTombstones(tombstones);
-    setOssLastSyncTime();
-
+function normalizeLegacyV1State(data) {
+  if (!data) {
     return {
-      pushedDocs: localDocs.length,
-      pushedGroups: localGroups.length,
-      pushedHistories: localHistories.length,
-      pushedThemes: validThemes.length,
-      pushedPlatforms: validPlatforms.length,
-      uploadStats,
+      isEmpty: true,
+      docs: [],
+      groups: [],
+      histories: [],
+      customThemes: [],
+      customPlatforms: [],
+      tombstones: createEmptyTombstones(),
     };
+  }
+  return {
+    isEmpty: false,
+    docs: Array.isArray(data.docs) ? data.docs : [],
+    groups: Array.isArray(data.groups) ? data.groups : [],
+    histories: Array.isArray(data.histories) ? data.histories : [],
+    customThemes: normalizeCustomThemesList(data.customThemes),
+    customPlatforms: normalizeCustomPlatformsList(data.customPlatforms || []),
+    tombstones: normalizeTombstones(data.tombstones),
+  };
+}
+
+/**
+ * Read manifest-v2.json using ETag (304 Not Modified) caching; fall back seamlessly
+ * to legacy workspace-v1.json if manifest-v2.json does not exist yet.
+ */
+async function readRemoteManifestOrLegacy(ctx) {
+  const cached = loadCachedManifest(ctx);
+  const res = await readRemoteObject(ctx, ctx.manifestKey, {
+    ifNoneMatch: cached?.etag || '',
   });
+
+  if (res.notModified && cached?.manifest) {
+    return {
+      mode: 'v2',
+      isEmpty: false,
+      cacheHit304: true,
+      etag: res.etag || cached.etag,
+      manifest: normalizeManifestV2(cached.manifest),
+      legacyState: null,
+    };
+  }
+
+  if (!res.notFound && isValidManifestV2(res.data)) {
+    const manifest = normalizeManifestV2(res.data);
+    saveCachedManifest(ctx, res.etag, manifest);
+    return {
+      mode: 'v2',
+      isEmpty: false,
+      cacheHit304: false,
+      etag: res.etag,
+      manifest,
+      legacyState: null,
+    };
+  }
+
+  // Manifest v2 not present -> check legacy single-file workspace-v1.json
+  const legacyRes = await readRemoteObject(ctx, ctx.legacyObjectKey);
+  if (!legacyRes.notFound && legacyRes.data) {
+    return {
+      mode: 'legacy-v1',
+      isEmpty: false,
+      cacheHit304: false,
+      etag: null,
+      manifest: null,
+      legacyState: normalizeLegacyV1State(legacyRes.data),
+    };
+  }
+
+  return {
+    mode: 'empty',
+    isEmpty: true,
+    cacheHit304: false,
+    etag: null,
+    manifest: null,
+    legacyState: normalizeLegacyV1State(null),
+  };
+}
+
+async function readDocShard(ctx, fullKey) {
+  const res = await readRemoteObject(ctx, fullKey);
+  if (res.notFound || !res.data) return null;
+  if (res.data.doc && typeof res.data.doc === 'object') {
+    return res.data.doc;
+  }
+  if (res.data.id) {
+    return res.data;
+  }
+  return null;
+}
+
+async function readHistoryShard(ctx, fullKey) {
+  const res = await readRemoteObject(ctx, fullKey);
+  if (res.notFound || !res.data) return [];
+  if (Array.isArray(res.data.items)) {
+    return res.data.items;
+  }
+  return [];
 }
 
 function reconcileEntities(
@@ -501,7 +609,9 @@ function reconcileEntities(
       const cloudTs = Number(getTs(cloud)) || 0;
       if (localTs >= cloudTs) {
         merged.push(local);
-        if (localTs > cloudTs) hasUploadNeed = true;
+        if (localTs > cloudTs || computeEntityHash(local) !== computeEntityHash(cloud)) {
+          hasUploadNeed = true;
+        }
       } else {
         merged.push(cloud);
       }
@@ -526,7 +636,269 @@ function reconcileEntities(
 }
 
 /**
- * Intelligent Two-Way Incremental Sync with Aliyun OSS Bucket.
+ * Test Aliyun OSS bucket read & write permissions using lightweight manifest-v2 metadata
+ * (zero document bodies downloaded!).
+ */
+export async function testOssSyncConnection(rawConfig) {
+  const ctx = buildOssContext(rawConfig || getOssSyncConfig());
+  const remote = await readRemoteManifestOrLegacy(ctx);
+
+  // Verify write permission with a lightweight probe object inside basePath
+  const probeKey = `${ctx.basePath}/.connection-probe.json`;
+  await writeRemoteObject(
+    ctx,
+    probeKey,
+    JSON.stringify({ ok: true, testedAt: Date.now() }),
+    'application/json'
+  );
+
+  if (remote.mode === 'v2' && remote.manifest) {
+    const m = remote.manifest;
+    const activeDocCount = Object.values(m.docs).filter((d) => d && !d.isDeleted).length;
+    const historyCount = Object.values(m.histories).reduce((sum, h) => sum + (Number(h?.count) || 0), 0);
+    return {
+      bucketName: ctx.bucketName,
+      endPoint: ctx.endPoint,
+      basePath: ctx.basePath,
+      objectKey: ctx.manifestKey,
+      isEmpty: false,
+      docCount: activeDocCount,
+      groupCount: m.groups.length,
+      historyCount,
+      themeCount: m.customThemes.length,
+      platformCount: m.customPlatforms.length,
+    };
+  }
+
+  const state = remote.legacyState || normalizeLegacyV1State(null);
+  const activeDocs = state.docs.filter(d => d && !d.isDeleted && !d.is_deleted);
+  return {
+    bucketName: ctx.bucketName,
+    endPoint: ctx.endPoint,
+    basePath: ctx.basePath,
+    objectKey: ctx.manifestKey,
+    isEmpty: remote.isEmpty,
+    docCount: activeDocs.length,
+    groupCount: state.groups.length,
+    historyCount: state.histories.length,
+    themeCount: state.customThemes.length,
+    platformCount: state.customPlatforms.length,
+  };
+}
+
+/**
+ * Pull all documents, groups, histories, custom themes & custom platforms from Aliyun OSS bucket.
+ */
+export async function pullFromOss(rawConfig) {
+  const ctx = buildOssContext(rawConfig || getOssSyncConfig());
+  const remote = await readRemoteManifestOrLegacy(ctx);
+
+  if (remote.mode === 'v2' && remote.manifest) {
+    const m = remote.manifest;
+    const docEntries = Object.entries(m.docs || {});
+    const historyEntries = Object.entries(m.histories || {});
+
+    const downloadedDocs = (
+      await runWithConcurrency(docEntries, SHARD_CONCURRENCY, async ([docId, entry]) => {
+        const relKey = entry?.key || buildRelativeShardKey(OSS_DOCS_DIR, docId);
+        return await readDocShard(ctx, buildFullObjectKey(ctx.basePath, relKey));
+      })
+    ).filter(Boolean);
+
+    const downloadedHistoryArrays = await runWithConcurrency(
+      historyEntries,
+      SHARD_CONCURRENCY,
+      async ([docId, entry]) => {
+        const relKey = entry?.key || buildRelativeShardKey(OSS_HISTORIES_DIR, docId);
+        return await readHistoryShard(ctx, buildFullObjectKey(ctx.basePath, relKey));
+      }
+    );
+    const downloadedHistories = downloadedHistoryArrays.flat();
+
+    recordKnownTimestamps(
+      downloadedDocs,
+      m.groups,
+      downloadedHistories,
+      m.customThemes,
+      m.customPlatforms
+    );
+    setOssLastSyncTime();
+    return {
+      docs: downloadedDocs,
+      groups: m.groups,
+      histories: downloadedHistories,
+      customThemes: m.customThemes,
+      customPlatforms: m.customPlatforms,
+    };
+  }
+
+  const state = remote.legacyState || normalizeLegacyV1State(null);
+  recordKnownTimestamps(state.docs, state.groups, state.histories, state.customThemes, state.customPlatforms);
+  setOssLastSyncTime();
+  return {
+    docs: state.docs,
+    groups: state.groups,
+    histories: state.histories,
+    customThemes: state.customThemes,
+    customPlatforms: state.customPlatforms,
+  };
+}
+
+/**
+ * Push local state to Aliyun OSS using per-document incremental sharding:
+ * only modified/new doc & history shards are uploaded before updating manifest-v2.json.
+ */
+export function pushAllToOss(
+  rawConfig,
+  localDocs = [],
+  localGroups = [],
+  localHistories = [],
+  localCustomThemes = [],
+  localCustomPlatforms = null
+) {
+  return enqueueOssTask(async () => {
+    const ctx = buildOssContext(rawConfig || getOssSyncConfig());
+    const remote = await readRemoteManifestOrLegacy(ctx);
+    const remoteTombstones =
+      remote.mode === 'v2' && remote.manifest
+        ? remote.manifest.tombstones
+        : remote.legacyState?.tombstones || createEmptyTombstones();
+    const tombstones = normalizeTombstones(mergeAllTombstones(loadLocalTombstones(), remoteTombstones));
+
+    const validThemes = normalizeCustomThemesList(localCustomThemes);
+    const validPlatforms = normalizeCustomPlatformsList(localCustomPlatforms);
+    const existingDocsIndex = remote.mode === 'v2' && remote.manifest ? remote.manifest.docs : {};
+    const existingHistIndex = remote.mode === 'v2' && remote.manifest ? remote.manifest.histories : {};
+
+    const nextDocsIndex = {};
+    const docsToUpload = [];
+    let skippedDocs = 0;
+
+    for (const doc of localDocs) {
+      if (!doc || !doc.id) continue;
+      const id = String(doc.id);
+      const hash = computeEntityHash(doc);
+      const prev = existingDocsIndex[id];
+      const relKey = prev?.key || buildRelativeShardKey(OSS_DOCS_DIR, id);
+      const entry = {
+        key: relKey,
+        updatedAt: Number(doc.updatedAt) || 0,
+        hash,
+        isDeleted: Boolean(doc.isDeleted || doc.is_deleted),
+      };
+      nextDocsIndex[id] = entry;
+      if (prev && prev.hash === hash) {
+        skippedDocs += 1;
+      } else {
+        docsToUpload.push({ doc, fullKey: buildFullObjectKey(ctx.basePath, relKey) });
+      }
+    }
+
+    const groupedHistories = groupHistoriesByDocId(localHistories);
+    const nextHistIndex = {};
+    const historiesToUpload = [];
+    let skippedHistoryBuckets = 0;
+
+    for (const [docId, items] of groupedHistories.entries()) {
+      if (!items.length) continue;
+      const meta = computeHistoryBucketMeta(items);
+      const prev = existingHistIndex[docId];
+      const relKey = prev?.key || buildRelativeShardKey(OSS_HISTORIES_DIR, docId);
+      nextHistIndex[docId] = {
+        key: relKey,
+        updatedAt: meta.updatedAt,
+        hash: meta.hash,
+        count: meta.count,
+      };
+      if (prev && prev.hash === meta.hash) {
+        skippedHistoryBuckets += 1;
+      } else {
+        historiesToUpload.push({ docId, items, fullKey: buildFullObjectKey(ctx.basePath, relKey) });
+      }
+    }
+
+    // Collect stale remote shards that no longer exist locally
+    const staleKeys = [];
+    for (const [id, entry] of Object.entries(existingDocsIndex)) {
+      if (!nextDocsIndex[id] && entry?.key) {
+        staleKeys.push(buildFullObjectKey(ctx.basePath, entry.key));
+      }
+    }
+    for (const [docId, entry] of Object.entries(existingHistIndex)) {
+      if (!nextHistIndex[docId] && entry?.key) {
+        staleKeys.push(buildFullObjectKey(ctx.basePath, entry.key));
+      }
+    }
+
+    // 1. Upload changed doc & history shards first (atomic-order safety)
+    const encodedUploads = [];
+    const docUploadResults = await runWithConcurrency(docsToUpload, SHARD_CONCURRENCY, async (item) => {
+      const { encoded } = await writeEncodedObject(ctx, item.fullKey, { version: 2, doc: item.doc });
+      return encoded;
+    });
+    encodedUploads.push(...docUploadResults);
+
+    const histUploadResults = await runWithConcurrency(historiesToUpload, SHARD_CONCURRENCY, async (bucket) => {
+      const { encoded } = await writeEncodedObject(ctx, bucket.fullKey, {
+        version: 2,
+        docId: bucket.docId,
+        items: bucket.items,
+      });
+      return encoded;
+    });
+    encodedUploads.push(...histUploadResults);
+
+    // 2. Commit manifest-v2.json only after all shards succeeded
+    const nextManifest = {
+      version: 2,
+      updatedAt: Date.now(),
+      docs: nextDocsIndex,
+      histories: nextHistIndex,
+      groups: localGroups,
+      customThemes: validThemes,
+      customPlatforms: validPlatforms,
+      tombstones,
+    };
+    const { encoded: manifestEncoded, etag: manifestEtag } = await writeEncodedObject(
+      ctx,
+      ctx.manifestKey,
+      nextManifest
+    );
+    encodedUploads.push(manifestEncoded);
+    saveCachedManifest(ctx, manifestEtag, nextManifest);
+
+    // 3. Best-effort cleanup of obsolete remote shards
+    if (staleKeys.length > 0) {
+      await runWithConcurrency(staleKeys, SHARD_CONCURRENCY, (k) => deleteRemoteObjectBestEffort(ctx, k));
+    }
+
+    recordKnownTimestamps(localDocs, localGroups, localHistories, validThemes, validPlatforms);
+    saveLocalTombstones(tombstones);
+    setOssLastSyncTime();
+
+    const uploadStats = aggregateIncrementalUploadStats(encodedUploads, {
+      uploadedDocs: docsToUpload.length,
+      skippedDocs,
+      uploadedHistoryBuckets: historiesToUpload.length,
+      skippedHistoryBuckets,
+      downloadedDocs: 0,
+      downloadedHistoryBuckets: 0,
+      cacheHit304: remote.cacheHit304,
+    });
+
+    return {
+      pushedDocs: localDocs.length,
+      pushedGroups: localGroups.length,
+      pushedHistories: localHistories.length,
+      pushedThemes: validThemes.length,
+      pushedPlatforms: validPlatforms.length,
+      uploadStats,
+    };
+  });
+}
+
+/**
+ * Intelligent Two-Way Per-Document Incremental Sync + ETag (304) with Aliyun OSS Bucket.
  */
 export function syncOssBidirectional(
   rawConfig,
@@ -538,86 +910,395 @@ export function syncOssBidirectional(
 ) {
   return enqueueOssTask(async () => {
     const ctx = buildOssContext(rawConfig || getOssSyncConfig());
-    const remoteState = await readRemoteWorkspace(ctx);
-    const localTombstones = loadLocalTombstones();
-    const mergedTombstones = mergeAllTombstones(localTombstones, remoteState.tombstones);
+    const remote = await readRemoteManifestOrLegacy(ctx);
+    const localTombstones = normalizeTombstones(loadLocalTombstones());
+    const validLocalThemes = normalizeCustomThemesList(localCustomThemes);
+    const validLocalPlatforms = normalizeCustomPlatformsList(localCustomPlatforms);
 
-    const validLocalThemes = (localCustomThemes || []).filter(
-      t => t && t.id && !builtInThemeIds.has(t.id) && (t.isCustom || String(t.id).startsWith('custom-'))
-    );
-    const rawLocalPlatforms = Array.isArray(localCustomPlatforms) ? localCustomPlatforms : loadCustomPlatforms();
-    const validLocalPlatforms = rawLocalPlatforms
-      .filter(isCustomPlatform)
-      .map((p) => normalizeCustomPlatform(p))
-      .filter(Boolean);
+    // ── Path A: Empty bucket OR first-time seamless migration from legacy workspace-v1.json ──
+    if (remote.mode !== 'v2' || !remote.manifest) {
+      const legacy = remote.legacyState || normalizeLegacyV1State(null);
+      const mergedTombstones = normalizeTombstones(mergeAllTombstones(localTombstones, legacy.tombstones));
 
-    const groupRes = reconcileEntities(localGroups, remoteState.groups, localTombstones.groups, remoteState.tombstones.groups);
-    const docRes = reconcileEntities(localDocs, remoteState.docs, localTombstones.docs, remoteState.tombstones.docs);
-    const historyRes = reconcileEntities(
-      localHistories,
-      remoteState.histories,
-      localTombstones.histories,
-      remoteState.tombstones.histories,
-      item => item.updatedAt || item.createdAt || 0,
-      (item, ts, deletedSide) => {
-        const clearedBucket = deletedSide === 'cloud'
-          ? remoteState.tombstones.clearedHistoryDocs
-          : localTombstones.clearedHistoryDocs;
-        const clearedAt = Number(clearedBucket?.[item.docId]) || 0;
-        return deletedSide === 'cloud' ? clearedAt > ts : clearedAt >= ts;
+      const groupRes = reconcileEntities(localGroups, legacy.groups, localTombstones.groups, legacy.tombstones.groups);
+      const docRes = reconcileEntities(localDocs, legacy.docs, localTombstones.docs, legacy.tombstones.docs);
+      const historyRes = reconcileEntities(
+        localHistories,
+        legacy.histories,
+        localTombstones.histories,
+        legacy.tombstones.histories,
+        item => item.updatedAt || item.createdAt || 0,
+        (item, ts, deletedSide) => {
+          const clearedBucket = deletedSide === 'cloud'
+            ? legacy.tombstones.clearedHistoryDocs
+            : localTombstones.clearedHistoryDocs;
+          const clearedAt = Number(clearedBucket?.[item.docId]) || 0;
+          return deletedSide === 'cloud' ? clearedAt > ts : clearedAt >= ts;
+        }
+      );
+      const themeRes = reconcileEntities(validLocalThemes, legacy.customThemes, localTombstones.themes, legacy.tombstones.themes);
+      const platformRes = reconcileEntities(
+        validLocalPlatforms,
+        legacy.customPlatforms,
+        localTombstones.platforms,
+        legacy.tombstones.platforms
+      );
+
+      const mergedDocs = docRes.merged;
+      const mergedGroups = groupRes.merged;
+      const mergedHistories = historyRes.merged;
+      const mergedThemes = themeRes.merged;
+      const mergedPlatforms = platformRes.merged;
+
+      const nextDocsIndex = {};
+      const docsToUpload = [];
+      for (const doc of mergedDocs) {
+        if (!doc || !doc.id) continue;
+        const id = String(doc.id);
+        const relKey = buildRelativeShardKey(OSS_DOCS_DIR, id);
+        nextDocsIndex[id] = {
+          key: relKey,
+          updatedAt: Number(doc.updatedAt) || 0,
+          hash: computeEntityHash(doc),
+          isDeleted: Boolean(doc.isDeleted || doc.is_deleted),
+        };
+        docsToUpload.push({ doc, fullKey: buildFullObjectKey(ctx.basePath, relKey) });
       }
-    );
-    const themeRes = reconcileEntities(validLocalThemes, remoteState.customThemes, localTombstones.themes, remoteState.tombstones.themes);
-    const platformRes = reconcileEntities(
-      validLocalPlatforms,
-      remoteState.customPlatforms,
-      localTombstones.platforms,
-      remoteState.tombstones.platforms
-    );
 
-    const mergedGroups = groupRes.merged;
-    const mergedDocs = docRes.merged;
-    const mergedHistories = historyRes.merged;
-    const mergedThemes = themeRes.merged;
-    const mergedPlatforms = platformRes.merged;
+      const groupedMergedHistories = groupHistoriesByDocId(mergedHistories);
+      const nextHistIndex = {};
+      const historiesToUpload = [];
+      for (const [docId, items] of groupedMergedHistories.entries()) {
+        if (!items.length) continue;
+        const meta = computeHistoryBucketMeta(items);
+        const relKey = buildRelativeShardKey(OSS_HISTORIES_DIR, docId);
+        nextHistIndex[docId] = {
+          key: relKey,
+          updatedAt: meta.updatedAt,
+          hash: meta.hash,
+          count: meta.count,
+        };
+        historiesToUpload.push({ docId, items, fullKey: buildFullObjectKey(ctx.basePath, relKey) });
+      }
 
-    const needsUpload =
-      remoteState.isEmpty ||
-      groupRes.hasUploadNeed ||
-      docRes.hasUploadNeed ||
-      historyRes.hasUploadNeed ||
-      themeRes.hasUploadNeed ||
-      platformRes.hasUploadNeed;
+      const encodedUploads = [];
+      const uploadedDocEncs = await runWithConcurrency(docsToUpload, SHARD_CONCURRENCY, async (item) => {
+        const { encoded } = await writeEncodedObject(ctx, item.fullKey, { version: 2, doc: item.doc });
+        return encoded;
+      });
+      encodedUploads.push(...uploadedDocEncs);
 
-    let uploadStats = null;
-    if (needsUpload) {
-      uploadStats = await writeRemoteWorkspace(ctx, {
+      const uploadedHistEncs = await runWithConcurrency(historiesToUpload, SHARD_CONCURRENCY, async (bucket) => {
+        const { encoded } = await writeEncodedObject(ctx, bucket.fullKey, {
+          version: 2,
+          docId: bucket.docId,
+          items: bucket.items,
+        });
+        return encoded;
+      });
+      encodedUploads.push(...uploadedHistEncs);
+
+      const nextManifest = {
+        version: 2,
+        updatedAt: Date.now(),
+        docs: nextDocsIndex,
+        histories: nextHistIndex,
+        groups: mergedGroups,
+        customThemes: mergedThemes,
+        customPlatforms: mergedPlatforms,
+        tombstones: mergedTombstones,
+      };
+      const { encoded: manifestEnc, etag: manifestEtag } = await writeEncodedObject(
+        ctx,
+        ctx.manifestKey,
+        nextManifest
+      );
+      encodedUploads.push(manifestEnc);
+      saveCachedManifest(ctx, manifestEtag, nextManifest);
+
+      saveLocalTombstones(mergedTombstones);
+      recordKnownTimestamps(mergedDocs, mergedGroups, mergedHistories, mergedThemes, mergedPlatforms);
+      setOssLastSyncTime();
+
+      const uploadStats = aggregateIncrementalUploadStats(encodedUploads, {
+        uploadedDocs: docsToUpload.length,
+        skippedDocs: 0,
+        uploadedHistoryBuckets: historiesToUpload.length,
+        skippedHistoryBuckets: 0,
+        downloadedDocs: 0,
+        downloadedHistoryBuckets: 0,
+        cacheHit304: false,
+      });
+
+      return {
         docs: mergedDocs,
         groups: mergedGroups,
         histories: mergedHistories,
         customThemes: mergedThemes,
         customPlatforms: mergedPlatforms,
-        tombstones: mergedTombstones,
+        uploadStats,
+        stats: {
+          totalDocs: mergedDocs.length,
+          totalGroups: mergedGroups.length,
+          totalHistories: mergedHistories.length,
+          totalThemes: mergedThemes.length,
+          totalPlatforms: mergedPlatforms.length,
+          migratedFromV1: remote.mode === 'legacy-v1',
+          cacheHit304: false,
+        },
+      };
+    }
+
+    // ── Path B: Native Manifest v2 Per-Document Incremental Sync (+ ETag 304) ──
+    const remoteManifest = remote.manifest;
+    const mergedTombstones = normalizeTombstones(mergeAllTombstones(localTombstones, remoteManifest.tombstones));
+
+    const groupRes = reconcileEntities(
+      localGroups,
+      remoteManifest.groups,
+      localTombstones.groups,
+      remoteManifest.tombstones.groups
+    );
+    const themeRes = reconcileEntities(
+      validLocalThemes,
+      remoteManifest.customThemes,
+      localTombstones.themes,
+      remoteManifest.tombstones.themes
+    );
+    const platformRes = reconcileEntities(
+      validLocalPlatforms,
+      remoteManifest.customPlatforms,
+      localTombstones.platforms,
+      remoteManifest.tombstones.platforms
+    );
+
+    const docPlan = planIncrementalDocSync({
+      localDocs,
+      remoteManifestDocs: remoteManifest.docs,
+      localTombstones: localTombstones.docs,
+      remoteTombstones: remoteManifest.tombstones.docs,
+      basePath: ctx.basePath,
+    });
+
+    const historyPlan = planIncrementalHistorySync({
+      localHistories,
+      remoteManifestHistories: remoteManifest.histories,
+      localHistoryTombstones: localTombstones.histories,
+      remoteHistoryTombstones: remoteManifest.tombstones.histories,
+      localClearedHistoryDocs: localTombstones.clearedHistoryDocs,
+      remoteClearedHistoryDocs: remoteManifest.tombstones.clearedHistoryDocs,
+      basePath: ctx.basePath,
+    });
+
+    // 1. Download ONLY changed/missing doc shards
+    const downloadedDocsResults = await runWithConcurrency(
+      docPlan.docsToDownload,
+      SHARD_CONCURRENCY,
+      async (item) => {
+        const doc = await readDocShard(ctx, item.fullKey);
+        return { item, doc };
+      }
+    );
+
+    // 2. Download ONLY differing per-doc history shards and reconcile at item level
+    const downloadedHistoryResults = await runWithConcurrency(
+      historyPlan.bucketsToDownload,
+      SHARD_CONCURRENCY,
+      async (bucket) => {
+        const cloudItems = await readHistoryShard(ctx, bucket.fullKey);
+        const reconciled = reconcileEntities(
+          bucket.localItems,
+          cloudItems,
+          localTombstones.histories,
+          remoteManifest.tombstones.histories,
+          item => item.updatedAt || item.createdAt || 0,
+          (item, ts, deletedSide) => {
+            const clearedBucket = deletedSide === 'cloud'
+              ? remoteManifest.tombstones.clearedHistoryDocs
+              : localTombstones.clearedHistoryDocs;
+            const clearedAt = Number(clearedBucket?.[item.docId]) || 0;
+            return deletedSide === 'cloud' ? clearedAt > ts : clearedAt >= ts;
+          }
+        );
+        return { bucket, mergedItems: reconciled.merged };
+      }
+    );
+
+    // Build final merged docs & manifest doc index
+    const mergedDocs = [];
+    const nextDocsIndex = {};
+
+    for (const kept of docPlan.keptLocalDocs) {
+      mergedDocs.push(kept.doc);
+      nextDocsIndex[String(kept.doc.id)] = kept.entry;
+    }
+
+    for (const toUpload of docPlan.docsToUpload) {
+      mergedDocs.push(toUpload.doc);
+      nextDocsIndex[toUpload.id] = {
+        key: toUpload.relKey,
+        updatedAt: toUpload.updatedAt,
+        hash: toUpload.hash,
+        isDeleted: toUpload.isDeleted,
+      };
+    }
+
+    for (const { item, doc } of downloadedDocsResults) {
+      if (doc && doc.id) {
+        mergedDocs.push(doc);
+        nextDocsIndex[String(doc.id)] = item.remoteEntry;
+      }
+    }
+
+    // Build final merged histories & manifest history index
+    const mergedHistories = [];
+    const nextHistIndex = {};
+    const finalHistoryBucketsToUpload = [...historyPlan.bucketsToUpload];
+    const staleKeysToDelete = [
+      ...docPlan.staleRemoteKeysToDelete,
+      ...historyPlan.staleRemoteKeysToDelete,
+    ];
+
+    for (const kept of historyPlan.keptLocalBuckets) {
+      mergedHistories.push(...kept.items);
+      nextHistIndex[kept.docId] = kept.entry;
+    }
+
+    for (const toUpload of historyPlan.bucketsToUpload) {
+      mergedHistories.push(...toUpload.items);
+      nextHistIndex[toUpload.docId] = {
+        key: toUpload.relKey,
+        updatedAt: toUpload.updatedAt,
+        hash: toUpload.hash,
+        count: toUpload.count,
+      };
+    }
+
+    for (const { bucket, mergedItems } of downloadedHistoryResults) {
+      if (mergedItems.length === 0) {
+        staleKeysToDelete.push(bucket.fullKey);
+        continue;
+      }
+      mergedHistories.push(...mergedItems);
+      const meta = computeHistoryBucketMeta(mergedItems);
+      nextHistIndex[bucket.docId] = {
+        key: bucket.relKey,
+        updatedAt: meta.updatedAt,
+        hash: meta.hash,
+        count: meta.count,
+      };
+      if (meta.hash !== bucket.remoteEntry.hash) {
+        finalHistoryBucketsToUpload.push({
+          docId: bucket.docId,
+          items: mergedItems,
+          relKey: bucket.relKey,
+          fullKey: bucket.fullKey,
+          hash: meta.hash,
+          updatedAt: meta.updatedAt,
+          count: meta.count,
+        });
+      }
+    }
+
+    const nextManifest = {
+      version: 2,
+      updatedAt: Date.now(),
+      docs: nextDocsIndex,
+      histories: nextHistIndex,
+      groups: groupRes.merged,
+      customThemes: themeRes.merged,
+      customPlatforms: platformRes.merged,
+      tombstones: mergedTombstones,
+    };
+
+    const needsManifestUpload =
+      docPlan.docsToUpload.length > 0 ||
+      finalHistoryBucketsToUpload.length > 0 ||
+      groupRes.hasUploadNeed ||
+      themeRes.hasUploadNeed ||
+      platformRes.hasUploadNeed ||
+      hasManifestChanged(remoteManifest, nextManifest);
+
+    let uploadStats = null;
+    if (needsManifestUpload) {
+      // 3. Upload ONLY changed doc & history shards first
+      const encodedUploads = [];
+      const uploadedDocEncs = await runWithConcurrency(
+        docPlan.docsToUpload,
+        SHARD_CONCURRENCY,
+        async (item) => {
+          const { encoded } = await writeEncodedObject(ctx, item.fullKey, {
+            version: 2,
+            doc: item.doc,
+          });
+          return encoded;
+        }
+      );
+      encodedUploads.push(...uploadedDocEncs);
+
+      const uploadedHistEncs = await runWithConcurrency(
+        finalHistoryBucketsToUpload,
+        SHARD_CONCURRENCY,
+        async (bucket) => {
+          const { encoded } = await writeEncodedObject(ctx, bucket.fullKey, {
+            version: 2,
+            docId: bucket.docId,
+            items: bucket.items,
+          });
+          return encoded;
+        }
+      );
+      encodedUploads.push(...uploadedHistEncs);
+
+      // 4. Commit manifest-v2.json atomically last & update ETag cache
+      const { encoded: manifestEnc, etag: manifestEtag } = await writeEncodedObject(
+        ctx,
+        ctx.manifestKey,
+        nextManifest
+      );
+      encodedUploads.push(manifestEnc);
+      saveCachedManifest(ctx, manifestEtag, nextManifest);
+
+      // 5. Best-effort cleanup of permanently deleted shards
+      if (staleKeysToDelete.length > 0) {
+        const uniqueStale = Array.from(new Set(staleKeysToDelete));
+        await runWithConcurrency(uniqueStale, SHARD_CONCURRENCY, (k) =>
+          deleteRemoteObjectBestEffort(ctx, k)
+        );
+      }
+
+      uploadStats = aggregateIncrementalUploadStats(encodedUploads, {
+        uploadedDocs: docPlan.docsToUpload.length,
+        skippedDocs: docPlan.keptLocalDocs.length,
+        uploadedHistoryBuckets: finalHistoryBucketsToUpload.length,
+        skippedHistoryBuckets: historyPlan.keptLocalBuckets.length,
+        downloadedDocs: docPlan.docsToDownload.length,
+        downloadedHistoryBuckets: historyPlan.bucketsToDownload.length,
+        cacheHit304: remote.cacheHit304,
       });
     }
 
     saveLocalTombstones(mergedTombstones);
-    recordKnownTimestamps(mergedDocs, mergedGroups, mergedHistories, mergedThemes, mergedPlatforms);
+    recordKnownTimestamps(mergedDocs, groupRes.merged, mergedHistories, themeRes.merged, platformRes.merged);
     setOssLastSyncTime();
 
     return {
       docs: mergedDocs,
-      groups: mergedGroups,
+      groups: groupRes.merged,
       histories: mergedHistories,
-      customThemes: mergedThemes,
-      customPlatforms: mergedPlatforms,
+      customThemes: themeRes.merged,
+      customPlatforms: platformRes.merged,
       uploadStats,
       stats: {
         totalDocs: mergedDocs.length,
-        totalGroups: mergedGroups.length,
+        totalGroups: groupRes.merged.length,
         totalHistories: mergedHistories.length,
-        totalThemes: mergedThemes.length,
-        totalPlatforms: mergedPlatforms.length,
+        totalThemes: themeRes.merged.length,
+        totalPlatforms: platformRes.merged.length,
+        uploadedDocs: docPlan.docsToUpload.length,
+        downloadedDocs: docPlan.docsToDownload.length,
+        skippedDocs: docPlan.keptLocalDocs.length,
+        cacheHit304: remote.cacheHit304,
       },
     };
   });

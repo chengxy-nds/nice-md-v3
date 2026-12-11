@@ -1,14 +1,16 @@
 /**
  * electron-builder afterPack hook:
- * Trims unused Chromium locale .pak files on Windows/Linux (electronLanguages
- * in electron-builder only filters macOS .lproj bundles, leaving ~50 unused
- * .pak files inside resources/locales on Windows).
- *
- * Keeps Simplified Chinese (zh-CN) and English (en-US) only — zero impact on
- * EasyMD functionality while saving ~25–30 MB unpacked (~8–10 MB compressed).
+ * 1. Trims unused Chromium locale .pak files on Windows/Linux (electronLanguages
+ *    in electron-builder only filters macOS .lproj bundles, leaving ~50 unused
+ *    .pak files inside resources/locales on Windows).
+ * 2. Re-applies a clean free ad-hoc signature (`codesign --force --deep --sign -`)
+ *    on macOS after electronLanguages prunes `.lproj` bundles, preventing Apple
+ *    Silicon Gatekeeper from rejecting the bundle as "damaged" due to an
+ *    invalidated upstream Electron signature.
  */
 const fs = require('node:fs');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 
 const KEEP_WINDOWS_LOCALES = new Set(['zh-cn.pak', 'en-us.pak']);
 
@@ -48,6 +50,51 @@ function pruneElectronLocales(appOutDir) {
   return { removed, kept, savedBytes };
 }
 
+function adHocSignMacApp(
+  context,
+  { platform = process.platform, execFileSyncImpl = execFileSync } = {}
+) {
+  const targetPlatform = context && context.electronPlatformName;
+  if (platform !== 'darwin' || targetPlatform !== 'darwin') {
+    return { signed: false, reason: 'non-darwin' };
+  }
+
+  const appOutDir = context && context.appOutDir;
+  const productFilename =
+    (context &&
+      context.packager &&
+      context.packager.appInfo &&
+      context.packager.appInfo.productFilename) ||
+    'EasyMD';
+  if (!appOutDir) {
+    return { signed: false, reason: 'missing-appOutDir' };
+  }
+
+  const appBundlePath = path.join(appOutDir, `${productFilename}.app`);
+  if (!fs.existsSync(appBundlePath)) {
+    return { signed: false, reason: 'missing-app-bundle', appBundlePath };
+  }
+
+  // Strip any transient extended attributes before ad-hoc signing
+  try {
+    execFileSyncImpl('xattr', ['-cr', appBundlePath], { stdio: 'inherit' });
+  } catch {
+    // Non-fatal if xattr has nothing to clear
+  }
+
+  // Re-sign the entire .app bundle with a free local ad-hoc signature so Apple
+  // Silicon macOS never rejects the bundle as "damaged" after .lproj pruning.
+  execFileSyncImpl('codesign', ['--force', '--deep', '--sign', '-', appBundlePath], {
+    stdio: 'inherit',
+  });
+  execFileSyncImpl('codesign', ['--verify', '--deep', '--strict', appBundlePath], {
+    stdio: 'inherit',
+  });
+
+  console.log(`[desktop-after-pack] Applied and verified free ad-hoc signature on ${appBundlePath}`);
+  return { signed: true, appBundlePath };
+}
+
 async function afterPack(context) {
   const appOutDir = context && context.appOutDir;
   const result = pruneElectronLocales(appOutDir);
@@ -57,9 +104,12 @@ async function afterPack(context) {
       `[desktop-after-pack] Pruned ${result.removed} unused Chromium locale .pak files (kept ${result.kept}, saved ${savedMb} MB)`
     );
   }
+
+  adHocSignMacApp(context);
 }
 
 afterPack.pruneElectronLocales = pruneElectronLocales;
+afterPack.adHocSignMacApp = adHocSignMacApp;
 afterPack.KEEP_WINDOWS_LOCALES = KEEP_WINDOWS_LOCALES;
 
 module.exports = afterPack;

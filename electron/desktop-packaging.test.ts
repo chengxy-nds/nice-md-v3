@@ -293,6 +293,47 @@ test('desktop-after-pack prunes unused Chromium locale .pak files while preservi
   }
 });
 
+test('desktop-after-pack applies and verifies free ad-hoc codesign on macOS bundles only', () => {
+  const afterPack = require('../scripts/desktop-after-pack.cjs');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'easymd-mac-sign-'));
+  const appPath = path.join(tmpDir, 'EasyMD.app');
+  fs.mkdirSync(appPath, { recursive: true });
+
+  const calls: Array<{ cmd: string; args: string[] }> = [];
+  const fakeExec = (cmd: string, args: string[]) => {
+    calls.push({ cmd, args });
+  };
+
+  try {
+    // Skips Windows builds
+    const winRes = afterPack.adHocSignMacApp(
+      { electronPlatformName: 'win32', appOutDir: tmpDir },
+      { platform: 'darwin', execFileSyncImpl: fakeExec }
+    );
+    assert.equal(winRes.signed, false);
+    assert.equal(calls.length, 0);
+
+    // Signs and verifies macOS .app bundle
+    const macRes = afterPack.adHocSignMacApp(
+      {
+        electronPlatformName: 'darwin',
+        appOutDir: tmpDir,
+        packager: { appInfo: { productFilename: 'EasyMD' } },
+      },
+      { platform: 'darwin', execFileSyncImpl: fakeExec }
+    );
+    assert.equal(macRes.signed, true);
+    assert.equal(macRes.appBundlePath, appPath);
+    assert.deepEqual(calls, [
+      { cmd: 'xattr', args: ['-cr', appPath] },
+      { cmd: 'codesign', args: ['--force', '--deep', '--sign', '-', appPath] },
+      { cmd: 'codesign', args: ['--verify', '--deep', '--strict', appPath] },
+    ]);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 test('github-release script creates draft release, uploads installers directly with clobber, and finalizes latest.json + SHA256SUMS.txt', async () => {
   const ghRelease = require('../scripts/github-release.cjs');
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'easymd-gh-release-'));
