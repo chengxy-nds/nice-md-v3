@@ -182,6 +182,70 @@
   animation: lg-droplet-pop-up-out 130ms cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 
+/* ── B2-desktop. Electron 桌面端轻量原生动效：去除 420ms 非等比弹簧缩放，保证 macOS Retina 打开弹窗/浮层即刻丝滑 ── */
+@keyframes nx-modal-desktop-in {
+  0% { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.975); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes nx-modal-desktop-out {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  100% { opacity: 0; transform: translate3d(0, 5px, 0) scale(0.98); }
+}
+@keyframes lg-desktop-pop-in {
+  0% { opacity: 0; transform: translate3d(0, -4px, 0) scale(0.96); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes lg-desktop-pop-out {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  100% { opacity: 0; transform: translate3d(0, -3px, 0) scale(0.97); }
+}
+html.has-desktop-titlebar .nx-modal-enter-active,
+html.has-desktop-titlebar .nx-modal-sm-enter-active,
+html.has-desktop-titlebar .nx-modal-lg-enter-active {
+  transition: opacity 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+html.has-desktop-titlebar .nx-modal-leave-active,
+html.has-desktop-titlebar .nx-modal-sm-leave-active,
+html.has-desktop-titlebar .nx-modal-lg-leave-active {
+  transition: opacity 110ms ease-out;
+}
+html.has-desktop-titlebar .nx-modal-enter-active .nx-modal-card,
+html.has-desktop-titlebar .nx-modal-sm-enter-active .nx-modal-card,
+html.has-desktop-titlebar .nx-modal-lg-enter-active .nx-modal-card {
+  animation: nx-modal-desktop-in 170ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+html.has-desktop-titlebar .nx-modal-leave-active .nx-modal-card,
+html.has-desktop-titlebar .nx-modal-sm-leave-active .nx-modal-card,
+html.has-desktop-titlebar .nx-modal-lg-leave-active .nx-modal-card {
+  animation: nx-modal-desktop-out 110ms ease-out both;
+}
+html.has-desktop-titlebar .nx-drawer-enter-active {
+  transition: opacity 130ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+html.has-desktop-titlebar .nx-drawer-leave-active {
+  transition: opacity 130ms ease-out;
+}
+html.has-desktop-titlebar .nx-drawer-enter-active .right-drawer-panel {
+  will-change: transform;
+  transition: transform 190ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+html.has-desktop-titlebar .nx-drawer-leave-active .right-drawer-panel {
+  transition: transform 150ms ease-out;
+}
+html.has-desktop-titlebar .nx-drawer-enter-from .right-drawer-panel,
+html.has-desktop-titlebar .nx-drawer-leave-to .right-drawer-panel {
+  transform: translate3d(100%, 0, 0);
+  opacity: 1;
+}
+html.has-desktop-titlebar .liquid-pop-left-enter-active,
+html.has-desktop-titlebar .liquid-pop-right-enter-active {
+  animation: lg-desktop-pop-in 130ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+html.has-desktop-titlebar .liquid-pop-left-leave-active,
+html.has-desktop-titlebar .liquid-pop-right-leave-active {
+  animation: lg-desktop-pop-out 100ms ease-out both;
+}
+
 /* ── B3. 液态玻璃触控水滴折射涟漪 & 跟随光标高光折射 ── */
 .lg-ripple-layer {
   position: absolute;

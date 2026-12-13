@@ -996,11 +996,15 @@ class WechatAdapter extends CodeAdapter {
     const finalUrl = response.url;
     const html = await response.text();
 
-    const tokenMatch = html.match(/data:\s*\{[\s\S]*?t:\s*["']([^"']+)["']/) || finalUrl.match(/token=(\d+)/);
-    if (!tokenMatch) {
+    const urlTokenMatch = finalUrl.match(/[?&]token=(\d{5,})/);
+    const commonDataBlock = (html.match(/wx\.commonData\s*=\s*\{[\s\S]{0,1600}/) || [''])[0];
+    const htmlTokenMatch =
+      commonDataBlock.match(/\bdata\s*:\s*\{[\s\S]{0,600}?\bt\s*:\s*["'](\d{5,})["']/) ||
+      html.match(/wx\.cgiData\b[\s\S]{0,600}?\btoken\s*[:=]\s*["'](\d{5,})["']/);
+    const token = (urlTokenMatch && urlTokenMatch[1]) || (htmlTokenMatch && htmlTokenMatch[1]) || '';
+    if (!token) {
       throw new Error('请先登录微信公众号后台');
     }
-    const token = tokenMatch[1];
     
     const ticketMatch = html.match(/ticket:\s*["']([^"']+)["']/);
     const userNameMatch = html.match(/user_name:\s*["']([^"']+)["']/);

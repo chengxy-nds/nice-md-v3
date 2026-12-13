@@ -14,6 +14,12 @@ const {
   normalizeCorsResponseHeaders,
 } = require('./cors-headers.cjs');
 
+const {
+  WECHAT_COOKIE_DOMAINS,
+  hasWechatAuthCookies,
+  parseWechatHomeResponse,
+} = require('./wechat-login-check.cjs');
+
 let openLoginWindows = new Map();
 
 /**
@@ -451,7 +457,7 @@ function openLoginWindow(mainWindow, { url, platformId }) {
     minWidth: 800,
     minHeight: 600,
     modal: false,
-    title: `登录 - ${platformName} (NiceMD 独立登录助手)`,
+    title: `登录 - ${platformName} (EasyMD 独立登录助手)`,
     autoHideMenuBar: true,
     backgroundColor: '#ffffff',
     webPreferences: {
@@ -514,13 +520,12 @@ function openLoginWindow(mainWindow, { url, platformId }) {
         
         bar.innerHTML = \`
           <div style="display:flex;align-items:center;gap:8px;font-weight:500;">
-            <span style="font-size:15px;">🚀</span>
-            <span>NiceMD 登录助手 - 请完成 <b>\${${JSON.stringify(platformName)}}</b> 账号登录</span>
+            <span>EasyMD 登录助手 · 请完成 <b>\${${JSON.stringify(platformName)}}</b> 账号登录</span>
             <span id="nicemd-login-status-hint" style="color:#94a3b8;font-size:12px;margin-left:4px;">(支持扫码 / 账号密码)</span>
           </div>
           <div style="display:flex;align-items:center;gap:10px;">
-            <button id="nicemd-login-complete-btn" style="background:#2563eb;color:#fff;border:none;border-radius:6px;padding:6px 16px;font-size:12.5px;font-weight:600;cursor:pointer;transition:all 0.2s;box-shadow:0 2px 8px rgba(37,99,235,0.4);">
-              ✅ 我已完成登录 (保存并关闭)
+            <button id="nicemd-login-complete-btn" style="background:#2563eb;color:#fff;border:none;border-radius:6px;padding:6px 14px;font-size:12.5px;font-weight:600;cursor:pointer;transition:background-color 0.15s ease;">
+              已完成登录，保存并关闭
             </button>
             <button id="nicemd-login-close-btn" style="background:rgba(255,255,255,0.12);color:#fff;border:none;border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;">
               关闭窗口
@@ -595,8 +600,8 @@ function openLoginWindow(mainWindow, { url, platformId }) {
 }
 
 const PLATFORM_COOKIE_DOMAINS = {
-  wechat: ['qq.com'],
-  weixin: ['qq.com'],
+  wechat: WECHAT_COOKIE_DOMAINS,
+  weixin: WECHAT_COOKIE_DOMAINS,
   zhihu: ['zhihu.com'],
   juejin: ['juejin.cn'],
   csdn: ['csdn.net'],
@@ -649,6 +654,10 @@ async function hasAnyPlatformCookies(platformId) {
     const checks = await Promise.all(
       domains.map((domain) => session.defaultSession.cookies.get({ domain }).catch(() => []))
     );
+    if (platformId === 'wechat' || platformId === 'weixin') {
+      const flat = checks.flat();
+      return hasWechatAuthCookies(flat);
+    }
     return checks.some((list) => Array.isArray(list) && list.length > 0);
   } catch (e) {
     return true;
@@ -1186,6 +1195,13 @@ async function checkSingleLogin(platformId) {
 
     // 12. 微信公众号 (wechat / weixin)
     if (platformId === 'wechat' || platformId === 'weixin') {
+      const mpCookies = await session.defaultSession.cookies
+        .get({ domain: 'mp.weixin.qq.com' })
+        .catch(() => []);
+      if (!hasWechatAuthCookies(mpCookies)) {
+        return { loggedIn: false };
+      }
+
       const response = await doFetch('https://mp.weixin.qq.com/', {
         redirect: 'follow',
         cache: 'no-store',
@@ -1193,25 +1209,13 @@ async function checkSingleLogin(platformId) {
       });
       const finalUrl = response.url || '';
       const html = await response.text();
-      const tokenMatch = html.match(/data:\s*\{[\s\S]*?t:\s*["']([^"']+)["']/) || finalUrl.match(/token=(\d+)/);
-      const isHome = finalUrl.includes('cgi-bin/home') || finalUrl.includes('token=') || !!tokenMatch;
-
-      if (isHome) {
-        const nickMatch = html.match(/nick_name:\s*["']([^"']+)["']/);
-        const usernameMatch = html.match(/user_name:\s*["']([^"']+)["']/);
-        const headImgMatch = html.match(/head_img:\s*['"]([^'"]+)['']/);
-        const avatarMatch = html.match(/class="weui-desktop-account__thumb"[^>]*src="([^"]+)"/);
-
-        let avatar = avatarMatch ? avatarMatch[1] : (headImgMatch ? headImgMatch[1] : null);
-        if (avatar && avatar.startsWith('http://')) {
-          avatar = avatar.replace('http://', 'https://');
-        }
-
+      const parsed = parseWechatHomeResponse({ finalUrl, html });
+      if (parsed.loggedIn) {
         return {
           loggedIn: true,
-          userId: usernameMatch ? usernameMatch[1] : 'wechat',
-          username: nickMatch ? nickMatch[1] : '微信公众号',
-          avatar: avatar
+          userId: parsed.userId,
+          username: parsed.username,
+          avatar: parsed.avatar
         };
       }
       return { loggedIn: false };

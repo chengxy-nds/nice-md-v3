@@ -1629,6 +1629,15 @@ const loadCachedLogins = () => {
         if (cache.statuses.instagram && /^Instagram\s*\(\d+\)$/.test((cache.statuses.instagram.username || '').trim())) {
           delete cache.statuses.instagram;
         }
+        if (
+          cache.statuses.wechat &&
+          cache.statuses.wechat.loggedIn &&
+          (cache.statuses.wechat.userId || '') === 'wechat' &&
+          (cache.statuses.wechat.username || '').trim() === '微信公众号' &&
+          !cache.statuses.wechat.avatar
+        ) {
+          delete cache.statuses.wechat;
+        }
         applyStatusesToPlatforms(cache.statuses);
         const lastChecked = cache.lastChecked || 0;
         lastCheckedAt.value = lastChecked;
@@ -2269,17 +2278,29 @@ const copyPlatformContent = async (platform) => {
   }
 };
 
+let openCheckDeferTimer = null;
+
 watch(() => props.isOpen, async (newVal) => {
+  if (openCheckDeferTimer) {
+    clearTimeout(openCheckDeferTimer);
+    openCheckDeferTimer = null;
+  }
   if (newVal) {
     initScheduledTime();
-    window.postMessage({ type: 'NICEMD_GET_CONFIG' }, '*');
-    if (!isExtensionInstalled.value) {
-      await pingExtension(600);
-    }
-    if (isExtensionInstalled.value && !isCheckingLogins.value) {
-      showExtensionTip.value = false;
-      checkAllLogins({ force: false, scope: 'visible' });
-    }
+    // Defer bridge IPC & progressive status updates until after the drawer slide-in completes
+    // so cached statuses render immediately at 0ms without reactive list churn mid-animation.
+    openCheckDeferTimer = setTimeout(async () => {
+      openCheckDeferTimer = null;
+      if (!props.isOpen) return;
+      window.postMessage({ type: 'NICEMD_GET_CONFIG' }, '*');
+      if (!isExtensionInstalled.value) {
+        await pingExtension(600);
+      }
+      if (props.isOpen && isExtensionInstalled.value && !isCheckingLogins.value) {
+        showExtensionTip.value = false;
+        checkAllLogins({ force: false, scope: 'visible' });
+      }
+    }, 210);
   }
 });
 
@@ -2396,6 +2417,10 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  if (openCheckDeferTimer) {
+    clearTimeout(openCheckDeferTimer);
+    openCheckDeferTimer = null;
+  }
   clearCheckWatchdog();
   window.removeEventListener('message', handleBridgeMessage);
   window.removeEventListener('focus', handleWindowFocus);
