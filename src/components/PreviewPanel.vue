@@ -642,6 +642,7 @@ onUnmounted(() => {
           :modelValue="activeCustomStyles"
           :themeId="props.themeId"
           :codeThemeId="props.codeThemeId"
+          :activeInspectKey="activeInspectKey"
           :open="true"
           @update:modelValue="handleLiveStyleUpdate"
           @update:codeThemeId="val => emit('update:codeThemeId', val)"
@@ -1143,15 +1144,15 @@ html.dark .preview-right-bar::before {
   position: absolute;
   top: 0;
   left: 0;
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   border-radius: 11px;
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.92) 100%);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.96) 0%, rgba(245, 243, 238, 0.92) 100%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 1),
-    inset 0 -1px 0 rgba(15, 23, 42, 0.04),
-    0 3px 10px -2px rgba(15, 23, 42, 0.09),
-    0 0 0 1px rgba(15, 23, 42, 0.07);
+    inset 0 -1px 0 rgba(24, 24, 27, 0.045),
+    0 3px 10px -2px rgba(24, 24, 27, 0.10),
+    0 0 0 1px rgba(24, 24, 27, 0.06);
   opacity: 0;
   pointer-events: none;
   z-index: 1;
@@ -1200,24 +1201,24 @@ html.dark .bar-divider {
   background: rgba(255, 255, 255, 0.12);
 }
 
-/* 按钮通用原型（圆形几何、透明底、滑块供给背景） */
+/* 按钮通用原型（与左侧栏 NavSidebar 完全同款：无框透明常态 + 悬停液态滑块 + 激活立体胶囊） */
 .bar-publish-btn,
 .bar-action-btn {
   position: relative;
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
+  border-radius: 11px;
   background: transparent;
-  border: 1px solid transparent;
+  border: none;
   color: var(--text-muted, #64748B);
   cursor: pointer;
   padding: 0;
   z-index: 2;
   outline: none;
-  transition: color 0.2s ease, background 0.18s ease, border-color 0.18s ease, transform 0.12s;
+  transition: color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease, transform 0.12s;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -1234,18 +1235,19 @@ html.dark .bar-divider {
 
 html.dark .bar-publish-btn,
 html.dark .bar-action-btn {
-  color: #94A3B8;
+  color: #B2AFA7;
+  background: transparent;
 }
 
 html.dark .bar-publish-btn,
 html.dark .bar-action-btn.copy-main-btn {
-  color: #F4F3EF;
+  color: #D1CFC9;
 }
 
 html.dark .bar-publish-btn:hover,
 html.dark .bar-action-btn.copy-main-btn:hover,
 html.dark .bar-action-btn:hover {
-  color: #FFFFFF;
+  color: #ECEAE4;
 }
 
 /* 水滴按压微形变回弹 */
@@ -1257,13 +1259,18 @@ html.dark .bar-action-btn:hover {
 .bar-action-btn.is-active {
   color: var(--brand-primary, #18181B);
   background: rgba(24, 24, 27, 0.075);
-  border-color: rgba(24, 24, 27, 0.10);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 1px 3px rgba(24, 24, 27, 0.06);
 }
 
 html.dark .bar-action-btn.is-active {
-  color: #F4F3EF;
-  background: rgba(244, 243, 239, 0.14);
-  border-color: rgba(244, 243, 239, 0.20);
+  color: #ECEAE4;
+  background: #31312E;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 0 0 1px rgba(255, 255, 255, 0.14),
+    0 2px 8px -1px rgba(0, 0, 0, 0.36);
 }
 
 /* ── 右侧图标微动效 (Icon Micro-motions) ── */

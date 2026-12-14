@@ -3420,15 +3420,18 @@ html.dark .preview-width-val {
 }
 
 html.dark .preview-scroll-quick-btn {
-  background: var(--bg-card, #242429);
-  border-color: rgba(255, 255, 255, 0.12);
-  color: #94A3B8;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  background: #2B2B28;
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #C5C2BA;
+  opacity: 0.86;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.36);
 }
 
 html.dark .preview-scroll-quick-btn:hover {
-  color: var(--accent-color);
-  border-color: var(--accent-color);
+  opacity: 1;
+  background: #363632;
+  color: #F0EEE8;
+  border-color: rgba(255, 255, 255, 0.28);
 }
 
 @media (max-width: 640px) {

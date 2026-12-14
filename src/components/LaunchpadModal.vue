@@ -41,6 +41,12 @@ import {
   filterAndPartitionManagePlatforms,
   resolveUserEnabledMap,
 } from '../utils/platformManageFilter.js';
+import {
+  computeBatchLaunchProgress,
+  advanceLiquidProgress,
+  resolveLaunchOutcomeTone,
+  formatLaunchButtonLabel,
+} from '../utils/launchProgress';
 
 const props = defineProps({
   isOpen: {
@@ -78,6 +84,23 @@ const emit = defineEmits(['close']);
 // ── State ──
 const isLaunching = ref(false);
 const isFinished = ref(false);
+const isLaunchCompleteHold = ref(false);
+const launchBatchIds = ref([]);
+const launchDisplayProgress = ref(0);
+let launchProgressTimer = null;
+let launchCompleteHoldTimer = null;
+
+const clearLaunchVisualTimers = () => {
+  if (launchProgressTimer) {
+    clearInterval(launchProgressTimer);
+    launchProgressTimer = null;
+  }
+  if (launchCompleteHoldTimer) {
+    clearTimeout(launchCompleteHoldTimer);
+    launchCompleteHoldTimer = null;
+  }
+};
+
 const isCheckingLogins = ref(false);
 const isExtensionInstalled = ref(false);
 const showManagementMenu = ref(false);
@@ -1462,6 +1485,17 @@ const togglePlatformEnabled = (plat) => {
     return;
   }
   plat.enabled = !plat.enabled;
+  if (!plat.enabled) {
+    plat.selected = false;
+  }
+  saveEnabledPlatforms();
+};
+
+const removePlatformFromDrawer = (plat) => {
+  if (!plat) return;
+  soundEngine.playClick();
+  plat.enabled = false;
+  plat.selected = false;
   saveEnabledPlatforms();
 };
 
@@ -1469,6 +1503,9 @@ const toggleReadyBatch = (enable) => {
   soundEngine.playClick();
   for (const plat of manageView.value.ready) {
     plat.enabled = Boolean(enable);
+    if (!plat.enabled) {
+      plat.selected = false;
+    }
   }
   saveEnabledPlatforms();
 };
@@ -1714,11 +1751,15 @@ const finishLoginCheck = () => {
 };
 
 const resetPlatformSyncStatuses = () => {
+  clearLaunchVisualTimers();
   platforms.value.forEach(p => {
     p.status = 'idle';
     p.progress = 0;
     p.syncMessage = '';
   });
+  launchBatchIds.value = [];
+  launchDisplayProgress.value = 0;
+  isLaunchCompleteHold.value = false;
   isFinished.value = false;
 };
 
@@ -2095,15 +2136,48 @@ const countArticleImages = (markdown, html) => {
   return uniqueImages.size;
 };
 
+const launchBatchPlatforms = computed(() => {
+  if (launchBatchIds.value.length === 0) return [];
+  const idSet = new Set(launchBatchIds.value);
+  return platforms.value.filter(p => idSet.has(p.id));
+});
+
+const launchProgressSummary = computed(() =>
+  computeBatchLaunchProgress(launchBatchPlatforms.value)
+);
+
+const isLaunchLiquidActive = computed(() =>
+  isLaunching.value || isLaunchCompleteHold.value
+);
+
+const launchOutcomeTone = computed(() =>
+  resolveLaunchOutcomeTone(launchProgressSummary.value, isLaunching.value)
+);
+
+const launchButtonLabel = computed(() =>
+  formatLaunchButtonLabel({
+    isLaunching: isLaunching.value,
+    isCompleteHold: isLaunchCompleteHold.value,
+    isFinished: isFinished.value,
+    selectedCount: selectedCount.value,
+    displayPercent: launchDisplayProgress.value,
+    summary: launchProgressSummary.value
+  })
+);
+
 const handleLaunch = async () => {
-  if (isLaunching.value) return;
+  if (isLaunching.value || isLaunchCompleteHold.value) return;
   
   const selectedList = visiblePlatforms.value.filter(p => p.selected && (p.id === 'zip-download' || p.loginStatus === 'logged_in'));
   if (selectedList.length === 0) return;
 
   soundEngine.playClick();
+  clearLaunchVisualTimers();
   isLaunching.value = true;
   isFinished.value = false;
+  isLaunchCompleteHold.value = false;
+  launchBatchIds.value = selectedList.map(p => p.id);
+  launchDisplayProgress.value = 6;
   
   const imgCount = countArticleImages(props.markdown, props.html);
 
@@ -2114,6 +2188,21 @@ const handleLaunch = async () => {
     p.draftUrl = '';
   });
 
+  // Smoothly advance the liquid water level to track real channel progress and stay alive during network waits
+  launchProgressTimer = setInterval(() => {
+    const summary = launchProgressSummary.value;
+    launchDisplayProgress.value = advanceLiquidProgress(
+      launchDisplayProgress.value,
+      summary.rawPercent,
+      {
+        isLaunching: isLaunching.value,
+        allSettled: summary.allSettled,
+        creepCap: 92,
+        creepStep: 1.35
+      }
+    );
+  }, 60);
+
   const title = getPublishTitle();
 
   const publishPromises = selectedList.map(async (plat) => {
@@ -2123,7 +2212,10 @@ const handleLaunch = async () => {
     await sleep(200 + Math.random() * 150);
 
     if (plat.id === 'zip-download') {
+      plat.status = 'launched';
+      plat.progress = 56;
       plat.syncMessage = '正在导出...';
+      await sleep(180);
       downloadMarkdownFile(props.markdown);
       plat.status = 'success';
       plat.progress = 100;
@@ -2132,7 +2224,13 @@ const handleLaunch = async () => {
     }
 
     if (!isExtensionInstalled.value) {
+      plat.status = 'launched';
+      plat.progress = 48;
+      plat.syncMessage = '整理排版中...';
+      await sleep(200);
       await copyPlatformContent(plat);
+      plat.progress = 84;
+      await sleep(160);
       plat.status = 'success';
       plat.progress = 100;
       plat.syncMessage = '已复制内容';
@@ -2215,8 +2313,11 @@ const handleLaunch = async () => {
     // ignore
   }
 
+  clearLaunchVisualTimers();
+  launchDisplayProgress.value = 100;
   isFinished.value = true;
   isLaunching.value = false;
+  isLaunchCompleteHold.value = true;
   soundEngine.playChime();
   
   void fireConfetti({
@@ -2224,6 +2325,13 @@ const handleLaunch = async () => {
     spread: 60,
     origin: { x: 0.8, y: 0.6 }
   });
+
+  // Briefly hold the 100% full liquid fill before settling smoothly into the ready-to-republish button
+  launchCompleteHoldTimer = setTimeout(() => {
+    isLaunchCompleteHold.value = false;
+    launchDisplayProgress.value = 0;
+    launchCompleteHoldTimer = null;
+  }, 760);
 };
 
 const copyPlatformContent = async (platform) => {
@@ -2417,6 +2525,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  clearLaunchVisualTimers();
   if (openCheckDeferTimer) {
     clearTimeout(openCheckDeferTimer);
     openCheckDeferTimer = null;
@@ -2699,6 +2808,17 @@ onUnmounted(() => {
                 </span>
 
                 <ChevronRight size="14" class="row-chevron-arrow" />
+
+                <button
+                  type="button"
+                  class="btn-channel-remove"
+                  :class="{ 'is-unlogged-remove': plat.loginStatus !== 'logged_in' && plat.id !== 'zip-download' }"
+                  :aria-label="`移出 ${plat.name}`"
+                  title="移出分发列表"
+                  @click.stop="removePlatformFromDrawer(plat)"
+                >
+                  <X :size="13" :stroke-width="2" />
+                </button>
               </div>
             </div>
           </div>
@@ -2747,15 +2867,53 @@ onUnmounted(() => {
       <div class="drawer-footer">
         <button 
           class="btn-gradient-launch"
-          :disabled="isLaunching || selectedCount === 0"
-          :class="{ 'is-launching': isLaunching }"
+          :disabled="isLaunching || isLaunchCompleteHold || selectedCount === 0"
+          :class="{
+            'is-launching': isLaunching,
+            'is-liquid-active': isLaunchLiquidActive,
+            'is-launch-complete': isLaunchCompleteHold,
+            'is-outcome-success': isLaunchCompleteHold && launchOutcomeTone === 'success',
+            'is-outcome-partial': isLaunchCompleteHold && launchOutcomeTone === 'partial',
+            'is-outcome-failed': isLaunchCompleteHold && launchOutcomeTone === 'failed'
+          }"
+          :style="isLaunchLiquidActive ? { '--launch-progress': launchDisplayProgress } : undefined"
+          :aria-busy="isLaunching ? 'true' : undefined"
           @click="handleLaunch"
         >
-          <span v-if="isLaunching" class="spinner-dot"></span>
-          <span class="launch-btn-text">
-            {{ isFinished ? '重新发布' : isLaunching ? `正在执行分发 (${selectedCount} 个渠道)...` : (selectedCount > 0 ? `一键发布 (${selectedCount} 个渠道)` : '请勾选需要分发的渠道') }}
+          <span v-if="isLaunchLiquidActive" class="launch-liquid-vessel" aria-hidden="true">
+            <span class="launch-liquid-fill">
+              <span class="launch-liquid-body"></span>
+              <span class="launch-liquid-caustic"></span>
+              <svg
+                class="launch-wave-edge is-back"
+                viewBox="0 0 18 176"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <path d="M0 0 L9 0 C2 14, 2 30, 9 44 C16 58, 16 74, 9 88 C2 102, 2 118, 9 132 C16 146, 16 162, 9 176 L0 176 Z" />
+              </svg>
+              <svg
+                class="launch-wave-edge is-front"
+                viewBox="0 0 18 176"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <path d="M0 0 L7 0 C14 14, 14 30, 7 44 C0 58, 0 74, 7 88 C14 102, 14 118, 7 132 C0 146, 0 162, 7 176 L0 176 Z" />
+              </svg>
+            </span>
+            <span class="launch-liquid-specular"></span>
           </span>
-          <span class="launch-arrow">→</span>
+
+          <span class="launch-btn-content">
+            <Check
+              v-if="isLaunchCompleteHold && launchOutcomeTone === 'success'"
+              :size="15"
+              :stroke-width="2.4"
+              class="launch-done-icon"
+            />
+            <span class="launch-btn-text">{{ launchButtonLabel }}</span>
+            <span v-if="!isLaunchLiquidActive" class="launch-arrow">→</span>
+          </span>
         </button>
 
         <div class="drawer-footer-meta">
@@ -2954,13 +3112,17 @@ onUnmounted(() => {
             </div>
 
             <div class="manage-cards-grid">
-              <button
+              <div
                 v-for="plat in manageView.unlogged"
                 :key="plat.id"
-                type="button"
+                role="button"
+                tabindex="0"
                 class="manage-card is-unlogged"
+                :class="{ 'is-stale-enabled': isPlatformShown(plat) }"
                 :title="plat.isCms ? `配置 ${plat.name} 站点连接` : '点击前往该平台登录'"
                 @click="openLoginTab(plat)"
+                @keydown.enter.prevent="openLoginTab(plat)"
+                @keydown.space.prevent="openLoginTab(plat)"
               >
                 <div class="manage-card-icon">
                   <img v-if="plat.iconUrl" :src="plat.iconUrl" :alt="plat.name" referrerpolicy="no-referrer" />
@@ -2972,12 +3134,24 @@ onUnmounted(() => {
                   <span class="manage-card-sub">{{ getManageCategoryLabel(plat) }}</span>
                 </div>
 
-                <span class="manage-login-cta">
-                  <span>{{ plat.isCms ? '配置站点' : '去登录' }}</span>
-                  <Settings2 v-if="plat.isCms" :size="13" />
-                  <ArrowUpRight v-else :size="13" />
-                </span>
-              </button>
+                <div class="manage-unlogged-actions">
+                  <button
+                    v-if="isPlatformShown(plat)"
+                    type="button"
+                    class="manage-remove-btn"
+                    :aria-label="`移出已过期的 ${plat.name}`"
+                    title="从分发列表中移出"
+                    @click.stop="removePlatformFromDrawer(plat)"
+                  >
+                    移出
+                  </button>
+                  <span class="manage-login-cta">
+                    <span>{{ plat.isCms ? '配置站点' : '去登录' }}</span>
+                    <Settings2 v-if="plat.isCms" :size="13" />
+                    <ArrowUpRight v-else :size="13" />
+                  </span>
+                </div>
+              </div>
             </div>
           </section>
 

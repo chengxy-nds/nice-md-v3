@@ -8,7 +8,7 @@ import { logger } from './logger.js';
 export async function fireConfetti(options) {
   try {
     const { default: confetti } = await import('canvas-confetti');
-    confetti(options);
+    confetti({ zIndex: 100000, ...options });
   } catch (err) {
     logger.warn('[NiceMD] confetti failed:', err);
   }

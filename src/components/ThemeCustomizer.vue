@@ -63,6 +63,7 @@ const props = defineProps({
   themeId: { type: String, default: 'raw-markdown' },
   themeName: { type: String, default: '' },
   codeThemeId: { type: String, default: 'atom-one-dark' },
+  activeInspectKey: { type: String, default: '' },
   open: { type: Boolean, default: false },
   embedded: { type: Boolean, default: false }
 });
@@ -1969,6 +1970,9 @@ function close() {
 
 const customizerBodyRef = ref(null);
 const highlightedKey = ref('');
+const inspectedSectionKey = computed(() =>
+  props.activeInspectKey ? normalizeInspectorTargetKey(props.activeInspectKey) : ''
+);
 
 function scrollToSection(key) {
   const targetKey = normalizeInspectorTargetKey(key);
@@ -2367,12 +2371,13 @@ defineExpose({ scrollToSection });
         :key="el.key"
         class="style-section"
         :class="{
+          'is-inspected': inspectedSectionKey === el.key,
           'is-highlighted': highlightedKey === el.key,
           'is-collapsed': !isSectionExpanded(el.key)
         }"
         :data-section="el.key"
       >
-        <div class="section-header-row">
+        <div class="section-header-row" :class="{ 'has-collapsed-material': hasActiveMaterial(el.key) && !isSectionExpanded(el.key) }">
           <button
             type="button"
             class="section-toggle-btn"
@@ -2384,29 +2389,42 @@ defineExpose({ scrollToSection });
               class="section-chevron"
               :class="{ 'is-collapsed': !isSectionExpanded(el.key) }"
             />
-            <span class="section-title-text">{{ sectionDisplayTitle(el) }}</span>
-            <span
-              v-if="hasActiveMaterial(el.key) && !isSectionExpanded(el.key)"
-              class="section-material-chip"
-              :title="getMaterialTemplateName(getStyle(el.key).materialTemplateId)"
-            >
-              <span class="section-material-dot" aria-hidden="true"></span>
-              <span class="section-material-label">{{ getMaterialTemplateName(getStyle(el.key).materialTemplateId) }}</span>
-            </span>
-            <span v-else-if="!isSectionExpanded(el.key)" class="section-inline-preview">
+            <span class="section-title-stack">
+              <span class="section-title-line">
+                <span class="section-title-text">{{ sectionDisplayTitle(el) }}</span>
+                <span
+                  v-if="inspectedSectionKey === el.key"
+                  class="section-inspected-tag"
+                >
+                  当前
+                </span>
+                <span
+                  v-if="!hasActiveMaterial(el.key) && !isSectionExpanded(el.key)"
+                  class="section-inline-preview"
+                >
+                  <span
+                    v-if="getSectionSwatch(el.key)"
+                    class="section-preview-dot"
+                    :style="{ backgroundColor: getSectionSwatch(el.key) }"
+                    aria-hidden="true"
+                  ></span>
+                  <span class="section-preview-meta">{{ getSectionSummary(el.key) }}</span>
+                </span>
+              </span>
               <span
-                v-if="getSectionSwatch(el.key)"
-                class="section-preview-dot"
-                :style="{ backgroundColor: getSectionSwatch(el.key) }"
-                aria-hidden="true"
-              ></span>
-              <span class="section-preview-meta">{{ getSectionSummary(el.key) }}</span>
+                v-if="hasActiveMaterial(el.key) && !isSectionExpanded(el.key)"
+                class="section-collapsed-material"
+                :title="getMaterialTemplateName(getStyle(el.key).materialTemplateId)"
+              >
+                <span class="section-collapsed-material-dot" aria-hidden="true"></span>
+                <span class="section-collapsed-material-name">{{ getMaterialTemplateName(getStyle(el.key).materialTemplateId) }}</span>
+              </span>
             </span>
           </button>
 
           <div class="header-action-group">
             <button
-              v-if="hasMaterialSupport(el.key)"
+              v-if="hasMaterialSupport(el.key) && !(hasActiveMaterial(el.key) && isSectionExpanded(el.key))"
               type="button"
               class="section-magic-btn"
               :class="{ 'has-material': hasActiveMaterial(el.key) }"
@@ -2430,22 +2448,30 @@ defineExpose({ scrollToSection });
         </div>
 
         <div v-show="isSectionExpanded(el.key)" class="section-content">
-          <!-- Active Material Banner -->
+          <!-- Active Material Strip — sleek single-line property bar -->
           <div
             v-if="hasMaterialSupport(el.key) && getStyle(el.key).materialTemplateId && getStyle(el.key).materialTemplateId !== 'none'"
             class="active-material-banner"
           >
             <div class="active-material-header">
-              <div class="active-material-title">
+              <button
+                type="button"
+                class="active-material-trigger"
+                :title="`当前素材：${getMaterialTemplateName(getStyle(el.key).materialTemplateId)}（点击更换）`"
+                @click="openMaterialModal(el.key)"
+              >
+                <Layers :size="12" class="active-material-icon" aria-hidden="true" />
                 <span class="banner-name">{{ getMaterialTemplateName(getStyle(el.key).materialTemplateId) }}</span>
-              </div>
+                <span class="banner-swap-hint">更换</span>
+              </button>
               <button
                 type="button"
                 class="clear-material-btn"
+                title="清除素材"
+                aria-label="清除素材"
                 @click="clearMaterial(el.key)"
               >
-                <X :size="11" />
-                <span>清除</span>
+                <X :size="12" />
               </button>
             </div>
             <div v-if="hasPrefixOption(getStyle(el.key).materialTemplateId)" class="material-prefix-row">

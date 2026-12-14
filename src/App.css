@@ -882,16 +882,18 @@ html.dark .workspace-tabs {
 }
 
 html.dark .workspace-tab-glider {
-  background: var(--bg-editor, #1b1b1f);
-  box-shadow: 0 -1px 4px rgba(0, 0, 0, 0.25);
+  background: #242422;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.11),
+    0 -1px 4px rgba(0, 0, 0, 0.28);
 }
 
 html.dark .workspace-tab-glider::before {
-  background: radial-gradient(circle at 0 0, transparent 9.6px, var(--bg-editor, #1b1b1f) 10.2px);
+  background: radial-gradient(circle at 0 0, transparent 9.6px, #242422 10.2px);
 }
 
 html.dark .workspace-tab-glider::after {
-  background: radial-gradient(circle at 100% 0, transparent 9.6px, var(--bg-editor, #1b1b1f) 10.2px);
+  background: radial-gradient(circle at 100% 0, transparent 9.6px, #242422 10.2px);
 }
 
 /* ── 标签栏过渡（nx-tab / TransitionGroup）──
@@ -984,19 +986,19 @@ html.dark .workspace-tab-glider::after {
 html.dark .workspace-tab-item {
   background: transparent;
   box-shadow: none;
-  color: #94a3b8;
+  color: #A4A199;
 }
 
 html.dark .workspace-tab-item:hover:not(.is-active) {
-  color: #f1f5f9;
+  color: #E3E1DB;
 }
 
 html.dark .workspace-tab-item:hover:not(.is-active)::before {
-  background: rgba(255, 255, 255, 0.075);
+  background: rgba(255, 255, 255, 0.085);
 }
 
 html.dark .workspace-tab-item.is-renaming:not(.is-active)::before {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.11);
 }
 
 /* 标签间竖线分割（::after 1px × 15px，激活/悬停及其左侧相邻标签自动隐藏） */
@@ -1044,7 +1046,7 @@ html.dark .workspace-tab-item::after {
 html.dark .workspace-tab-item.is-active {
   background: transparent;
   box-shadow: none;
-  color: #F1F5F9;
+  color: #E5E3DD;
 }
 
 .workspace-tab-icon {
@@ -1061,8 +1063,12 @@ html.dark .workspace-tab-item.is-active {
   color: var(--brand-primary, #18181B);
 }
 
+html.dark .workspace-tab-item:hover:not(.is-active) .workspace-tab-icon {
+  color: #D6D4CE;
+}
+
 html.dark .workspace-tab-item.is-active .workspace-tab-icon {
-  color: var(--brand-primary, #F4F3EF);
+  color: #E5E3DD;
 }
 
 .workspace-tab-title {
@@ -1146,16 +1152,16 @@ html.dark .workspace-tab-input {
 }
 
 html.dark .workspace-tab-close {
-  color: #94a3b8;
+  color: #9A978F;
 }
 
 html.dark .workspace-tab-item.is-active .workspace-tab-close {
-  color: #cbd5e1;
+  color: #C5C2BA;
 }
 
 html.dark .workspace-tab-close:hover {
   background: rgba(255, 255, 255, 0.14);
-  color: #f8fafc;
+  color: #ECEAE4;
 }
 
 .workspace-tab-add {
@@ -1187,12 +1193,13 @@ html.dark .workspace-tab-close:hover {
 }
 
 html.dark .workspace-tab-add {
-  color: #94a3b8;
+  color: #B5B2AA;
+  background: rgba(255, 255, 255, 0.045);
 }
 
 html.dark .workspace-tab-add:hover {
-  background: rgba(255, 255, 255, 0.12);
-  color: #f8fafc;
+  background: rgba(255, 255, 255, 0.14);
+  color: #ECEAE4;
 }
 
 .tab-context-menu {
@@ -1564,11 +1571,15 @@ html.dark .toolbar-glider.is-active-tone {
     0 0 0 0.5px rgba(15, 23, 42, 0.055);
 }
 
+html.dark .workspace-toolbar .btn-icon {
+  color: #B8B5AD;
+}
+
 html.dark .workspace-toolbar .btn-icon:hover {
-  color: #FFFFFF;
-  background: rgba(255, 255, 255, 0.105);
-  border-color: rgba(255, 255, 255, 0.14);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  color: #ECEAE4;
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
 /* 桌面端有 .toolbar-glider 供底时，按钮自身悬停底色透明，避免与液态玻璃游标叠出双边框 */
@@ -2254,19 +2265,20 @@ html.dark .popout-item.is-active {
 }
 
 html.dark .btn-toolbar-dropdown {
-  background: var(--ios-glass-bg-dark);
-  border-color: rgba(255, 255, 255, 0.13);
+  background: #2C2C29;
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #DCDAD4;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 3px 10px rgba(0, 0, 0, 0.32);
+    0 2px 8px rgba(0, 0, 0, 0.30);
 }
 
 html.dark .btn-toolbar-dropdown:hover {
-  background: rgba(255, 255, 255, 0.09);
-  border-color: rgba(255, 255, 255, 0.22);
+  background: #353531;
+  border-color: rgba(255, 255, 255, 0.25);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.20),
-    0 4px 12px rgba(0, 0, 0, 0.38);
+    0 4px 12px rgba(0, 0, 0, 0.36);
 }
 
 .toolbar-doc-theme-container {
@@ -2367,23 +2379,27 @@ html.dark .workspace-toolbar .pane-toggle-group {
 }
 
 html.dark .workspace-toolbar .btn-icon.pane-toggle-btn {
-  color: #858079;
+  color: #A8A59D;
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.08);
 }
 
 html.dark .workspace-toolbar .btn-icon.pane-toggle-btn:hover {
-  color: #D6D3CD;
-  background: rgba(255, 255, 255, 0.08);
-}
-
-html.dark .workspace-toolbar .btn-icon.pane-toggle-btn.is-active {
-  color: #F4F3EF;
-  background: rgba(255, 255, 255, 0.14);
+  color: #E5E3DD;
+  background: rgba(255, 255, 255, 0.10);
   border-color: rgba(255, 255, 255, 0.16);
 }
 
+html.dark .workspace-toolbar .btn-icon.pane-toggle-btn.is-active {
+  color: #ECEAE4;
+  background: #363632;
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
 html.dark .workspace-toolbar .btn-icon.pane-toggle-btn.is-active:hover {
-  background: rgba(255, 255, 255, 0.18);
-  color: #FFFFFF;
+  background: #40403B;
+  color: #F4F2EC;
 }
 
 .dropdown-label-prefix {
@@ -2394,7 +2410,7 @@ html.dark .workspace-toolbar .btn-icon.pane-toggle-btn.is-active:hover {
 }
 
 html.dark .dropdown-label-prefix {
-  color: #94A3B8;
+  color: #9E9B93;
 }
 
 .dropdown-label-sep {
@@ -2405,7 +2421,7 @@ html.dark .dropdown-label-prefix {
 }
 
 html.dark .dropdown-label-sep {
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.16);
 }
 
 .dropdown-label-val {
@@ -2416,7 +2432,7 @@ html.dark .dropdown-label-sep {
 }
 
 html.dark .dropdown-label-val {
-  color: #F1F5F9;
+  color: #E3E1DB;
 }
 
 .dropdown-code-icon {

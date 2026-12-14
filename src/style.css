@@ -717,16 +717,16 @@ body.dark {
   --ios-popover-fallback-dark: #262624;
 
   /* Dark Mode Studio Tokens */
-  --wandor-dark: #F5F4F0;
-  --wandor-text: #F5F4F0;
-  --wandor-muted: #A8A298;
+  --wandor-dark: #E3E1DB;
+  --wandor-text: #D1CFC9;
+  --wandor-muted: #9E9B93;
   --wandor-prompt: #6EE7B7;
-  --modal-close-bg: transparent;
-  --modal-close-bg-hover: rgba(255, 255, 255, 0.09);
-  --modal-close-fg: #A8A298;
-  --modal-close-fg-hover: #F5F4F0;
+  --modal-close-bg: rgba(255, 255, 255, 0.05);
+  --modal-close-bg-hover: rgba(255, 255, 255, 0.12);
+  --modal-close-fg: #B5B2AA;
+  --modal-close-fg-hover: #ECEAE4;
   --glass-bg: rgba(36, 36, 34, 0.96);
-  --glass-border: rgba(255, 255, 255, 0.11);
+  --glass-border: rgba(255, 255, 255, 0.13);
   --glass-shadow: 0 1.25rem 3.125rem rgba(0, 0, 0, 0.44);
 
   /* Warm Graphite Studio Surfaces (Unified #20201E System) */
@@ -740,52 +740,52 @@ body.dark {
   --bg-preview-canvas: #1C1C1A !important;
   --bg-preview: #242422 !important;
   --bg-popover: #262624 !important;
-  --bg-capsule: #2C2C2A !important;
-  --bg-capsule-btn-hover: #363633 !important;
+  --bg-capsule: #2E2E2B !important;
+  --bg-capsule-btn-hover: #383834 !important;
 
-  /* Typography */
-  --text-main: #F5F4F0 !important;
-  --text-secondary: #D6D3CD !important;
-  --text-muted: #A8A298 !important;
-  --text-subtle: #78736B !important;
+  /* Typography — Matte Warm Parchment Ladder (Zero Pure-White Glare) */
+  --text-main: #D1CFC9 !important;
+  --text-secondary: #ABA8A0 !important;
+  --text-muted: #8E8B83 !important;
+  --text-subtle: #706D66 !important;
 
   /* Borders & Dividers */
-  --border-color: rgba(255, 255, 255, 0.105) !important;
-  --border-subtle: rgba(255, 255, 255, 0.07) !important;
-  --border-strong: rgba(255, 255, 255, 0.18) !important;
-  --border-focus: #F4F3EF !important;
+  --border-color: rgba(255, 255, 255, 0.115) !important;
+  --border-subtle: rgba(255, 255, 255, 0.075) !important;
+  --border-strong: rgba(255, 255, 255, 0.20) !important;
+  --border-focus: #E3E1DB !important;
 
   /* Sidebar Tokens */
-  --sidebar-hover: rgba(255, 255, 255, 0.065) !important;
-  --sidebar-selected: rgba(244, 243, 239, 0.115) !important;
-  --sidebar-text: #D6D3CD !important;
+  --sidebar-hover: rgba(255, 255, 255, 0.07) !important;
+  --sidebar-selected: rgba(235, 233, 227, 0.13) !important;
+  --sidebar-text: #C5C2BA !important;
   --sidebar-radius: 10px !important;
   --sidebar-radius-sm: 8px !important;
 
   /* Elevation / Shadows */
-  --shadow-header: 0 1px 0 rgba(255, 255, 255, 0.075) !important;
-  --shadow-sidebar-left: 1px 0 0 rgba(255, 255, 255, 0.08) !important;
-  --shadow-sidebar-right: -1px 0 0 rgba(255, 255, 255, 0.08) !important;
-  --shadow-toolbar: 0 1px 0 rgba(255, 255, 255, 0.075) !important;
+  --shadow-header: 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+  --shadow-sidebar-left: 1px 0 0 rgba(255, 255, 255, 0.085) !important;
+  --shadow-sidebar-right: -1px 0 0 rgba(255, 255, 255, 0.085) !important;
+  --shadow-toolbar: 0 1px 0 rgba(255, 255, 255, 0.08) !important;
   --shadow-popover: 0 14px 36px rgba(0, 0, 0, 0.44) !important;
   --shadow-capsule: 0 3px 12px rgba(0, 0, 0, 0.28) !important;
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.28) !important;
   --shadow-md: 0 8px 28px rgba(0, 0, 0, 0.36) !important;
   --shadow-lg: 0 14px 40px rgba(0, 0, 0, 0.44) !important;
 
-  /* Dark Mode Primary Button Tokens (Crisp Warm Ivory + Obsidian Ink Text) */
-  --btn-primary-bg: #F4F3EF !important;
-  --btn-primary-hover: #FFFFFF !important;
-  --btn-primary-active: #E5E3DC !important;
-  --btn-primary-text: #141413 !important;
-  --btn-primary-border: rgba(255, 255, 255, 0.16) !important;
+  /* Dark Mode Primary Button Tokens (Warm Alabaster + Deep Obsidian Ink) */
+  --btn-primary-bg: #E5E3DD !important;
+  --btn-primary-hover: #F2F0EA !important;
+  --btn-primary-active: #D6D4CE !important;
+  --btn-primary-text: #161614 !important;
+  --btn-primary-border: rgba(255, 255, 255, 0.20) !important;
   --btn-primary-shadow: 0 1px 2px rgba(0, 0, 0, 0.32), 0 4px 12px -4px rgba(0, 0, 0, 0.40) !important;
   --btn-primary-hover-shadow: 0 2px 6px rgba(0, 0, 0, 0.38), 0 8px 18px -4px rgba(0, 0, 0, 0.48) !important;
 
   /* Accents & Highlights */
-  --accent-color: #F4F3EF !important;
-  --accent-hover: #FFFFFF !important;
-  --accent-bg: rgba(244, 243, 239, 0.12) !important;
+  --accent-color: #E3E1DB !important;
+  --accent-hover: #F2F0EA !important;
+  --accent-bg: rgba(227, 225, 219, 0.13) !important;
   --accent-coral: #6EE7B7 !important;
   --code-bg: #2A2A28 !important;
   --code-text: #6EE7B7 !important;
@@ -1685,7 +1685,7 @@ section pre::-webkit-scrollbar,
 /* Deep Dark Mode Adaptations for Markdown Body & Article Preview */
 html.dark .markdown-body,
 html[data-color-mode="dark"] .markdown-body {
-  color: var(--text-main);
+  color: #CECCC6;
 }
 
 html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body,
@@ -1701,7 +1701,7 @@ html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-bod
 
 html.dark .markdown-body p:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *):not(.mermaid):not(.mermaid *),
 html[data-color-mode="dark"] .markdown-body p:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *):not(.mermaid):not(.mermaid *) {
-  color: var(--text-main) !important;
+  color: #CECCC6 !important;
 }
 
 html.dark .markdown-body li:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *):not(.mermaid):not(.mermaid *),
@@ -1710,35 +1710,35 @@ html.dark .markdown-body li > section:not([data-material="true"]):not([data-mate
 html[data-color-mode="dark"] .markdown-body li > section:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *):not(.mermaid):not(.mermaid *),
 html.dark .markdown-body li > span:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *):not(.mermaid):not(.mermaid *),
 html[data-color-mode="dark"] .markdown-body li > span:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *):not(.mermaid):not(.mermaid *) {
-  color: var(--text-main) !important;
+  color: #CECCC6 !important;
 }
 
 html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body :is(h1, h2, h3, h4, h5, h6, [data-heading], [data-heading] > .content, [data-heading] > span, [data-tag="h1"], [data-tag="h2"], [data-tag="h3"], [data-tag="h4"], [data-tag="h5"], [data-tag="h6"]):not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *):not(.mermaid):not(.mermaid *),
 html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-body :is(h1, h2, h3, h4, h5, h6, [data-heading], [data-heading] > .content, [data-heading] > span, [data-tag="h1"], [data-tag="h2"], [data-tag="h3"], [data-tag="h4"], [data-tag="h5"], [data-tag="h6"]):not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *):not(.mermaid):not(.mermaid *) {
-  color: #f1f5f9 !important;
+  color: #E5E3DD !important;
   border-color: rgba(255, 255, 255, 0.14) !important;
 }
 
 html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body [data-doc-toc="true"] a:not([data-material="true"]):not(.material-block),
 html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-body [data-doc-toc="true"] a:not([data-material="true"]):not(.material-block) {
-  color: #cbd5e1 !important;
+  color: #C2BFB7 !important;
 }
 
 html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body strong:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *):not(.mermaid):not(.mermaid *),
 html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-body strong:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *):not(.mermaid):not(.mermaid *) {
-  color: #f8fafc !important;
+  color: #E5E3DD !important;
 }
 
 html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body blockquote:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),
 html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-body blockquote:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *) {
   background-color: rgba(255, 255, 255, 0.05) !important;
-  border-left-color: rgba(255, 255, 255, 0.28) !important;
-  color: #cbd5e1 !important;
+  border-left-color: rgba(255, 255, 255, 0.26) !important;
+  color: #ABA8A0 !important;
 }
 
 html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body blockquote :is(p, span, section, em):not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),
 html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-body blockquote :is(p, span, section, em):not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *) {
-  color: #cbd5e1 !important;
+  color: #ABA8A0 !important;
 }
 
 html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body :is(table, tbody, tr, td):not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *):not(.mermaid):not(.mermaid *),
@@ -1753,13 +1753,14 @@ html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-bod
 
 html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body :is(th, td):not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *):not(.mermaid):not(.mermaid *),
 html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-body :is(th, td):not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *):not(.mermaid):not(.mermaid *) {
-  color: #e2e8f0 !important;
+  color: #CECCC6 !important;
   border-color: rgba(255, 255, 255, 0.12) !important;
 }
 
 html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body th:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *):not(.mermaid):not(.mermaid *),
 html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .markdown-body th:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *):not(.mermaid):not(.mermaid *) {
   background-color: rgba(255, 255, 255, 0.075) !important;
+  color: #E5E3DD !important;
 }
 
 html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body hr:not([data-material="true"]):not([data-material="true"] *):not(.material-block):not(.material-block *),

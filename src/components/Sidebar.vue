@@ -2001,7 +2001,7 @@ html.dark .sidebar-skeleton-row {
 }
 
 html.dark .sidebar-section-title {
-  color: #F1F5F9;
+  color: #DFDDD7;
 }
 
 .toolbar-actions {
@@ -2396,19 +2396,19 @@ html.dark .sync-channel-name {
 
 html.dark .sidebar-toolbar-btn,
 html.dark .icon-btn {
-  color: #94A3B8;
+  color: #B5B2AA;
 }
 
 html.dark .sidebar-toolbar-btn:hover,
 html.dark .icon-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: #F1F5F9;
+  background: rgba(255, 255, 255, 0.11);
+  color: #ECEAE4;
 }
 
 html.dark .sidebar-toolbar-btn.is-active,
 html.dark .icon-btn.is-active {
-  background: var(--brand-primary-subtle);
-  color: var(--brand-primary);
+  background: rgba(235, 233, 227, 0.16);
+  color: #ECEAE4;
 }
 
 /* ── 3. Search Bar Row (.search-row — 46px Band 2 aligned with Workspace Toolbar) ── */
@@ -2523,13 +2523,13 @@ html.dark .search-row {
 }
 
 html.dark .sidebar-search-create-btn {
-  border-color: rgba(255, 255, 255, 0.12);
-  background: linear-gradient(155deg, rgba(44, 43, 40, 0.94) 0%, rgba(34, 34, 32, 0.90) 100%);
-  color: #F5F4F0;
+  border-color: rgba(255, 255, 255, 0.20);
+  background: #32322F;
+  color: #E6E4DE;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
     inset 0 -1px 0 rgba(0, 0, 0, 0.28),
-    0 3px 10px -2px rgba(0, 0, 0, 0.36);
+    0 2px 8px -2px rgba(0, 0, 0, 0.40);
 }
 
 html.dark .sidebar-search-create-btn::after {
@@ -2537,13 +2537,13 @@ html.dark .sidebar-search-create-btn::after {
 }
 
 html.dark .sidebar-search-create-btn:hover {
-  border-color: rgba(244, 243, 239, 0.3);
-  background: rgba(46, 45, 42, 0.96);
-  color: #F5F4F0;
+  border-color: rgba(255, 255, 255, 0.32);
+  background: #3E3E3A;
+  color: #F4F2EC;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.20),
     inset 0 -1px 0 rgba(0, 0, 0, 0.28),
-    0 6px 16px -4px rgba(0, 0, 0, 0.36);
+    0 6px 16px -4px rgba(0, 0, 0, 0.42);
 }
 
 @media (max-width: 960px) {
@@ -2572,24 +2572,24 @@ html.dark .sidebar-search-create-btn:hover {
 }
 
 html.dark .search {
-  background: rgba(34, 34, 32, 0.78);
-  border-color: rgba(255, 255, 255, 0.09);
+  background: #181816;
+  border-color: rgba(255, 255, 255, 0.13);
   box-shadow:
-    inset 0 1.5px 3px rgba(0, 0, 0, 0.28),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+    inset 0 1.5px 3px rgba(0, 0, 0, 0.30),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.05);
 }
 
 html.dark .search:hover {
-  background: rgba(42, 41, 39, 0.86);
-  border-color: rgba(255, 255, 255, 0.15);
+  background: #1D1D1B;
+  border-color: rgba(255, 255, 255, 0.20);
 }
 
 html.dark .search:focus-within {
-  background: rgba(38, 37, 35, 0.96);
-  border-color: rgba(244, 243, 239, 0.38);
+  background: #1C1C1A;
+  border-color: rgba(235, 233, 227, 0.38);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 0 0 3px var(--brand-primary-ring, rgba(244, 243, 239, 0.16)),
+    0 0 0 3px rgba(235, 233, 227, 0.14),
     0 4px 14px -4px rgba(0, 0, 0, 0.42);
 }
 
@@ -2597,6 +2597,10 @@ html.dark .search:focus-within {
   color: #94A3B8;
   flex: none;
   transition: color 200ms ease, transform 280ms cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+
+html.dark .search-icon-inside {
+  color: #9E9B93;
 }
 
 .search input {
@@ -2621,15 +2625,15 @@ html.dark .search:focus-within {
 }
 
 html.dark .search input {
-  color: #F5F4F0;
+  color: #DCDAD4;
 }
 
 html.dark .search input::placeholder {
-  color: #78756E;
+  color: #8A877F;
 }
 
 html.dark .search:focus-within input::placeholder {
-  color: #9C9890;
+  color: #A8A59D;
 }
 
 .search-clear-btn {
@@ -2768,6 +2772,20 @@ html.dark .create-group-input {
 .action-btn.confirm-btn:hover {
   background: var(--brand-primary-subtle, rgba(24, 24, 27, 0.07));
   color: var(--brand-primary, #18181B);
+}
+
+html.dark .action-btn {
+  color: #B2AFA7;
+}
+
+html.dark .action-btn:hover {
+  background: rgba(255, 255, 255, 0.11);
+  color: #ECEAE4;
+}
+
+html.dark .action-btn.confirm-btn:hover {
+  background: rgba(229, 227, 221, 0.15);
+  color: #F0EEE8;
 }
 
 /* ── 5. Tree & Folders ── */

@@ -251,8 +251,8 @@ onBeforeUnmount(() => {
 }
 
 .boot-loader-overlay.is-dark,
-:global(html.dark) .boot-loader-overlay,
-:global(html[data-color-mode='dark']) .boot-loader-overlay {
+html.dark .boot-loader-overlay,
+html[data-color-mode='dark'] .boot-loader-overlay {
   --bl-bg: #20201e;
   --bl-grid: rgba(255, 255, 255, 0.032);
   --bl-aura-cyan: rgba(244, 243, 239, 0.045);
@@ -288,10 +288,10 @@ onBeforeUnmount(() => {
   --bl-squircle-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.16),
     0 12px 28px -8px rgba(0, 0, 0, 0.46);
-  --bl-ink: #f5f4f0;
-  --bl-muted: #9c9890;
-  --bl-accent: #f4f3ef;
-  --bl-accent-soft: rgba(244, 243, 239, 0.24);
+  --bl-ink: #dedcd6;
+  --bl-muted: #98958d;
+  --bl-accent: #e5e3dd;
+  --bl-accent-soft: rgba(229, 227, 221, 0.24);
   --bl-track: rgba(255, 255, 255, 0.11);
 }
 

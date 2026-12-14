@@ -535,16 +535,43 @@ html[data-color-mode="dark"] .style-section.is-collapsed:hover {
 }
 
 .style-section.is-highlighted {
-  animation: section-pulse 1.4s ease;
+  animation: section-pulse 1.15s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes section-pulse {
   0% {
-    background-color: rgba(24, 24, 27, 0.07);
+    box-shadow: 0 0 0 4px rgba(24, 24, 27, 0.16);
   }
   100% {
-    background-color: transparent;
+    box-shadow: 0 0 0 2px rgba(24, 24, 27, 0.07);
   }
+}
+
+.section-inspected-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 1px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #18181b;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.section-inspected-tag::before {
+  content: '';
+  width: 4.5px;
+  height: 4.5px;
+  border-radius: 999px;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+html.dark .section-inspected-tag,
+html[data-color-mode="dark"] .section-inspected-tag {
+  color: #f4f3ef;
 }
 
 .section-header-row {
@@ -556,8 +583,13 @@ html[data-color-mode="dark"] .style-section.is-collapsed:hover {
   padding: 1px 10px;
 }
 
+.section-header-row.has-collapsed-material {
+  min-height: 50px;
+  padding: 5px 10px;
+}
+
 .style-section:not(.is-collapsed) .section-header-row {
-  min-height: 44px;
+  min-height: 42px;
   padding: 2px 11px;
 }
 
@@ -568,16 +600,26 @@ html[data-color-mode="dark"] .style-section.is-collapsed:hover {
 .section-toggle-btn {
   flex: 1;
   min-width: 0;
-  height: 40px;
+  min-height: 36px;
   border: none;
   background: transparent;
-  padding: 0 2px;
+  padding: 2px 2px;
   display: flex;
   align-items: center;
   gap: 7px;
   text-align: left;
   cursor: pointer;
   color: #18181b;
+  overflow: hidden;
+}
+
+.section-header-row.has-collapsed-material .section-toggle-btn {
+  align-items: flex-start;
+  padding-top: 3px;
+}
+
+.section-header-row.has-collapsed-material .section-chevron {
+  margin-top: 3px;
 }
 
 .section-toggle-btn:hover .section-title-text {
@@ -586,7 +628,12 @@ html[data-color-mode="dark"] .style-section.is-collapsed:hover {
 
 html.dark .section-toggle-btn,
 html[data-color-mode="dark"] .section-toggle-btn {
-  color: #f4f4f5;
+  color: #EAE8E2;
+}
+
+html.dark .section-toggle-btn:hover .section-title-text,
+html[data-color-mode="dark"] .section-toggle-btn:hover .section-title-text {
+  color: #F4F3EF;
 }
 
 .section-chevron {
@@ -601,11 +648,26 @@ html[data-color-mode="dark"] .section-toggle-btn {
 
 html.dark .section-toggle-btn:hover .section-chevron,
 html[data-color-mode="dark"] .section-toggle-btn:hover .section-chevron {
-  color: #f4f4f5;
+  color: #EAE8E2;
 }
 
 .section-chevron.is-collapsed {
   transform: rotate(-90deg);
+}
+
+.section-title-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.section-title-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
 }
 
 .section-title-text {
@@ -624,51 +686,43 @@ html[data-color-mode="dark"] .section-toggle-btn:hover .section-chevron {
 
 html.dark .style-section.is-collapsed .section-title-text,
 html[data-color-mode="dark"] .style-section.is-collapsed .section-title-text {
-  color: #d4d4d8;
+  color: #d6d3cc;
 }
 
-.section-material-chip {
+.section-collapsed-material {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 20px;
-  max-width: 112px;
-  padding: 0 7px 0 6px;
-  margin-left: 2px;
-  border-radius: 5px;
-  background: rgba(24, 24, 27, 0.055);
-  border: 1px solid rgba(24, 24, 27, 0.085);
-  color: #3f3f46;
-  font-size: 11px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
   min-width: 0;
+  max-width: 100%;
+  font-size: 11px;
+  line-height: 1.3;
+  color: #71717a;
 }
 
-.section-material-dot {
-  width: 5px;
-  height: 5px;
+.section-collapsed-material-dot {
+  width: 4px;
+  height: 4px;
   border-radius: 50%;
-  background: #18181b;
+  background: #52525b;
+  opacity: 0.72;
   flex-shrink: 0;
 }
 
-.section-material-label {
+.section-collapsed-material-name {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-html.dark .section-material-chip,
-html[data-color-mode="dark"] .section-material-chip {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.12);
-  color: #e4e4e7;
+html.dark .section-collapsed-material,
+html[data-color-mode="dark"] .section-collapsed-material {
+  color: #9E9B93;
 }
 
-html.dark .section-material-dot,
-html[data-color-mode="dark"] .section-material-dot {
-  background: #f4f3ef;
+html.dark .section-collapsed-material-dot,
+html[data-color-mode="dark"] .section-collapsed-material-dot {
+  background: #c7c4bc;
 }
 
 .section-inline-preview {
@@ -1918,57 +1972,85 @@ html[data-color-mode="dark"] .footer-menu-item.is-danger {
 
 /* Keep material button quiet and flat */
 
+/* Active Material Strip — flat editorial property row, zero heavy card-in-card */
 .active-material-banner {
-  margin: 4px 0 12px;
-  padding: 8px 10px;
-  background: #F6F5F1;
-  border: 1px solid rgba(24, 24, 27, 0.09);
-  box-shadow: inset 0 1px 2px rgba(24, 24, 27, 0.035);
-  border-radius: 8px;
+  margin: 0 0 11px;
+  padding: 0 0 9px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(24, 24, 27, 0.075);
+  box-shadow: none;
+  border-radius: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 7px;
 }
 
 html.dark .active-material-banner,
+html[data-color-mode="dark"] .active-material-banner,
 .active-material-banner:where(.dark *) {
-  background: rgba(0, 0, 0, 0.24);
-  border-color: rgba(255, 255, 255, 0.09);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+  background: transparent;
+  border-bottom-color: rgba(255, 255, 255, 0.085);
+  box-shadow: none;
 }
 
 .active-material-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 4px;
+  min-height: 28px;
+  margin: 0 -4px;
 }
 
-.active-material-title {
-  display: flex;
+.active-material-trigger {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
-  min-width: 0;
+  text-align: left;
+  cursor: pointer;
+  color: #27272a;
+  transition: background-color 0.14s ease, color 0.14s ease;
 }
 
-.active-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #18181b;
+.active-material-trigger:hover {
+  background: rgba(24, 24, 27, 0.045);
+  color: #09090b;
+}
+
+html.dark .active-material-trigger,
+html[data-color-mode="dark"] .active-material-trigger {
+  color: #E3E1DB;
+}
+
+html.dark .active-material-trigger:hover,
+html[data-color-mode="dark"] .active-material-trigger:hover {
+  background: rgba(255, 255, 255, 0.065);
+  color: #F4F3EF;
+}
+
+.active-material-icon {
+  color: #52525b;
   flex-shrink: 0;
+  opacity: 0.85;
 }
 
-.banner-tag {
-  color: #18181b;
-  font-weight: 500;
-  font-size: 12px;
-  white-space: nowrap;
+html.dark .active-material-icon,
+html[data-color-mode="dark"] .active-material-icon {
+  color: #c7c4bc;
 }
 
 .banner-name {
-  color: #18181b;
+  flex: 1;
+  min-width: 0;
+  color: inherit;
   font-weight: 500;
   font-size: 12px;
   white-space: nowrap;
@@ -1976,44 +2058,64 @@ html.dark .active-material-banner,
   text-overflow: ellipsis;
 }
 
-html.dark .banner-name,
-.banner-name:where(.dark *) {
-  color: #f4f4f5;
+.banner-swap-hint {
+  font-size: 11px;
+  font-weight: 500;
+  color: #71717a;
+  flex-shrink: 0;
+  opacity: 0.72;
+  transition: opacity 0.14s ease, color 0.14s ease;
+}
+
+.active-material-trigger:hover .banner-swap-hint {
+  opacity: 1;
+  color: #18181b;
+}
+
+html.dark .banner-swap-hint,
+html[data-color-mode="dark"] .banner-swap-hint {
+  color: #9E9B93;
+}
+
+html.dark .active-material-trigger:hover .banner-swap-hint,
+html[data-color-mode="dark"] .active-material-trigger:hover .banner-swap-hint {
+  color: #f4f3ef;
 }
 
 .clear-material-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 2px 7px;
-  background: #ffffff;
-  border: 1px solid rgba(24, 24, 27, 0.14);
-  border-radius: 5px;
-  color: #18181b;
-  font-size: 11.5px;
-  font-weight: 500;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: #a1a1aa;
   cursor: pointer;
   flex-shrink: 0;
-  transition: all 0.15s ease;
+  transition: background-color 0.14s ease, color 0.14s ease;
 }
 
 .clear-material-btn:hover {
-  background: #f4f4f5;
-  border-color: rgba(24, 24, 27, 0.24);
+  background: rgba(220, 38, 38, 0.08);
+  color: #dc2626;
 }
 
 html.dark .clear-material-btn,
+html[data-color-mode="dark"] .clear-material-btn,
 .clear-material-btn:where(.dark *) {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.16);
-  color: #f4f4f5;
+  background: transparent;
+  border: none;
+  color: #7e7b74;
 }
 
 html.dark .clear-material-btn:hover,
+html[data-color-mode="dark"] .clear-material-btn:hover,
 .clear-material-btn:hover:where(.dark *) {
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 255, 255, 0.28);
-  color: #ffffff;
+  background: rgba(248, 113, 113, 0.12);
+  color: #f87171;
 }
 
 .material-prefix-row {
@@ -2952,7 +3054,6 @@ html.dark .u-swatch-box,
     0 0 0 0.5px rgba(15, 23, 42, 0.055);
 }
 
-.section-magic-btn,
 .mac-toggle-btn:not(.is-active),
 .body-texture-card {
   background: linear-gradient(160deg, rgba(255, 255, 255, 0.88) 0%, rgba(244, 247, 252, 0.76) 100%);
@@ -2964,8 +3065,6 @@ html.dark .u-swatch-box,
   transition: background 160ms ease, border-color 160ms ease, box-shadow 160ms ease, color 160ms ease;
 }
 
-.section-magic-btn:hover,
-.section-magic-btn.has-material,
 .mac-toggle-btn:not(.is-active):hover,
 .body-texture-card:hover {
   background: linear-gradient(160deg, rgba(255, 255, 255, 0.98) 0%, rgba(244, 248, 253, 0.90) 100%);
@@ -3049,6 +3148,43 @@ html[data-color-mode="dark"] .style-section:not(.is-collapsed):hover {
     0 0 0 1px rgba(0, 0, 0, 0.30);
 }
 
+/* Persistent inspector target lock — unified with preview's monochrome #18181b / #f4f3ef selection box */
+.style-section.is-inspected:not(.is-collapsed),
+.style-section.is-inspected:not(.is-collapsed):hover {
+  border: 1.5px solid #18181b;
+  background: #ffffff;
+  box-shadow:
+    0 0 0 2px rgba(24, 24, 27, 0.07),
+    0 8px 20px -8px rgba(24, 24, 27, 0.14);
+}
+
+.style-section.is-inspected.is-collapsed {
+  border-radius: 10px;
+  border: 1.5px solid #18181b;
+  background: rgba(24, 24, 27, 0.03);
+  margin: 4px 0;
+}
+
+html.dark .style-section.is-inspected:not(.is-collapsed),
+html[data-color-mode="dark"] .style-section.is-inspected:not(.is-collapsed),
+html.dark .style-section.is-inspected:not(.is-collapsed):hover,
+html[data-color-mode="dark"] .style-section.is-inspected:not(.is-collapsed):hover {
+  border: 1.5px solid rgba(244, 243, 239, 0.86);
+  background: #282825;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 0 0 2px rgba(244, 243, 239, 0.10),
+    0 12px 28px -10px rgba(0, 0, 0, 0.56);
+}
+
+html.dark .style-section.is-inspected.is-collapsed,
+html[data-color-mode="dark"] .style-section.is-inspected.is-collapsed {
+  border-radius: 10px;
+  border: 1.5px solid rgba(244, 243, 239, 0.78);
+  background: rgba(255, 255, 255, 0.045);
+  margin: 4px 0;
+}
+
 html.dark .compact-mode-switch,
 html[data-color-mode="dark"] .compact-mode-switch,
 html.dark .segmented-align-group,
@@ -3069,8 +3205,6 @@ html[data-color-mode="dark"] .segmented-align-btn.is-active {
     0 3px 10px -2px rgba(0, 0, 0, 0.46);
 }
 
-html.dark .section-magic-btn,
-html[data-color-mode="dark"] .section-magic-btn,
 html.dark .mac-toggle-btn:not(.is-active),
 html[data-color-mode="dark"] .mac-toggle-btn:not(.is-active),
 html.dark .body-texture-card,
@@ -3083,10 +3217,6 @@ html[data-color-mode="dark"] .body-texture-card {
     0 0 0 1px rgba(0, 0, 0, 0.22);
 }
 
-html.dark .section-magic-btn:hover,
-html[data-color-mode="dark"] .section-magic-btn:hover,
-html.dark .section-magic-btn.has-material,
-html[data-color-mode="dark"] .section-magic-btn.has-material,
 html.dark .mac-toggle-btn:not(.is-active):hover,
 html[data-color-mode="dark"] .mac-toggle-btn:not(.is-active):hover,
 html.dark .body-texture-card:hover,

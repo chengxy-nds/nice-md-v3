@@ -331,61 +331,61 @@ defineExpose({
 }
 
 /* Dark mode */
-:global(html.dark) .desktop-menu-trigger,
-:global(html[data-color-mode="dark"]) .desktop-menu-trigger {
-  color: #a1a1aa;
+html.dark .desktop-menu-trigger,
+html[data-color-mode="dark"] .desktop-menu-trigger {
+  color: #b5b2aa;
 }
 
-:global(html.dark) .desktop-menu-trigger:hover,
-:global(html.dark) .desktop-menu-trigger.is-open,
-:global(html[data-color-mode="dark"]) .desktop-menu-trigger:hover,
-:global(html[data-color-mode="dark"]) .desktop-menu-trigger.is-open {
-  background: rgba(255, 255, 255, 0.08);
-  color: #f4f4f5;
+html.dark .desktop-menu-trigger:hover,
+html.dark .desktop-menu-trigger.is-open,
+html[data-color-mode="dark"] .desktop-menu-trigger:hover,
+html[data-color-mode="dark"] .desktop-menu-trigger.is-open {
+  background: rgba(255, 255, 255, 0.11);
+  color: #eae8e2;
 }
 
-:global(html.dark) .desktop-win-glyph,
-:global(html[data-color-mode="dark"]) .desktop-win-glyph {
-  color: #a1a1aa;
+html.dark .desktop-win-glyph,
+html[data-color-mode="dark"] .desktop-win-glyph {
+  color: #b5b2aa;
 }
 
-:global(html.dark) .desktop-win-glyph:hover,
-:global(html[data-color-mode="dark"]) .desktop-win-glyph:hover {
-  background: rgba(255, 255, 255, 0.09);
-  color: #fafafa;
+html.dark .desktop-win-glyph:hover,
+html[data-color-mode="dark"] .desktop-win-glyph:hover {
+  background: rgba(255, 255, 255, 0.11);
+  color: #eae8e2;
 }
 
-:global(html.dark) .desktop-win-glyph.is-close:hover,
-:global(html[data-color-mode="dark"]) .desktop-win-glyph.is-close:hover {
+html.dark .desktop-win-glyph.is-close:hover,
+html[data-color-mode="dark"] .desktop-win-glyph.is-close:hover {
   background: #e81123;
   color: #ffffff;
 }
 
-:global(html.dark) .desktop-menu-dropdown,
-:global(html[data-color-mode="dark"]) .desktop-menu-dropdown {
+html.dark .desktop-menu-dropdown,
+html[data-color-mode="dark"] .desktop-menu-dropdown {
   background: #262624;
-  border-color: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.14);
   box-shadow: 0 16px 36px -6px rgba(0, 0, 0, 0.56), 0 2px 8px rgba(0, 0, 0, 0.34);
 }
 
-:global(html.dark) .desktop-menu-item,
-:global(html[data-color-mode="dark"]) .desktop-menu-item {
-  color: #e4e4e7;
+html.dark .desktop-menu-item,
+html[data-color-mode="dark"] .desktop-menu-item {
+  color: #d6d4ce;
 }
 
-:global(html.dark) .desktop-menu-item:hover,
-:global(html[data-color-mode="dark"]) .desktop-menu-item:hover {
-  background: rgba(255, 255, 255, 0.09);
-  color: #ffffff;
+html.dark .desktop-menu-item:hover,
+html[data-color-mode="dark"] .desktop-menu-item:hover {
+  background: rgba(255, 255, 255, 0.10);
+  color: #f0eee8;
 }
 
-:global(html.dark) .desktop-menu-item-shortcut,
-:global(html[data-color-mode="dark"]) .desktop-menu-item-shortcut {
-  color: #71717a;
+html.dark .desktop-menu-item-shortcut,
+html[data-color-mode="dark"] .desktop-menu-item-shortcut {
+  color: #8e8b83;
 }
 
-:global(html.dark) .desktop-menu-sep,
-:global(html[data-color-mode="dark"]) .desktop-menu-sep {
-  background: rgba(255, 255, 255, 0.09);
+html.dark .desktop-menu-sep,
+html[data-color-mode="dark"] .desktop-menu-sep {
+  background: rgba(255, 255, 255, 0.10);
 }
 </style>

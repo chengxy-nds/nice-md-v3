@@ -664,11 +664,11 @@ html.dark .search-match {
 }
 
 html.dark .file-name {
-  color: var(--sidebar-text, #D6D3CD);
+  color: var(--sidebar-text, #C5C2BA);
 }
 
 html.dark .file-row.selected .file-name {
-  color: var(--brand-primary, #F4F3EF);
+  color: #E5E3DD;
 }
 
 .pin-badge {

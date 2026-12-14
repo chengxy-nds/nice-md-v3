@@ -869,24 +869,24 @@ onBeforeUnmount(() => {
 }
 
 .landing-shell.is-dark,
-:global(html.dark) .landing-shell,
-:global(html[data-color-mode='dark']) .landing-shell {
+html.dark .landing-shell,
+html[data-color-mode='dark'] .landing-shell {
   --ld-bg: #20201e;
   --ld-surface: #282826;
   --ld-surface-muted: #181816;
   --ld-surface-code: #1b1b19;
-  --ld-border: rgba(255, 255, 255, 0.095);
-  --ld-border-strong: rgba(255, 255, 255, 0.17);
-  --ld-ink: #f5f4f0;
-  --ld-ink-secondary: #d6d3cd;
-  --ld-ink-muted: #9c9890;
+  --ld-border: rgba(255, 255, 255, 0.11);
+  --ld-border-strong: rgba(255, 255, 255, 0.20);
+  --ld-ink: #dedcd6;
+  --ld-ink-secondary: #b5b2aa;
+  --ld-ink-muted: #8e8b83;
   --ld-accent: #5eead4;
   --ld-accent-soft: rgba(94, 234, 212, 0.12);
-  --ld-cta-bg: #f4f3ef;
-  --ld-cta-ink: #141413;
-  --ld-cta-hover: #ffffff;
+  --ld-cta-bg: #e5e3dd;
+  --ld-cta-ink: #161614;
+  --ld-cta-hover: #f2f0ea;
   --ld-grid-line: rgba(255, 255, 255, 0.04);
-  --ld-shadow-card: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 20px 44px -20px rgba(0, 0, 0, 0.42);
+  --ld-shadow-card: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 20px 44px -20px rgba(0, 0, 0, 0.42);
   --ld-nav-bg: rgba(32, 32, 30, 0.92);
 }
 

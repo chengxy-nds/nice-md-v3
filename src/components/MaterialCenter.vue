@@ -1353,10 +1353,16 @@ html[data-color-mode="dark"] .mc-search-box input:focus {
   box-shadow: 0 0 0 2px rgba(244, 243, 239, 0.08);
 }
 
+html.dark .mc-style-tab:not(.is-active):hover,
+html[data-color-mode="dark"] .mc-style-tab:not(.is-active):hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: #ECEAE4;
+}
+
 html.dark .mc-style-tab.is-active,
 html[data-color-mode="dark"] .mc-style-tab.is-active {
-  background: #F4F3EF;
-  color: #141413;
+  background: #E5E3DD;
+  color: #161614;
 }
 
 html.dark .mc-reset-btn:hover,
