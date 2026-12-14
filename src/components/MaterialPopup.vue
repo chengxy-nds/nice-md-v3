@@ -392,7 +392,7 @@ html[data-color-mode="dark"] .material-popup-backdrop {
   top: 0;
   right: 0;
   bottom: 0;
-  width: 31rem;
+  width: 480px;
   max-width: 95vw;
   height: 100vh;
   height: 100dvh;
@@ -404,7 +404,6 @@ html[data-color-mode="dark"] .material-popup-backdrop {
   z-index: 999999;
   font-family: var(--font-sans);
   user-select: none;
-  will-change: transform;
 }
 
 .material-drawer-enter-active .material-popup-backdrop {
@@ -419,9 +418,11 @@ html[data-color-mode="dark"] .material-popup-backdrop {
 }
 
 .material-drawer-enter-active .material-right-drawer {
+  will-change: transform;
   transition: transform 230ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .material-drawer-leave-active .material-right-drawer {
+  will-change: transform;
   transition: transform 180ms cubic-bezier(0.4, 0, 1, 1);
 }
 .material-drawer-enter-from .material-right-drawer,

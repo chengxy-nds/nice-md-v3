@@ -12,13 +12,21 @@ const {
   getHeaderCaseInsensitive,
   deleteHeaderCaseInsensitive,
   normalizeCorsResponseHeaders,
+  rewriteSetCookieForCrossSite,
 } = require('./cors-headers.cjs');
 
 const {
   WECHAT_COOKIE_DOMAINS,
   hasWechatAuthCookies,
+  buildWechatCookieFallbackStatus,
+  isLoginPageUrl,
+  isLoginPageHtml,
+  extractWechatTokenFromUrl,
+  extractWechatRedirectUrl,
   parseWechatHomeResponse,
 } = require('./wechat-login-check.cjs');
+
+const DESKTOP_CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 
 let openLoginWindows = new Map();
 
@@ -182,19 +190,32 @@ function setupWebRequestRules() {
       } else if (host.includes('substack.com')) {
         requestHeaders['Origin'] = 'https://substack.com';
         requestHeaders['Referer'] = 'https://substack.com/';
+      } else if (
+        host === 'mp.weixin.qq.com' &&
+        originalOrigin &&
+        /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/i.test(originalOrigin) &&
+        u.pathname.startsWith('/cgi-bin/')
+      ) {
+        requestHeaders['Origin'] = 'https://mp.weixin.qq.com';
+        requestHeaders['Referer'] = 'https://mp.weixin.qq.com/';
       }
 
-      // Auto-inject session cookies for publishing platform calls from renderer,
+      // Auto-inject active session cookies for publishing platform calls from renderer,
       // but never send unrelated cookies to cloud object storage / DB APIs.
       if (host !== 'localhost' && !host.startsWith('127.') && !isCloudStorageOrDbHost(host)) {
         try {
           const cookies = await session.defaultSession.cookies.get({ url });
           if (cookies && cookies.length > 0) {
+            const nowSec = Date.now() / 1000;
             const existing = requestHeaders['Cookie'] || requestHeaders['cookie'] || '';
             const existingNames = new Set(existing.split(';').map(s => s.split('=')[0].trim()));
-            
+
             let toAddList = [];
             cookies.forEach(c => {
+              if (!c || !c.name || !c.value) return;
+              if (typeof c.expirationDate === 'number' && c.expirationDate > 0 && c.expirationDate < nowSec) {
+                return;
+              }
               if (!existingNames.has(c.name)) {
                 existingNames.add(c.name);
                 toAddList.push(`${c.name}=${c.value}`);
@@ -236,46 +257,17 @@ function setupWebRequestRules() {
       meta?.requestedHeaders || ''
     );
 
-    // 2. Normalize and save Set-Cookie headers from third-party publishing APIs
+    // 2. For cross-origin HTTPS requests from the desktop app renderer, relax SameSite
+    // while preserving original Expires/Max-Age/HttpOnly/Path attributes natively in Chromium.
+    // Never rewrite first-party login window Set-Cookie headers or manually overwrite cookies.set().
     if (!isCloudStorageOrDbHost(requestHostname)) {
       const setCookieHeaders = getHeaderCaseInsensitive(responseHeaders, 'set-cookie');
       if (setCookieHeaders && Array.isArray(setCookieHeaders)) {
-        deleteHeaderCaseInsensitive(responseHeaders, 'set-cookie');
-        responseHeaders['set-cookie'] = setCookieHeaders.map(cookieStr => {
-          let modified = cookieStr;
-          if (/SameSite=Lax/i.test(modified)) {
-            modified = modified.replace(/SameSite=Lax/gi, 'SameSite=None; Secure');
-          } else if (/SameSite=Strict/i.test(modified)) {
-            modified = modified.replace(/SameSite=Strict/gi, 'SameSite=None; Secure');
-          } else if (!/SameSite=/i.test(modified)) {
-            modified = `${modified}; SameSite=None; Secure`;
-          }
-          return modified;
-        });
-
-        // Directly persist into Electron Session Cookie Store
-        setCookieHeaders.forEach(cookieStr => {
-          try {
-            const parts = cookieStr.split(';');
-            const [name, ...valParts] = parts[0].split('=');
-            const value = valParts.join('=');
-            if (name && value) {
-              const cookieData = {
-                url: details.url,
-                name: name.trim(),
-                value: value.trim(),
-                path: '/'
-              };
-              const domainPart = parts.find(p => p.trim().toLowerCase().startsWith('domain='));
-              if (domainPart) {
-                cookieData.domain = domainPart.split('=')[1].trim();
-              }
-              cookieData.secure = details.url.startsWith('https://');
-              cookieData.sameSite = 'no_restriction';
-              session.defaultSession.cookies.set(cookieData).catch(() => {});
-            }
-          } catch (e) {}
-        });
+        const rewritten = rewriteSetCookieForCrossSite(setCookieHeaders, details.url, meta?.origin || '');
+        if (rewritten !== setCookieHeaders) {
+          deleteHeaderCaseInsensitive(responseHeaders, 'set-cookie');
+          responseHeaders['set-cookie'] = rewritten;
+        }
       }
     }
 
@@ -294,7 +286,7 @@ function setupWebRequestRules() {
 /**
  * Fetch using Electron Chromium network stack with session cookies and timeout guard
  */
-async function doFetch(url, options = {}, timeoutMs = 3500) {
+async function doFetch(url, options = {}, timeoutMs = 4500) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   const mergedOptions = {
@@ -302,13 +294,11 @@ async function doFetch(url, options = {}, timeoutMs = 3500) {
     signal: options.signal || controller.signal
   };
   try {
-    return await net.fetch(url, {
-      ...mergedOptions,
-      credentials: 'include'
-    });
-  } catch (err) {
-    if (err && err.name === 'AbortError') {
-      throw err;
+    if (typeof net?.fetch === 'function') {
+      return await net.fetch(url, {
+        ...mergedOptions,
+        credentials: 'include'
+      });
     }
     return await fetch(url, mergedOptions);
   } finally {
@@ -469,19 +459,31 @@ function openLoginWindow(mainWindow, { url, platformId }) {
   });
 
   openLoginWindows.set(url, loginWin);
+  loginWin.__nicemdPlatformId = targetPlatformId;
 
+  loginWin.webContents.setUserAgent(DESKTOP_CHROME_UA);
   loginWin.loadURL(url, {
-    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
+    userAgent: DESKTOP_CHROME_UA
   });
 
-  const notifyCheck = async () => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      const targetList = (targetPlatformId && targetPlatformId !== 'unknown')
-        ? [targetPlatformId]
-        : undefined;
-      const statuses = await checkAllLogins(targetList);
-      mainWindow.webContents.send('nicemd-logins-updated', statuses);
+  let hasAutoClosed = false;
+  let lastVerifiedLoggedIn = false;
+
+  const notifyCheck = async (prefetchedStatus = null) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (prefetchedStatus && prefetchedStatus.loggedIn === true && targetPlatformId && targetPlatformId !== 'unknown') {
+      lastVerifiedLoggedIn = true;
+      mainWindow.webContents.send('nicemd-logins-updated', { [targetPlatformId]: prefetchedStatus });
+      return;
     }
+    const targetList = (targetPlatformId && targetPlatformId !== 'unknown')
+      ? [targetPlatformId]
+      : undefined;
+    const statuses = await checkAllLogins(targetList);
+    if (targetPlatformId && statuses?.[targetPlatformId]?.loggedIn) {
+      lastVerifiedLoggedIn = true;
+    }
+    mainWindow.webContents.send('nicemd-logins-updated', statuses);
   };
 
   const safelyCloseWindow = async () => {
@@ -493,7 +495,9 @@ function openLoginWindow(mainWindow, { url, platformId }) {
       `).catch(() => {});
     } catch (e) {}
 
-    await notifyCheck();
+    if (!lastVerifiedLoggedIn) {
+      await notifyCheck();
+    }
     setTimeout(() => {
       if (!loginWin.isDestroyed()) {
         loginWin.destroy();
@@ -553,17 +557,20 @@ function openLoginWindow(mainWindow, { url, platformId }) {
   loginWin.webContents.on('did-navigate-in-page', injectHelperBar);
 
   // Background polling to detect login and auto-close ONLY after real login is verified
-  let hasAutoClosed = false;
+  let isPolling = false;
   const pollTimer = setInterval(async () => {
     if (loginWin.isDestroyed()) {
       clearInterval(pollTimer);
       return;
     }
-    if (targetPlatformId && targetPlatformId !== 'unknown') {
-      const res = await checkSingleLogin(targetPlatformId);
-      if (res && res.loggedIn === true) {
-        if (!hasAutoClosed) {
+    if (isPolling || hasAutoClosed) return;
+    isPolling = true;
+    try {
+      if (targetPlatformId && targetPlatformId !== 'unknown') {
+        const res = await checkSingleLogin(targetPlatformId);
+        if (res && res.loggedIn === true && !hasAutoClosed && !loginWin.isDestroyed()) {
           hasAutoClosed = true;
+          clearInterval(pollTimer);
           const detectedUser = String(res.username || res.userId || '创作者');
           const safeDetectedUserJson = JSON.stringify(detectedUser);
           loginWin.webContents.executeJavaScript(`
@@ -582,20 +589,25 @@ function openLoginWindow(mainWindow, { url, platformId }) {
             })();
           `).catch(() => {});
 
-          await notifyCheck();
+          await notifyCheck(res);
           setTimeout(() => {
             safelyCloseWindow();
           }, 3000);
-          clearInterval(pollTimer);
         }
       }
+    } catch (e) {
+      // ignore transient poll error
+    } finally {
+      isPolling = false;
     }
   }, 1500);
 
   loginWin.on('closed', () => {
     clearInterval(pollTimer);
     openLoginWindows.delete(url);
-    notifyCheck();
+    if (!lastVerifiedLoggedIn) {
+      notifyCheck();
+    }
   });
 }
 
@@ -647,17 +659,82 @@ const PLATFORM_COOKIE_DOMAINS = {
   metaweblog: []
 };
 
+async function getWechatSessionCookies() {
+  const [urlCookies, domainCookies] = await Promise.all([
+    session.defaultSession.cookies.get({ url: 'https://mp.weixin.qq.com/' }).catch(() => []),
+    session.defaultSession.cookies.get({ domain: 'mp.weixin.qq.com' }).catch(() => []),
+  ]);
+  const seen = new Set();
+  const merged = [];
+  for (const c of [...(urlCookies || []), ...(domainCookies || [])]) {
+    if (!c || !c.name) continue;
+    const key = `${c.domain || ''}|${c.path || ''}|${c.name}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    merged.push(c);
+  }
+  return merged;
+}
+
+async function getOpenWechatLoginWindowState() {
+  for (const win of openLoginWindows.values()) {
+    if (!win || win.isDestroyed()) continue;
+    let currentUrl = '';
+    try {
+      currentUrl = win.webContents.getURL() || '';
+    } catch {
+      continue;
+    }
+    if (!currentUrl.includes('mp.weixin.qq.com')) continue;
+    const urlToken = extractWechatTokenFromUrl(currentUrl);
+    let pageCommonData = null;
+    if (urlToken || !isLoginPageUrl(currentUrl)) {
+      try {
+        pageCommonData = await win.webContents.executeJavaScript(`
+          (function() {
+            const d = window.wx && window.wx.commonData && window.wx.commonData.data;
+            if (!d || typeof d !== 'object') return null;
+            const thumb = document.querySelector('.weui-desktop-account__thumb');
+            return {
+              url: location.href,
+              t: d.t ? String(d.t) : '',
+              ticket: d.ticket ? String(d.ticket) : '',
+              user_name: d.user_name ? String(d.user_name) : '',
+              nick_name: d.nick_name_decode ? String(d.nick_name_decode) : (d.nick_name ? String(d.nick_name) : (d.real_nick_name_decode ? String(d.real_nick_name_decode) : (d.real_nick_name ? String(d.real_nick_name) : ''))),
+              head_img: (thumb && thumb.src) ? String(thumb.src) : (d.head_img ? String(d.head_img) : '')
+            };
+          })();
+        `).catch(() => null);
+      } catch {
+        pageCommonData = null;
+      }
+    }
+    return {
+      url: currentUrl,
+      token: urlToken || (pageCommonData && /^\d{5,}$/.test(pageCommonData.t || '') ? pageCommonData.t : ''),
+      pageCommonData
+    };
+  }
+  return null;
+}
+
 async function hasAnyPlatformCookies(platformId) {
+  if (platformId === 'wechat' || platformId === 'weixin') {
+    try {
+      const mpCookies = await getWechatSessionCookies();
+      if (hasWechatAuthCookies(mpCookies)) return true;
+      const openState = await getOpenWechatLoginWindowState();
+      return Boolean(openState && openState.token);
+    } catch {
+      return true;
+    }
+  }
   const domains = PLATFORM_COOKIE_DOMAINS[platformId];
   if (!domains || domains.length === 0) return true;
   try {
     const checks = await Promise.all(
       domains.map((domain) => session.defaultSession.cookies.get({ domain }).catch(() => []))
     );
-    if (platformId === 'wechat' || platformId === 'weixin') {
-      const flat = checks.flat();
-      return hasWechatAuthCookies(flat);
-    }
     return checks.some((list) => Array.isArray(list) && list.length > 0);
   } catch (e) {
     return true;
@@ -1195,29 +1272,114 @@ async function checkSingleLogin(platformId) {
 
     // 12. 微信公众号 (wechat / weixin)
     if (platformId === 'wechat' || platformId === 'weixin') {
-      const mpCookies = await session.defaultSession.cookies
-        .get({ domain: 'mp.weixin.qq.com' })
-        .catch(() => []);
-      if (!hasWechatAuthCookies(mpCookies)) {
+      const mpCookies = await getWechatSessionCookies();
+      const openWinState = await getOpenWechatLoginWindowState();
+      const hasAuthCookie = hasWechatAuthCookies(mpCookies);
+
+      if (!hasAuthCookie && !(openWinState && openWinState.token)) {
         return { loggedIn: false };
       }
 
-      const response = await doFetch('https://mp.weixin.qq.com/', {
-        redirect: 'follow',
-        cache: 'no-store',
-        headers: { 'Cache-Control': 'no-cache' }
-      });
-      const finalUrl = response.url || '';
-      const html = await response.text();
-      const parsed = parseWechatHomeResponse({ finalUrl, html });
-      if (parsed.loggedIn) {
-        return {
-          loggedIn: true,
-          userId: parsed.userId,
-          username: parsed.username,
-          avatar: parsed.avatar
-        };
+      const wechatFetchHeaders = {
+        'User-Agent': DESKTOP_CHROME_UA,
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
+        'Cache-Control': 'no-cache'
+      };
+
+      // Strategy 1: If login window already landed on mp.weixin.qq.com with a token, verify /cgi-bin/home directly
+      if (openWinState && openWinState.token) {
+        try {
+          const homeUrl = `https://mp.weixin.qq.com/cgi-bin/home?t=home/index&lang=zh_CN&token=${openWinState.token}`;
+          const homeRes = await doFetch(homeUrl, {
+            redirect: 'follow',
+            cache: 'no-store',
+            headers: wechatFetchHeaders
+          }, 4500);
+          const homeFinalUrl = homeRes.url || homeUrl;
+          const homeHtml = await homeRes.text();
+          const parsedHome = parseWechatHomeResponse({ finalUrl: homeFinalUrl, html: homeHtml });
+          if (parsedHome.loggedIn) {
+            return {
+              loggedIn: true,
+              userId: parsedHome.userId,
+              username: parsedHome.username,
+              avatar: parsedHome.avatar
+            };
+          }
+        } catch (e) {}
+
+        // If the open login window itself already rendered wx.commonData with identity & token, trust it when cookies exist
+        const pd = openWinState.pageCommonData;
+        if (pd && /^\d{5,}$/.test(pd.t || '') && (pd.user_name || pd.nick_name || pd.ticket)) {
+          let avatar = pd.head_img || null;
+          if (avatar && avatar.startsWith('http://')) {
+            avatar = avatar.replace('http://', 'https://');
+          }
+          return {
+            loggedIn: true,
+            userId: pd.user_name || 'wechat',
+            username: pd.nick_name || pd.user_name || '微信公众号',
+            avatar
+          };
+        }
       }
+
+      // Strategy 2: Fetch root URL (follows 302 -> /cgi-bin/home?...&token=...)
+      let lastFinalUrl = '';
+      let lastHtml = '';
+      let rootFetchFailed = false;
+      try {
+        const response = await doFetch('https://mp.weixin.qq.com/', {
+          redirect: 'follow',
+          cache: 'no-store',
+          headers: wechatFetchHeaders
+        }, 4500);
+        lastFinalUrl = response.url || 'https://mp.weixin.qq.com/';
+        lastHtml = await response.text();
+        const parsed = parseWechatHomeResponse({ finalUrl: lastFinalUrl, html: lastHtml });
+        if (parsed.loggedIn) {
+          return {
+            loggedIn: true,
+            userId: parsed.userId,
+            username: parsed.username,
+            avatar: parsed.avatar
+          };
+        }
+
+        // Strategy 2b: Follow meta-refresh / JS redirect if root page redirected in-script
+        const jsRedirectUrl = extractWechatRedirectUrl(lastHtml, lastFinalUrl);
+        if (jsRedirectUrl) {
+          const redirectedRes = await doFetch(jsRedirectUrl, {
+            redirect: 'follow',
+            cache: 'no-store',
+            headers: wechatFetchHeaders
+          }, 4500);
+          const parsedRedirected = parseWechatHomeResponse({
+            finalUrl: redirectedRes.url || jsRedirectUrl,
+            html: await redirectedRes.text()
+          });
+          if (parsedRedirected.loggedIn) {
+            return {
+              loggedIn: true,
+              userId: parsedRedirected.userId,
+              username: parsedRedirected.username,
+              avatar: parsedRedirected.avatar
+            };
+          }
+        }
+      } catch (e) {
+        rootFetchFailed = true;
+      }
+
+      // Strategy 3: Strict cookie-backed fallback ONLY when root was not a login page
+      if (hasAuthCookie && (rootFetchFailed || (!isLoginPageUrl(lastFinalUrl) && !isLoginPageHtml(lastHtml)))) {
+        const fallback = buildWechatCookieFallbackStatus(mpCookies);
+        if (fallback) {
+          return fallback;
+        }
+      }
+
       return { loggedIn: false };
     }
 

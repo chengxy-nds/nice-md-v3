@@ -107,6 +107,10 @@ const props = defineProps({
   activeInspectKey: {
     type: String,
     default: ''
+  },
+  showQuickScroll: {
+    type: Boolean,
+    default: false
   }
 });
 
@@ -1903,8 +1907,8 @@ function handlePopupClose() {
       </div>
     </Transition>
 
-    <!-- Scroll quick-jump buttons (in Preview-Only mode, matching EditorPanel) -->
-    <div v-if="!props.editorVisible" class="preview-scroll-quick-btns" @click.stop>
+    <!-- Scroll quick-jump buttons (in Preview-Only mode or Theme Center) -->
+    <div v-if="!props.editorVisible || props.showQuickScroll" class="preview-scroll-quick-btns" @click.stop>
       <button
         type="button"
         class="preview-scroll-quick-btn"
@@ -2239,7 +2243,7 @@ html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .preview-cont
 }
 
 .preview-body.is-preview-only:not(.is-wechat-wrapper) {
-  padding: 20px 24px 80px;
+  padding: 10px 14px 48px;
   background-color: var(--bg-preview-canvas, #F8FAFC);
 }
 
@@ -2248,7 +2252,7 @@ html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .preview-cont
 }
 
 .preview-body.is-inspector-active.is-preview-only:not(.is-wechat-wrapper) {
-  padding-top: 32px;
+  padding-top: 28px;
 }
 
 html.dark .preview-body.is-preview-only:not(.is-wechat-wrapper),
@@ -2260,11 +2264,11 @@ html[data-color-mode="dark"] .preview-body.is-preview-only:not(.is-wechat-wrappe
   max-width: var(--preview-only-max-width, 860px);
   width: 100%;
   margin: 0 auto;
-  min-height: calc(100% - 20px);
+  min-height: calc(100% - 12px);
   background-color: var(--ct-body-bg, var(--bg-preview, #ffffff));
   border: 1px solid var(--border-color, rgba(15, 23, 42, 0.08));
-  border-radius: 10px;
-  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.05);
+  border-radius: 6px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
   overflow: hidden;
   transition: max-width 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
 }

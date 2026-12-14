@@ -229,7 +229,7 @@ window.addEventListener('message', async (event) => {
 
   // 3. OPEN TAB / LOGIN WINDOW
   if (message.type === 'NICEMD_OPEN_TAB') {
-    ipcRenderer.invoke('nicemd-open-login-window', { url: message.url });
+    ipcRenderer.invoke('nicemd-open-login-window', { url: message.url, platformId: message.platformId });
     return;
   }
 

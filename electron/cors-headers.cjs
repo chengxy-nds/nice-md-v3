@@ -194,6 +194,48 @@ function normalizeCorsResponseHeaders(responseHeaders, requestOrigin = '', reque
   return headers;
 }
 
+/**
+ * Rewrite `SameSite=Lax|Strict` -> `SameSite=None; Secure` ONLY for cross-origin
+ * HTTPS subresource requests initiated from the desktop app renderer, leaving
+ * first-party login-window navigations and `http://` responses untouched.
+ */
+function rewriteSetCookieForCrossSite(setCookieHeaders, requestUrl = '', requestOrigin = '') {
+  if (!Array.isArray(setCookieHeaders) || setCookieHeaders.length === 0) {
+    return setCookieHeaders;
+  }
+  if (!/^https:\/\//i.test(String(requestUrl || ''))) {
+    return setCookieHeaders;
+  }
+  if (!isValidHttpOrigin(requestOrigin)) {
+    return setCookieHeaders;
+  }
+  try {
+    const reqHost = new URL(requestUrl).hostname.toLowerCase();
+    const origHost = new URL(requestOrigin).hostname.toLowerCase();
+    if (reqHost === origHost) {
+      return setCookieHeaders;
+    }
+  } catch {
+    return setCookieHeaders;
+  }
+
+  return setCookieHeaders.map((cookieStr) => {
+    if (typeof cookieStr !== 'string') return cookieStr;
+    const hasSecure = /;\s*Secure\b/i.test(cookieStr);
+    const sameSiteSuffix = hasSecure ? 'SameSite=None' : 'SameSite=None; Secure';
+    if (/SameSite\s*=\s*(?:Lax|Strict)/i.test(cookieStr)) {
+      return cookieStr.replace(/SameSite\s*=\s*(?:Lax|Strict)/gi, sameSiteSuffix);
+    }
+    if (!/SameSite\s*=/i.test(cookieStr)) {
+      return `${cookieStr}; ${sameSiteSuffix}`;
+    }
+    if (!hasSecure && /SameSite\s*=\s*None/i.test(cookieStr)) {
+      return `${cookieStr}; Secure`;
+    }
+    return cookieStr;
+  });
+}
+
 module.exports = {
   shouldSkipWebRequestRewrite,
   isCloudStorageOrDbHost,
@@ -201,4 +243,5 @@ module.exports = {
   deleteHeaderCaseInsensitive,
   setHeaderCaseInsensitive,
   normalizeCorsResponseHeaders,
+  rewriteSetCookieForCrossSite,
 };

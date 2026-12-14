@@ -107,16 +107,92 @@ export function resolveFallbackThemeAfterDelete(themeList = [], deletedThemeId =
   return preferred ? preferred.id : (remaining[0]?.id || 'raw-markdown');
 }
 
+function parseHexRgb(color) {
+  if (typeof color !== 'string') return null;
+  const clean = color.trim().replace(/^#/, '');
+  if (!/^[0-9a-fA-F]{3}$|^[0-9a-fA-F]{6}$/.test(clean)) return null;
+  const full = clean.length === 3
+    ? clean.split('').map((ch) => ch + ch).join('')
+    : clean;
+  return {
+    r: parseInt(full.slice(0, 2), 16),
+    g: parseInt(full.slice(2, 4), 16),
+    b: parseInt(full.slice(4, 6), 16)
+  };
+}
+
+function getRelativeLuminance(color) {
+  const rgb = parseHexRgb(color);
+  if (!rgb) return null;
+  return (0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b) / 255;
+}
+
+function isNearWhite(color) {
+  const lum = getRelativeLuminance(color);
+  return lum !== null && lum > 0.92;
+}
+
+function isDarkColor(color) {
+  const lum = getRelativeLuminance(color);
+  return lum !== null && lum < 0.36;
+}
+
 /**
  * Pick visual preview swatches (surface, accent, ink) for a theme card.
  */
 export function extractThemeSwatches(theme) {
   const styles = theme?.styles || {};
   const custom = theme?.customStyles || {};
+  const bg = custom.body?.backgroundColor || styles['--bg-preview'] || styles['--bg-editor'] || '#ffffff';
+  const dark = Boolean(theme?.dark) || isDarkColor(bg);
+
+  const h1Color = custom.h1?.color;
+  const accentCandidates = [
+    h1Color && (!dark && isNearWhite(h1Color) ? null : h1Color),
+    custom.h1?.backgroundColor,
+    custom.h2?.color,
+    custom.strong?.color,
+    custom.a?.color,
+    styles['--accent-color']
+  ].filter((c) => typeof c === 'string' && c.trim() && c.trim() !== 'transparent');
+
+  const accent = accentCandidates[0] || '#2563eb';
+  const text = custom.body?.color || custom.p?.color || styles['--text-main'] || (dark ? '#e4e4e7' : '#1f2328');
+
   return {
-    bg: custom.body?.backgroundColor || styles['--bg-preview'] || styles['--bg-editor'] || '#ffffff',
-    accent: custom.h1?.color || styles['--accent-color'] || '#2563eb',
-    text: custom.body?.color || styles['--text-main'] || '#1f2328',
-    dark: Boolean(theme?.dark)
+    bg,
+    accent,
+    text,
+    dark
   };
 }
+
+/**
+ * Extract richer visual tokens for rendering miniature editorial specimen cards in Theme Center.
+ */
+export function extractThemeSpecimen(theme) {
+  const swatches = extractThemeSwatches(theme);
+  const styles = theme?.styles || {};
+  const typography = theme?.typography || {};
+  const custom = theme?.customStyles || {};
+
+  const fontRaw = String(custom.body?.fontFamily || styles['--font-family'] || theme?.name || '').toLowerCase();
+  const isSerif = /serif|song|ming|georgia|garamond|宋体|明体|国风|纽约客|报刊|雅致|古典|茶室/.test(fontRaw);
+
+  const h1Variant = typography.h1?.variant || (custom.h1?.backgroundColor ? 'pill' : 'underline');
+  const headingStyle = h1Variant === 'pill' || h1Variant === 'badge'
+    ? 'pill'
+    : (h1Variant === 'bar' ? 'bar' : 'underline');
+
+  const muted = styles['--text-muted'] || (swatches.dark ? 'rgba(255,255,255,0.48)' : 'rgba(24,24,27,0.45)');
+  const tint = styles['--accent-bg'] || (swatches.dark ? 'rgba(255,255,255,0.06)' : 'rgba(24,24,27,0.04)');
+
+  return {
+    ...swatches,
+    muted,
+    tint,
+    headingStyle,
+    isSerif
+  };
+}
+

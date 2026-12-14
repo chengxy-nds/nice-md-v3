@@ -7,6 +7,7 @@ const {
   shouldSkipWebRequestRewrite,
   isCloudStorageOrDbHost,
   normalizeCorsResponseHeaders,
+  rewriteSetCookieForCrossSite,
 } = require('./cors-headers.cjs');
 
 test('shouldSkipWebRequestRewrite preserves loopback /api/* responses and rewrites external URLs', () => {
@@ -67,4 +68,36 @@ test('normalizeCorsResponseHeaders echoes requested preflight headers and expose
   assert.match(res['access-control-allow-headers'][0], /x-secsdk-csrf-version/i);
   assert.match(res['access-control-expose-headers'][0], /x-ware-csrf-token/i);
 });
+
+test('rewriteSetCookieForCrossSite leaves first-party mp.weixin.qq.com login cookies untouched and rewrites only cross-site HTTPS renderer cookies', () => {
+  const mpCookies = [
+    'slave_sid=abc1234567890; Path=/; Expires=Tue, 19-Jan-2038 03:14:07 GMT; Secure; HttpOnly',
+    'ticket_uin=EXPIRED; Path=/; Expires=Sun, 13-Dec-2026 08:15:20 GMT; Secure; HttpOnly',
+  ];
+
+  // First-party navigation inside loginWin (empty origin or same-site origin) stays verbatim
+  assert.equal(
+    rewriteSetCookieForCrossSite(mpCookies, 'https://mp.weixin.qq.com/cgi-bin/bizlogin?action=login', ''),
+    mpCookies
+  );
+  assert.equal(
+    rewriteSetCookieForCrossSite(mpCookies, 'https://mp.weixin.qq.com/cgi-bin/bizlogin?action=login', 'https://mp.weixin.qq.com'),
+    mpCookies
+  );
+
+  // HTTP targets must not receive Secure / SameSite=None
+  assert.equal(
+    rewriteSetCookieForCrossSite(['sid=123; Path=/; SameSite=Lax'], 'http://example.com/api', 'http://localhost:3000')[0],
+    'sid=123; Path=/; SameSite=Lax'
+  );
+
+  // Cross-site HTTPS renderer API call relaxes SameSite without duplicating Secure
+  const rewritten = rewriteSetCookieForCrossSite(
+    ['sid=123; Path=/; Secure; HttpOnly; SameSite=Lax'],
+    'https://api.example.com/login',
+    'http://localhost:3000'
+  );
+  assert.equal(rewritten[0], 'sid=123; Path=/; Secure; HttpOnly; SameSite=None');
+});
+
 

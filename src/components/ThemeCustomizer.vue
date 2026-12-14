@@ -14,7 +14,8 @@ import {
   AlignLeft,
   AlignCenter,
   AlignRight,
-  AlignJustify
+  AlignJustify,
+  PanelRightClose
 } from '@lucide/vue';
 import { themes, getThemeDefaultStyles, getThemeSavedStyles, isBuiltInTheme } from '../utils/themePresets';
 import { allMaterialTemplatesMap, getMaterialTemplatesForKey, normalizeBackgroundTemplateId } from '../utils/materialTemplates';
@@ -42,7 +43,6 @@ import {
 } from '../utils/widgetImageUpload';
 import {
   extractThemePaletteSwatches,
-  resolveThemeAccentDotColor,
   countModifiedStyleItems,
   createThemeHistoryManager
 } from '../utils/themeInspectorHelpers';
@@ -772,7 +772,6 @@ const effectiveStyles = computed(() => {
 });
 
 const themePaletteSwatches = computed(() => extractThemePaletteSwatches(effectiveStyles.value, 12));
-const themeAccentDotColor = computed(() => resolveThemeAccentDotColor(effectiveStyles.value));
 
 // Undo / Redo & Modified Count History Manager (declared before immediate watchers)
 const historyManager = createThemeHistoryManager(40);
@@ -2026,9 +2025,19 @@ defineExpose({ scrollToSection });
     <!-- Single-Row Compact Header -->
     <div class="customizer-header">
       <div class="header-theme-identity">
+        <button
+          v-if="embedded"
+          type="button"
+          class="header-collapse-btn"
+          aria-label="收起样式编辑"
+          title="收起样式编辑"
+          @click="close"
+        >
+          <PanelRightClose :size="14" :stroke-width="1.85" />
+        </button>
         <span
+          v-else
           class="header-theme-dot"
-          :style="{ backgroundColor: themeAccentDotColor }"
           aria-hidden="true"
         ></span>
         <span class="header-theme-kicker">主题</span>
@@ -2099,10 +2108,11 @@ defineExpose({ scrollToSection });
         </div>
 
         <button
+          v-if="!embedded"
           type="button"
           class="close-btn"
           @click="close"
-          :aria-label="embedded ? '收起样式编辑' : '关闭主题编辑'"
+          aria-label="关闭主题编辑"
         >
           <X :size="15" />
         </button>
@@ -2431,7 +2441,6 @@ defineExpose({ scrollToSection });
               @click.stop="openMaterialModal(el.key)"
               :title="`选择${getMaterialTypeLabel(el.key)}素材模版`"
             >
-              <Layers :size="11.5" />
               <span>素材</span>
             </button>
             <button

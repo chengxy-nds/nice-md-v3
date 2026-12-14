@@ -6,7 +6,8 @@ import {
   buildCopiedThemeName,
   validateThemeName,
   resolveFallbackThemeAfterDelete,
-  extractThemeSwatches
+  extractThemeSwatches,
+  extractThemeSpecimen
 } from './themeCatalogManager';
 
 const SAMPLE_THEMES = [
@@ -92,4 +93,49 @@ test('extractThemeSwatches prioritizes customStyles over static theme CSS vars',
     text: '#0f172a',
     dark: false
   });
+});
+
+test('extractThemeSwatches falls back to h2/strong/p colors and detects dark custom backgrounds', () => {
+  const darkCustom = extractThemeSwatches({
+    id: 'custom-night',
+    name: '暗夜金',
+    isCustom: true,
+    customStyles: {
+      body: { backgroundColor: '#161618' },
+      p: { color: '#e5e5e5' },
+      h2: { color: '#cfa86e' }
+    }
+  });
+  assert.deepEqual(darkCustom, {
+    bg: '#161618',
+    accent: '#cfa86e',
+    text: '#e5e5e5',
+    dark: true
+  });
+
+  // White H1 text on light paper should fall back to H1 bg / H2 / strong accent
+  const pillAccent = extractThemeSwatches({
+    id: 'custom-pill',
+    name: '红章主题',
+    isCustom: true,
+    customStyles: {
+      body: { backgroundColor: '#fdfbf7' },
+      h1: { color: '#ffffff', backgroundColor: '#a62b2b' },
+      p: { color: '#2b2b2b' }
+    }
+  });
+  assert.equal(pillAccent.accent, '#a62b2b');
+  assert.equal(pillAccent.dark, false);
+});
+
+test('extractThemeSpecimen exposes serif detection and heading style', () => {
+  const specimen = extractThemeSpecimen({
+    id: 'guofeng',
+    name: '国风古韵 · 朱砂',
+    styles: { '--bg-preview': '#fdfbf7', '--accent-color': '#a62b2b', '--text-main': '#2c221e' },
+    typography: { h1: { variant: 'bar' } }
+  });
+  assert.equal(specimen.isSerif, true);
+  assert.equal(specimen.headingStyle, 'bar');
+  assert.equal(specimen.accent, '#a62b2b');
 });

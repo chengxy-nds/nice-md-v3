@@ -2540,7 +2540,7 @@ function handleDeleteCustomTheme({ themeId } = {}) {
   triggerAppToast(`主题「${removedName}」已删除`);
 }
 
-function handleApplyThemeFromStudio({ themeId, customStyles: nextStyles, codeThemeId } = {}) {
+function handleApplyThemeFromStudio({ themeId, customStyles: nextStyles, codeThemeId, silent = false } = {}) {
   if (!themeId) return;
   const cleanStyles = JSON.parse(JSON.stringify(nextStyles || {}));
   const resolvedCodeTheme = codeThemeId || cleanStyles?.code?.codeThemeId || currentCodeTheme.value || 'mdnice-classic';
@@ -2560,9 +2560,13 @@ function handleApplyThemeFromStudio({ themeId, customStyles: nextStyles, codeThe
     saveDocuments(documents.value);
     realtimeSyncDoc(activeDocument.value);
   }
-  const matched = themePresets.find(t => t.id === themeId);
-  soundEngine.playChime();
-  triggerAppToast(`已将「${matched?.name || '当前主题'}」应用到当前文章`);
+  if (silent) {
+    soundEngine.playClick();
+  } else {
+    const matched = themePresets.find(t => t.id === themeId);
+    soundEngine.playChime();
+    triggerAppToast(`已将「${matched?.name || '当前主题'}」应用到当前文章`);
+  }
 }
 
 const isExtensionConnected = ref(false);

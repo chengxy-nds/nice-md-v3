@@ -10,10 +10,10 @@ import {
   Trash2,
   Monitor,
   Smartphone,
-  SlidersHorizontal,
+  PanelRightOpen,
   X
 } from '@lucide/vue';
-import { themes as themePresets, getThemeSavedStyles, isBuiltInTheme } from '../utils/themePresets';
+import { themes as themePresets, getThemeSavedStyles } from '../utils/themePresets';
 import { defaultMarkdown } from '../utils/defaultMarkdown';
 import {
   isCustomThemePreset,
@@ -69,21 +69,16 @@ const emit = defineEmits([
 
 // Filter & search state
 const activeTab = ref('all'); // 'all' | 'builtin' | 'custom'
-const activeTabIndex = computed(() => {
-  if (activeTab.value === 'builtin') return 1;
-  if (activeTab.value === 'custom') return 2;
-  return 0;
-});
 const searchQuery = ref('');
 
 // Preview & Inspector layout state
 const previewMode = ref('desktop'); // 'desktop' | 'mobile'
 const editorOpen = ref(true);
 const customizerRef = ref(null);
-const activeInspectKey = ref('');
+const activeInspectKey = ref('body');
 
 watch(editorOpen, (open) => {
-  if (!open) activeInspectKey.value = '';
+  activeInspectKey.value = open ? (activeInspectKey.value || 'body') : '';
 });
 
 // Currently selected theme & live draft styles for the active article
@@ -122,8 +117,6 @@ const catalogView = computed(() =>
 const selectedTheme = computed(() => {
   return catalogThemes.value.find((t) => t.id === selectedThemeId.value) || catalogThemes.value[0] || null;
 });
-
-const selectedIsCustom = computed(() => isCustomThemePreset(selectedTheme.value));
 
 const previewMarkdown = computed(() => {
   const raw = String(props.activeMarkdown || '').trim();
@@ -168,12 +161,26 @@ watch(
   }
 );
 
+function applySelectedThemeToArticle({ silent = true } = {}) {
+  if (!selectedThemeId.value) return;
+  const stylesPayload = clonePlain(draftStyles.value);
+  if (!stylesPayload.code) stylesPayload.code = {};
+  stylesPayload.code.codeThemeId = draftCodeThemeId.value;
+  emit('apply-theme', {
+    themeId: selectedThemeId.value,
+    customStyles: stylesPayload,
+    codeThemeId: draftCodeThemeId.value,
+    silent
+  });
+}
+
 function selectTheme(theme) {
   if (!theme || !theme.id) return;
   if (renamingThemeId.value && renamingThemeId.value !== theme.id) {
     cancelInlineRename();
   }
   loadThemeIntoDraft(theme.id);
+  applySelectedThemeToArticle({ silent: true });
 }
 
 function handleDraftCodeThemeChange(nextCodeThemeId) {
@@ -191,18 +198,6 @@ function handlePreviewElementClick(elementKey) {
   }
   nextTick(() => {
     customizerRef.value?.scrollToSection?.(elementKey);
-  });
-}
-
-function handleApplyToActiveArticle() {
-  if (!selectedThemeId.value) return;
-  const stylesPayload = clonePlain(draftStyles.value);
-  if (!stylesPayload.code) stylesPayload.code = {};
-  stylesPayload.code.codeThemeId = draftCodeThemeId.value;
-  emit('apply-theme', {
-    themeId: selectedThemeId.value,
-    customStyles: stylesPayload,
-    codeThemeId: draftCodeThemeId.value
   });
 }
 
@@ -258,6 +253,7 @@ function submitCreateTheme() {
         if (activeTab.value === 'builtin') {
           activeTab.value = 'all';
         }
+        applySelectedThemeToArticle({ silent: true });
       }
     }
   });
@@ -351,18 +347,23 @@ async function handleDeleteTheme(theme) {
   }
 }
 
-function getSwatches(theme) {
+function getSwatch(theme) {
+  if (theme && theme.id === selectedThemeId.value && draftStyles.value && Object.keys(draftStyles.value).length > 0) {
+    return extractThemeSwatches({
+      ...theme,
+      customStyles: {
+        ...(theme.customStyles || {}),
+        ...draftStyles.value
+      }
+    });
+  }
   return extractThemeSwatches(theme);
-}
-
-function isBuiltIn(theme) {
-  return isBuiltInTheme(theme?.id);
 }
 </script>
 
 <template>
   <section class="tc-studio" aria-label="主题与模板中心">
-    <!-- Top Studio Header -->
+    <!-- Unified Slim Top Studio Bar -->
     <header class="tc-topbar">
       <div class="tc-topbar-left">
         <button
@@ -379,12 +380,12 @@ function isBuiltIn(theme) {
 
         <h1 class="tc-title">主题中心</h1>
         <span class="tc-doc-context" :title="activeDocTitle">
-          当前文章 · {{ activeDocTitle || '未命名文档' }}
+          {{ activeDocTitle || '未命名文档' }}
         </span>
       </div>
 
-      <div class="tc-topbar-right">
-        <!-- Viewport toggle -->
+      <!-- Center: Stage Viewport Switch (aligned directly above the preview canvas) -->
+      <div class="tc-topbar-center">
         <div class="tc-viewport-switch" role="group" aria-label="预览视口">
           <span
             class="tc-viewport-glider"
@@ -400,7 +401,8 @@ function isBuiltIn(theme) {
             title="桌面预览"
             @click="previewMode = 'desktop'"
           >
-            <Monitor :size="14" :stroke-width="1.8" />
+            <Monitor :size="13.5" :stroke-width="1.85" />
+            <span class="tc-seg-label">桌面</span>
           </button>
           <button
             type="button"
@@ -411,38 +413,31 @@ function isBuiltIn(theme) {
             title="手机预览"
             @click="previewMode = 'mobile'"
           >
-            <Smartphone :size="14" :stroke-width="1.8" />
+            <Smartphone :size="13.5" :stroke-width="1.85" />
+            <span class="tc-seg-label">手机</span>
           </button>
         </div>
+      </div>
 
-        <!-- Toggle right style editor -->
+      <!-- Right: Monochrome Ceramic Trigger Shown Only When Inspector Is Collapsed -->
+      <div class="tc-topbar-right">
         <button
+          v-if="!editorOpen"
           type="button"
-          class="tc-ghost-btn"
-          :class="{ 'is-active': editorOpen }"
-          :aria-pressed="editorOpen"
-          aria-label="切换样式编辑面板"
-          @click="editorOpen = !editorOpen"
+          class="tc-inspector-toggle"
+          aria-label="打开样式编辑面板"
+          title="打开样式编辑面板"
+          @click="editorOpen = true"
         >
-          <SlidersHorizontal :size="14" :stroke-width="1.8" />
+          <PanelRightOpen :size="15" :stroke-width="1.8" />
           <span>样式编辑</span>
-        </button>
-
-        <!-- Primary Action -->
-        <button
-          type="button"
-          class="tc-primary-btn"
-          @click="handleApplyToActiveArticle"
-        >
-          <Check :size="14" :stroke-width="2.1" />
-          <span>应用到当前文章</span>
         </button>
       </div>
     </header>
 
-    <!-- 3-Pane Studio Workspace -->
+    <!-- 3-Pane Editorial Studio Workspace -->
     <div class="tc-workspace">
-      <!-- Pane 1: Theme Catalog Rail -->
+      <!-- Pane 1: Visual Theme Specimen Gallery Rail -->
       <aside class="tc-rail" aria-label="主题列表">
         <div class="tc-rail-controls">
           <div class="tc-search-row">
@@ -468,22 +463,16 @@ function isBuiltIn(theme) {
             <button
               type="button"
               class="tc-new-theme-btn"
-              title="基于当前主题新建自定义主题"
+              title="新建自定义主题"
               aria-label="新建自定义主题"
               @click="openCreateThemeModal({ title: '新建自定义主题', baseTheme: selectedTheme })"
             >
-              <Plus :size="14" :stroke-width="2" />
-              <span>新建</span>
+              <Plus :size="15" :stroke-width="2.2" class="tc-new-theme-icon" />
             </button>
           </div>
 
-          <!-- Filter Tabs -->
+          <!-- Minimalist Underline Filter Tabs -->
           <div class="tc-tabs" role="tablist" aria-label="主题分类筛选">
-            <span
-              class="tc-tabs-glider"
-              :style="{ transform: `translate3d(${activeTabIndex * 100}%, 0, 0)` }"
-              aria-hidden="true"
-            ></span>
             <button
               type="button"
               role="tab"
@@ -520,19 +509,19 @@ function isBuiltIn(theme) {
           </div>
         </div>
 
-        <!-- Theme List -->
+        <!-- Minimalist Single-Column Theme List -->
         <div class="tc-list" role="listbox" aria-label="主题目录">
-          <!-- Custom Section (when tab is all or custom) -->
+          <!-- Custom Themes Section -->
           <template v-if="activeTab !== 'builtin'">
             <div v-if="activeTab === 'all' && catalogView.custom.length > 0" class="tc-section-heading">
-              <span>自定义主题</span>
+              <span>自定义</span>
               <span class="tc-section-num">{{ catalogView.custom.length }}</span>
             </div>
 
             <div
               v-for="theme in catalogView.custom"
               :key="theme.id"
-              class="tc-theme-row"
+              class="tc-item"
               :class="{
                 'is-selected': selectedThemeId === theme.id,
                 'is-renaming': renamingThemeId === theme.id
@@ -553,7 +542,7 @@ function isBuiltIn(theme) {
                   <div class="tc-rename-actions">
                     <button
                       type="button"
-                      class="tc-row-icon-btn is-confirm"
+                      class="tc-icon-btn is-confirm"
                       :aria-label="`确认重命名 ${theme.name}`"
                       @click="commitInlineRename(theme)"
                     >
@@ -561,7 +550,7 @@ function isBuiltIn(theme) {
                     </button>
                     <button
                       type="button"
-                      class="tc-row-icon-btn"
+                      class="tc-icon-btn"
                       aria-label="取消重命名"
                       @click="cancelInlineRename"
                     >
@@ -577,51 +566,48 @@ function isBuiltIn(theme) {
                   type="button"
                   role="option"
                   :aria-selected="selectedThemeId === theme.id"
-                  class="tc-theme-select-btn"
+                  class="tc-item-trigger"
                   @click="selectTheme(theme)"
                 >
                   <span
                     class="tc-swatch"
-                    :class="{ 'is-dark': getSwatches(theme).dark }"
-                    :style="{ backgroundColor: getSwatches(theme).bg }"
+                    :class="{ 'is-dark': getSwatch(theme).dark }"
+                    :style="{ backgroundColor: getSwatch(theme).bg }"
                     aria-hidden="true"
                   >
-                    <span class="tc-swatch-bar" :style="{ backgroundColor: getSwatches(theme).accent }"></span>
-                    <span class="tc-swatch-line" :style="{ backgroundColor: getSwatches(theme).text }"></span>
+                    <span class="tc-swatch-accent" :style="{ backgroundColor: getSwatch(theme).accent }"></span>
                   </span>
-                  <span class="tc-theme-meta">
-                    <span class="tc-theme-name">{{ theme.name }}</span>
-                    <span v-if="theme.id === currentTheme" class="tc-active-label">当前</span>
-                  </span>
+                  <span class="tc-theme-name" :title="theme.name">{{ theme.name }}</span>
+                  <span v-if="theme.id === currentTheme" class="tc-current-tag">当前</span>
                 </button>
 
-                <div class="tc-row-actions">
+                <div class="tc-item-actions">
                   <button
                     type="button"
-                    class="tc-row-icon-btn"
+                    class="tc-icon-btn"
                     :aria-label="`重命名主题「${theme.name}」`"
                     title="重命名"
                     @click.stop="startInlineRename(theme)"
                   >
-                    <Pencil :size="13" />
+                    <Pencil :size="12.5" />
                   </button>
                   <button
                     type="button"
-                    class="tc-row-icon-btn"
+                    class="tc-icon-btn"
                     :aria-label="`复制主题「${theme.name}」`"
                     title="复制"
                     @click.stop="handleDuplicateTheme(theme)"
                   >
-                    <Copy :size="13" />
+                    <Copy :size="12.5" />
                   </button>
                   <button
                     type="button"
-                    class="tc-row-icon-btn is-danger"
+                    class="tc-icon-btn is-danger"
                     :aria-label="`删除主题「${theme.name}」`"
                     title="删除"
                     @click.stop="handleDeleteTheme(theme)"
                   >
-                    <Trash2 :size="13" />
+                    <Trash2 :size="12.5" />
                   </button>
                 </div>
               </template>
@@ -642,50 +628,47 @@ function isBuiltIn(theme) {
             </div>
           </template>
 
-          <!-- Built-in Section (when tab is all or builtin) -->
+          <!-- Built-in Themes Section -->
           <template v-if="activeTab !== 'custom'">
             <div v-if="activeTab === 'all' && catalogView.builtIn.length > 0" class="tc-section-heading">
-              <span>内置主题</span>
+              <span>内置</span>
               <span class="tc-section-num">{{ catalogView.builtIn.length }}</span>
             </div>
 
             <div
               v-for="theme in catalogView.builtIn"
               :key="theme.id"
-              class="tc-theme-row"
+              class="tc-item"
               :class="{ 'is-selected': selectedThemeId === theme.id }"
             >
               <button
                 type="button"
                 role="option"
                 :aria-selected="selectedThemeId === theme.id"
-                class="tc-theme-select-btn"
+                class="tc-item-trigger"
                 @click="selectTheme(theme)"
               >
                 <span
                   class="tc-swatch"
-                  :class="{ 'is-dark': getSwatches(theme).dark }"
-                  :style="{ backgroundColor: getSwatches(theme).bg }"
+                  :class="{ 'is-dark': getSwatch(theme).dark }"
+                  :style="{ backgroundColor: getSwatch(theme).bg }"
                   aria-hidden="true"
                 >
-                  <span class="tc-swatch-bar" :style="{ backgroundColor: getSwatches(theme).accent }"></span>
-                  <span class="tc-swatch-line" :style="{ backgroundColor: getSwatches(theme).text }"></span>
+                  <span class="tc-swatch-accent" :style="{ backgroundColor: getSwatch(theme).accent }"></span>
                 </span>
-                <span class="tc-theme-meta">
-                  <span class="tc-theme-name">{{ theme.name }}</span>
-                  <span v-if="theme.id === currentTheme" class="tc-active-label">当前</span>
-                </span>
+                <span class="tc-theme-name" :title="theme.name">{{ theme.name }}</span>
+                <span v-if="theme.id === currentTheme" class="tc-current-tag">当前</span>
               </button>
 
-              <div class="tc-row-actions">
+              <div class="tc-item-actions">
                 <button
                   type="button"
-                  class="tc-row-icon-btn"
+                  class="tc-icon-btn"
                   :aria-label="`复制「${theme.name}」为自定义主题`"
                   title="复制为自定义主题"
                   @click.stop="handleDuplicateTheme(theme)"
                 >
-                  <Copy :size="13" />
+                  <Copy :size="12.5" />
                 </button>
               </div>
             </div>
@@ -701,21 +684,10 @@ function isBuiltIn(theme) {
         </div>
       </aside>
 
-      <!-- Pane 2: Live Active-Article Preview Canvas -->
+      <!-- Pane 2: Calm Recessed Editorial Preview Stage -->
       <main class="tc-canvas" aria-label="当前文章实时主题预览">
-        <div class="tc-canvas-bar">
-          <div class="tc-canvas-info">
-            <span class="tc-canvas-theme-name">{{ selectedTheme?.name || '极简原稿' }}</span>
-            <span class="tc-canvas-sep" aria-hidden="true">·</span>
-            <span class="tc-canvas-meta">
-              {{ selectedIsCustom ? '自定义主题' : '内置主题' }}
-            </span>
-            <template v-if="isUsingFallbackContent">
-              <span class="tc-canvas-sep" aria-hidden="true">·</span>
-              <span class="tc-canvas-meta">当前文章为空，显示示例排版</span>
-            </template>
-          </div>
-          <div class="tc-canvas-hint">点击正文元素可直达对应样式</div>
+        <div v-if="isUsingFallbackContent" class="tc-fallback-note">
+          当前文章为空，正在展示示例排版
         </div>
 
         <div class="tc-preview-stage" :class="{ 'is-mobile': previewMode === 'mobile' }">
@@ -732,6 +704,7 @@ function isBuiltIn(theme) {
               :interactive="true"
               :inspector-active="editorOpen"
               :active-inspect-key="activeInspectKey"
+              :show-quick-scroll="true"
               @element-click="handlePreviewElementClick"
               @update:custom-styles="(val) => (draftStyles = val)"
               @open-customizer="editorOpen = true"
@@ -740,7 +713,7 @@ function isBuiltIn(theme) {
         </div>
       </main>
 
-      <!-- Pane 3: Docked Theme Style Editor -->
+      <!-- Pane 3: Docked Theme Style Inspector -->
       <div v-if="editorOpen" class="tc-inspector" aria-label="主题样式编辑器">
         <ThemeCustomizer
           ref="customizerRef"
@@ -750,6 +723,7 @@ function isBuiltIn(theme) {
           :code-theme-id="draftCodeThemeId"
           :open="true"
           :embedded="true"
+          :active-inspect-key="activeInspectKey"
           @update:code-theme-id="handleDraftCodeThemeChange"
           @section-focus="(key) => { activeInspectKey = key || ''; }"
           @save-theme="handleSaveBuiltInAsCustom"
@@ -813,6 +787,9 @@ function isBuiltIn(theme) {
 </template>
 
 <style scoped>
+/* ============================================================================
+   Theme Center — Editorial Studio Shell
+   ============================================================================ */
 .tc-studio {
   flex: 1;
   min-width: 0;
@@ -820,45 +797,43 @@ function isBuiltIn(theme) {
   height: 100%;
   display: flex;
   flex-direction: column;
-  background: #ffffff;
-  background: var(--bg-app, #faf9f6);
-  color: var(--text-main, #18181b);
+  background: #faf9f6;
+  color: #18181b;
   overflow: hidden;
 }
 
 html.dark .tc-studio,
 html[data-color-mode="dark"] .tc-studio {
-  background: var(--bg-app, #20201e);
-  color: #f5f4f0;
+  background: #1c1c1a;
+  color: #eae8e2;
 }
 
-/* Top Bar — System Frosted Chrome */
+/* ============================================================================
+   Unified Slim Topbar (48px, 3-column grid so viewport switcher sits over stage)
+   ============================================================================ */
 .tc-topbar {
-  height: 52px;
+  height: 48px;
   flex-shrink: 0;
-  padding: 0 16px;
-  display: flex;
+  padding: 0 14px 0 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
-  border-bottom: 1px solid var(--glass-chrome-border, rgba(24, 24, 27, 0.08));
-  background: var(--glass-chrome-bg, rgba(255, 255, 255, 0.84));
-  backdrop-filter: var(--glass-chrome-blur, blur(22px) saturate(140%));
-  -webkit-backdrop-filter: var(--glass-chrome-blur, blur(22px) saturate(140%));
-  box-shadow: var(--glass-chrome-shadow);
-  z-index: 5;
+  background: #faf9f6;
+  border-bottom: 1px solid rgba(24, 24, 27, 0.075);
+  z-index: 6;
 }
 
 html.dark .tc-topbar,
 html[data-color-mode="dark"] .tc-topbar {
-  background: var(--glass-chrome-bg, #242422);
-  border-bottom-color: var(--glass-chrome-border, rgba(255, 255, 255, 0.09));
+  background: #1c1c1a;
+  border-bottom-color: rgba(255, 255, 255, 0.075);
 }
 
 .tc-topbar-left {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -866,37 +841,38 @@ html[data-color-mode="dark"] .tc-topbar {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 30px;
-  padding: 0 10px;
+  height: 28px;
+  padding: 0 8px;
   border-radius: 7px;
-  border: 1px solid transparent;
+  border: none;
   background: transparent;
   color: #52525b;
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
+  flex-shrink: 0;
   transition: background-color 0.14s ease, color 0.14s ease;
 }
 
 .tc-back-btn:hover {
-  background: rgba(24, 24, 27, 0.05);
+  background: rgba(24, 24, 27, 0.055);
   color: #18181b;
 }
 
 html.dark .tc-back-btn,
 html[data-color-mode="dark"] .tc-back-btn {
-  color: #a1a1aa;
+  color: #a1a09a;
 }
 
 html.dark .tc-back-btn:hover,
 html[data-color-mode="dark"] .tc-back-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: #f4f4f5;
+  background: rgba(255, 255, 255, 0.07);
+  color: #f4f3ef;
 }
 
 .tc-topbar-divider {
   width: 1px;
-  height: 14px;
+  height: 13px;
   background: rgba(24, 24, 27, 0.12);
   flex-shrink: 0;
 }
@@ -908,67 +884,84 @@ html[data-color-mode="dark"] .tc-topbar-divider {
 
 .tc-title {
   margin: 0;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
   letter-spacing: -0.01em;
+  color: #18181b;
   white-space: nowrap;
+  flex-shrink: 0;
+}
+
+html.dark .tc-title,
+html[data-color-mode="dark"] .tc-title {
+  color: #f2f0ea;
 }
 
 .tc-doc-context {
-  font-size: 12.5px;
-  color: #71717a;
+  font-size: 12px;
+  color: #8a877f;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 340px;
+  min-width: 0;
+  padding-left: 2px;
+}
+
+.tc-doc-context::before {
+  content: '·';
+  margin-right: 6px;
+  opacity: 0.65;
 }
 
 html.dark .tc-doc-context,
 html[data-color-mode="dark"] .tc-doc-context {
-  color: #a1a1aa;
+  color: #8b8880;
 }
 
-.tc-topbar-right {
+/* Center Viewport Switch */
+.tc-topbar-center {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
+  justify-content: center;
 }
 
 .tc-viewport-switch {
   position: relative;
-  display: inline-flex;
-  align-items: center;
-  padding: 3px;
-  border-radius: 9px;
-  background: rgba(24, 24, 27, 0.055);
-  border: 1px solid rgba(24, 24, 27, 0.07);
-  box-shadow: inset 0 1px 2px rgba(24, 24, 27, 0.05);
+  display: inline-grid;
+  grid-template-columns: repeat(2, 1fr);
+  padding: 2px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.055) 0%, rgba(15, 23, 42, 0.035) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.74);
+  box-shadow:
+    inset 0 1px 3px rgba(15, 23, 42, 0.06),
+    0 1px 0 rgba(255, 255, 255, 0.82);
 }
 
 html.dark .tc-viewport-switch,
 html[data-color-mode="dark"] .tc-viewport-switch {
-  background: rgba(255, 255, 255, 0.065);
-  border-color: rgba(255, 255, 255, 0.09);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
+  background: rgba(0, 0, 0, 0.32);
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.40);
 }
 
 .tc-viewport-glider {
   position: absolute;
-  top: 3px;
-  bottom: 3px;
-  left: 3px;
-  width: calc(50% - 3px);
-  border-radius: 6.5px;
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 247, 243, 0.88) 100%);
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: calc(50% - 2px);
+  border-radius: 6px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.98) 0%, rgba(244, 249, 254, 0.90) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.98);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 2px 6px -1px rgba(24, 24, 27, 0.12),
-    0 0 0 0.5px rgba(24, 24, 27, 0.06);
+    0 3px 9px -2px rgba(15, 23, 42, 0.11),
+    0 0 0 0.5px rgba(15, 23, 42, 0.055);
   pointer-events: none;
   z-index: 0;
-  will-change: transform;
-  transition: transform 360ms cubic-bezier(0.32, 1.38, 0.48, 1);
+  transform: translate3d(0, 0, 0);
+  transition: transform 300ms cubic-bezier(0.32, 1.32, 0.48, 1);
 }
 
 .tc-viewport-glider.is-mobile {
@@ -977,30 +970,31 @@ html[data-color-mode="dark"] .tc-viewport-switch {
 
 html.dark .tc-viewport-glider,
 html[data-color-mode="dark"] .tc-viewport-glider {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.08) 100%);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.09) 100%);
+  border-color: rgba(255, 255, 255, 0.16);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.20),
-    0 2px 8px rgba(0, 0, 0, 0.34);
+    0 3px 10px -2px rgba(0, 0, 0, 0.46);
 }
 
 .tc-seg-btn {
   position: relative;
   z-index: 1;
-  width: 30px;
   height: 24px;
+  padding: 0 11px;
   border: none;
-  border-radius: 6.5px;
+  border-radius: 6px;
   background: transparent;
   color: #71717a;
+  font-size: 12px;
+  font-weight: 400;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 5px;
   cursor: pointer;
-  transition: color 180ms ease, transform 140ms var(--ease-spring, cubic-bezier(0.34, 1.45, 0.5, 1));
-}
-
-.tc-seg-btn:active {
-  transform: scale(0.9);
+  white-space: nowrap;
+  transition: color 0.14s ease;
 }
 
 .tc-seg-btn:hover {
@@ -1009,6 +1003,7 @@ html[data-color-mode="dark"] .tc-viewport-glider {
 
 .tc-seg-btn.is-active {
   color: #18181b;
+  font-weight: 500;
 }
 
 html.dark .tc-seg-btn,
@@ -1023,83 +1018,89 @@ html[data-color-mode="dark"] .tc-seg-btn.is-active {
   color: #f4f4f5;
 }
 
-.tc-ghost-btn {
+/* Topbar Right: Monochrome Ceramic Inspector Open Trigger (when collapsed) */
+.tc-topbar-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tc-inspector-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   height: 30px;
-  padding: 0 11px;
+  padding: 0 11px 0 9px;
   border-radius: 8px;
-  border: 1px solid rgba(24, 24, 27, 0.1);
-  background: rgba(255, 255, 255, 0.74);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 1px 2px rgba(24, 24, 27, 0.04);
-  color: #3f3f46;
+  border: 1px solid rgba(24, 24, 27, 0.13);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.99) 0%, rgba(246, 245, 241, 0.95) 100%);
+  color: #18181b;
   font-size: 12.5px;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  white-space: nowrap;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 2px 6px -2px rgba(15, 23, 42, 0.10),
+    0 0 0 0.5px rgba(15, 23, 42, 0.04);
+  transition:
+    background 200ms ease,
+    border-color 200ms ease,
+    color 180ms ease,
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 160ms cubic-bezier(0.22, 1.35, 0.36, 1);
 }
 
-.tc-ghost-btn:hover {
-  background: rgba(255, 255, 255, 0.94);
-  color: #18181b;
+.tc-inspector-toggle:hover {
+  background: #ffffff;
+  border-color: rgba(24, 24, 27, 0.24);
+  color: #09090b;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 4px 10px -2px rgba(24, 24, 27, 0.13);
 }
 
-.tc-ghost-btn.is-active {
-  background: rgba(24, 24, 27, 0.065);
-  border-color: rgba(24, 24, 27, 0.16);
-  color: #18181b;
+.tc-inspector-toggle:active {
+  transform: scale(0.96);
 }
 
-html.dark .tc-ghost-btn,
-html[data-color-mode="dark"] .tc-ghost-btn {
-  background: rgba(255, 255, 255, 0.065);
-  border-color: rgba(255, 255, 255, 0.11);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  color: #d4d4d8;
+.tc-inspector-toggle:focus-visible {
+  outline: 2px solid rgba(24, 24, 27, 0.45);
+  outline-offset: 2px;
 }
 
-html.dark .tc-ghost-btn:hover,
-html.dark .tc-ghost-btn.is-active,
-html[data-color-mode="dark"] .tc-ghost-btn:hover,
-html[data-color-mode="dark"] .tc-ghost-btn.is-active {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.2);
+html.dark .tc-inspector-toggle,
+html[data-color-mode="dark"] .tc-inspector-toggle {
+  background: linear-gradient(160deg, #353532 0%, #2a2a27 100%);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #f2f0ea;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.28),
+    0 2px 8px -2px rgba(0, 0, 0, 0.40);
+}
+
+html.dark .tc-inspector-toggle:hover,
+html[data-color-mode="dark"] .tc-inspector-toggle:hover {
+  background: linear-gradient(160deg, #40403c 0%, #343430 100%);
+  border-color: rgba(255, 255, 255, 0.30);
   color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.20),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.28),
+    0 6px 16px -4px rgba(0, 0, 0, 0.44);
 }
 
-.tc-primary-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 30px;
-  padding: 0 13px;
-  border-radius: 7px;
-  border: 1px solid #18181b;
-  background: #18181b;
-  color: #ffffff;
-  font-size: 12.5px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: opacity 0.14s ease, transform 0.12s ease;
+html.dark .tc-inspector-toggle:focus-visible,
+html[data-color-mode="dark"] .tc-inspector-toggle:focus-visible {
+  outline-color: rgba(255, 255, 255, 0.45);
 }
 
-.tc-primary-btn:hover {
-  opacity: 0.9;
-}
-
-.tc-primary-btn:active {
-  transform: scale(0.985);
-}
-
-html.dark .tc-primary-btn,
-html[data-color-mode="dark"] .tc-primary-btn {
-  background: #f4f4f5;
-  border-color: #f4f4f5;
-  color: #18181b;
-}
-
-/* 3-Pane Workspace */
+/* ============================================================================
+   3-Pane Workspace
+   ============================================================================ */
 .tc-workspace {
   flex: 1;
   min-height: 0;
@@ -1107,45 +1108,43 @@ html[data-color-mode="dark"] .tc-primary-btn {
   overflow: hidden;
 }
 
-/* Pane 1: Theme Catalog Rail — Warm Alabaster Frosted Glass */
+/* ============================================================================
+   Pane 1: Minimalist Theme List Rail
+   ============================================================================ */
 .tc-rail {
-  width: 272px;
+  width: 248px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  background: var(--glass-chrome-bg, rgba(250, 249, 246, 0.84));
-  backdrop-filter: var(--glass-chrome-blur, blur(22px) saturate(140%));
-  -webkit-backdrop-filter: var(--glass-chrome-blur, blur(22px) saturate(140%));
-  border-right: 1px solid var(--border-color, rgba(24, 24, 27, 0.08));
-  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.72);
+  background: #faf9f6;
+  border-right: 1px solid rgba(24, 24, 27, 0.075);
   min-height: 0;
 }
 
 html.dark .tc-rail,
 html[data-color-mode="dark"] .tc-rail {
-  background: var(--glass-chrome-bg, rgba(24, 24, 23, 0.86));
-  border-right-color: rgba(255, 255, 255, 0.08);
-  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.05);
+  background: #1c1c1a;
+  border-right-color: rgba(255, 255, 255, 0.075);
 }
 
 .tc-rail-controls {
-  padding: 12px 12px 10px;
+  padding: 10px 10px 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
   border-bottom: 1px solid rgba(24, 24, 27, 0.075);
   flex-shrink: 0;
 }
 
 html.dark .tc-rail-controls,
 html[data-color-mode="dark"] .tc-rail-controls {
-  border-bottom-color: rgba(255, 255, 255, 0.08);
+  border-bottom-color: rgba(255, 255, 255, 0.075);
 }
 
 .tc-search-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .tc-search-box {
@@ -1157,34 +1156,30 @@ html[data-color-mode="dark"] .tc-rail-controls {
   gap: 6px;
   padding: 0 9px;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px solid rgba(24, 24, 27, 0.09);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 1px 2px rgba(24, 24, 27, 0.03);
-  transition: border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+  background: rgba(24, 24, 27, 0.045);
+  border: 1px solid transparent;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
 }
 
 .tc-search-box:focus-within {
-  border-color: rgba(24, 24, 27, 0.32);
-  background: rgba(255, 255, 255, 0.96);
-  box-shadow: 0 0 0 2.5px rgba(24, 24, 27, 0.08);
+  background: #ffffff;
+  border-color: rgba(24, 24, 27, 0.22);
 }
 
 html.dark .tc-search-box,
 html[data-color-mode="dark"] .tc-search-box {
-  background: rgba(255, 255, 255, 0.065);
-  border-color: rgba(255, 255, 255, 0.10);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  background: #252522;
+  border-color: transparent;
 }
 
 html.dark .tc-search-box:focus-within,
 html[data-color-mode="dark"] .tc-search-box:focus-within {
-  border-color: rgba(255, 255, 255, 0.30);
-  background: rgba(255, 255, 255, 0.10);
-  box-shadow: 0 0 0 2.5px rgba(255, 255, 255, 0.08);
+  background: #2b2b27;
+  border-color: rgba(255, 255, 255, 0.22);
 }
 
 .tc-search-icon {
-  color: #a1a1aa;
+  color: #9e9b93;
   flex-shrink: 0;
 }
 
@@ -1199,13 +1194,13 @@ html[data-color-mode="dark"] .tc-search-box:focus-within {
 }
 
 .tc-search-input::placeholder {
-  color: #a1a1aa;
+  color: #9e9b93;
 }
 
 .tc-search-clear {
   border: none;
   background: transparent;
-  color: #a1a1aa;
+  color: #9e9b93;
   cursor: pointer;
   padding: 2px;
   display: inline-flex;
@@ -1214,112 +1209,137 @@ html[data-color-mode="dark"] .tc-search-box:focus-within {
 }
 
 .tc-search-clear:hover {
-  color: #52525b;
+  color: #18181b;
+}
+
+html.dark .tc-search-clear:hover,
+html[data-color-mode="dark"] .tc-search-clear:hover {
+  color: #f4f3ef;
 }
 
 .tc-new-theme-btn {
+  position: relative;
+  overflow: hidden;
+  width: 32px;
   height: 32px;
-  padding: 0 10px;
-  border-radius: 8px;
-  border: 1px solid rgba(24, 24, 27, 0.10);
-  background: rgba(255, 255, 255, 0.76);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94), 0 1px 2px rgba(24, 24, 27, 0.04);
-  color: #18181b;
-  font-size: 12.5px;
-  font-weight: 500;
+  flex: 0 0 32px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.09);
+  padding: 0;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 247, 243, 0.94) 100%);
+  color: #334155;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 2px 6px -2px rgba(15, 23, 42, 0.09);
   cursor: pointer;
-  flex-shrink: 0;
-  transition: background-color 0.14s ease, border-color 0.14s ease;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background 200ms ease,
+    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms ease,
+    color 180ms ease,
+    transform 260ms cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+.tc-new-theme-btn::after {
+  content: '';
+  position: absolute;
+  inset: -20%;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.65) 50%, transparent 70%);
+  transform: translate3d(-120%, 0, 0) rotate(12deg);
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.tc-new-theme-icon {
+  position: relative;
+  z-index: 1;
+  transition: transform 300ms cubic-bezier(0.22, 1.38, 0.36, 1);
 }
 
 .tc-new-theme-btn:hover {
-  background: rgba(255, 255, 255, 0.96);
   border-color: rgba(24, 24, 27, 0.22);
+  background: #ffffff;
+  color: #18181b;
+  transform: translateY(-1px) scale(1.05);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 4px 10px -2px rgba(24, 24, 27, 0.12);
+}
+
+.tc-new-theme-btn:hover::after {
+  transform: translate3d(120%, 0, 0) rotate(12deg);
+}
+
+.tc-new-theme-btn:hover .tc-new-theme-icon {
+  transform: rotate(90deg);
+}
+
+.tc-new-theme-btn:active {
+  transform: scale(0.92);
+}
+
+.tc-new-theme-btn:active .tc-new-theme-icon {
+  transform: rotate(180deg) scale(0.92);
+}
+
+.tc-new-theme-btn:focus-visible {
+  outline: 2px solid #0f766e;
+  outline-offset: 2px;
 }
 
 html.dark .tc-new-theme-btn,
 html[data-color-mode="dark"] .tc-new-theme-btn {
-  background: rgba(255, 255, 255, 0.07);
-  border-color: rgba(255, 255, 255, 0.11);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  color: #f4f4f5;
+  border-color: rgba(255, 255, 255, 0.20);
+  background: #32322f;
+  color: #e6e4de;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.28),
+    0 2px 8px -2px rgba(0, 0, 0, 0.40);
+}
+
+html.dark .tc-new-theme-btn::after,
+html[data-color-mode="dark"] .tc-new-theme-btn::after {
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.22) 50%, transparent 70%);
 }
 
 html.dark .tc-new-theme-btn:hover,
 html[data-color-mode="dark"] .tc-new-theme-btn:hover {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.22);
-}
-
-/* Filter Tabs with Spring Glass Pill Glider */
-.tc-tabs {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  padding: 3px;
-  gap: 0;
-  border-radius: 9px;
-  background: rgba(24, 24, 27, 0.055);
-  border: 1px solid rgba(24, 24, 27, 0.06);
-  box-shadow: inset 0 1px 2px rgba(24, 24, 27, 0.05);
-}
-
-html.dark .tc-tabs,
-html[data-color-mode="dark"] .tc-tabs {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
-}
-
-.tc-tabs-glider {
-  position: absolute;
-  top: 3px;
-  bottom: 3px;
-  left: 3px;
-  width: calc((100% - 6px) / 3);
-  border-radius: 6.5px;
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 247, 243, 0.88) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 2px 6px -1px rgba(24, 24, 27, 0.11),
-    0 0 0 0.5px rgba(24, 24, 27, 0.06);
-  pointer-events: none;
-  z-index: 0;
-  will-change: transform;
-  transition: transform 360ms cubic-bezier(0.32, 1.38, 0.48, 1);
-}
-
-html.dark .tc-tabs-glider,
-html[data-color-mode="dark"] .tc-tabs-glider {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.08) 100%);
+  border-color: rgba(255, 255, 255, 0.32);
+  background: #3e3e3a;
+  color: #f4f2ec;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.20),
-    0 2px 8px rgba(0, 0, 0, 0.34);
+    inset 0 -1px 0 rgba(0, 0, 0, 0.28),
+    0 6px 16px -4px rgba(0, 0, 0, 0.42);
+}
+
+/* Minimalist Hairline Underline Tabs */
+.tc-tabs {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 2px;
 }
 
 .tc-tab {
   position: relative;
-  z-index: 1;
-  height: 26px;
+  height: 30px;
+  padding: 0 2px;
   border: none;
-  border-radius: 6.5px;
   background: transparent;
-  color: #71717a;
+  color: #8a877f;
   font-size: 12px;
   font-weight: 500;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   gap: 4px;
   cursor: pointer;
-  transition: color 180ms ease, transform 140ms var(--ease-spring, cubic-bezier(0.34, 1.45, 0.5, 1));
-}
-
-.tc-tab:active {
-  transform: scale(0.95);
+  transition: color 0.14s ease;
 }
 
 .tc-tab:hover {
@@ -1331,33 +1351,82 @@ html[data-color-mode="dark"] .tc-tabs-glider {
   font-weight: 600;
 }
 
+.tc-tab.is-active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1.5px;
+  border-radius: 1px;
+  background: #18181b;
+}
+
 html.dark .tc-tab,
 html[data-color-mode="dark"] .tc-tab {
-  color: #a1a1aa;
+  color: #8d8a82;
 }
 
 html.dark .tc-tab:hover,
 html.dark .tc-tab.is-active,
 html[data-color-mode="dark"] .tc-tab:hover,
 html[data-color-mode="dark"] .tc-tab.is-active {
-  color: #f4f4f5;
+  color: #f4f3ef;
+}
+
+html.dark .tc-tab.is-active::after,
+html[data-color-mode="dark"] .tc-tab.is-active::after {
+  background: #eae8e2;
 }
 
 .tc-tab-count {
   font-size: 11px;
   font-variant-numeric: tabular-nums;
-  opacity: 0.72;
+  opacity: 0.65;
 }
 
-/* Theme List */
+/* Scrollable Single-Column List with Ultra-Thin Quiet Scrollbar */
 .tc-list {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 8px 8px 16px;
+  padding: 8px 8px 18px;
   display: flex;
   flex-direction: column;
   gap: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+.tc-list:hover {
+  scrollbar-color: rgba(24, 24, 27, 0.16) transparent;
+}
+
+.tc-list::-webkit-scrollbar {
+  width: 5px;
+}
+
+.tc-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.tc-list::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 999px;
+}
+
+.tc-list:hover::-webkit-scrollbar-thumb {
+  background: rgba(24, 24, 27, 0.16);
+}
+
+html.dark .tc-list:hover,
+html[data-color-mode="dark"] .tc-list:hover {
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+
+html.dark .tc-list:hover::-webkit-scrollbar-thumb,
+html[data-color-mode="dark"] .tc-list:hover::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
 }
 
 .tc-section-heading {
@@ -1368,140 +1437,149 @@ html[data-color-mode="dark"] .tc-tab.is-active {
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.02em;
-  color: #71717a;
+  color: #8a877f;
 }
 
 .tc-section-heading:first-child {
-  padding-top: 4px;
+  padding-top: 2px;
 }
 
 .tc-section-num {
   font-variant-numeric: tabular-nums;
-  opacity: 0.7;
+  opacity: 0.68;
 }
 
-.tc-theme-row {
+/* Minimalist Theme Row */
+.tc-item {
   position: relative;
   display: flex;
   align-items: center;
-  border-radius: 8px;
-  transition: background-color 0.14s ease, box-shadow 0.14s ease;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
 }
 
-.tc-theme-row:hover {
+.tc-item:hover {
   background: rgba(24, 24, 27, 0.045);
 }
 
-.tc-theme-row.is-selected {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.94) 0%, rgba(250, 249, 246, 0.84) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 2px 8px -2px rgba(24, 24, 27, 0.08),
-    0 0 0 1px rgba(24, 24, 27, 0.08);
+.tc-item.is-selected {
+  background: rgba(15, 118, 110, 0.08);
+  border-color: rgba(15, 118, 110, 0.22);
 }
 
-html.dark .tc-theme-row:hover,
-html[data-color-mode="dark"] .tc-theme-row:hover {
+html.dark .tc-item:hover,
+html[data-color-mode="dark"] .tc-item:hover {
   background: rgba(255, 255, 255, 0.05);
 }
 
-html.dark .tc-theme-row.is-selected,
-html[data-color-mode="dark"] .tc-theme-row.is-selected {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.07) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 2px 8px rgba(0, 0, 0, 0.28),
-    0 0 0 1px rgba(255, 255, 255, 0.12);
+html.dark .tc-item.is-selected,
+html[data-color-mode="dark"] .tc-item.is-selected {
+  background: rgba(45, 212, 191, 0.11);
+  border-color: rgba(45, 212, 191, 0.26);
 }
 
-.tc-theme-select-btn {
+.tc-item-trigger {
   flex: 1;
   min-width: 0;
+  height: 34px;
+  padding: 0 8px;
   border: none;
   background: transparent;
-  padding: 6px 8px;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   text-align: left;
   cursor: pointer;
   color: inherit;
 }
 
+/* Clean Minimal Paper + Accent Bar Swatch */
 .tc-swatch {
-  width: 20px;
-  height: 20px;
-  border-radius: 5px;
-  border: 1px solid rgba(24, 24, 27, 0.12);
-  padding: 4px 3px;
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  border: 1px solid rgba(24, 24, 27, 0.14);
+  overflow: hidden;
   display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+  align-items: stretch;
   flex-shrink: 0;
   box-sizing: border-box;
 }
 
 .tc-swatch.is-dark {
-  border-color: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.22);
 }
 
-.tc-swatch-bar {
-  width: 100%;
-  height: 2.5px;
-  border-radius: 1.5px;
-}
-
-.tc-swatch-line {
-  width: 70%;
-  height: 2px;
-  border-radius: 1px;
-  opacity: 0.65;
-}
-
-.tc-theme-meta {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.tc-swatch-accent {
+  width: 4px;
+  height: 100%;
+  flex-shrink: 0;
 }
 
 .tc-theme-name {
+  flex: 1;
+  min-width: 0;
   font-size: 13px;
-  font-weight: 500;
-  line-height: 1.35;
+  font-weight: 450;
+  line-height: 1.3;
+  color: #27272a;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.tc-active-label {
+.tc-item.is-selected .tc-theme-name {
+  color: #0f766e;
+  font-weight: 600;
+}
+
+html.dark .tc-theme-name,
+html[data-color-mode="dark"] .tc-theme-name {
+  color: #dedbd2;
+}
+
+html.dark .tc-item.is-selected .tc-theme-name,
+html[data-color-mode="dark"] .tc-item.is-selected .tc-theme-name {
+  color: #2dd4bf;
+}
+
+.tc-current-tag {
   font-size: 11px;
-  color: #71717a;
+  font-weight: 500;
+  color: #8a877f;
   flex-shrink: 0;
 }
 
-html.dark .tc-active-label,
-html[data-color-mode="dark"] .tc-active-label {
-  color: #a1a1aa;
+.tc-item.is-selected .tc-current-tag {
+  color: #0f766e;
 }
 
-.tc-row-actions {
-  display: flex;
+html.dark .tc-item.is-selected .tc-current-tag,
+html[data-color-mode="dark"] .tc-item.is-selected .tc-current-tag {
+  color: #2dd4bf;
+}
+
+.tc-item:hover .tc-current-tag,
+.tc-item:focus-within .tc-current-tag {
+  display: none;
+}
+
+/* Quiet Hover Actions */
+.tc-item-actions {
+  display: none;
   align-items: center;
   gap: 1px;
-  padding-right: 6px;
-  opacity: 0;
-  transition: opacity 0.14s ease;
+  padding-right: 4px;
+  flex-shrink: 0;
 }
 
-.tc-theme-row:hover .tc-row-actions,
-.tc-theme-row.is-selected .tc-row-actions,
-.tc-theme-row:focus-within .tc-row-actions {
-  opacity: 1;
+.tc-item:hover .tc-item-actions,
+.tc-item:focus-within .tc-item-actions {
+  display: inline-flex;
 }
 
-.tc-row-icon-btn {
+.tc-icon-btn {
   width: 24px;
   height: 24px;
   border: none;
@@ -1515,41 +1593,46 @@ html[data-color-mode="dark"] .tc-active-label {
   transition: background-color 0.12s ease, color 0.12s ease;
 }
 
-.tc-row-icon-btn:hover {
-  background: rgba(24, 24, 27, 0.07);
+.tc-icon-btn:hover {
+  background: rgba(24, 24, 27, 0.08);
   color: #18181b;
 }
 
-.tc-row-icon-btn.is-confirm {
-  color: #16a34a;
+.tc-icon-btn.is-confirm {
+  color: #0f766e;
 }
 
-.tc-row-icon-btn.is-danger:hover {
+.tc-icon-btn.is-danger:hover {
   background: rgba(220, 38, 38, 0.1);
   color: #dc2626;
 }
 
-html.dark .tc-row-icon-btn,
-html[data-color-mode="dark"] .tc-row-icon-btn {
-  color: #a1a1aa;
+html.dark .tc-icon-btn,
+html[data-color-mode="dark"] .tc-icon-btn {
+  color: #a1a09a;
 }
 
-html.dark .tc-row-icon-btn:hover,
-html[data-color-mode="dark"] .tc-row-icon-btn:hover {
+html.dark .tc-icon-btn:hover,
+html[data-color-mode="dark"] .tc-icon-btn:hover {
   background: rgba(255, 255, 255, 0.1);
-  color: #f4f4f5;
+  color: #f4f3ef;
 }
 
-html.dark .tc-row-icon-btn.is-danger:hover,
-html[data-color-mode="dark"] .tc-row-icon-btn.is-danger:hover {
-  background: rgba(239, 68, 68, 0.16);
+html.dark .tc-icon-btn.is-confirm,
+html[data-color-mode="dark"] .tc-icon-btn.is-confirm {
+  color: #2dd4bf;
+}
+
+html.dark .tc-icon-btn.is-danger:hover,
+html[data-color-mode="dark"] .tc-icon-btn.is-danger:hover {
+  background: rgba(239, 68, 68, 0.18);
   color: #f87171;
 }
 
 /* Inline Rename */
 .tc-rename-box {
   width: 100%;
-  padding: 6px 8px;
+  padding: 5px 6px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1562,7 +1645,7 @@ html[data-color-mode="dark"] .tc-row-icon-btn.is-danger:hover {
   height: 26px;
   padding: 0 7px;
   border-radius: 5px;
-  border: 1px solid rgba(24, 24, 27, 0.26);
+  border: 1px solid rgba(15, 118, 110, 0.45);
   background: #ffffff;
   color: #18181b;
   font-size: 12.5px;
@@ -1572,7 +1655,7 @@ html[data-color-mode="dark"] .tc-row-icon-btn.is-danger:hover {
 html.dark .tc-rename-input,
 html[data-color-mode="dark"] .tc-rename-input {
   background: #181816;
-  border-color: rgba(255, 255, 255, 0.22);
+  border-color: rgba(45, 212, 191, 0.45);
   color: #f5f4f0;
 }
 
@@ -1591,7 +1674,7 @@ html[data-color-mode="dark"] .tc-rename-input {
 
 /* Empty State */
 .tc-empty-list {
-  padding: 28px 14px;
+  padding: 32px 14px;
   text-align: center;
   display: flex;
   flex-direction: column;
@@ -1602,7 +1685,7 @@ html[data-color-mode="dark"] .tc-rename-input {
 .tc-empty-title {
   margin: 0;
   font-size: 12.5px;
-  color: #71717a;
+  color: #8a877f;
 }
 
 .tc-empty-cta {
@@ -1626,99 +1709,61 @@ html[data-color-mode="dark"] .tc-rename-input {
 
 html.dark .tc-empty-cta,
 html[data-color-mode="dark"] .tc-empty-cta {
-  background: #232321;
+  background: #252522;
   border-color: rgba(255, 255, 255, 0.14);
-  color: #f4f4f5;
+  color: #eae8e2;
 }
 
-/* Pane 2: Live Preview Canvas */
+/* ============================================================================
+   Pane 2: Calm Recessed Editorial Preview Stage
+   ============================================================================ */
 .tc-canvas {
   flex: 1;
   min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: #f4f3ef;
+  background: #eeede8;
+  position: relative;
 }
 
 html.dark .tc-canvas,
 html[data-color-mode="dark"] .tc-canvas {
-  background: #111110;
+  background: #141413;
 }
 
-.tc-canvas-bar {
-  height: 38px;
+.tc-fallback-note {
   flex-shrink: 0;
-  padding: 0 20px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  border-bottom: 1px solid rgba(24, 24, 27, 0.06);
-}
-
-html.dark .tc-canvas-bar,
-html[data-color-mode="dark"] .tc-canvas-bar {
-  border-bottom-color: rgba(255, 255, 255, 0.06);
-}
-
-.tc-canvas-info {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  font-size: 12px;
-}
-
-.tc-canvas-theme-name {
-  font-weight: 600;
-  color: #18181b;
-}
-
-html.dark .tc-canvas-theme-name,
-html[data-color-mode="dark"] .tc-canvas-theme-name {
-  color: #f4f4f5;
-}
-
-.tc-canvas-sep,
-.tc-canvas-meta,
-.tc-canvas-hint {
-  color: #71717a;
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-html.dark .tc-canvas-sep,
-html.dark .tc-canvas-meta,
-html.dark .tc-canvas-hint,
-html[data-color-mode="dark"] .tc-canvas-sep,
-html[data-color-mode="dark"] .tc-canvas-meta,
-html[data-color-mode="dark"] .tc-canvas-hint {
-  color: #a1a1aa;
+  text-align: center;
+  padding: 8px 16px 0;
+  font-size: 11.5px;
+  color: #8a877f;
 }
 
 .tc-preview-stage {
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  padding: 16px 22px;
+  padding: 10px 14px;
   display: flex;
   justify-content: center;
 }
 
 .tc-preview-stage.is-mobile {
-  padding: 16px 24px;
+  padding: 10px 16px;
 }
 
 .tc-preview-frame {
   width: 100%;
-  max-width: 780px;
+  max-width: 860px;
   height: 100%;
   min-height: 0;
-  border-radius: 10px;
+  border-radius: 6px;
   background: #ffffff;
-  border: 1px solid rgba(24, 24, 27, 0.08);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+  border: 1px solid rgba(24, 24, 27, 0.075);
+  box-shadow:
+    0 10px 26px -14px rgba(24, 24, 27, 0.10),
+    0 1px 4px -1px rgba(24, 24, 27, 0.04);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -1738,51 +1783,113 @@ html[data-color-mode="dark"] .tc-canvas-hint {
   background: transparent !important;
 }
 
+.tc-preview-frame :deep(.preview-scroll-quick-btn) {
+  opacity: 0.88;
+  border-color: rgba(24, 24, 27, 0.13);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.98) 0%, rgba(246, 245, 241, 0.94) 100%);
+  color: #52525b;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 2px 8px -2px rgba(15, 23, 42, 0.12);
+}
+
+.tc-preview-frame :deep(.preview-scroll-quick-btn:hover) {
+  opacity: 1;
+  background: #ffffff;
+  color: #18181b;
+  border-color: rgba(24, 24, 27, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 4px 12px -2px rgba(24, 24, 27, 0.15);
+}
+
+html.dark .tc-preview-frame :deep(.preview-scroll-quick-btn),
+html[data-color-mode="dark"] .tc-preview-frame :deep(.preview-scroll-quick-btn) {
+  background: linear-gradient(160deg, #353532 0%, #2a2a27 100%);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #d6d3cb;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 3px 10px -2px rgba(0, 0, 0, 0.44);
+}
+
+html.dark .tc-preview-frame :deep(.preview-scroll-quick-btn:hover),
+html[data-color-mode="dark"] .tc-preview-frame :deep(.preview-scroll-quick-btn:hover) {
+  background: linear-gradient(160deg, #40403c 0%, #343430 100%);
+  border-color: rgba(255, 255, 255, 0.30);
+  color: #ffffff;
+}
+
 .tc-preview-frame.is-mobile :deep(.preview-body.is-wechat-wrapper) {
-  padding: 6px 16px 14px;
-  align-items: center;
+  padding: 8px 16px 16px;
+  align-items: flex-start;
 }
 
 .tc-preview-frame.is-mobile :deep(.preview-content-frame.wechat-phone-frame) {
-  height: min(740px, calc(100vh - 178px));
-  min-height: 480px;
-  margin: 0 auto;
+  height: clamp(744px, calc(100vh - 96px), 840px);
+  min-height: 744px;
+  margin: auto;
 }
 
 html.dark .tc-preview-frame,
 html[data-color-mode="dark"] .tc-preview-frame {
-  background: #1c1c1a;
-  border-color: rgba(255, 255, 255, 0.08);
+  background: #1f1f1d;
+  border-color: rgba(255, 255, 255, 0.09);
+  box-shadow:
+    0 18px 42px -16px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(0, 0, 0, 0.25);
 }
 
 html.dark .tc-preview-frame.is-mobile,
 html[data-color-mode="dark"] .tc-preview-frame.is-mobile {
   background: transparent;
   border-color: transparent;
+  box-shadow: none;
 }
 
-/* Pane 3: Docked Theme Inspector */
+/* ============================================================================
+   Pane 3: Docked Theme Inspector — Harmonized Action Hierarchy
+   ============================================================================ */
 .tc-inspector {
-  width: 368px;
+  width: 356px;
   flex-shrink: 0;
   min-height: 0;
   height: 100%;
-  background: var(--glass-chrome-bg, rgba(255, 255, 255, 0.84));
-  backdrop-filter: var(--glass-chrome-blur, blur(22px) saturate(140%));
-  -webkit-backdrop-filter: var(--glass-chrome-blur, blur(22px) saturate(140%));
-  border-left: 1px solid var(--border-color, rgba(24, 24, 27, 0.08));
-  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.78);
+  background: #faf9f6;
+  border-left: 1px solid rgba(24, 24, 27, 0.075);
   overflow: hidden;
 }
 
 html.dark .tc-inspector,
 html[data-color-mode="dark"] .tc-inspector {
-  background: var(--glass-chrome-bg, rgba(24, 24, 23, 0.86));
-  border-left-color: rgba(255, 255, 255, 0.08);
-  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.06);
+  background: #1c1c1a;
+  border-left-color: rgba(255, 255, 255, 0.075);
 }
 
-/* Inline Create/Save-As Modal */
+/* Seamlessly align embedded customizer surfaces */
+.tc-inspector :deep(.theme-customizer-panel.is-embedded) {
+  background: #faf9f6;
+}
+
+.tc-inspector :deep(.customizer-footer) {
+  background: #faf9f6;
+  border-top-color: rgba(24, 24, 27, 0.075);
+}
+
+html.dark .tc-inspector :deep(.theme-customizer-panel.is-embedded),
+html[data-color-mode="dark"] .tc-inspector :deep(.theme-customizer-panel.is-embedded) {
+  background: #1c1c1a;
+}
+
+html.dark .tc-inspector :deep(.customizer-footer),
+html[data-color-mode="dark"] .tc-inspector :deep(.customizer-footer) {
+  background: #1c1c1a;
+  border-top-color: rgba(255, 255, 255, 0.075);
+}
+
+/* ============================================================================
+   Inline Create / Save-As Modal
+   ============================================================================ */
 .tc-modal-overlay {
   position: fixed;
   inset: 0;
@@ -1800,19 +1907,17 @@ html[data-color-mode="dark"] .tc-inspector {
   width: 100%;
   max-width: 380px;
   border-radius: 14px;
-  background: var(--glass-modal-bg, #ffffff);
-  backdrop-filter: var(--glass-modal-blur, blur(28px));
-  -webkit-backdrop-filter: var(--glass-modal-blur, blur(28px));
-  border: 1px solid var(--glass-modal-border, rgba(255, 255, 255, 0.94));
-  box-shadow: var(--glass-modal-shadow, 0 20px 50px rgba(0, 0, 0, 0.16));
+  background: #ffffff;
+  border: 1px solid rgba(24, 24, 27, 0.08);
+  box-shadow: 0 24px 56px -16px rgba(15, 23, 42, 0.24);
   overflow: hidden;
 }
 
 html.dark .tc-modal-card,
 html[data-color-mode="dark"] .tc-modal-card {
-  background: var(--glass-modal-bg, #1e1e1c);
-  border-color: var(--glass-modal-border, rgba(255, 255, 255, 0.13));
-  box-shadow: var(--glass-modal-shadow);
+  background: #222220;
+  border-color: rgba(255, 255, 255, 0.11);
+  box-shadow: 0 28px 60px -16px rgba(0, 0, 0, 0.65);
 }
 
 .tc-modal-header {
@@ -1849,7 +1954,7 @@ html[data-color-mode="dark"] .tc-modal-card {
 html.dark .tc-modal-close:hover,
 html[data-color-mode="dark"] .tc-modal-close:hover {
   background: rgba(255, 255, 255, 0.08);
-  color: #f4f4f5;
+  color: #f4f3ef;
 }
 
 .tc-modal-body {
@@ -1867,7 +1972,7 @@ html[data-color-mode="dark"] .tc-modal-close:hover {
 
 html.dark .tc-field-label,
 html[data-color-mode="dark"] .tc-field-label {
-  color: #a1a1aa;
+  color: #a1a09a;
 }
 
 .tc-text-input {
@@ -1882,7 +1987,7 @@ html[data-color-mode="dark"] .tc-field-label {
 }
 
 .tc-text-input:focus {
-  border-color: #18181b;
+  border-color: #0f766e;
 }
 
 html.dark .tc-text-input,
@@ -1894,7 +1999,7 @@ html[data-color-mode="dark"] .tc-text-input {
 
 html.dark .tc-text-input:focus,
 html[data-color-mode="dark"] .tc-text-input:focus {
-  border-color: rgba(255, 255, 255, 0.4);
+  border-color: #2dd4bf;
 }
 
 .tc-field-error {
@@ -1932,6 +2037,11 @@ html[data-color-mode="dark"] .tc-btn-cancel {
   color: #d4d4d8;
 }
 
+html.dark .tc-btn-cancel:hover,
+html[data-color-mode="dark"] .tc-btn-cancel:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
 .tc-btn-submit {
   height: 32px;
   padding: 0 14px;
@@ -1945,25 +2055,35 @@ html[data-color-mode="dark"] .tc-btn-cancel {
 }
 
 .tc-btn-submit:hover {
-  opacity: 0.9;
+  background: #27272a;
 }
 
 html.dark .tc-btn-submit,
 html[data-color-mode="dark"] .tc-btn-submit {
-  background: #f4f4f5;
-  color: #18181b;
+  background: #eae8e2;
+  color: #141413;
 }
 
-/* Responsive collapse */
-@media (max-width: 1120px) {
+html.dark .tc-btn-submit:hover,
+html[data-color-mode="dark"] .tc-btn-submit:hover {
+  background: #f5f4f0;
+}
+
+/* ============================================================================
+   Responsive Collapse
+   ============================================================================ */
+@media (max-width: 1180px) {
   .tc-rail {
-    width: 236px;
+    width: 228px;
   }
   .tc-inspector {
-    width: 324px;
+    width: 328px;
   }
-  .tc-canvas-hint {
+  .tc-seg-label {
     display: none;
+  }
+  .tc-seg-btn {
+    padding: 0 9px;
   }
 }
 
@@ -1977,7 +2097,7 @@ html[data-color-mode="dark"] .tc-btn-submit {
   }
   .tc-rail {
     width: 100%;
-    max-height: 240px;
+    max-height: 260px;
     border-right: none;
     border-bottom: 1px solid rgba(24, 24, 27, 0.08);
   }
@@ -1997,214 +2117,18 @@ html[data-color-mode="dark"] .tc-btn-submit {
     height: auto;
     min-height: 48px;
     padding: 8px 12px;
+    display: flex;
     flex-wrap: wrap;
+    justify-content: space-between;
     row-gap: 8px;
   }
   .tc-topbar-left {
-    width: 100%;
+    flex: 1;
   }
   .tc-topbar-right {
-    width: 100%;
-    justify-content: space-between;
+    width: auto;
+    justify-content: flex-end;
     gap: 6px;
   }
-  .tc-primary-btn {
-    flex: 1;
-    justify-content: center;
-  }
-}
-
-/* ============================================================================
-   Unified Ceramic Micro-Bevel & Soft Layered Elevation (Synced with Launchpad)
-   ============================================================================ */
-.tc-preview-frame {
-  border: 1px solid rgba(255, 255, 255, 0.94);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 18px 42px -18px rgba(15, 23, 42, 0.14),
-    0 4px 14px -4px rgba(15, 23, 42, 0.06),
-    0 0 0 1px rgba(15, 23, 42, 0.055);
-}
-
-.tc-theme-row {
-  border: 1px solid transparent;
-  transition: background 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
-}
-
-.tc-theme-row:hover {
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.72) 0%, rgba(246, 249, 253, 0.56) 100%);
-  border-color: rgba(255, 255, 255, 0.84);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    0 2px 8px -3px rgba(15, 23, 42, 0.06),
-    0 0 0 1px rgba(15, 23, 42, 0.04);
-}
-
-.tc-theme-row.is-selected {
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.96) 0%, rgba(246, 249, 253, 0.86) 100%);
-  border-color: rgba(255, 255, 255, 0.96);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    inset 0 -1px 0 rgba(15, 23, 42, 0.03),
-    0 5px 14px -5px rgba(15, 23, 42, 0.10),
-    0 0 0 1px rgba(15, 23, 42, 0.06);
-}
-
-.tc-viewport-switch,
-.tc-tabs {
-  background: linear-gradient(180deg, rgba(15, 23, 42, 0.055) 0%, rgba(15, 23, 42, 0.035) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.74);
-  box-shadow:
-    inset 0 1px 3px rgba(15, 23, 42, 0.06),
-    0 1px 0 rgba(255, 255, 255, 0.82);
-}
-
-.tc-viewport-glider,
-.tc-tabs-glider {
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.98) 0%, rgba(244, 249, 254, 0.90) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.98);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 3px 9px -2px rgba(15, 23, 42, 0.11),
-    0 0 0 0.5px rgba(15, 23, 42, 0.055);
-}
-
-.tc-ghost-btn,
-.tc-new-theme-btn,
-.tc-btn-cancel {
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.90) 0%, rgba(243, 246, 251, 0.78) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.94);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 2px 7px -2px rgba(15, 23, 42, 0.08),
-    0 0 0 1px rgba(15, 23, 42, 0.06);
-  transition: background 160ms ease, border-color 160ms ease, box-shadow 160ms ease, color 160ms ease;
-}
-
-.tc-ghost-btn:hover,
-.tc-new-theme-btn:hover,
-.tc-btn-cancel:hover {
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.98) 0%, rgba(244, 247, 251, 0.92) 100%);
-  border-color: rgba(255, 255, 255, 1);
-  color: #0f172a;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 4px 12px -4px rgba(15, 23, 42, 0.11),
-    0 0 0 1px rgba(15, 23, 42, 0.085);
-}
-
-.tc-search-box {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 253, 0.90) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.92);
-  box-shadow:
-    inset 0 1px 2px rgba(15, 23, 42, 0.035),
-    0 1px 3px rgba(15, 23, 42, 0.04),
-    0 0 0 1px rgba(15, 23, 42, 0.065);
-}
-
-.tc-search-box:focus-within {
-  background: #ffffff;
-  border-color: rgba(15, 23, 42, 0.28);
-  box-shadow:
-    0 3px 10px -3px rgba(15, 23, 42, 0.10),
-    0 0 0 2px rgba(15, 23, 42, 0.065);
-}
-
-.tc-modal-card {
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.98) 0%, rgba(247, 249, 253, 0.94) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.96);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 24px 56px -16px rgba(15, 23, 42, 0.24),
-    0 0 0 1px rgba(15, 23, 42, 0.065);
-}
-
-html.dark .tc-preview-frame,
-html[data-color-mode="dark"] .tc-preview-frame {
-  border-color: rgba(255, 255, 255, 0.11);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.09),
-    0 22px 48px -18px rgba(0, 0, 0, 0.56),
-    0 0 0 1px rgba(0, 0, 0, 0.28);
-}
-
-html.dark .tc-theme-row:hover,
-html[data-color-mode="dark"] .tc-theme-row:hover {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
-}
-
-html.dark .tc-theme-row.is-selected,
-html[data-color-mode="dark"] .tc-theme-row.is-selected {
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.05) 100%);
-  border-color: rgba(255, 255, 255, 0.14);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 8px 20px -8px rgba(0, 0, 0, 0.48),
-    0 0 0 1px rgba(0, 0, 0, 0.25);
-}
-
-html.dark .tc-viewport-switch,
-html[data-color-mode="dark"] .tc-viewport-switch,
-html.dark .tc-tabs,
-html[data-color-mode="dark"] .tc-tabs {
-  background: rgba(0, 0, 0, 0.32);
-  border-color: rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.40);
-}
-
-html.dark .tc-viewport-glider,
-html[data-color-mode="dark"] .tc-viewport-glider,
-html.dark .tc-tabs-glider,
-html[data-color-mode="dark"] .tc-tabs-glider {
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.09) 100%);
-  border-color: rgba(255, 255, 255, 0.16);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.20),
-    0 3px 10px -2px rgba(0, 0, 0, 0.46);
-}
-
-html.dark .tc-ghost-btn,
-html[data-color-mode="dark"] .tc-ghost-btn,
-html.dark .tc-new-theme-btn,
-html[data-color-mode="dark"] .tc-new-theme-btn,
-html.dark .tc-btn-cancel,
-html[data-color-mode="dark"] .tc-btn-cancel {
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.04) 100%);
-  border-color: rgba(255, 255, 255, 0.12);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.10),
-    0 4px 12px -6px rgba(0, 0, 0, 0.42),
-    0 0 0 1px rgba(0, 0, 0, 0.22);
-}
-
-html.dark .tc-ghost-btn:hover,
-html[data-color-mode="dark"] .tc-ghost-btn:hover,
-html.dark .tc-new-theme-btn:hover,
-html[data-color-mode="dark"] .tc-new-theme-btn:hover,
-html.dark .tc-btn-cancel:hover,
-html[data-color-mode="dark"] .tc-btn-cancel:hover {
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.07) 100%);
-  border-color: rgba(255, 255, 255, 0.18);
-  color: #f8fafc;
-}
-
-html.dark .tc-search-box,
-html[data-color-mode="dark"] .tc-search-box {
-  background: #181816;
-  border-color: rgba(255, 255, 255, 0.11);
-  box-shadow:
-    inset 0 1px 2px rgba(0, 0, 0, 0.34),
-    0 0 0 1px rgba(0, 0, 0, 0.22);
-}
-
-html.dark .tc-modal-card,
-html[data-color-mode="dark"] .tc-modal-card {
-  background: #20201e;
-  border-color: rgba(255, 255, 255, 0.13);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 28px 60px -16px rgba(0, 0, 0, 0.65);
 }
 </style>

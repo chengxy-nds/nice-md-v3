@@ -50,7 +50,76 @@ html[data-color-mode="dark"] .customizer-header {
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
+}
+
+.header-collapse-btn {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: 7px;
+  border: 1px solid rgba(24, 24, 27, 0.12);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.99) 0%, rgba(245, 244, 240, 0.94) 100%);
+  color: #18181b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 1px 3px rgba(15, 23, 42, 0.08);
+  transition:
+    background 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 180ms ease,
+    transform 140ms cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+.header-collapse-btn:hover {
+  background: #ffffff;
+  border-color: rgba(24, 24, 27, 0.24);
+  color: #09090b;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 3px 8px -2px rgba(24, 24, 27, 0.13);
+}
+
+.header-collapse-btn:active {
+  transform: scale(0.93);
+}
+
+.header-collapse-btn:focus-visible {
+  outline: 2px solid rgba(24, 24, 27, 0.45);
+  outline-offset: 2px;
+}
+
+html.dark .header-collapse-btn,
+html[data-color-mode="dark"] .header-collapse-btn {
+  background: linear-gradient(160deg, #353532 0%, #2a2a27 100%);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #f2f0ea;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.28),
+    0 2px 6px -2px rgba(0, 0, 0, 0.38);
+}
+
+html.dark .header-collapse-btn:hover,
+html[data-color-mode="dark"] .header-collapse-btn:hover {
+  background: linear-gradient(160deg, #40403c 0%, #343430 100%);
+  border-color: rgba(255, 255, 255, 0.30);
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.20),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.28),
+    0 4px 12px -3px rgba(0, 0, 0, 0.44);
+}
+
+html.dark .header-collapse-btn:focus-visible,
+html[data-color-mode="dark"] .header-collapse-btn:focus-visible {
+  outline-color: rgba(255, 255, 255, 0.45);
 }
 
 .header-theme-dot {
@@ -58,12 +127,14 @@ html[data-color-mode="dark"] .customizer-header {
   height: 7px;
   border-radius: 50%;
   flex-shrink: 0;
-  box-shadow: 0 0 0 2px rgba(24, 24, 27, 0.08);
+  background: #0f766e;
+  box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.16);
 }
 
 html.dark .header-theme-dot,
 html[data-color-mode="dark"] .header-theme-dot {
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.12);
+  background: #2dd4bf;
+  box-shadow: 0 0 0 2px rgba(45, 212, 191, 0.20);
 }
 
 .header-theme-kicker {
@@ -819,19 +890,19 @@ html[data-color-mode="dark"] .advanced-disclosure-btn:hover {
 .section-magic-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
   height: 24px;
-  padding: 0 7px;
-  border: 1px solid transparent;
-  border-radius: 6px;
+  padding: 0 4px;
+  border: none;
+  border-radius: 0;
   background: transparent;
-  color: #52525b;
-  font-size: 11.5px;
+  box-shadow: none;
+  color: #71717a;
+  font-size: 12px;
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
-  opacity: 0.56;
-  transition: opacity 0.14s ease, background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+  opacity: 0.78;
+  transition: opacity 0.14s ease, color 0.14s ease;
 }
 
 .style-section:hover .section-magic-btn,
@@ -842,21 +913,22 @@ html[data-color-mode="dark"] .advanced-disclosure-btn:hover {
 
 .section-magic-btn:hover {
   opacity: 1;
-  background: rgba(24, 24, 27, 0.06);
-  color: #18181b;
+  background: transparent;
+  color: #0f766e;
 }
 
 .section-magic-btn.has-material {
-  opacity: 1;
-  background: #F4F3EF;
-  border-color: rgba(24, 24, 27, 0.11);
-  color: #18181b;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  opacity: 0.88;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  color: #71717a;
 }
 
 .section-magic-btn.has-material:hover {
-  background: #ECEAE3;
-  border-color: rgba(24, 24, 27, 0.18);
+  opacity: 1;
+  background: transparent;
+  color: #0f766e;
 }
 
 .section-reset-icon-btn {
@@ -881,22 +953,29 @@ html[data-color-mode="dark"] .advanced-disclosure-btn:hover {
 html.dark .section-magic-btn,
 html[data-color-mode="dark"] .section-magic-btn {
   background: transparent;
-  border-color: transparent;
-  color: #a1a1aa;
+  border: none;
+  box-shadow: none;
+  color: #9e9b93;
 }
 
 html.dark .section-magic-btn:hover,
 html[data-color-mode="dark"] .section-magic-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: #f4f4f5;
+  background: transparent;
+  color: #2dd4bf;
 }
 
 html.dark .section-magic-btn.has-material,
 html[data-color-mode="dark"] .section-magic-btn.has-material {
-  background: rgba(255, 255, 255, 0.09);
-  border-color: rgba(255, 255, 255, 0.14);
-  color: #f4f4f5;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  color: #9e9b93;
+}
+
+html.dark .section-magic-btn.has-material:hover,
+html[data-color-mode="dark"] .section-magic-btn.has-material:hover {
+  background: transparent;
+  color: #2dd4bf;
 }
 
 html.dark .section-reset-icon-btn,

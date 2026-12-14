@@ -5,6 +5,7 @@ import {
   computeBatchLaunchProgress,
   advanceLiquidProgress,
   resolveLaunchOutcomeTone,
+  resolveLiquidButtonStatus,
   formatLaunchButtonLabel
 } from './launchProgress';
 
@@ -68,6 +69,13 @@ test('resolveLaunchOutcomeTone maps launching, success, partial, and failed stat
   assert.equal(resolveLaunchOutcomeTone(allFail, false), 'failed');
 });
 
+test('resolveLiquidButtonStatus maps idle, publishing, and done phases cleanly', () => {
+  assert.equal(resolveLiquidButtonStatus({ isLaunching: false, isCompleteHold: false }), 'idle');
+  assert.equal(resolveLiquidButtonStatus({ isLaunching: true, isCompleteHold: false }), 'publishing');
+  assert.equal(resolveLiquidButtonStatus({ isLaunching: false, isCompleteHold: true }), 'done');
+  assert.equal(resolveLiquidButtonStatus({ isLaunching: true, isCompleteHold: true }), 'done');
+});
+
 test('formatLaunchButtonLabel formats single and multi-channel labels cleanly', () => {
   const multiMid = computeBatchLaunchProgress([
     { status: 'success', progress: 100 },
@@ -85,6 +93,19 @@ test('formatLaunchButtonLabel formats single and multi-channel labels cleanly', 
     '正在分发 (1/2) · 72%'
   );
 
+  assert.equal(
+    formatLaunchButtonLabel({
+      isLaunching: true,
+      isCompleteHold: false,
+      isFinished: false,
+      selectedCount: 2,
+      displayPercent: 72,
+      summary: multiMid,
+      includePercent: false
+    }),
+    '正在分发 (1/2)'
+  );
+
   const singleMid = computeBatchLaunchProgress([{ status: 'launched', progress: 55 }]);
   assert.equal(
     formatLaunchButtonLabel({
@@ -96,6 +117,19 @@ test('formatLaunchButtonLabel formats single and multi-channel labels cleanly', 
       summary: singleMid
     }),
     '正在分发 · 55%'
+  );
+
+  assert.equal(
+    formatLaunchButtonLabel({
+      isLaunching: true,
+      isCompleteHold: false,
+      isFinished: false,
+      selectedCount: 1,
+      displayPercent: 55,
+      summary: singleMid,
+      includePercent: false
+    }),
+    '正在分发'
   );
 
   const doneSummary = computeBatchLaunchProgress([{ status: 'success', progress: 100 }]);

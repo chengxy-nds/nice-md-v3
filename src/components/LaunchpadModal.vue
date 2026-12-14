@@ -44,9 +44,10 @@ import {
 import {
   computeBatchLaunchProgress,
   advanceLiquidProgress,
-  resolveLaunchOutcomeTone,
+  resolveLiquidButtonStatus,
   formatLaunchButtonLabel,
 } from '../utils/launchProgress';
+import LiquidPublishButton from './LiquidPublishButton.vue';
 
 const props = defineProps({
   isOpen: {
@@ -88,12 +89,19 @@ const isLaunchCompleteHold = ref(false);
 const launchBatchIds = ref([]);
 const launchDisplayProgress = ref(0);
 let launchProgressTimer = null;
+let launchReachFullFallbackTimer = null;
 let launchCompleteHoldTimer = null;
+let awaitingReachFull = false;
 
 const clearLaunchVisualTimers = () => {
+  awaitingReachFull = false;
   if (launchProgressTimer) {
     clearInterval(launchProgressTimer);
     launchProgressTimer = null;
+  }
+  if (launchReachFullFallbackTimer) {
+    clearTimeout(launchReachFullFallbackTimer);
+    launchReachFullFallbackTimer = null;
   }
   if (launchCompleteHoldTimer) {
     clearTimeout(launchCompleteHoldTimer);
@@ -118,6 +126,7 @@ let activeCheckScope = 'visible';
 let checkWatchdogTimer = null;
 let pendingLoginPlatformId = null;
 let lastFocusWechatCheckAt = 0;
+const lastPushUpdatedAt = Object.create(null);
 let pendingPingResolvers = [];
 const cachedStatusesMap = reactive({});
 
@@ -1906,7 +1915,7 @@ const openLoginTab = (platform) => {
   soundEngine.playClick();
   pendingLoginPlatformId = platform.id;
   if (isExtensionInstalled.value) {
-    window.postMessage({ type: 'NICEMD_OPEN_TAB', url: targetUrl }, '*');
+    window.postMessage({ type: 'NICEMD_OPEN_TAB', url: targetUrl, platformId: platform.id }, '*');
   } else {
     window.open(targetUrl, '_blank');
   }
@@ -2146,12 +2155,11 @@ const launchProgressSummary = computed(() =>
   computeBatchLaunchProgress(launchBatchPlatforms.value)
 );
 
-const isLaunchLiquidActive = computed(() =>
-  isLaunching.value || isLaunchCompleteHold.value
-);
-
-const launchOutcomeTone = computed(() =>
-  resolveLaunchOutcomeTone(launchProgressSummary.value, isLaunching.value)
+const liquidButtonStatus = computed(() =>
+  resolveLiquidButtonStatus({
+    isLaunching: isLaunching.value,
+    isCompleteHold: isLaunchCompleteHold.value
+  })
 );
 
 const launchButtonLabel = computed(() =>
@@ -2161,12 +2169,62 @@ const launchButtonLabel = computed(() =>
     isFinished: isFinished.value,
     selectedCount: selectedCount.value,
     displayPercent: launchDisplayProgress.value,
-    summary: launchProgressSummary.value
+    summary: launchProgressSummary.value,
+    includePercent: false
   })
 );
 
+// When channel selection changes while idle/done, immediately reset completion hold so user can launch updated selection
+watch(selectedCount, () => {
+  if (isLaunching.value) return;
+  if (isLaunchCompleteHold.value || isFinished.value) {
+    clearLaunchVisualTimers();
+    isLaunchCompleteHold.value = false;
+    isFinished.value = false;
+    launchDisplayProgress.value = 0;
+  }
+});
+
+const finalizeLaunchComplete = () => {
+  if (!awaitingReachFull) return;
+  awaitingReachFull = false;
+
+  if (launchReachFullFallbackTimer) {
+    clearTimeout(launchReachFullFallbackTimer);
+    launchReachFullFallbackTimer = null;
+  }
+
+  isFinished.value = true;
+  isLaunching.value = false;
+  isLaunchCompleteHold.value = true;
+  soundEngine.playChime();
+
+  if (launchProgressSummary.value.succeeded > 0) {
+    void fireConfetti({
+      particleCount: 70,
+      spread: 60,
+      origin: { x: 0.8, y: 0.6 }
+    });
+  }
+
+  // Hold the full-pipe done state long enough to showcase the finish sweep & checkmark draw
+  launchCompleteHoldTimer = setTimeout(() => {
+    isLaunchCompleteHold.value = false;
+    launchDisplayProgress.value = 0;
+    launchCompleteHoldTimer = null;
+  }, 1600);
+};
+
+const handleLiquidReachFull = () => {
+  finalizeLaunchComplete();
+};
+
 const handleLaunch = async () => {
-  if (isLaunching.value || isLaunchCompleteHold.value) return;
+  if (isLaunching.value) return;
+  if (isLaunchCompleteHold.value) {
+    clearLaunchVisualTimers();
+    isLaunchCompleteHold.value = false;
+  }
   
   const selectedList = visiblePlatforms.value.filter(p => p.selected && (p.id === 'zip-download' || p.loginStatus === 'logged_in'));
   if (selectedList.length === 0) return;
@@ -2313,25 +2371,16 @@ const handleLaunch = async () => {
     // ignore
   }
 
-  clearLaunchVisualTimers();
+  if (launchProgressTimer) {
+    clearInterval(launchProgressTimer);
+    launchProgressTimer = null;
+  }
   launchDisplayProgress.value = 100;
-  isFinished.value = true;
-  isLaunching.value = false;
-  isLaunchCompleteHold.value = true;
-  soundEngine.playChime();
-  
-  void fireConfetti({
-    particleCount: 70,
-    spread: 60,
-    origin: { x: 0.8, y: 0.6 }
-  });
-
-  // Briefly hold the 100% full liquid fill before settling smoothly into the ready-to-republish button
-  launchCompleteHoldTimer = setTimeout(() => {
-    isLaunchCompleteHold.value = false;
-    launchDisplayProgress.value = 0;
-    launchCompleteHoldTimer = null;
-  }, 760);
+  awaitingReachFull = true;
+  // Wait for the WebGL water meniscus to visibly fill the tube (reach-full), with a safe fallback timer
+  launchReachFullFallbackTimer = setTimeout(() => {
+    finalizeLaunchComplete();
+  }, 1500);
 };
 
 const copyPlatformContent = async (platform) => {
@@ -2464,6 +2513,17 @@ const handleBridgeMessage = (event) => {
     if (data.requestId && activeCheckRequestId && data.requestId !== activeCheckRequestId) {
       return;
     }
+    const isPushUpdate = !data.requestId;
+    if (isPushUpdate && data.success && data.statuses) {
+      const now = Date.now();
+      Object.keys(data.statuses).forEach((id) => {
+        if (data.statuses[id]?.loggedIn) {
+          lastPushUpdatedAt[id] = now;
+        }
+      });
+      // Supersede any older in-flight batch check so stale pre-login results cannot overwrite this push
+      activeCheckRequestId++;
+    }
     if (data.success && data.statuses) {
       applyStatusesToPlatforms(data.statuses);
       saveLoginsToCache(data.statuses, activeCheckScope !== 'single');
@@ -2489,8 +2549,14 @@ const handleWindowFocus = () => {
   if (pendingLoginPlatformId) {
     const targetId = pendingLoginPlatformId;
     pendingLoginPlatformId = null;
-    // Fast single-platform verification when returning from a login tab (~200ms)
-    checkAllLogins({ force: true, scope: 'single', platformIds: [targetId] });
+    const targetPlat = platforms.value.find(p => p.id === targetId);
+    const recentlyPushedLoggedIn =
+      targetPlat?.loginStatus === 'logged_in' &&
+      Date.now() - (lastPushUpdatedAt[targetId] || 0) < 4000;
+    if (!recentlyPushedLoggedIn) {
+      // Fast single-platform verification when returning from a login tab (~200ms)
+      checkAllLogins({ force: true, scope: 'single', platformIds: [targetId] });
+    }
     return;
   }
   // If user logged into WeChat directly in another tab and returned here, recheck WeChat quietly
@@ -2865,56 +2931,17 @@ onUnmounted(() => {
 
       <!-- Drawer Footer Launch Action Button -->
       <div class="drawer-footer">
-        <button 
-          class="btn-gradient-launch"
-          :disabled="isLaunching || isLaunchCompleteHold || selectedCount === 0"
-          :class="{
-            'is-launching': isLaunching,
-            'is-liquid-active': isLaunchLiquidActive,
-            'is-launch-complete': isLaunchCompleteHold,
-            'is-outcome-success': isLaunchCompleteHold && launchOutcomeTone === 'success',
-            'is-outcome-partial': isLaunchCompleteHold && launchOutcomeTone === 'partial',
-            'is-outcome-failed': isLaunchCompleteHold && launchOutcomeTone === 'failed'
-          }"
-          :style="isLaunchLiquidActive ? { '--launch-progress': launchDisplayProgress } : undefined"
-          :aria-busy="isLaunching ? 'true' : undefined"
+        <LiquidPublishButton
+          :progress="launchDisplayProgress"
+          :status="liquidButtonStatus"
+          :label="launchButtonLabel"
+          :disabled="selectedCount === 0"
+          :show-percent="true"
+          height="48px"
+          border-radius="12px"
           @click="handleLaunch"
-        >
-          <span v-if="isLaunchLiquidActive" class="launch-liquid-vessel" aria-hidden="true">
-            <span class="launch-liquid-fill">
-              <span class="launch-liquid-body"></span>
-              <span class="launch-liquid-caustic"></span>
-              <svg
-                class="launch-wave-edge is-back"
-                viewBox="0 0 18 176"
-                preserveAspectRatio="none"
-                aria-hidden="true"
-              >
-                <path d="M0 0 L9 0 C2 14, 2 30, 9 44 C16 58, 16 74, 9 88 C2 102, 2 118, 9 132 C16 146, 16 162, 9 176 L0 176 Z" />
-              </svg>
-              <svg
-                class="launch-wave-edge is-front"
-                viewBox="0 0 18 176"
-                preserveAspectRatio="none"
-                aria-hidden="true"
-              >
-                <path d="M0 0 L7 0 C14 14, 14 30, 7 44 C0 58, 0 74, 7 88 C14 102, 14 118, 7 132 C0 146, 0 162, 7 176 L0 176 Z" />
-              </svg>
-            </span>
-            <span class="launch-liquid-specular"></span>
-          </span>
-
-          <span class="launch-btn-content">
-            <Check
-              v-if="isLaunchCompleteHold && launchOutcomeTone === 'success'"
-              :size="15"
-              :stroke-width="2.4"
-              class="launch-done-icon"
-            />
-            <span class="launch-btn-text">{{ launchButtonLabel }}</span>
-            <span v-if="!isLaunchLiquidActive" class="launch-arrow">→</span>
-          </span>
-        </button>
+          @reach-full="handleLiquidReachFull"
+        />
 
         <div class="drawer-footer-meta">
           <div 

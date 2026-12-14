@@ -138,6 +138,20 @@ export function resolveLaunchOutcomeTone(summary: LaunchProgressSummary, isLaunc
   return 'failed';
 }
 
+export type LiquidPublishButtonStatus = 'idle' | 'publishing' | 'done';
+
+/**
+ * Map LaunchpadModal publish lifecycle flags to LiquidPublishButton status.
+ */
+export function resolveLiquidButtonStatus(params: {
+  isLaunching: boolean;
+  isCompleteHold: boolean;
+}): LiquidPublishButtonStatus {
+  if (params.isCompleteHold) return 'done';
+  if (params.isLaunching) return 'publishing';
+  return 'idle';
+}
+
 /**
  * Format concise Chinese button copy for each launch phase.
  */
@@ -148,8 +162,17 @@ export function formatLaunchButtonLabel(params: {
   selectedCount: number;
   displayPercent: number;
   summary: LaunchProgressSummary;
+  includePercent?: boolean;
 }): string {
-  const { isLaunching, isCompleteHold, isFinished, selectedCount, displayPercent, summary } = params;
+  const {
+    isLaunching,
+    isCompleteHold,
+    isFinished,
+    selectedCount,
+    displayPercent,
+    summary,
+    includePercent = true
+  } = params;
 
   if (isCompleteHold) {
     if (summary.failed === 0) {
@@ -164,6 +187,9 @@ export function formatLaunchButtonLabel(params: {
   if (isLaunching) {
     const pct = clampPercent(displayPercent);
     const total = summary.total || selectedCount;
+    if (!includePercent) {
+      return total > 1 ? `正在分发 (${summary.settled}/${total})` : '正在分发';
+    }
     if (total > 1) {
       return `正在分发 (${summary.settled}/${total}) · ${pct}%`;
     }
@@ -180,3 +206,4 @@ export function formatLaunchButtonLabel(params: {
 
   return '请勾选需要分发的渠道';
 }
+
