@@ -3465,23 +3465,23 @@ html.dark .preview-scroll-quick-btn:hover {
 }
 
 .inspect-box.is-canvas {
-  border: 1px dashed rgba(24, 24, 27, 0.22);
+  border: 1px dashed rgba(15, 118, 110, 0.30);
   border-radius: 10px;
 }
 
 .inspect-box.is-canvas.is-selected {
   border-style: solid;
-  border-color: rgba(24, 24, 27, 0.62);
+  border-color: rgba(15, 118, 110, 0.72);
 }
 
 .inspect-box.is-hover {
-  border: 1px dashed rgba(24, 24, 27, 0.42);
-  background: rgba(24, 24, 27, 0.025);
+  border: 1px dashed rgba(15, 118, 110, 0.50);
+  background: rgba(15, 118, 110, 0.03);
 }
 
 .inspect-box.is-selected {
-  border: 1.5px solid #18181b;
-  background: rgba(24, 24, 27, 0.02);
+  border: 1.5px solid #0f766e;
+  background: rgba(15, 118, 110, 0.035);
 }
 
 .inspect-badge {
@@ -3499,7 +3499,7 @@ html.dark .preview-scroll-quick-btn:hover {
   line-height: 1;
   white-space: nowrap;
   letter-spacing: 0.01em;
-  box-shadow: 0 2px 6px rgba(24, 24, 27, 0.14);
+  box-shadow: 0 2px 6px rgba(15, 118, 110, 0.18);
 }
 
 .inspect-badge.is-right {
@@ -3524,58 +3524,58 @@ html.dark .preview-scroll-quick-btn:hover {
 }
 
 .inspect-badge.is-canvas {
-  background: rgba(24, 24, 27, 0.72);
-  color: #faf9f6;
+  background: rgba(15, 118, 110, 0.76);
+  color: #f0fdfa;
   backdrop-filter: blur(8px);
 }
 
 .inspect-badge.is-hover {
-  background: rgba(39, 39, 42, 0.86);
+  background: rgba(15, 118, 110, 0.88);
   color: #ffffff;
 }
 
 .inspect-badge.is-selected {
-  background: #18181b;
-  color: #fafaf9;
+  background: #0f766e;
+  color: #ffffff;
 }
 
 html.dark .inspect-box.is-canvas,
 html[data-color-mode="dark"] .inspect-box.is-canvas {
-  border-color: rgba(244, 243, 239, 0.24);
+  border-color: rgba(45, 212, 191, 0.28);
 }
 
 html.dark .inspect-box.is-canvas.is-selected,
 html[data-color-mode="dark"] .inspect-box.is-canvas.is-selected {
-  border-color: rgba(244, 243, 239, 0.66);
+  border-color: rgba(45, 212, 191, 0.70);
 }
 
 html.dark .inspect-box.is-hover,
 html[data-color-mode="dark"] .inspect-box.is-hover {
-  border-color: rgba(244, 243, 239, 0.45);
-  background: rgba(255, 255, 255, 0.035);
+  border-color: rgba(45, 212, 191, 0.52);
+  background: rgba(45, 212, 191, 0.045);
 }
 
 html.dark .inspect-box.is-selected,
 html[data-color-mode="dark"] .inspect-box.is-selected {
-  border-color: #f4f3ef;
-  background: rgba(255, 255, 255, 0.03);
+  border-color: #2dd4bf;
+  background: rgba(45, 212, 191, 0.05);
 }
 
 html.dark .inspect-badge.is-canvas,
 html[data-color-mode="dark"] .inspect-badge.is-canvas {
-  background: rgba(244, 243, 239, 0.88);
-  color: #18181b;
+  background: rgba(15, 118, 110, 0.88);
+  color: #f0fdfa;
 }
 
 html.dark .inspect-badge.is-hover,
 html[data-color-mode="dark"] .inspect-badge.is-hover {
-  background: rgba(228, 228, 231, 0.92);
-  color: #18181b;
+  background: rgba(20, 184, 166, 0.92);
+  color: #042f2e;
 }
 
 html.dark .inspect-badge.is-selected,
 html[data-color-mode="dark"] .inspect-badge.is-selected {
-  background: #f4f3ef;
-  color: #141413;
+  background: #2dd4bf;
+  color: #042f2e;
 }
 </style>
