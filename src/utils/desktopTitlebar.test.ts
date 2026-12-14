@@ -65,7 +65,7 @@ test('overlay colors match light and dark warm alabaster/charcoal shell tokens',
     height: DESKTOP_TITLEBAR_HEIGHT,
   });
   assert.deepEqual(resolveTitleBarOverlayColors('dark'), {
-    color: '#141413',
+    color: '#1c1c1a',
     symbolColor: '#d4d4d8',
     height: DESKTOP_TITLEBAR_HEIGHT,
   });

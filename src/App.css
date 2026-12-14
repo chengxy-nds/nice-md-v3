@@ -21,8 +21,8 @@
 html.dark .app-container:not(.is-standalone-home),
 html[data-color-mode="dark"] .app-container:not(.is-standalone-home) {
   background-image:
-    radial-gradient(ellipse 68% 36% at 16% -6%, rgba(255, 255, 255, 0.03), transparent 58%),
-    linear-gradient(180deg, #141413 0%, #171716 40%, #141413 100%);
+    radial-gradient(ellipse 68% 36% at 16% -6%, rgba(255, 255, 255, 0.025), transparent 58%),
+    linear-gradient(180deg, #20201e 0%, #222220 40%, #20201e 100%);
 }
 
 .app-container.is-standalone-home {
@@ -36,7 +36,7 @@ html[data-color-mode="dark"] .app-container:not(.is-standalone-home) {
 
 html.dark .app-container.is-standalone-home,
 html[data-color-mode="dark"] .app-container.is-standalone-home {
-  background: #141413;
+  background: #20201e;
 }
 
 .app-header {
@@ -798,9 +798,9 @@ html[data-color-mode="dark"] .toast-hud-text {
 }
 
 html.dark .workspace-tabs {
-  background: linear-gradient(180deg, rgba(20, 20, 19, 0.96) 0%, rgba(24, 24, 23, 0.92) 100%);
-  border-bottom-color: rgba(255, 255, 255, 0.07);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  background: linear-gradient(180deg, #1c1c1a 0%, #1e1e1c 100%);
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
 .workspace-tabs-scroll {
@@ -1099,10 +1099,10 @@ html.dark .workspace-tab-item.is-active .workspace-tab-icon {
 }
 
 html.dark .workspace-tab-input {
-  background: #14171F;
-  border-color: var(--brand-primary, #1FD1E0);
+  background: #181816;
+  border-color: var(--brand-primary, #F4F3EF);
   box-shadow: 0 0 0 2px var(--brand-primary-subtle);
-  color: #F1F5F9;
+  color: #F5F4F0;
 }
 
 .workspace-tab-close {
@@ -3023,16 +3023,13 @@ html.dark .btn-header-settings:hover {
 
   html.dark .app-container,
   html[data-color-mode="dark"] .app-container {
-    --bg-app: #1d2129;
-    --bg-card: #282e3b;
-    --bg-subtle: #2e3544;
-    --text-main: #f1f5f9;
-    --text-muted: #9ca8bc;
-    --border-color: rgba(255, 255, 255, 0.11);
-    background:
-      radial-gradient(ellipse 85% 42% at 18% -4%, rgba(56, 189, 248, 0.075), transparent 58%),
-      radial-gradient(ellipse 70% 36% at 86% 4%, rgba(148, 163, 184, 0.08), transparent 58%),
-      linear-gradient(180deg, #1c2028 0%, #212631 32%, #1e222c 100%);
+    --bg-app: #20201E;
+    --bg-card: #2A2A28;
+    --bg-subtle: #2C2C2A;
+    --text-main: #F5F4F0;
+    --text-muted: #A8A298;
+    --border-color: rgba(255, 255, 255, 0.105);
+    background: #20201E;
   }
 
   /* ── 悬浮无界顶栏：三枚液态玻璃控件轻盈浮空 ── */
@@ -3377,7 +3374,7 @@ html.dark .btn-header-settings:hover {
 
   html.dark .workspace-columns,
   html[data-color-mode="dark"] .workspace-columns {
-    background: #16181D;
+    background: #20201E;
     box-shadow: none;
   }
 
@@ -4284,8 +4281,8 @@ html[data-color-mode="dark"].has-desktop-titlebar {
   --ios-glass-blur: none;
   --ios-glass-blur-dark: none;
   --glass-blur: none;
-  --glass-chrome-bg: linear-gradient(180deg, #20201e 0%, #1a1a18 100%);
-  --glass-popover-bg: #232321;
+  --glass-chrome-bg: #242422;
+  --glass-popover-bg: #262624;
   --glass-modal-bg: #20201e;
 }
 
@@ -4304,7 +4301,7 @@ html.has-desktop-titlebar .modal-overlay {
 
 html.dark.has-desktop-titlebar .modal-overlay,
 html[data-color-mode="dark"].has-desktop-titlebar .modal-overlay {
-  background: rgba(0, 0, 0, 0.56);
+  background: rgba(0, 0, 0, 0.52);
 }
 
 html.has-desktop-titlebar .drawer-footer,
@@ -4316,7 +4313,7 @@ html.dark.has-desktop-titlebar .drawer-footer,
 html[data-color-mode="dark"].has-desktop-titlebar .drawer-footer,
 html.dark.has-desktop-titlebar .btn-toolbar-dropdown,
 html[data-color-mode="dark"].has-desktop-titlebar .btn-toolbar-dropdown {
-  background: #20201e;
+  background: #272725;
 }
 
 html.has-desktop-titlebar .lg-droplet-ripple {
@@ -4331,7 +4328,7 @@ html.has-desktop-titlebar .lg-droplet-ripple {
 html.dark .app-container.has-desktop-titlebar,
 html[data-color-mode="dark"] .app-container.has-desktop-titlebar {
   background-image: none;
-  background-color: #141413;
+  background-color: #1c1c1a;
 }
 
 .app-container.is-standalone-home.has-desktop-titlebar {

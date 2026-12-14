@@ -116,7 +116,7 @@ export function getDesktopMenuGroups({ isElectron = false } = {}) {
 export function resolveTitleBarOverlayColors(effectiveMode) {
   const isDark = effectiveMode === 'dark';
   return {
-    color: isDark ? '#141413' : '#faf9f6',
+    color: isDark ? '#1c1c1a' : '#faf9f6',
     symbolColor: isDark ? '#d4d4d8' : '#3f3f46',
     height: DESKTOP_TITLEBAR_HEIGHT,
   };

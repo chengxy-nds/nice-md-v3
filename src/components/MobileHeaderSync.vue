@@ -680,10 +680,10 @@ html[data-color-mode="dark"] .btn-header-sync.is-syncing .header-sync-text {
 
 html.dark .header-sync-dropdown,
 html[data-color-mode="dark"] .header-sync-dropdown {
-  background: linear-gradient(175deg, rgba(30, 34, 42, 0.97) 0%, rgba(19, 21, 27, 0.96) 100%);
+  background: #262624;
   border-color: rgba(255, 255, 255, 0.13);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.15),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
     0 22px 52px rgba(0, 0, 0, 0.65);
 }
 

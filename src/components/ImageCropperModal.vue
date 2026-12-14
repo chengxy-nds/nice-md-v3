@@ -1062,8 +1062,8 @@ onUnmounted(() => {
 
   html.dark .cropper-modal-container,
   html[data-color-mode="dark"] .cropper-modal-container {
-    background: #101216 !important;
-    color: #F4F6F9;
+    background: #20201e !important;
+    color: #F5F4F0;
   }
 
   .cropper-header {
@@ -1076,7 +1076,7 @@ onUnmounted(() => {
 
   html.dark .cropper-header,
   html[data-color-mode="dark"] .cropper-header {
-    background: linear-gradient(180deg, rgba(24, 27, 33, 0.94) 0%, rgba(16, 18, 23, 0.9) 100%) !important;
+    background: #242422 !important;
     border-bottom-color: rgba(255, 255, 255, 0.08) !important;
   }
 
@@ -1136,9 +1136,9 @@ onUnmounted(() => {
 
   html.dark .btn-close,
   html[data-color-mode="dark"] .btn-close {
-    background: linear-gradient(155deg, rgba(40, 45, 55, 0.9) 0%, rgba(25, 28, 36, 0.86) 100%);
+    background: #2c2c2a;
     border-color: rgba(255, 255, 255, 0.12);
-    color: #E2E8F0;
+    color: #E7E5E0;
   }
 
   .cropper-toolbar {
@@ -1152,7 +1152,7 @@ onUnmounted(() => {
 
   html.dark .cropper-toolbar,
   html[data-color-mode="dark"] .cropper-toolbar {
-    background: linear-gradient(180deg, rgba(20, 23, 29, 0.92) 0%, rgba(16, 18, 23, 0.88) 100%) !important;
+    background: #242422 !important;
     border-bottom-color: rgba(255, 255, 255, 0.08) !important;
   }
 
@@ -1207,9 +1207,9 @@ onUnmounted(() => {
 
   html.dark .ratio-pill-btn.is-active,
   html[data-color-mode="dark"] .ratio-pill-btn.is-active {
-    background: rgba(46, 52, 64, 0.96) !important;
+    background: #2c2c2a !important;
     color: var(--brand-primary) !important;
-    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
   }
 
   .toolbar-sep {
@@ -1246,15 +1246,15 @@ onUnmounted(() => {
 
   html.dark .btn-transform,
   html[data-color-mode="dark"] .btn-transform {
-    background: rgba(36, 41, 50, 0.92) !important;
+    background: #2a2a28 !important;
     border-color: rgba(255, 255, 255, 0.12) !important;
-    color: #E2E8F0 !important;
+    color: #E7E5E0 !important;
   }
 
   html.dark .btn-transform.is-active,
   html[data-color-mode="dark"] .btn-transform.is-active {
     background: var(--btn-primary-bg) !important;
-    color: #ffffff !important;
+    color: var(--btn-primary-text, #141413) !important;
     border-color: transparent !important;
     box-shadow: var(--btn-primary-shadow) !important;
   }
@@ -1263,7 +1263,7 @@ onUnmounted(() => {
   .cropper-stage {
     min-height: clamp(120px, 26vh, 200px);
     padding: 14px;
-    background: radial-gradient(circle at 50% 42%, #20242c 0%, #12151a 100%) !important;
+    background: radial-gradient(circle at 50% 42%, #242422 0%, #161614 100%) !important;
   }
 
   .stage-preview-canvas {
@@ -1311,7 +1311,7 @@ onUnmounted(() => {
 
   html.dark .cropper-footer,
   html[data-color-mode="dark"] .cropper-footer {
-    background: linear-gradient(180deg, rgba(24, 27, 33, 0.94) 0%, rgba(16, 18, 23, 0.96) 100%) !important;
+    background: #242422 !important;
     border-top-color: rgba(255, 255, 255, 0.08) !important;
   }
 
@@ -1370,9 +1370,9 @@ onUnmounted(() => {
 
   html.dark .btn-footer-secondary,
   html[data-color-mode="dark"] .btn-footer-secondary {
-    background: linear-gradient(180deg, rgba(40, 45, 55, 0.92) 0%, rgba(28, 32, 40, 0.88) 100%) !important;
+    background: #2c2c2a !important;
     border-color: rgba(255, 255, 255, 0.14) !important;
-    color: #F4F6F9 !important;
+    color: #F5F4F0 !important;
   }
 
   .btn-footer-primary {
@@ -1442,17 +1442,17 @@ onUnmounted(() => {
 /* B. 弹窗过渡改走 style.css 的共享 nx-modal-lg。 */
 
 html.dark .cropper-modal-container {
-  background: linear-gradient(180deg, rgba(24, 30, 44, 0.84) 0%, rgba(15, 20, 32, 0.8) 100%);
-  border-color: rgba(255, 255, 255, 0.16);
+  background: #20201e;
+  border-color: rgba(255, 255, 255, 0.14);
   box-shadow:
     0 28px 64px -16px rgba(0, 0, 0, 0.6),
-    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 html.dark .cropper-header,
 html.dark .cropper-toolbar,
 html.dark .cropper-footer {
-  background: rgba(20, 25, 38, 0.58);
+  background: #242422;
   border-color: rgba(255, 255, 255, 0.08);
   box-shadow: none;
 }

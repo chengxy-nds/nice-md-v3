@@ -574,8 +574,8 @@ html.dark .syntax-variant-tabs {
 }
 
 html.dark .syntax-variant-tab.is-active {
-  background: #252936;
-  color: #f8fafc;
+  background: #2c2c2a;
+  color: #f5f4f0;
 }
 
 .syntax-section-block {
@@ -652,9 +652,9 @@ html.dark .syntax-inline-copy-btn:hover {
 }
 
 html.dark .syntax-source-pre {
-  background: #0f1219;
+  background: #181816;
   border-color: rgba(255, 255, 255, 0.08);
-  color: #e2e8f0;
+  color: #e7e5e0;
 }
 
 .syntax-preview-stage {
@@ -780,7 +780,7 @@ html.dark .syntax-preview-stage {
 }
 
 html.dark .syntax-drawer-footer {
-  background: rgba(22, 24, 31, 0.94);
+  background: #242422;
   border-top-color: rgba(255, 255, 255, 0.08);
 }
 
@@ -816,13 +816,13 @@ html.dark .syntax-drawer-footer {
 }
 
 html.dark .syntax-btn-secondary {
-  background: #21242e;
+  background: #2a2a28;
   border-color: rgba(255, 255, 255, 0.12);
-  color: #f1f5f9;
+  color: #f5f4f0;
 }
 
 html.dark .syntax-btn-secondary:hover {
-  background: #2b2f3c;
+  background: #343431;
 }
 
 .syntax-btn-primary {
@@ -879,7 +879,7 @@ html.dark .syntax-btn-secondary:hover {
 
   html.dark .syntax-drawer-panel,
   html[data-color-mode="dark"] .syntax-drawer-panel {
-    background: #101216;
+    background: #20201e;
   }
 
   .syntax-drawer-header {
@@ -890,7 +890,7 @@ html.dark .syntax-btn-secondary:hover {
 
   html.dark .syntax-drawer-header,
   html[data-color-mode="dark"] .syntax-drawer-header {
-    background: rgba(22, 25, 31, 0.94);
+    background: #242422;
     border-bottom-color: rgba(255, 255, 255, 0.08);
   }
 
@@ -906,9 +906,9 @@ html.dark .syntax-btn-secondary:hover {
 
   html.dark .syntax-source-pre,
   html[data-color-mode="dark"] .syntax-source-pre {
-    background: #16181D;
+    background: #181816;
     border-color: rgba(255, 255, 255, 0.1);
-    color: #e4e4e7;
+    color: #e7e5e0;
   }
 
   .syntax-preview-stage {
@@ -918,13 +918,13 @@ html.dark .syntax-btn-secondary:hover {
 
   html.dark .syntax-preview-stage,
   html[data-color-mode="dark"] .syntax-preview-stage {
-    background: #16181D;
+    background: #1c1c1a;
     border-color: rgba(255, 255, 255, 0.1);
   }
 
   html.dark .syntax-preview-paper,
   html[data-color-mode="dark"] .syntax-preview-paper {
-    color: #e4e4e7;
+    color: #e7e5e0;
   }
 
   .syntax-drawer-footer {
@@ -935,7 +935,7 @@ html.dark .syntax-btn-secondary:hover {
 
   html.dark .syntax-drawer-footer,
   html[data-color-mode="dark"] .syntax-drawer-footer {
-    background: rgba(22, 25, 31, 0.95);
+    background: #242422;
     border-top-color: rgba(255, 255, 255, 0.08);
   }
 

@@ -683,32 +683,38 @@ body.dark {
   --brand-primary-ring: rgba(244, 243, 239, 0.22);
   --brand-primary-glow: 0 6px 20px -4px rgba(0, 0, 0, 0.45);
 
-  /* ── 暗色分层磨砂与浮层令牌（深暖炭黑质感）── */
-  --glass-chrome-bg: linear-gradient(155deg, rgba(38, 38, 36, 0.86) 0%, rgba(28, 28, 26, 0.82) 54%, rgba(33, 33, 31, 0.85) 100%);
+  /* ── 暗色分层浮层令牌（统一温润暖石墨 #20201E 主色调体系）── */
+  --glass-chrome-bg: linear-gradient(155deg, rgba(39, 39, 37, 0.94) 0%, rgba(32, 32, 30, 0.92) 100%);
   --glass-chrome-blur: blur(24px) saturate(140%);
-  --glass-chrome-border: rgba(255, 255, 255, 0.10);
+  --glass-chrome-border: rgba(255, 255, 255, 0.095);
   --glass-chrome-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.24),
     0 4px 18px rgba(0, 0, 0, 0.28);
 
-  --glass-modal-bg: linear-gradient(158deg, rgba(36, 36, 34, 0.95) 0%, rgba(26, 26, 24, 0.93) 56%, rgba(31, 31, 29, 0.94) 100%);
+  --glass-modal-bg: linear-gradient(158deg, rgba(35, 35, 33, 0.98) 0%, rgba(32, 32, 30, 0.97) 56%, rgba(33, 33, 31, 0.98) 100%);
   --glass-modal-blur: blur(28px) saturate(145%);
-  --glass-modal-border: rgba(255, 255, 255, 0.13);
+  --glass-modal-border: rgba(255, 255, 255, 0.12);
   --glass-modal-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
     inset 0 -1px 0 rgba(0, 0, 0, 0.34),
     0 28px 68px -12px rgba(0, 0, 0, 0.56),
     0 0 0 1px rgba(255, 255, 255, 0.075);
 
-  --glass-popover-bg: linear-gradient(160deg, rgba(38, 38, 36, 0.96) 0%, rgba(29, 29, 27, 0.94) 100%);
+  --glass-popover-bg: linear-gradient(160deg, rgba(40, 40, 38, 0.98) 0%, rgba(35, 35, 33, 0.97) 100%);
   --glass-popover-blur: blur(28px) saturate(145%);
-  --glass-popover-border: rgba(255, 255, 255, 0.14);
+  --glass-popover-border: rgba(255, 255, 255, 0.13);
   --glass-popover-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
     inset 0 -1px 0 rgba(0, 0, 0, 0.34),
     0 20px 48px -8px rgba(0, 0, 0, 0.50),
     0 0 0 1px rgba(255, 255, 255, 0.08);
+
+  --ios-glass-bg-dark: linear-gradient(155deg, rgba(40, 40, 38, 0.94) 0%, rgba(32, 32, 30, 0.92) 100%);
+  --ios-glass-fallback-dark: #20201E;
+  --ios-popover-bg-dark: linear-gradient(162deg, rgba(40, 40, 38, 0.98) 0%, rgba(34, 34, 32, 0.97) 100%);
+  --ios-sheet-bg-dark: linear-gradient(168deg, rgba(36, 36, 34, 0.98) 0%, rgba(32, 32, 30, 0.97) 100%);
+  --ios-popover-fallback-dark: #262624;
 
   /* Dark Mode Studio Tokens */
   --wandor-dark: #F5F4F0;
@@ -719,23 +725,23 @@ body.dark {
   --modal-close-bg-hover: rgba(255, 255, 255, 0.09);
   --modal-close-fg: #A8A298;
   --modal-close-fg-hover: #F5F4F0;
-  --glass-bg: rgba(34, 34, 32, 0.94);
+  --glass-bg: rgba(36, 36, 34, 0.96);
   --glass-border: rgba(255, 255, 255, 0.11);
   --glass-shadow: 0 1.25rem 3.125rem rgba(0, 0, 0, 0.44);
 
-  /* Warm Obsidian Carbon Studio Surfaces */
-  --bg-app: #141413 !important;
-  --bg-rail: #161615 !important;
-  --bg-card: #222220 !important;
-  --bg-header: rgba(22, 22, 21, 0.92) !important;
-  --bg-sidebar: #181817 !important;
-  --bg-toolbar: #1A1A19 !important;
-  --bg-editor: #1C1C1B !important;
-  --bg-preview-canvas: #141413 !important;
-  --bg-preview: #1F1F1D !important;
-  --bg-popover: rgba(34, 34, 32, 0.97) !important;
-  --bg-capsule: #272725 !important;
-  --bg-capsule-btn-hover: #32322F !important;
+  /* Warm Graphite Studio Surfaces (Unified #20201E System) */
+  --bg-app: #20201E !important;
+  --bg-rail: #1C1C1A !important;
+  --bg-card: #2A2A28 !important;
+  --bg-header: rgba(36, 36, 34, 0.94) !important;
+  --bg-sidebar: #1E1E1C !important;
+  --bg-toolbar: #242422 !important;
+  --bg-editor: #20201E !important;
+  --bg-preview-canvas: #1C1C1A !important;
+  --bg-preview: #242422 !important;
+  --bg-popover: #262624 !important;
+  --bg-capsule: #2C2C2A !important;
+  --bg-capsule-btn-hover: #363633 !important;
 
   /* Typography */
   --text-main: #F5F4F0 !important;
@@ -744,14 +750,14 @@ body.dark {
   --text-subtle: #78736B !important;
 
   /* Borders & Dividers */
-  --border-color: rgba(255, 255, 255, 0.11) !important;
-  --border-subtle: rgba(255, 255, 255, 0.075) !important;
-  --border-strong: rgba(255, 255, 255, 0.19) !important;
+  --border-color: rgba(255, 255, 255, 0.105) !important;
+  --border-subtle: rgba(255, 255, 255, 0.07) !important;
+  --border-strong: rgba(255, 255, 255, 0.18) !important;
   --border-focus: #F4F3EF !important;
 
   /* Sidebar Tokens */
   --sidebar-hover: rgba(255, 255, 255, 0.065) !important;
-  --sidebar-selected: rgba(244, 243, 239, 0.12) !important;
+  --sidebar-selected: rgba(244, 243, 239, 0.115) !important;
   --sidebar-text: #D6D3CD !important;
   --sidebar-radius: 10px !important;
   --sidebar-radius-sm: 8px !important;
@@ -781,7 +787,7 @@ body.dark {
   --accent-hover: #FFFFFF !important;
   --accent-bg: rgba(244, 243, 239, 0.12) !important;
   --accent-coral: #6EE7B7 !important;
-  --code-bg: #272725 !important;
+  --code-bg: #2A2A28 !important;
   --code-text: #6EE7B7 !important;
 }
 
@@ -796,13 +802,13 @@ body.dark {
   html.dark,
   html[data-color-mode="dark"],
   body.dark {
-    --bg-app: #141413 !important;
-    --bg-editor: #1A1A19 !important;
-    --bg-preview: #1C1C1B !important;
-    --bg-preview-canvas: #141413 !important;
-    --bg-card: #222220 !important;
-    --bg-toolbar: #181817 !important;
-    --bg-popover: #222220 !important;
+    --bg-app: #20201E !important;
+    --bg-editor: #20201E !important;
+    --bg-preview: #242422 !important;
+    --bg-preview-canvas: #1C1C1A !important;
+    --bg-card: #2A2A28 !important;
+    --bg-toolbar: #242422 !important;
+    --bg-popover: #262624 !important;
   }
 }
 

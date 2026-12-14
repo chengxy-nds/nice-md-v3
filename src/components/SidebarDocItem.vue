@@ -606,7 +606,7 @@ html.dark .file-row.is-drop-after::before {
 
 html.dark .file-row.is-drop-before::after,
 html.dark .file-row.is-drop-after::after {
-  background: #14171F;
+  background: #20201e;
   border-color: var(--brand-primary, #1FD1E0);
 }
 
@@ -852,8 +852,8 @@ html.dark .more {
 
 html.dark .rename-input {
   border-color: rgba(255, 255, 255, 0.14);
-  background: #1B202B;
-  color: #F1F5F9;
+  background: #181816;
+  color: #F5F4F0;
   box-shadow: none;
 }
 

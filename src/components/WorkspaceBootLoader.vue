@@ -253,14 +253,14 @@ onBeforeUnmount(() => {
 .boot-loader-overlay.is-dark,
 :global(html.dark) .boot-loader-overlay,
 :global(html[data-color-mode='dark']) .boot-loader-overlay {
-  --bl-bg: #141413;
+  --bl-bg: #20201e;
   --bl-grid: rgba(255, 255, 255, 0.032);
-  --bl-aura-cyan: rgba(244, 243, 239, 0.05);
-  --bl-aura-slate: rgba(180, 83, 9, 0.05);
-  --bl-ghost-rail: rgba(28, 28, 26, 0.88);
-  --bl-ghost-sidebar: rgba(24, 24, 23, 0.78);
-  --bl-ghost-pane: rgba(28, 28, 26, 0.64);
-  --bl-ghost-sheet: rgba(34, 34, 32, 0.82);
+  --bl-aura-cyan: rgba(244, 243, 239, 0.045);
+  --bl-aura-slate: rgba(180, 83, 9, 0.045);
+  --bl-ghost-rail: rgba(28, 28, 26, 0.94);
+  --bl-ghost-sidebar: rgba(30, 30, 28, 0.88);
+  --bl-ghost-pane: rgba(32, 32, 30, 0.78);
+  --bl-ghost-sheet: rgba(38, 38, 36, 0.9);
   --bl-ghost-line: rgba(156, 152, 144, 0.16);
   --bl-ghost-line-muted: rgba(156, 152, 144, 0.095);
   --bl-ghost-border: rgba(255, 255, 255, 0.075);
@@ -273,21 +273,21 @@ onBeforeUnmount(() => {
   );
   --bl-stage-bg: linear-gradient(
     152deg,
-    rgba(38, 38, 36, 0.88) 0%,
-    rgba(28, 28, 26, 0.84) 58%,
-    rgba(32, 32, 30, 0.86) 100%
+    rgba(42, 42, 40, 0.94) 0%,
+    rgba(36, 36, 34, 0.92) 58%,
+    rgba(38, 38, 36, 0.94) 100%
   );
   --bl-stage-border: rgba(255, 255, 255, 0.12);
   --bl-stage-shadow:
-    inset 0 1.25px 0 rgba(255, 255, 255, 0.16),
+    inset 0 1.25px 0 rgba(255, 255, 255, 0.14),
     inset 0 -1px 0 rgba(0, 0, 0, 0.34),
-    0 28px 72px -14px rgba(0, 0, 0, 0.58),
+    0 28px 72px -14px rgba(0, 0, 0, 0.56),
     0 0 0 1px rgba(255, 255, 255, 0.065);
-  --bl-squircle-bg: linear-gradient(155deg, rgba(44, 44, 42, 0.96), rgba(30, 30, 28, 0.94));
+  --bl-squircle-bg: linear-gradient(155deg, rgba(46, 46, 44, 0.98), rgba(34, 34, 32, 0.96));
   --bl-squircle-border: rgba(255, 255, 255, 0.12);
   --bl-squircle-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    0 12px 28px -8px rgba(0, 0, 0, 0.48);
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 12px 28px -8px rgba(0, 0, 0, 0.46);
   --bl-ink: #f5f4f0;
   --bl-muted: #9c9890;
   --bl-accent: #f4f3ef;

@@ -747,11 +747,11 @@ html[data-color-mode="dark"] .floating-petal-dock.is-expanded .petal-center-btn 
 
 html.dark .floating-petal-dock .petal-center-btn.is-active,
 html[data-color-mode="dark"] .floating-petal-dock .petal-center-btn.is-active {
-  background: linear-gradient(150deg, rgba(45, 62, 76, 0.96) 0%, rgba(31, 43, 56, 0.94) 100%);
+  background: #2c2c2a;
   border-color: rgba(45, 212, 191, 0.56);
   color: #5eead4;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
     0 14px 30px -8px rgba(0, 0, 0, 0.50),
     0 0 0 3px rgba(45, 212, 191, 0.18);
 }
@@ -760,11 +760,11 @@ html.dark .floating-petal-dock .petal-tip,
 html[data-color-mode="dark"] .floating-petal-dock .petal-tip,
 html.dark .floating-petal-dock .petal-center-tip,
 html[data-color-mode="dark"] .floating-petal-dock .petal-center-tip {
-  color: #f1f5f9;
-  background: linear-gradient(155deg, rgba(52, 61, 79, 0.96) 0%, rgba(38, 45, 59, 0.94) 100%);
-  border-color: rgba(255, 255, 255, 0.15);
+  color: #f5f4f0;
+  background: #262624;
+  border-color: rgba(255, 255, 255, 0.14);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
     0 10px 24px -6px rgba(0, 0, 0, 0.46);
 }
 </style>

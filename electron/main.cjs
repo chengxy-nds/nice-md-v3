@@ -11,7 +11,7 @@ const TITLEBAR_HEIGHT = 36;
 
 function getTitleBarOverlayTheme(isDark) {
   return {
-    color: isDark ? '#141413' : '#faf9f6',
+    color: isDark ? '#1c1c1a' : '#faf9f6',
     symbolColor: isDark ? '#d4d4d8' : '#3f3f46',
     height: TITLEBAR_HEIGHT,
   };
@@ -474,7 +474,7 @@ app.whenReady().then(async () => {
 
   nativeTheme.on('updated', () => {
     if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.setBackgroundColor(nativeTheme.shouldUseDarkColors ? '#141413' : '#faf9f6');
+      mainWindow.setBackgroundColor(nativeTheme.shouldUseDarkColors ? '#1c1c1a' : '#faf9f6');
     }
   });
 

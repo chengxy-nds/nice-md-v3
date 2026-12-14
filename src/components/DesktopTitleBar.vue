@@ -363,7 +363,7 @@ defineExpose({
 
 :global(html.dark) .desktop-menu-dropdown,
 :global(html[data-color-mode="dark"]) .desktop-menu-dropdown {
-  background: rgba(28, 28, 27, 0.96);
+  background: #262624;
   border-color: rgba(255, 255, 255, 0.11);
   box-shadow: 0 16px 36px -6px rgba(0, 0, 0, 0.56), 0 2px 8px rgba(0, 0, 0, 0.34);
 }

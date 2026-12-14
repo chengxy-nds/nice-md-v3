@@ -1050,7 +1050,7 @@ html.dark .preview-right-bar::before {
   }
   html.dark .theme-sidebar-wrapper,
   html[data-color-mode="dark"] .theme-sidebar-wrapper {
-    background: #212631;
+    background: #242422;
     border-top-color: rgba(255, 255, 255, 0.14);
     box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.50);
   }
@@ -1395,9 +1395,9 @@ html.dark .bar-action-btn.is-active {
 }
 
 html.dark .right-tooltip {
-  background: #242429;
+  background: #262624;
   border-color: rgba(255, 255, 255, 0.12);
-  color: #F3F4F6;
+  color: #F5F4F0;
   box-shadow: 0 8px 24px -2px rgba(0, 0, 0, 0.5), 0 2px 6px -1px rgba(0, 0, 0, 0.3);
 }
 

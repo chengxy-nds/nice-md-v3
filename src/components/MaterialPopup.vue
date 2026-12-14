@@ -878,8 +878,8 @@ html[data-color-mode="dark"] .material-popup-backdrop {
 /* ── Dark Mode ── */
 html.dark .material-right-drawer,
 html[data-color-mode="dark"] .material-right-drawer {
-  background: var(--bg-sidebar, #2A313E);
-  border-left-color: var(--border-color, rgba(255, 255, 255, 0.115));
+  background: var(--bg-app, #20201E);
+  border-left-color: var(--border-color, rgba(255, 255, 255, 0.1));
   box-shadow: -12px 0 36px rgba(0, 0, 0, 0.42);
 }
 
@@ -891,12 +891,12 @@ html[data-color-mode="dark"] .drawer-header {
 
 html.dark .drawer-active-tab-title,
 html[data-color-mode="dark"] .drawer-active-tab-title {
-  color: var(--text-main, #F1F5F9);
+  color: var(--text-main, #F5F4F0);
 }
 
 html.dark .drawer-active-tab-title::after,
 html[data-color-mode="dark"] .drawer-active-tab-title::after {
-  background: var(--text-main, #F1F5F9);
+  background: var(--text-main, #F5F4F0);
 }
 
 html.dark .drawer-search-bar,
@@ -907,29 +907,29 @@ html[data-color-mode="dark"] .drawer-search-bar {
 
 html.dark .search-input,
 html[data-color-mode="dark"] .search-input {
-  background: var(--bg-app, #262C37);
-  border-color: var(--border-color, rgba(255, 255, 255, 0.115));
-  color: var(--text-main, #F1F5F9);
+  background: #181816;
+  border-color: var(--border-color, rgba(255, 255, 255, 0.1));
+  color: var(--text-main, #F5F4F0);
 }
 
 html.dark .search-input:focus,
 html[data-color-mode="dark"] .search-input:focus {
-  background: var(--bg-card, #363F50);
-  border-color: rgba(241, 245, 249, 0.42);
+  background: var(--bg-card, #2A2A28);
+  border-color: rgba(244, 243, 239, 0.42);
 }
 
 html.dark .color-filter-btn,
 html[data-color-mode="dark"] .color-filter-btn {
-  background: var(--bg-card, #363F50);
-  border-color: var(--border-color, rgba(255, 255, 255, 0.115));
-  color: var(--text-muted, #A4B1C6);
+  background: var(--bg-card, #2A2A28);
+  border-color: var(--border-color, rgba(255, 255, 255, 0.1));
+  color: var(--text-muted, #A8A298);
 }
 
 html.dark .color-filter-btn:hover,
 html[data-color-mode="dark"] .color-filter-btn:hover,
 html.dark .color-filter-btn.is-active,
 html[data-color-mode="dark"] .color-filter-btn.is-active {
-  background: var(--bg-capsule-btn-hover, #455066);
+  background: var(--bg-capsule-btn-hover, #363633);
   color: #FFFFFF;
 }
 
@@ -942,7 +942,7 @@ html[data-color-mode="dark"] .color-filter-dropdown {
 
 html.dark .color-filter-opt,
 html[data-color-mode="dark"] .color-filter-opt {
-  color: var(--text-secondary, #D8E0EC);
+  color: var(--text-secondary, #D6D3CD);
 }
 
 html.dark .color-filter-opt:hover,
@@ -953,8 +953,8 @@ html[data-color-mode="dark"] .color-filter-opt:hover {
 
 html.dark .color-filter-opt.is-selected,
 html[data-color-mode="dark"] .color-filter-opt.is-selected {
-  background: rgba(241, 245, 249, 0.14);
-  color: #F1F5F9;
+  background: rgba(244, 243, 239, 0.14);
+  color: #F5F4F0;
 }
 
 html.dark .drawer-materials-stream,
@@ -965,27 +965,27 @@ html[data-color-mode="dark"] .drawer-materials-stream {
 html.dark .stream-material-row,
 html[data-color-mode="dark"] .stream-material-row {
   background: #191919;
-  color: #E2E8F0;
+  color: #E7E5E0;
   border-color: rgba(255, 255, 255, 0.1);
 }
 
 html.dark .stream-material-row:hover,
 html[data-color-mode="dark"] .stream-material-row:hover {
-  background: #20242D;
-  border-color: rgba(255, 255, 255, 0.22);
+  background: #262624;
+  border-color: rgba(255, 255, 255, 0.2);
 }
 
 html.dark .stream-material-row.is-selected,
 html[data-color-mode="dark"] .stream-material-row.is-selected {
-  background: #1F242E;
-  border-color: #60A5FA;
-  box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.28);
+  background: #282826;
+  border-color: var(--brand-primary, #F4F3EF);
+  box-shadow: 0 0 0 2px rgba(244, 243, 239, 0.18);
 }
 
 html.dark .row-selected-pill,
 html[data-color-mode="dark"] .row-selected-pill {
-  background: #F1F5F9;
-  color: #0F172A;
+  background: #F4F3EF;
+  color: #141413;
 }
 
 html.dark .stream-material-canvas,
@@ -993,20 +993,20 @@ html[data-color-mode="dark"] .stream-material-canvas {
   background: transparent;
   border: none;
   box-shadow: none;
-  color: #E2E8F0;
+  color: #E7E5E0;
 }
 
 html.dark .stream-apply-btn,
 html[data-color-mode="dark"] .stream-apply-btn {
-  background: #F1F5F9;
-  color: #0F172A;
-  border-color: #F1F5F9;
+  background: #F4F3EF;
+  color: #141413;
+  border-color: #F4F3EF;
 }
 
 html.dark .stream-apply-btn:hover,
 html[data-color-mode="dark"] .stream-apply-btn:hover {
   background: #FFFFFF;
   border-color: #FFFFFF;
-  color: #0F172A;
+  color: #141413;
 }
 </style>

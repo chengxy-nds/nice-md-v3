@@ -871,11 +871,11 @@ onBeforeUnmount(() => {
 .landing-shell.is-dark,
 :global(html.dark) .landing-shell,
 :global(html[data-color-mode='dark']) .landing-shell {
-  --ld-bg: #141413;
-  --ld-surface: #1e1e1c;
-  --ld-surface-muted: #262624;
-  --ld-surface-code: #181817;
-  --ld-border: rgba(255, 255, 255, 0.09);
+  --ld-bg: #20201e;
+  --ld-surface: #282826;
+  --ld-surface-muted: #181816;
+  --ld-surface-code: #1b1b19;
+  --ld-border: rgba(255, 255, 255, 0.095);
   --ld-border-strong: rgba(255, 255, 255, 0.17);
   --ld-ink: #f5f4f0;
   --ld-ink-secondary: #d6d3cd;
@@ -886,8 +886,8 @@ onBeforeUnmount(() => {
   --ld-cta-ink: #141413;
   --ld-cta-hover: #ffffff;
   --ld-grid-line: rgba(255, 255, 255, 0.04);
-  --ld-shadow-card: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 20px 44px -20px rgba(0, 0, 0, 0.48);
-  --ld-nav-bg: rgba(20, 20, 19, 0.88);
+  --ld-shadow-card: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 20px 44px -20px rgba(0, 0, 0, 0.42);
+  --ld-nav-bg: rgba(32, 32, 30, 0.92);
 }
 
 .landing-grid-backdrop {
@@ -1629,8 +1629,8 @@ onBeforeUnmount(() => {
 
 .preview-sheet-code {
   border-radius: 8px;
-  background: #161a23;
-  color: #e2e8f0;
+  background: #1b1b19;
+  color: #e7e5e0;
   padding: 10px 12px;
   font-family: 'JetBrains Mono', ui-monospace, monospace;
   font-size: 11.5px;

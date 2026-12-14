@@ -771,7 +771,7 @@ html.dark .nav-sidebar.is-unified-with-docs {
   border-right-color: transparent;
 }
 html.dark .nav-sidebar.is-unified-with-docs::before {
-  background: linear-gradient(175deg, rgba(24, 24, 23, 0.96) 0%, rgba(20, 20, 19, 0.94) 100%);
+  background: #1c1c1a;
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.045);
 }
 .nav-rail {

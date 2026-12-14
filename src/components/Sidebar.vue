@@ -1745,7 +1745,7 @@ function resetSidebarWidth() {
 }
 
 html.dark .sidebar-container {
-  background: var(--bg-sidebar, #181817);
+  background: var(--bg-sidebar, #1E1E1C);
   border-right-color: var(--border-color, rgba(255, 255, 255, 0.08));
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.04);
 }
@@ -2323,7 +2323,7 @@ html.dark .sync-trigger-btn.is-syncing .sync-icon {
 }
 
 html.dark .sync-dropdown-menu {
-  background: #1e2028;
+  background: #262624;
   border-color: rgba(255, 255, 255, 0.12);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
 }
@@ -2709,7 +2709,7 @@ html.dark .search-clear-btn:hover {
 }
 
 html.dark .create-group-row {
-  background: #1B202B;
+  background: #181816;
 }
 
 .create-icon {

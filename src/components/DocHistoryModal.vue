@@ -854,7 +854,7 @@ html[data-color-mode="dark"] .btn-close-modal:hover {
 
 html.dark .history-sidebar,
 html[data-color-mode="dark"] .history-sidebar {
-  background: rgba(19, 23, 31, 0.84);
+  background: #1c1c1a;
   border-right-color: rgba(255, 255, 255, 0.08);
 }
 
@@ -941,9 +941,9 @@ html[data-color-mode="dark"] .manual-create-card {
 
 html.dark .manual-name-input,
 html[data-color-mode="dark"] .manual-name-input {
-  background: rgba(15, 23, 42, 0.6);
+  background: #181816;
   border-color: rgba(45, 212, 191, 0.45);
-  color: #f1f5f9;
+  color: #f5f4f0;
 }
 
 .btn-manual-confirm {

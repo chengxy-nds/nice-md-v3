@@ -2091,8 +2091,8 @@ html[data-color-mode="dark"] .header-badge {
 
   html.dark .collage-modal-container,
   html[data-color-mode="dark"] .collage-modal-container {
-    background: #101216 !important;
-    color: #F4F6F9;
+    background: #20201e !important;
+    color: #F5F4F0;
   }
 
   .collage-header {
@@ -2106,9 +2106,9 @@ html[data-color-mode="dark"] .header-badge {
 
   html.dark .collage-header,
   html[data-color-mode="dark"] .collage-header {
-    background: linear-gradient(180deg, rgba(24, 27, 33, 0.94) 0%, rgba(16, 18, 23, 0.9) 100%) !important;
+    background: #242422 !important;
     border-bottom-color: rgba(255, 255, 255, 0.08) !important;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   }
 
   .header-left {
@@ -2180,9 +2180,9 @@ html[data-color-mode="dark"] .header-badge {
 
   html.dark .btn-close,
   html[data-color-mode="dark"] .btn-close {
-    background: linear-gradient(155deg, rgba(40, 45, 55, 0.9) 0%, rgba(25, 28, 36, 0.86) 100%);
+    background: #2c2c2a;
     border-color: rgba(255, 255, 255, 0.12);
-    color: #E2E8F0;
+    color: #E7E5E0;
   }
 
   .collage-body {
@@ -2196,7 +2196,7 @@ html[data-color-mode="dark"] .header-badge {
 
   html.dark .collage-body,
   html[data-color-mode="dark"] .collage-body {
-    background: #101216;
+    background: #20201e;
   }
 
   /* Matte Obsidian Darkroom Stage */
@@ -2207,7 +2207,7 @@ html[data-color-mode="dark"] .header-badge {
     height: clamp(190px, 31dvh, 250px);
     min-height: 185px;
     padding: 10px 12px 48px;
-    background: radial-gradient(circle at 50% 42%, #20242c 0%, #12151a 100%) !important;
+    background: radial-gradient(circle at 50% 42%, #242422 0%, #161614 100%) !important;
     border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   }
 
@@ -2641,7 +2641,7 @@ html[data-color-mode="dark"] .header-badge {
 
   html.dark .collage-footer,
   html[data-color-mode="dark"] .collage-footer {
-    background: linear-gradient(180deg, rgba(24, 27, 33, 0.94) 0%, rgba(16, 18, 23, 0.96) 100%) !important;
+    background: #242422 !important;
     border-top-color: rgba(255, 255, 255, 0.08) !important;
   }
 
@@ -2691,9 +2691,9 @@ html[data-color-mode="dark"] .header-badge {
 
   html.dark .btn-footer-action.is-secondary,
   html[data-color-mode="dark"] .btn-footer-action.is-secondary {
-    background: linear-gradient(180deg, rgba(40, 45, 55, 0.92) 0%, rgba(28, 32, 40, 0.88) 100%) !important;
+    background: #2c2c2a !important;
     border-color: rgba(255, 255, 255, 0.14) !important;
-    color: #F4F6F9 !important;
+    color: #F5F4F0 !important;
   }
 
   .btn-footer-action.is-primary {
@@ -2778,18 +2778,18 @@ html[data-color-mode="dark"] .header-badge {
 /* B. 弹窗过渡改走 style.css 的共享 nx-modal-lg。 */
 
 html.dark .collage-modal-container {
-  background: linear-gradient(180deg, rgba(24, 30, 44, 0.84) 0%, rgba(15, 20, 32, 0.8) 100%);
-  border-color: rgba(255, 255, 255, 0.16);
+  background: #20201e;
+  border-color: rgba(255, 255, 255, 0.14);
   box-shadow:
     0 28px 64px -16px rgba(0, 0, 0, 0.6),
-    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 html.dark .source-panel,
 html.dark .config-panel,
 html.dark .collage-header,
 html.dark .collage-footer {
-  background: rgba(20, 25, 38, 0.58);
+  background: #242422;
   border-color: rgba(255, 255, 255, 0.08);
   box-shadow: none;
 }
@@ -2840,12 +2840,12 @@ html.dark .layout-btn:not(.is-selected):hover {
 }
 
 html.dark .layout-preview-box {
-  background: #0F172A;
-  border-color: #374151;
+  background: #181816;
+  border-color: rgba(255, 255, 255, 0.12);
 }
 
 html.dark .dimension-input-wrap input {
-  color: #F9FAFB;
+  color: #F5F4F0;
 }
 
 html.dark .upload-drop-icon-box {
@@ -2853,7 +2853,7 @@ html.dark .upload-drop-icon-box {
 }
 
 html.dark .layout-mini-cell {
-  border-color: #1F2937;
+  border-color: rgba(255, 255, 255, 0.14);
 }
 </style>
 

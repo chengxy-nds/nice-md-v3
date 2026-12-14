@@ -307,8 +307,9 @@ onUnmounted(() => {
   padding: 16px;
 }
 
-html.dark .modal-overlay {
-  background: rgba(2, 6, 23, 0.65);
+html.dark .modal-overlay,
+html[data-color-mode="dark"] .modal-overlay {
+  background: rgba(12, 12, 11, 0.58);
 }
 
 .update-modal-card {

@@ -3673,7 +3673,7 @@ html[data-color-mode="dark"] .codemirror-markdown-editor {
 
   html.dark .codemirror-markdown-editor,
   html[data-color-mode="dark"] .codemirror-markdown-editor {
-    background: var(--bg-editor, #1A1A19);
+    background: var(--bg-editor, #20201E);
     --cm-md-heading: #F5F4F0;
     --cm-md-heading-lg: #FFFFFF;
     --cm-md-strong: #F5F4F0;
@@ -3861,7 +3861,7 @@ html[data-color-mode="dark"] .codemirror-markdown-editor {
 
 html.dark .editor-footer,
 html[data-color-mode="dark"] .editor-footer {
-  background: linear-gradient(180deg, rgba(28, 28, 27, 0.96) 0%, rgba(24, 24, 23, 0.94) 100%);
+  background: #242422;
   border-top-color: rgba(255, 255, 255, 0.08);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
   color: var(--text-muted, #9C9890);
@@ -4068,7 +4068,7 @@ html.dark .find-input:focus {
   }
   html.dark .find-bar,
   html[data-color-mode="dark"] .find-bar {
-    background: linear-gradient(180deg, rgba(28, 28, 33, 0.97) 0%, rgba(20, 20, 24, 0.96) 100%);
+    background: #262624;
     border-color: rgba(255, 255, 255, 0.14);
     box-shadow: var(--ios-glass-shadow-dark);
   }
@@ -5117,7 +5117,7 @@ html.dark .find-input:focus {
 
 html.dark .float-format-bar,
 html[data-color-mode="dark"] .float-format-bar {
-  background: #222220;
+  background: #262624;
   border-color: rgba(255, 255, 255, 0.12);
   box-shadow: 0 12px 32px -4px rgba(0, 0, 0, 0.52), 0 2px 8px rgba(0, 0, 0, 0.32);
 }
@@ -5468,7 +5468,7 @@ html[data-color-mode="dark"] .float-format-bar .float-sep {
 /* Dark Mode for Teleported Floating Popovers */
 html.dark .float-popover-panel,
 html[data-color-mode="dark"] .float-popover-panel {
-  background: #222220;
+  background: #262624;
   border-color: rgba(255, 255, 255, 0.12);
   box-shadow: 0 18px 40px -6px rgba(0, 0, 0, 0.58), 0 4px 12px rgba(0, 0, 0, 0.32);
   color: #f5f5f4;

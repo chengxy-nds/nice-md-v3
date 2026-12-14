@@ -3082,7 +3082,7 @@ html[data-color-mode="dark"] .btn-picker-confirm {
 
 html.dark .modal-overlay,
 html[data-color-mode="dark"] .modal-overlay {
-  background: rgba(2, 6, 23, 0.60);
+  background: rgba(12, 12, 11, 0.56);
 }
 
 .right-drawer-panel {

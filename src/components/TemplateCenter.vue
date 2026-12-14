@@ -828,8 +828,8 @@ function isBuiltIn(theme) {
 
 html.dark .tc-studio,
 html[data-color-mode="dark"] .tc-studio {
-  background: var(--bg-app, #141413);
-  color: #f4f4f5;
+  background: var(--bg-app, #20201e);
+  color: #f5f4f0;
 }
 
 /* Top Bar — System Frosted Chrome */
@@ -851,7 +851,7 @@ html[data-color-mode="dark"] .tc-studio {
 
 html.dark .tc-topbar,
 html[data-color-mode="dark"] .tc-topbar {
-  background: var(--glass-chrome-bg, rgba(24, 24, 23, 0.86));
+  background: var(--glass-chrome-bg, #242422);
   border-bottom-color: var(--glass-chrome-border, rgba(255, 255, 255, 0.09));
 }
 
@@ -1571,9 +1571,9 @@ html[data-color-mode="dark"] .tc-row-icon-btn.is-danger:hover {
 
 html.dark .tc-rename-input,
 html[data-color-mode="dark"] .tc-rename-input {
-  background: #141413;
-  border-color: rgba(255, 255, 255, 0.25);
-  color: #f4f4f5;
+  background: #181816;
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #f5f4f0;
 }
 
 .tc-rename-actions {
@@ -1887,9 +1887,9 @@ html[data-color-mode="dark"] .tc-field-label {
 
 html.dark .tc-text-input,
 html[data-color-mode="dark"] .tc-text-input {
-  background: #141413;
+  background: #181816;
   border-color: rgba(255, 255, 255, 0.16);
-  color: #f4f4f5;
+  color: #f5f4f0;
 }
 
 html.dark .tc-text-input:focus,
@@ -2192,7 +2192,7 @@ html[data-color-mode="dark"] .tc-btn-cancel:hover {
 
 html.dark .tc-search-box,
 html[data-color-mode="dark"] .tc-search-box {
-  background: rgba(16, 17, 20, 0.72);
+  background: #181816;
   border-color: rgba(255, 255, 255, 0.11);
   box-shadow:
     inset 0 1px 2px rgba(0, 0, 0, 0.34),
@@ -2201,10 +2201,10 @@ html[data-color-mode="dark"] .tc-search-box {
 
 html.dark .tc-modal-card,
 html[data-color-mode="dark"] .tc-modal-card {
-  background: linear-gradient(160deg, rgba(32, 33, 36, 0.98) 0%, rgba(24, 25, 28, 0.98) 100%);
+  background: #20201e;
   border-color: rgba(255, 255, 255, 0.13);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
     0 28px 60px -16px rgba(0, 0, 0, 0.65);
 }
 </style>
