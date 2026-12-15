@@ -12,6 +12,7 @@ import {
   ChevronRight,
   ChevronUp,
   ChevronDown,
+  ChevronsUpDown,
   Maximize2,
   MoveHorizontal
 } from '@lucide/vue';
@@ -54,6 +55,10 @@ import {
   getInspectSelectorForKey,
   computeOverlayBoxRect
 } from '../utils/previewInspector';
+import {
+  computeMobileScreenMetric,
+  DEFAULT_MOBILE_VIEWPORT_HEIGHT
+} from '../utils/mobileScreenMetric';
 
 const props = defineProps({
   docId: {
@@ -120,7 +125,64 @@ const wrapperRef = ref(null);
 const previewContainerRef = ref(null);
 const contentFrameRef = ref(null);
 const wechatFrameRef = ref(null);
+const phoneHeaderRef = ref(null);
 const markdownBodyRef = ref(null);
+
+const mobileScreenMetric = ref(
+  computeMobileScreenMetric({
+    hasContent: false,
+    viewportHeight: 0,
+    scrollHeight: 0
+  })
+);
+let mobileMetricRaf = 0;
+let mobileBodyResizeObserver = null;
+
+function syncMobileScreenMetric() {
+  if (!props.isWeChatMode || !renderedPreviewHtml.value || !wechatFrameRef.value) {
+    mobileScreenMetric.value = computeMobileScreenMetric({
+      hasContent: false,
+      viewportHeight: 0,
+      scrollHeight: 0
+    });
+    return;
+  }
+
+  const scroller = wechatFrameRef.value;
+  const cs = typeof getComputedStyle === 'function' ? getComputedStyle(scroller) : null;
+  const isInternalScroll = cs ? (cs.overflowY === 'auto' || cs.overflowY === 'scroll') : true;
+  const viewportHeight =
+    isInternalScroll && scroller.clientHeight > 0
+      ? scroller.clientHeight
+      : (typeof window !== 'undefined' && window.innerHeight > 0
+        ? Math.max(480, Math.min(window.innerHeight - 100, DEFAULT_MOBILE_VIEWPORT_HEIGHT))
+        : DEFAULT_MOBILE_VIEWPORT_HEIGHT);
+
+  const headerEl = phoneHeaderRef.value;
+  const headerHeight = headerEl ? headerEl.getBoundingClientRect().height + 12 : 0;
+  const bodyEl = markdownBodyRef.value;
+  const innerContentEl = bodyEl?.firstElementChild || bodyEl;
+  const bodyContentHeight = innerContentEl ? innerContentEl.getBoundingClientRect().height : 0;
+  const padTop = cs ? (parseFloat(cs.paddingTop) || 0) : 12;
+  const padBottom = cs ? (parseFloat(cs.paddingBottom) || 0) : 24;
+  const measuredContentHeight = headerHeight + bodyContentHeight + padTop + padBottom;
+
+  mobileScreenMetric.value = computeMobileScreenMetric({
+    hasContent: true,
+    viewportHeight,
+    scrollHeight: scroller.scrollHeight,
+    measuredContentHeight
+  });
+}
+
+function scheduleMobileScreenMetricSync() {
+  if (typeof window === 'undefined') return;
+  cancelAnimationFrame(mobileMetricRaf);
+  mobileMetricRaf = requestAnimationFrame(() => {
+    mobileMetricRaf = 0;
+    syncMobileScreenMetric();
+  });
+}
 
 function detectDarkColorMode() {
   if (typeof document === 'undefined' || !document.documentElement) return false;
@@ -1244,14 +1306,19 @@ const renderMathAndCharts = async () => {
     });
   } catch (err) {
     logger.warn('[ArticlePreview] Mermaid render error:', err);
+  } finally {
+    if (seq === renderRunSeq && props.isWeChatMode) {
+      scheduleMobileScreenMetricSync();
+    }
   }
 };
 
-watch([renderedPreviewHtml, () => props.themeId, () => props.customStyles], () => {
+watch([renderedPreviewHtml, () => props.themeId, () => props.customStyles, () => props.docTitle], () => {
   renderMathAndCharts();
   nextTick(() => {
     rebindSelectedInspectElIfNeeded();
     scheduleInspectOverlaySync();
+    scheduleMobileScreenMetricSync();
   });
 }, { immediate: true, deep: true });
 
@@ -1267,7 +1334,18 @@ watch(() => props.isWeChatMode, () => {
     }
     rebindSelectedInspectElIfNeeded();
     scheduleInspectOverlaySync();
+    scheduleMobileScreenMetricSync();
   });
+});
+
+watch(markdownBodyRef, (el) => {
+  if (mobileBodyResizeObserver) {
+    mobileBodyResizeObserver.disconnect();
+    if (el) {
+      mobileBodyResizeObserver.observe(el);
+    }
+  }
+  scheduleMobileScreenMetricSync();
 });
 
 watch(() => props.inspectorActive, (active) => {
@@ -1450,17 +1528,32 @@ onMounted(() => {
   window.addEventListener('keydown', handleGlobalKeydown);
   document.addEventListener('click', handleGlobalClick);
   window.addEventListener('resize', scheduleInspectOverlaySync);
+  window.addEventListener('resize', scheduleMobileScreenMetricSync);
+  if (wechatFrameRef.value) {
+    wechatFrameRef.value.addEventListener('load', scheduleMobileScreenMetricSync, true);
+  }
   if (typeof ResizeObserver !== 'undefined') {
     inspectResizeObserver = new ResizeObserver(() => {
       if (props.inspectorActive) {
         scheduleInspectOverlaySync();
+      }
+      if (props.isWeChatMode) {
+        scheduleMobileScreenMetricSync();
       }
     });
     if (wrapperRef.value) inspectResizeObserver.observe(wrapperRef.value);
     if (previewContainerRef.value) inspectResizeObserver.observe(previewContainerRef.value);
     if (contentFrameRef.value) inspectResizeObserver.observe(contentFrameRef.value);
     if (wechatFrameRef.value) inspectResizeObserver.observe(wechatFrameRef.value);
+
+    mobileBodyResizeObserver = new ResizeObserver(() => {
+      if (props.isWeChatMode) {
+        scheduleMobileScreenMetricSync();
+      }
+    });
+    if (markdownBodyRef.value) mobileBodyResizeObserver.observe(markdownBodyRef.value);
   }
+  scheduleMobileScreenMetricSync();
 });
 
 onBeforeUnmount(() => {
@@ -1473,11 +1566,20 @@ onBeforeUnmount(() => {
     inspectResizeObserver.disconnect();
     inspectResizeObserver = null;
   }
+  if (mobileBodyResizeObserver) {
+    mobileBodyResizeObserver.disconnect();
+    mobileBodyResizeObserver = null;
+  }
+  if (wechatFrameRef.value) {
+    wechatFrameRef.value.removeEventListener('load', scheduleMobileScreenMetricSync, true);
+  }
   cancelAnimationFrame(inspectSyncRaf);
+  cancelAnimationFrame(mobileMetricRaf);
   cleanupMermaidPanListeners();
   window.removeEventListener('keydown', handleGlobalKeydown);
   document.removeEventListener('click', handleGlobalClick);
   window.removeEventListener('resize', scheduleInspectOverlaySync);
+  window.removeEventListener('resize', scheduleMobileScreenMetricSync);
   if (activeTargetTimer) {
     clearTimeout(activeTargetTimer);
     activeTargetTimer = null;
@@ -1810,12 +1912,23 @@ function handlePopupClose() {
           @scroll="handleScroll"
         >
           <Transition name="preview-chrome">
-            <div v-if="props.isWeChatMode" class="phone-article-header">
+            <div v-if="props.isWeChatMode" ref="phoneHeaderRef" class="phone-article-header">
               <div class="phone-title">{{ docTitle }}</div>
               <div class="phone-meta">
                 <span class="phone-author">EasyMD 作者</span>
                 <span class="phone-date">刚刚</span>
                 <span class="phone-account">EasyMD</span>
+                <span
+                  v-if="mobileScreenMetric.visible"
+                  class="phone-screen-metric"
+                  data-testid="phone-screen-metric"
+                  :title="mobileScreenMetric.title"
+                  aria-label="本文手机端约需滑动屏数"
+                  @click.stop
+                >
+                  <ChevronsUpDown :size="11" :stroke-width="1.9" class="phone-screen-metric-icon" aria-hidden="true" />
+                  <span>{{ mobileScreenMetric.label }}</span>
+                </span>
               </div>
             </div>
           </Transition>
@@ -2914,6 +3027,7 @@ html[data-color-mode="dark"] .phone-title {
   font-size: 0.75rem !important;
   color: #64748b !important;
   background: transparent !important;
+  min-width: 0 !important;
 }
 
 html.dark .phone-meta,
@@ -2929,6 +3043,43 @@ html[data-color-mode="dark"] .phone-meta {
 html.dark .phone-author,
 html[data-color-mode="dark"] .phone-author {
   color: #7d96c8 !important;
+}
+
+.phone-screen-metric {
+  margin-left: auto !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 3px !important;
+  padding: 1px 6px !important;
+  border-radius: 4px !important;
+  background: #f8fafc !important;
+  border: 1px solid #e2e8f0 !important;
+  color: #475569 !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  line-height: 16px !important;
+  font-variant-numeric: tabular-nums !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  user-select: none !important;
+  letter-spacing: 0.01em !important;
+}
+
+.phone-screen-metric-icon {
+  color: #94a3b8 !important;
+  flex-shrink: 0 !important;
+}
+
+html.dark .phone-screen-metric,
+html[data-color-mode="dark"] .phone-screen-metric {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  color: #cbd5e1 !important;
+}
+
+html.dark .phone-screen-metric-icon,
+html[data-color-mode="dark"] .phone-screen-metric-icon {
+  color: #94a3b8 !important;
 }
 
 .phone-article-footer {
