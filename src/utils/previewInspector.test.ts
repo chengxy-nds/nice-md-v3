@@ -80,3 +80,35 @@ test('resolvePreviewInspectMatch classifies code-block data-material nodes as co
   assert.equal(widgetMatch?.key, 'global-widgets');
   assert.equal(widgetMatch?.label, '文章头尾挂件');
 });
+
+test('resolvePreviewInspectMatch prefers innermost non-p block (table inside blockquote) while keeping blockquote over p', () => {
+  const makeNode = (tagName: string, parent: any = null) => {
+    const node: any = {
+      tagName,
+      parentElement: parent,
+      hasAttribute: () => false,
+      getAttribute: () => null,
+      classList: { contains: () => false },
+      closest: (sel: string): any => {
+        const parts = sel.split(',').map((s) => s.trim());
+        for (const p of parts) {
+          if (p === tagName.toLowerCase()) return node;
+        }
+        return parent ? parent.closest(sel) : null;
+      }
+    };
+    return node;
+  };
+
+  const bq = makeNode('BLOCKQUOTE');
+  const pInBq = makeNode('P', bq);
+  const bqMatch = resolvePreviewInspectMatch(pInBq);
+  assert.equal(bqMatch?.key, 'blockquote');
+
+  const tableInBq = makeNode('TABLE', bq);
+  const tdInTable = makeNode('TD', tableInBq);
+  const tableMatch = resolvePreviewInspectMatch(tdInTable);
+  assert.equal(tableMatch?.key, 'table');
+  assert.equal(tableMatch?.el, tableInBq);
+});
+

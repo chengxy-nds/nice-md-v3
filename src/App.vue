@@ -13,7 +13,12 @@ import { htmlToMarkdown } from './utils/htmlToMarkdown';
 import { soundEngine } from './utils/synthAudio';
 import { showConfirm } from './utils/confirmDialog';
 import { applyGroupDeletion } from './utils/folderDelete';
-import { normalizePaneVisibility, computeNextPaneVisibility } from './utils/paneLayout';
+import {
+  normalizePaneVisibility,
+  computeNextPaneVisibility,
+  resolvePaneVisibilityForDocument,
+  resolvePaneVisibilityOnContentChange
+} from './utils/paneLayout';
 import { getDesktopTitleBarConfig, resolveDesktopPlatform } from './utils/desktopTitlebar';
 import EditorPanel from './components/EditorPanel.vue';
 import PreviewPanel from './components/PreviewPanel.vue';
@@ -68,7 +73,7 @@ import {
   hasActiveLocalFolderSession,
   syncWorkspaceToLocalFolder
 } from './utils/localFolderStorage';
-import { applyFolderDrop } from './utils/groupTreeOrder';
+import { applyFolderDrop, moveDocToGroup, reorderDocRelativeToTarget } from './utils/groupTreeOrder';
 import {
   shouldDeferDefaultSeed,
   shouldTriggerVisibilitySync
@@ -602,9 +607,22 @@ function handleRestoreVersion({ docId, content, customStyles: restoredStyles }) 
   saveDocuments(documents.value);
 }
 
-// Auto-snapshot on typing pause (10s debounce)
+// Auto-snapshot on typing pause (10s debounce) & reveal auto-hidden preview once content is entered
 let autoSnapshotTimer = null;
 watch(markdownContent, (newContent) => {
+  const reveal = resolvePaneVisibilityOnContentChange({
+    content: newContent || '',
+    editorVisible: editorVisible.value,
+    previewVisible: previewVisible.value,
+    autoHiddenForEmpty: previewAutoHiddenForEmpty.value,
+    userPreviewPreference: userPreviewPreference.value
+  });
+  if (reveal.changed) {
+    applyPaneVisibility(
+      { editorVisible: reveal.editorVisible, previewVisible: reveal.previewVisible },
+      { persistPreviewPreference: false, autoHiddenForEmpty: reveal.autoHiddenForEmpty }
+    );
+  }
   if (!activeDocument.value || !newContent) return;
   clearTimeout(autoSnapshotTimer);
   autoSnapshotTimer = setTimeout(() => {
@@ -726,6 +744,20 @@ watch(activeDocId, (newId, oldId) => {
     if (docCloudSyncState.value !== 'syncing') {
       docCloudSyncState.value = 'idle';
       docCloudSyncError.value = '';
+    }
+    if (nextDoc) {
+      const resolvedPane = resolvePaneVisibilityForDocument({
+        content: nextDoc.content || '',
+        currentEditorVisible: editorVisible.value,
+        userPreviewPreference: userPreviewPreference.value
+      });
+      applyPaneVisibility(
+        { editorVisible: resolvedPane.editorVisible, previewVisible: resolvedPane.previewVisible },
+        { persistPreviewPreference: false, autoHiddenForEmpty: resolvedPane.autoHiddenForEmpty }
+      );
+      if (resolvedPane.autoHiddenForEmpty && mobileActiveView.value === 'preview') {
+        mobileActiveView.value = 'editor';
+      }
     }
   }
   if (oldId) {
@@ -1478,38 +1510,20 @@ function handleDeleteGroup(payload) {
 }
 
 function handleMoveDoc({ docId, groupId }) {
-  const doc = documents.value.find(d => d.id === docId);
-  if (doc) {
-    doc.groupId = groupId || null;
-    doc.updatedAt = Date.now();
-    const idx = documents.value.findIndex(d => d.id === docId);
-    if (idx !== -1) {
-      const [moved] = documents.value.splice(idx, 1);
-      documents.value.push(moved);
-    }
-    documents.value = [...documents.value];
-    saveDocuments(documents.value);
-    realtimeSyncDoc(doc);
-  }
+  const result = moveDocToGroup(documents.value, docId, groupId);
+  if (!result) return;
+  documents.value = result.docs;
+  saveDocuments(documents.value);
+  realtimeSyncDoc(result.movedDoc);
 }
 
 function handleReorderDocs({ docId, targetDocId, position }) {
-  const srcIdx = documents.value.findIndex(d => d.id === docId);
-  const targetDoc = documents.value.find(d => d.id === targetDocId);
-  if (srcIdx === -1 || !targetDoc || docId === targetDocId) return;
-
-  const [moved] = documents.value.splice(srcIdx, 1);
-  const prevGroupId = moved.groupId || null;
-  moved.groupId = targetDoc.groupId || null;
-  moved.updatedAt = Date.now();
-
-  const tgtIdx = documents.value.findIndex(d => d.id === targetDocId);
-  const insertIdx = position === 'after' ? tgtIdx + 1 : tgtIdx;
-  documents.value.splice(insertIdx, 0, moved);
-  documents.value = [...documents.value];
+  const result = reorderDocRelativeToTarget(documents.value, docId, targetDocId, position);
+  if (!result) return;
+  documents.value = result.docs;
   saveDocuments(documents.value);
-  if (prevGroupId !== moved.groupId) {
-    realtimeSyncDoc(moved);
+  if (result.groupChanged) {
+    realtimeSyncDoc(result.movedDoc);
   }
 }
 
@@ -2324,8 +2338,10 @@ const groupedDocThemes = computed(() => groupThemesByCategory(allThemes.value));
 function openCustomizerFromDocTheme() {
   showDocThemeMenu.value = false;
   if (!previewVisible.value) {
-    previewVisible.value = true;
-    localStorage.setItem('nicemd_preview_visible', 'true');
+    applyPaneVisibility(
+      { editorVisible: editorVisible.value, previewVisible: true },
+      { persistPreviewPreference: true, autoHiddenForEmpty: false }
+    );
   }
   showThemePanel.value = true;
 }
@@ -3720,20 +3736,27 @@ watch(mobileActiveView, (nextView, prevView) => {
   }, 440);
 }, { flush: 'post' });
 
+const userPreviewPreference = ref(localStorage.getItem('nicemd_preview_visible') !== 'false');
+const previewAutoHiddenForEmpty = ref(false);
+
 const initialPaneState = normalizePaneVisibility({
   editorVisible: localStorage.getItem('nicemd_editor_visible') !== 'false',
-  previewVisible: localStorage.getItem('nicemd_preview_visible') !== 'false'
+  previewVisible: userPreviewPreference.value
 });
 const previewVisible = ref(initialPaneState.previewVisible);
 const editorVisible = ref(initialPaneState.editorVisible);
 localStorage.setItem('nicemd_editor_visible', editorVisible.value.toString());
-localStorage.setItem('nicemd_preview_visible', previewVisible.value.toString());
+localStorage.setItem('nicemd_preview_visible', userPreviewPreference.value.toString());
 
-const applyPaneVisibility = (next) => {
+const applyPaneVisibility = (next, { persistPreviewPreference = true, autoHiddenForEmpty = false } = {}) => {
   editorVisible.value = next.editorVisible;
   previewVisible.value = next.previewVisible;
+  previewAutoHiddenForEmpty.value = autoHiddenForEmpty;
   localStorage.setItem('nicemd_editor_visible', next.editorVisible.toString());
-  localStorage.setItem('nicemd_preview_visible', next.previewVisible.toString());
+  if (persistPreviewPreference) {
+    userPreviewPreference.value = next.previewVisible;
+    localStorage.setItem('nicemd_preview_visible', next.previewVisible.toString());
+  }
   if (!next.editorVisible && focusMode.value) {
     focusMode.value = false;
   }
@@ -3741,18 +3764,25 @@ const applyPaneVisibility = (next) => {
 
 const togglePreview = () => {
   soundEngine.playClick();
-  applyPaneVisibility(computeNextPaneVisibility(
-    { editorVisible: editorVisible.value, previewVisible: previewVisible.value },
-    'preview'
-  ));
+  applyPaneVisibility(
+    computeNextPaneVisibility(
+      { editorVisible: editorVisible.value, previewVisible: previewVisible.value },
+      'preview'
+    ),
+    { persistPreviewPreference: true, autoHiddenForEmpty: false }
+  );
 };
 
 const toggleEditor = () => {
   soundEngine.playClick();
-  applyPaneVisibility(computeNextPaneVisibility(
+  const next = computeNextPaneVisibility(
     { editorVisible: editorVisible.value, previewVisible: previewVisible.value },
     'editor'
-  ));
+  );
+  applyPaneVisibility(next, {
+    persistPreviewPreference: next.previewVisible !== previewVisible.value,
+    autoHiddenForEmpty: false
+  });
 };
 
 // ── 专注模式（笔记页 artifact 的做法）──

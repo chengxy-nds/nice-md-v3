@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizePaneVisibility, computeNextPaneVisibility } from './paneLayout';
+import {
+  normalizePaneVisibility,
+  computeNextPaneVisibility,
+  isMarkdownContentEmpty,
+  resolvePaneVisibilityForDocument,
+  resolvePaneVisibilityOnContentChange
+} from './paneLayout';
 
 test('normalizePaneVisibility restores both panes if both are false', () => {
   assert.deepEqual(
@@ -42,5 +48,53 @@ test('computeNextPaneVisibility never leaves both panes hidden', () => {
   assert.deepEqual(
     computeNextPaneVisibility({ editorVisible: false, previewVisible: true }, 'preview'),
     { editorVisible: true, previewVisible: false }
+  );
+});
+
+test('resolvePaneVisibilityForDocument hides preview by default when content is empty', () => {
+  assert.equal(isMarkdownContentEmpty(''), true);
+  assert.equal(isMarkdownContentEmpty('   \n\t '), true);
+  assert.equal(isMarkdownContentEmpty('# Hello'), false);
+
+  assert.deepEqual(
+    resolvePaneVisibilityForDocument({ content: '', currentEditorVisible: true, userPreviewPreference: true }),
+    { editorVisible: true, previewVisible: false, autoHiddenForEmpty: true }
+  );
+
+  // Switching to a non-empty document restores user preview preference
+  assert.deepEqual(
+    resolvePaneVisibilityForDocument({ content: '# Heading', currentEditorVisible: true, userPreviewPreference: true }),
+    { editorVisible: true, previewVisible: true, autoHiddenForEmpty: false }
+  );
+
+  // Respects user explicitly hiding preview on non-empty docs
+  assert.deepEqual(
+    resolvePaneVisibilityForDocument({ content: '# Heading', currentEditorVisible: true, userPreviewPreference: false }),
+    { editorVisible: true, previewVisible: false, autoHiddenForEmpty: false }
+  );
+});
+
+test('resolvePaneVisibilityOnContentChange reveals preview when typing into an auto-hidden empty document', () => {
+  assert.deepEqual(
+    resolvePaneVisibilityOnContentChange({
+      content: '# First line',
+      editorVisible: true,
+      previewVisible: false,
+      autoHiddenForEmpty: true,
+      userPreviewPreference: true
+    }),
+    { editorVisible: true, previewVisible: true, autoHiddenForEmpty: false, changed: true }
+  );
+
+  // Does not override when user explicitly disabled preview
+  assert.deepEqual(
+    resolvePaneVisibilityOnContentChange({
+      content: '# First line',
+      editorVisible: true,
+      previewVisible: false,
+      autoHiddenForEmpty: true,
+      userPreviewPreference: false
+    }),
+    { editorVisible: true, previewVisible: false, autoHiddenForEmpty: true, changed: false }
   );
 });

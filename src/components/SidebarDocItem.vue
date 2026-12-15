@@ -94,6 +94,10 @@ const docTimestamp = computed(() => props.doc.updatedAt || props.doc.createdAt |
 const docTimeCompact = computed(() => formatDocTimeCompact(docTimestamp.value));
 const docTimeFull = computed(() => formatDocTimeFull(docTimestamp.value));
 
+const isPinned = computed(() =>
+  props.doc.isPinned === true || props.doc.isPinned === 1 || props.doc.isPinned === 'true'
+);
+
 // 标题匹配高亮：把标题按搜索词切成片段渲染（纯文本插值，无 v-html，
 // 避免标题里的 HTML 被执行）。无搜索词时只有一个片段，渲染与原来一致。
 const titleParts = computed(() => {
@@ -409,11 +413,17 @@ onUnmounted(() => {
           data-tooltip-truncated="true"
           data-placement="top"
         >
+          <button
+            v-if="isPinned"
+            type="button"
+            class="pin-badge-btn"
+            title="取消置顶"
+            aria-label="取消置顶"
+            @click.stop="$emit('toggle-pin', doc)"
+          >
+            <Pin size="12" stroke-width="2.1" class="pin-badge" />
+          </button>
           <span class="title-text"><span v-for="(part, i) in titleParts" :key="i" :class="{ 'search-match': part.isMatch }">{{ part.text }}</span></span>
-          <!-- P1-3: 置顶徽标用 Lucide Pin，不再用 emoji 📌（菜单里本来
-               就是 Pin，同一功能两种画风，且 emoji 在深色/不同系统字体
-               下大小颜色都不可控）。 -->
-          <Pin v-if="doc.isPinned" size="11" stroke-width="2" class="pin-badge" title="已置顶" />
         </div>
 
         <input
@@ -462,8 +472,8 @@ onUnmounted(() => {
         @click.stop
       >
           <button class="menu-item" role="menuitem" @click="handleTogglePin">
-            <Pin size="14" stroke-width="2" class="menu-item-icon" />
-            <span>{{ doc.isPinned ? '取消置顶' : '置顶文档' }}</span>
+            <Pin size="14" stroke-width="2" class="menu-item-icon" :class="{ 'is-pinned-icon': isPinned }" />
+            <span>{{ isPinned ? '取消置顶' : '置顶文档' }}</span>
           </button>
           <button class="menu-item" role="menuitem" @click="startRenameFromMenu">
             <Pencil size="14" stroke-width="2" class="menu-item-icon" />
@@ -671,13 +681,48 @@ html.dark .file-row.selected .file-name {
   color: #E5E3DD;
 }
 
+.pin-badge-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #f05123;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 120ms ease, color 120ms ease, transform 120ms ease;
+}
+
+.pin-badge-btn:hover {
+  background: rgba(240, 81, 35, 0.12);
+  color: #dc3e14;
+}
+
+.pin-badge-btn:active {
+  transform: scale(0.9);
+}
+
 .pin-badge {
   flex-shrink: 0;
-  color: #64748B;
+  color: inherit;
+  fill: rgba(240, 81, 35, 0.16);
+}
+
+html.dark .pin-badge-btn {
+  color: #ff6b3d;
+}
+
+html.dark .pin-badge-btn:hover {
+  background: rgba(255, 107, 61, 0.16);
+  color: #ff825c;
 }
 
 html.dark .pin-badge {
-  color: #94A3B8;
+  fill: rgba(255, 107, 61, 0.2);
 }
 
 .meta {
@@ -938,6 +983,11 @@ html.dark .rename-input:focus {
 .menu-item-icon {
   flex-shrink: 0;
   opacity: 0.78;
+}
+
+.menu-item-icon.is-pinned-icon {
+  color: #f05123;
+  opacity: 1;
 }
 
 .menu-divider {

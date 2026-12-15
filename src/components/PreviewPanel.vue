@@ -127,7 +127,7 @@ async function handleElementClick(sectionName) {
   }
   await nextTick();
   setTimeout(() => {
-    themeCustomizerRef.value?.scrollToSection(targetKey);
+    themeCustomizerRef.value?.scrollToSection(sectionName);
   }, 60);
 }
 

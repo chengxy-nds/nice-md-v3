@@ -30,6 +30,8 @@ import {
 import {
   CSS_ANCHOR_DEFS,
   hasCssAnchorRule,
+  findCssAnchorMatch,
+  resolveCssAnchorForInspectKey,
   resolveActiveCssAnchorKey
 } from '../utils/cssAnchorHelper';
 import {
@@ -1887,15 +1889,15 @@ onMounted(() => {
 });
 
 function scrollToCssAnchor(anchor) {
-  activeCssAnchor.value = anchor.key;
+  if (!anchor) return;
+  activeCssAnchor.value = anchor.chipKey || anchor.key;
   if (!cmView) return;
 
   const docText = cmView.state.doc.toString();
-  const match = docText.match(anchor.regex);
+  const matched = findCssAnchorMatch(docText, anchor);
 
-  if (match && typeof match.index === 'number') {
-    const leadingOffset = Math.max(0, match[0].search(/\S/));
-    const from = match.index + leadingOffset;
+  if (matched) {
+    const from = matched.from;
     const line = cmView.state.doc.lineAt(from);
 
     cmView.dispatch({
@@ -1975,13 +1977,29 @@ const inspectedSectionKey = computed(() =>
 
 function scrollToSection(key) {
   const targetKey = normalizeInspectorTargetKey(key);
+  emit('section-focus', targetKey);
+
+  if (activeTab.value === 'code') {
+    anchorPopoverOpen.value = false;
+    nextTick(() => {
+      if (!cmView) {
+        initCodeMirror();
+      }
+      const docText = cmView ? cmView.state.doc.toString() : (rawCssText.value || '');
+      const anchor = resolveCssAnchorForInspectKey(key, docText, cssAnchors);
+      if (anchor) {
+        scrollToCssAnchor(anchor);
+      }
+    });
+    return;
+  }
+
   activeTab.value = 'form';
   const targetGroup = resolveGroupForElement(targetKey, activeGroup.value);
   activeGroup.value = targetGroup;
   const nextExpanded = new Set(expandedSections.value);
   nextExpanded.add(targetKey);
   expandedSections.value = nextExpanded;
-  emit('section-focus', targetKey);
 
   const doScroll = () => {
     if (!customizerBodyRef.value) return false;

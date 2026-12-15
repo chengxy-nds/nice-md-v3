@@ -176,3 +176,78 @@ export function resolveDocCopyTitle(doc?: { title?: string | null } | null): str
   return title || '未命名文档';
 }
 
+export interface SidebarDocRecord {
+  id: string;
+  groupId?: string | null;
+  isPinned?: boolean;
+  updatedAt?: number;
+  [key: string]: unknown;
+}
+
+/**
+ * Move a document into a target folder (or root when targetGroupId is null).
+ * Clears `isPinned` whenever the document crosses into a different folder.
+ */
+export function moveDocToGroup<T extends SidebarDocRecord>(
+  docs: T[],
+  docId: string,
+  targetGroupId: string | null | undefined,
+  nowTs = Date.now()
+): { docs: T[]; movedDoc: T; groupChanged: boolean } | null {
+  if (!Array.isArray(docs) || !docId) return null;
+  const idx = docs.findIndex((d) => d && d.id === docId);
+  if (idx === -1) return null;
+
+  const nextDocs = docs.map((d) => ({ ...d }));
+  const [movedDoc] = nextDocs.splice(idx, 1);
+  const prevGroupId = movedDoc.groupId || null;
+  const nextGroupId = targetGroupId || null;
+  const groupChanged = prevGroupId !== nextGroupId;
+
+  movedDoc.groupId = nextGroupId;
+  movedDoc.updatedAt = nowTs;
+  if (groupChanged && movedDoc.isPinned) {
+    movedDoc.isPinned = false;
+  }
+
+  nextDocs.push(movedDoc);
+  return { docs: nextDocs, movedDoc, groupChanged };
+}
+
+/**
+ * Reorder a document before/after a target document (possibly in another folder).
+ * Clears `isPinned` when the move transfers the document into a different folder.
+ */
+export function reorderDocRelativeToTarget<T extends SidebarDocRecord>(
+  docs: T[],
+  docId: string,
+  targetDocId: string,
+  position: 'before' | 'after' = 'before',
+  nowTs = Date.now()
+): { docs: T[]; movedDoc: T; groupChanged: boolean } | null {
+  if (!Array.isArray(docs) || !docId || !targetDocId || docId === targetDocId) return null;
+  const srcIdx = docs.findIndex((d) => d && d.id === docId);
+  const targetExists = docs.some((d) => d && d.id === targetDocId);
+  if (srcIdx === -1 || !targetExists) return null;
+
+  const nextDocs = docs.map((d) => ({ ...d }));
+  const [movedDoc] = nextDocs.splice(srcIdx, 1);
+  const targetDoc = nextDocs.find((d) => d && d.id === targetDocId);
+  if (!targetDoc) return null;
+
+  const prevGroupId = movedDoc.groupId || null;
+  const nextGroupId = targetDoc.groupId || null;
+  const groupChanged = prevGroupId !== nextGroupId;
+
+  movedDoc.groupId = nextGroupId;
+  movedDoc.updatedAt = nowTs;
+  if (groupChanged && movedDoc.isPinned) {
+    movedDoc.isPinned = false;
+  }
+
+  const tgtIdx = nextDocs.findIndex((d) => d && d.id === targetDocId);
+  const insertIdx = position === 'after' ? tgtIdx + 1 : tgtIdx;
+  nextDocs.splice(insertIdx, 0, movedDoc);
+  return { docs: nextDocs, movedDoc, groupChanged };
+}
+

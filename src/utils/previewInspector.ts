@@ -32,12 +32,39 @@ const INSPECT_PRIORITY_RULES: Array<{ key: string; selector: string }> = [
   { key: 'callout', selector: '[data-tag="callout"], section[data-container], .md-container' },
   { key: 'blockquote', selector: 'blockquote, [data-tag="blockquote"]' },
   { key: 'table', selector: 'table, .table-container, [data-table-material], [data-tag="table"]' },
+  { key: 'li', selector: 'li, [data-tag="li"]' },
   { key: 'ul', selector: 'ul' },
   { key: 'ol', selector: 'ol' },
-  { key: 'li', selector: 'li, [data-tag="li"]' },
   { key: 'hr', selector: 'hr, [data-tag="hr"]' },
   { key: 'p', selector: 'p, [data-tag="p"]' }
 ];
+
+const INLINE_INSPECT_KEYS = new Set([
+  'code',
+  'inline-code',
+  'mark',
+  'kbd',
+  'del',
+  'u',
+  'strong',
+  'em',
+  'sub',
+  'sup',
+  'a',
+  'img'
+]);
+
+function getAncestorDepth(target: any, ancestor: any): number {
+  if (!target || !ancestor) return Number.POSITIVE_INFINITY;
+  let cur = target;
+  let depth = 0;
+  while (cur && depth < 64) {
+    if (cur === ancestor) return depth;
+    cur = cur.parentElement || cur.parent || null;
+    depth += 1;
+  }
+  return Number.POSITIVE_INFINITY;
+}
 
 export function getPreviewInspectLabel(rawKey: string): string {
   const key = normalizeInspectorTargetKey(rawKey);
@@ -98,28 +125,59 @@ export function resolvePreviewInspectMatch(
     }
   }
 
+  let bestBlockMatch: { key: string; label: string; el: any; depth: number } | null = null;
+
   for (const rule of INSPECT_PRIORITY_RULES) {
     const matched = target.closest(rule.selector);
     if (!matched) continue;
     if (boundaryEl && !boundaryEl.contains(matched)) continue;
-    // Prefer outer code-block wrapper / pre so the whole code card highlights cleanly
-    if (rule.key === 'code') {
-      const codeHost = matched.closest('[data-code-block="true"], .code-snippet__fix, pre');
-      if (codeHost && (!boundaryEl || boundaryEl.contains(codeHost))) {
-        return { key: 'code', label: getPreviewInspectLabel('code'), el: codeHost };
+
+    if (INLINE_INSPECT_KEYS.has(rule.key)) {
+      // Prefer outer code-block wrapper / pre so the whole code card highlights cleanly
+      if (rule.key === 'code') {
+        const codeHost = matched.closest('[data-code-block="true"], .code-snippet__fix, pre');
+        if (codeHost && (!boundaryEl || boundaryEl.contains(codeHost))) {
+          return { key: 'code', label: getPreviewInspectLabel('code'), el: codeHost };
+        }
       }
-    }
-    if (rule.key === 'inline-code') {
-      const parentCodeHost = matched.closest('[data-code-block="true"], .code-snippet__fix, pre, .hljs');
-      if (parentCodeHost) {
-        return { key: 'code', label: getPreviewInspectLabel('code'), el: parentCodeHost };
+      if (rule.key === 'inline-code') {
+        const parentCodeHost = matched.closest('[data-code-block="true"], .code-snippet__fix, pre, .hljs');
+        if (parentCodeHost) {
+          return { key: 'code', label: getPreviewInspectLabel('code'), el: parentCodeHost };
+        }
       }
+      return {
+        key: rule.key,
+        label: getPreviewInspectLabel(rule.key),
+        el: matched
+      };
     }
-    return {
-      key: rule.key,
-      label: getPreviewInspectLabel(rule.key),
-      el: matched
-    };
+
+    // Keep p as fallback only when no enclosing block container matched
+    if (rule.key === 'p') {
+      if (bestBlockMatch) {
+        return { key: bestBlockMatch.key, label: bestBlockMatch.label, el: bestBlockMatch.el };
+      }
+      return {
+        key: rule.key,
+        label: getPreviewInspectLabel(rule.key),
+        el: matched
+      };
+    }
+
+    const depth = getAncestorDepth(target, matched);
+    if (!bestBlockMatch || depth < bestBlockMatch.depth) {
+      bestBlockMatch = {
+        key: rule.key,
+        label: getPreviewInspectLabel(rule.key),
+        el: matched,
+        depth
+      };
+    }
+  }
+
+  if (bestBlockMatch) {
+    return { key: bestBlockMatch.key, label: bestBlockMatch.label, el: bestBlockMatch.el };
   }
 
   return null;

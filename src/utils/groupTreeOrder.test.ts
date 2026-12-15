@@ -5,6 +5,8 @@ import {
   resolveFolderDropPosition,
   applyFolderDrop,
   collapseGroupWithDescendants,
+  moveDocToGroup,
+  reorderDocRelativeToTarget,
 } from './groupTreeOrder';
 
 test('resolveFolderDropPosition partitions row height into before/inside/after zones', () => {
@@ -99,4 +101,39 @@ test('collapseGroupWithDescendants handles cyclic parent links safely', () => {
   const expanded = new Set(['a', 'b']);
   const { nextExpanded } = collapseGroupWithDescendants(expanded, cyclic, 'a');
   assert.equal(nextExpanded.size, 0);
+});
+
+test('moveDocToGroup and reorderDocRelativeToTarget clear isPinned only when crossing folders', () => {
+  const docs = [
+    { id: 'd1', groupId: 'f1', isPinned: true, updatedAt: 10 },
+    { id: 'd2', groupId: 'f1', isPinned: false, updatedAt: 10 },
+    { id: 'd3', groupId: 'f2', isPinned: false, updatedAt: 10 },
+  ];
+
+  // Reordering within same folder f1 keeps isPinned = true
+  const sameFolderReorder = reorderDocRelativeToTarget(docs, 'd1', 'd2', 'after', 100);
+  assert.ok(sameFolderReorder);
+  assert.equal(sameFolderReorder.groupChanged, false);
+  assert.equal(sameFolderReorder.movedDoc.isPinned, true);
+  assert.equal(sameFolderReorder.movedDoc.groupId, 'f1');
+
+  // Reordering onto a document in folder f2 clears isPinned
+  const crossFolderReorder = reorderDocRelativeToTarget(docs, 'd1', 'd3', 'before', 200);
+  assert.ok(crossFolderReorder);
+  assert.equal(crossFolderReorder.groupChanged, true);
+  assert.equal(crossFolderReorder.movedDoc.groupId, 'f2');
+  assert.equal(crossFolderReorder.movedDoc.isPinned, false);
+
+  // Moving directly onto folder header f2 or root (null) clears isPinned
+  const movedToF2 = moveDocToGroup(docs, 'd1', 'f2', 300);
+  assert.ok(movedToF2);
+  assert.equal(movedToF2.groupChanged, true);
+  assert.equal(movedToF2.movedDoc.groupId, 'f2');
+  assert.equal(movedToF2.movedDoc.isPinned, false);
+
+  const movedToRoot = moveDocToGroup(docs, 'd1', null, 400);
+  assert.ok(movedToRoot);
+  assert.equal(movedToRoot.groupChanged, true);
+  assert.equal(movedToRoot.movedDoc.groupId, null);
+  assert.equal(movedToRoot.movedDoc.isPinned, false);
 });
