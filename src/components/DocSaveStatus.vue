@@ -1,9 +1,9 @@
 <template>
-  <div class="doc-save-status-wrap hide-on-narrow">
+  <div class="doc-save-status-wrap hide-on-narrow" :class="{ 'is-footer': placement === 'footer' }">
     <button
       type="button"
       class="doc-save-status-btn"
-      :class="`is-${status.kind}`"
+      :class="[`is-${status.kind}`, { 'is-footer': placement === 'footer' }]"
       :aria-label="status.ariaLabel"
       :disabled="status.kind === 'syncing'"
       @click="$emit('save-now')"
@@ -57,7 +57,8 @@ const props = defineProps({
   cloudState: { type: String, default: 'idle' },
   cloudSyncedAt: { type: Number, default: null },
   docUpdatedAt: { type: Number, default: null },
-  cloudError: { type: String, default: '' }
+  cloudError: { type: String, default: '' },
+  placement: { type: String, default: 'toolbar' }
 });
 
 defineEmits(['save-now']);
@@ -176,11 +177,33 @@ const status = computed(() => resolveDocSaveStatus({
   animation: docSaveSpin 0.9s linear infinite;
 }
 
+.doc-save-status-btn.is-footer {
+  height: 22px;
+  padding: 0 6px;
+  gap: 4.5px;
+  border-radius: 5px;
+  font-size: 11.5px;
+  color: var(--text-muted, #64748B);
+}
+
+.doc-save-status-btn.is-footer:hover:not(:disabled) {
+  background: rgba(15, 23, 42, 0.06);
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--text-main, #0F172A);
+}
+
+html.dark .doc-save-status-btn.is-footer:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f1f5f9;
+}
+
 .doc-save-popover {
   position: absolute;
   top: calc(100% + 8px);
   left: 0;
   min-width: 204px;
+  max-width: calc(100vw - 32px);
   padding: 10px 12px 9px;
   border-radius: 13px;
   background: var(--glass-popover-bg);
@@ -201,6 +224,13 @@ const status = computed(() => resolveDocSaveStatus({
     opacity 0.18s ease,
     transform 0.34s cubic-bezier(0.20, 1.24, 0.32, 1),
     visibility 0.18s ease;
+}
+
+.doc-save-status-wrap.is-footer .doc-save-popover {
+  top: auto;
+  bottom: calc(100% + 8px);
+  transform: translateY(7px) scale(0.84, 0.78);
+  transform-origin: bottom left;
 }
 
 .doc-save-status-wrap:hover .doc-save-popover,
@@ -293,5 +323,11 @@ html.dark .doc-save-row-val.is-error {
 html.dark .doc-save-hint {
   border-top-color: rgba(255, 255, 255, 0.08);
   color: #94a3b8;
+}
+
+@media (max-width: 960px) {
+  .doc-save-status-wrap.is-footer {
+    display: none;
+  }
 }
 </style>

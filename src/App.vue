@@ -66,6 +66,7 @@ import {
   resolveToolbarGliderTarget,
   getToolbarGliderTone,
 } from './utils/toolbarHoverGlider';
+import { resolveToolbarWidthTier } from './utils/toolbarLayout';
 import { attachMobileViewportLock } from './utils/mobileViewportLock';
 import {
   saveDocuments, normalizeDoc,
@@ -1797,11 +1798,43 @@ function handleInsertSyntaxSnippet({ markdown }) {
    锚定：左右钳制在视口内，纵向留足空间，超高时菜单内部滚动。桌面端
    不用这套，仍走原来的绝对定位。 */
 const isNarrowToolbar = ref(false);
+const toolbarWidthTier = ref('full');
 const toolbarPopoutStyle = ref({});
 let narrowToolbarQuery = null;
 function updateNarrowToolbar() {
   isNarrowToolbar.value = narrowToolbarQuery ? narrowToolbarQuery.matches : window.innerWidth <= 640;
 }
+function syncWorkspaceToolbarTier(el = workspaceToolbarRef.value) {
+  if (!el) return;
+  const width = el.clientWidth || el.getBoundingClientRect().width;
+  const nextTier = resolveToolbarWidthTier(width);
+  if (toolbarWidthTier.value !== nextTier) {
+    toolbarWidthTier.value = nextTier;
+    hideToolbarGlider();
+  }
+}
+watch(workspaceToolbarRef, (el, _prev, onCleanup) => {
+  if (!el || typeof window === 'undefined') return;
+  syncWorkspaceToolbarTier(el);
+  const onResize = () => syncWorkspaceToolbarTier(el);
+  window.addEventListener('resize', onResize, { passive: true });
+  let observer = null;
+  if (typeof ResizeObserver !== 'undefined') {
+    observer = new ResizeObserver((entries) => {
+      const entryWidth = entries[0]?.contentRect?.width;
+      const nextTier = resolveToolbarWidthTier(entryWidth ?? el.clientWidth);
+      if (toolbarWidthTier.value !== nextTier) {
+        toolbarWidthTier.value = nextTier;
+        hideToolbarGlider();
+      }
+    });
+    observer.observe(el);
+  }
+  onCleanup(() => {
+    window.removeEventListener('resize', onResize);
+    observer?.disconnect();
+  });
+}, { immediate: true });
 
 /* 窄屏（≤960px）抽屉断点：抽屉收起时 Sidebar 只是被 transform 移出屏外，
    仍在 DOM 里，里面的搜索框仍可聚焦；iOS Safari 因此在键盘上方显示
@@ -4901,6 +4934,12 @@ watch(customStyles, () => {
           <!-- Top Toolbar: editor-header spanning 100% width across the top of both columns -->
           <div
             class="editor-header workspace-toolbar"
+            :class="{
+              'is-toolbar-compact': !isNarrowToolbar && toolbarWidthTier !== 'full',
+              'is-toolbar-tight': !isNarrowToolbar && (toolbarWidthTier === 'tight' || toolbarWidthTier === 'xtight'),
+              'is-toolbar-xtight': !isNarrowToolbar && toolbarWidthTier === 'xtight'
+            }"
+            :data-toolbar-tier="isNarrowToolbar ? 'mobile' : toolbarWidthTier"
             ref="workspaceToolbarRef"
             @mouseover="handleWorkspaceToolbarHover"
             @focusin="handleWorkspaceToolbarHover"
@@ -4908,25 +4947,9 @@ watch(customStyles, () => {
           >
             <span class="toolbar-glider" ref="toolbarGliderRef" aria-hidden="true"></span>
             <div class="header-actions">
-              <!-- Document Save & Cloud Backup Status -->
-              <DocSaveStatus
-                :localState="docLocalSaveState"
-                :localSavedAt="docLocalSavedAt"
-                :cloudConfigured="Boolean(cloudSyncMeta?.configured)"
-                :cloudEnabled="Boolean(cloudSyncMeta?.enabled)"
-                :cloudAutoSync="Boolean(cloudSyncMeta?.config?.autoSync)"
-                :cloudProvider="cloudSyncMeta?.provider || ''"
-                :cloudState="docCloudSyncState"
-                :cloudSyncedAt="cloudSyncMeta?.lastSyncTime || null"
-                :docUpdatedAt="activeDocument?.updatedAt || null"
-                :cloudError="docCloudSyncError"
-                @save-now="handleManualSaveAndBackup"
-              />
-              <span class="toolbar-sep hide-on-narrow"></span>
-
               <!-- Document Starter & File I/O Group -->
-              <div class="toolbar-btn-group">
-                <div class="export-trigger-container hide-on-narrow" ref="sampleMenuRef">
+              <div class="toolbar-btn-group toolbar-group-io">
+                <div class="export-trigger-container hide-on-narrow toolbar-fold-tier1" ref="sampleMenuRef">
                   <button
                     type="button"
                     @click="toggleSampleMenu"
@@ -5001,7 +5024,7 @@ watch(customStyles, () => {
                     </div>
                   </Transition>
                 </div>
-                <div class="export-trigger-container hide-on-narrow" ref="importMenuRef">
+                <div class="export-trigger-container hide-on-narrow toolbar-fold-tier2" ref="importMenuRef">
                   <button @click="toggleImportMenu" class="btn-icon tb-ic-upload" :class="{ 'is-active': showImportMenu }" title="导入"><Upload size="14.5" /></button>
                   <Transition name="liquid-pop-left">
                     <div class="header-popout-panel align-left" v-if="showImportMenu" @mouseleave="showImportMenu = false" :class="{ 'is-floating': isNarrowToolbar }" :style="isNarrowToolbar ? toolbarPopoutStyle : null">
@@ -5012,7 +5035,7 @@ watch(customStyles, () => {
                     </div>
                   </Transition>
                 </div>
-                <div class="export-trigger-container hide-on-narrow" ref="exportMenuRef">
+                <div class="export-trigger-container hide-on-narrow toolbar-fold-tier2" ref="exportMenuRef">
                   <button class="btn-icon tb-ic-download" @click="toggleExportMenu" :class="{ 'is-active': showExportMenu }" title="导出"><Download size="14.5" /></button>
                   <Transition name="liquid-pop-left">
                     <div class="header-popout-panel align-left" v-if="showExportMenu" @mouseleave="showExportMenu = false" :class="{ 'is-floating': isNarrowToolbar }" :style="isNarrowToolbar ? toolbarPopoutStyle : null">
@@ -5027,13 +5050,13 @@ watch(customStyles, () => {
                 </div>
               </div>
 
-              <span class="toolbar-sep hide-on-narrow"></span>
+              <span class="toolbar-sep hide-on-narrow toolbar-fold-tier2"></span>
 
               <!-- Content & Media Insertion Group -->
               <div class="toolbar-btn-group">
                 <button
                   @click="toggleUrlImportMenu($event.currentTarget)"
-                  class="btn-icon tb-ic-link hide-on-narrow"
+                  class="btn-icon tb-ic-link hide-on-narrow toolbar-fold-tier1"
                   :class="{ 'is-active': Boolean(editorPanelRef?.isUrlImportOpen) }"
                   title="链接导入"
                 >
@@ -5072,13 +5095,13 @@ watch(customStyles, () => {
                 </div>
                 <button
                   @click="openCollageModal"
-                  class="btn-icon tb-ic-grid hide-on-narrow show-on-mobile"
+                  class="btn-icon tb-ic-grid hide-on-narrow show-on-mobile toolbar-fold-tier2"
                   title="封面拼图"
                   aria-label="封面拼图制作"
                 >
                   <LayoutGrid size="14.5" />
                 </button>
-                <div class="export-trigger-container hide-on-narrow" ref="mermaidMenuRef">
+                <div class="export-trigger-container hide-on-narrow toolbar-fold-tier1" ref="mermaidMenuRef">
                   <button
                     type="button"
                     @click="toggleMermaidMenu"
@@ -5133,7 +5156,7 @@ watch(customStyles, () => {
                   </Transition>
                 </div>
                 <!-- Code Theme Icon Dropdown (placed right next to Mermaid icon) -->
-                <div class="export-trigger-container hide-on-narrow toolbar-code-theme-container" ref="codeThemeMenuRef">
+                <div class="export-trigger-container hide-on-narrow toolbar-code-theme-container toolbar-fold-tier2" ref="codeThemeMenuRef">
                   <button
                     type="button"
                     class="btn-icon code-theme-icon-btn"
@@ -5190,16 +5213,16 @@ watch(customStyles, () => {
                 </div>
               </div>
 
-              <span class="toolbar-sep hide-on-narrow"></span>
+              <span class="toolbar-sep hide-on-narrow toolbar-fold-tier2"></span>
 
               <!-- History & Undo/Redo Group -->
               <div class="toolbar-btn-group">
                 <button @click="editorPanelRef?.handleUndo()" class="btn-icon tb-ic-undo" title="撤销"><Undo2 size="14.5" /></button>
                 <button @click="editorPanelRef?.handleRedo()" class="btn-icon tb-ic-redo" title="重做"><Redo2 size="14.5" /></button>
-                <button @click="openDocHistory(activeDocument)" class="btn-icon tb-ic-history hide-on-narrow" title="历史版本"><History size="14.5" /></button>
+                <button @click="openDocHistory(activeDocument)" class="btn-icon tb-ic-history hide-on-narrow toolbar-fold-tier1" title="历史版本"><History size="14.5" /></button>
               </div>
 
-              <span class="toolbar-sep hide-on-narrow"></span>
+              <span class="toolbar-sep hide-on-narrow toolbar-fold-tier1"></span>
 
               <!-- Copy, Clean & Search Group：复制和清空在窄屏下放回行内（见 .toolbar-clear-btn 的 order）。 -->
               <div class="toolbar-btn-group">
@@ -5213,10 +5236,10 @@ watch(customStyles, () => {
                   <Copy v-else size="14.5" />
                 </button>
                 <button @click="editorPanelRef?.clearContent()" class="btn-icon btn-danger tb-ic-trash toolbar-clear-btn" title="清空"><Trash2 size="14.5" /></button>
-                <button @click="editorPanelRef?.openFindReplace()" class="btn-icon tb-ic-search hide-on-narrow" title="查找替换"><Search size="14.5" /></button>
+                <button @click="editorPanelRef?.openFindReplace()" class="btn-icon tb-ic-search hide-on-narrow toolbar-fold-tier1" title="查找替换"><Search size="14.5" /></button>
               </div>
 
-              <span class="toolbar-sep hide-on-narrow"></span>
+              <span class="toolbar-sep hide-on-narrow toolbar-fold-tier1"></span>
 
               <!-- Tencent Zhuque AI Detection One-Click Trigger -->
               <div class="toolbar-btn-group">
@@ -5261,21 +5284,47 @@ watch(customStyles, () => {
                 <Teleport to="body" :disabled="!isNarrowToolbar">
                   <Transition name="liquid-pop-right">
                     <div ref="moreMenuPanelRef" class="header-popout-panel more-menu-panel" v-if="showMoreMenu" :class="{ 'is-floating': isNarrowToolbar }" :style="isNarrowToolbar ? toolbarPopoutStyle : null">
-                      <div class="popout-menu-header" aria-hidden="true">更多工具</div>
-                      <button class="popout-item" @click="openPickerSheet('import')"><Upload size="14" /><span>导入</span><ChevronRight size="14" class="popout-item-chevron" /></button>
-                      <button class="popout-item" @click="openPickerSheet('export')"><Download size="14" /><span>导出</span><ChevronRight size="14" class="popout-item-chevron" /></button>
-                      <button class="popout-item" @click="openPickerSheet('theme')"><span class="theme-swatch-dot" :style="{ backgroundColor: activeThemeObj?.styles?.['--accent-color'] || '#116ACC' }"></span><span>排版主题</span><ChevronRight size="14" class="popout-item-chevron" /></button>
-                      <button class="popout-item" @click="openPickerSheet('code-theme')"><FileCode size="14" /><span>代码主题</span><ChevronRight size="14" class="popout-item-chevron" /></button>
-                      <div class="popout-divider"></div>
-                      <button class="popout-item" @click="closeMoreMenuAnd(() => openSyntaxPreview('headings'))"><BookOpen size="14" /><span>Markdown 语法速查</span></button>
-                      <button class="popout-item" @click="closeMoreMenuAnd(() => { mobileActiveView = 'editor'; nextTick(() => editorPanelRef?.openFindReplace()); })"><Search size="14" /><span>查找与替换</span></button>
-                      <button class="popout-item" @click="closeMoreMenuAnd(handleToolbarZhuqueClick)"><ScanSearch size="14" /><span>朱雀 AI 检测</span></button>
-                      <button class="popout-item" @click="closeMoreMenuAnd(() => openDocHistory(activeDocument))"><History size="14" /><span>历史版本</span></button>
-                      <button class="popout-item" @click="closeMoreMenuAnd(toggleFocusMode)">
-                        <Minimize v-if="focusMode" size="14" />
-                        <Maximize v-else size="14" />
-                        <span>{{ focusMode ? '退出专注模式' : '专注模式' }}</span>
-                      </button>
+                      <template v-if="isNarrowToolbar">
+                        <div class="popout-menu-header" aria-hidden="true">更多工具</div>
+                        <button class="popout-item" @click="openPickerSheet('import')"><Upload size="14" /><span>导入</span><ChevronRight size="14" class="popout-item-chevron" /></button>
+                        <button class="popout-item" @click="openPickerSheet('export')"><Download size="14" /><span>导出</span><ChevronRight size="14" class="popout-item-chevron" /></button>
+                        <button class="popout-item" @click="openPickerSheet('theme')"><span class="theme-swatch-dot" :style="{ backgroundColor: activeThemeObj?.styles?.['--accent-color'] || '#116ACC' }"></span><span>排版主题</span><ChevronRight size="14" class="popout-item-chevron" /></button>
+                        <button class="popout-item" @click="openPickerSheet('code-theme')"><FileCode size="14" /><span>代码主题</span><ChevronRight size="14" class="popout-item-chevron" /></button>
+                        <div class="popout-divider"></div>
+                        <button class="popout-item" @click="closeMoreMenuAnd(() => openSyntaxPreview('headings'))"><BookOpen size="14" /><span>Markdown 语法速查</span></button>
+                        <button class="popout-item" @click="closeMoreMenuAnd(() => { mobileActiveView = 'editor'; nextTick(() => editorPanelRef?.openFindReplace()); })"><Search size="14" /><span>查找与替换</span></button>
+                        <button class="popout-item" @click="closeMoreMenuAnd(handleToolbarZhuqueClick)"><ScanSearch size="14" /><span>朱雀 AI 检测</span></button>
+                        <button class="popout-item" @click="closeMoreMenuAnd(() => openDocHistory(activeDocument))"><History size="14" /><span>历史版本</span></button>
+                        <button class="popout-item" @click="closeMoreMenuAnd(toggleFocusMode)">
+                          <Minimize v-if="focusMode" size="14" />
+                          <Maximize v-else size="14" />
+                          <span>{{ focusMode ? '退出专注模式' : '专注模式' }}</span>
+                        </button>
+                      </template>
+                      <template v-else>
+                        <div class="popout-section-label">更多工具</div>
+                        <template v-if="toolbarWidthTier === 'xtight'">
+                          <button class="popout-item" @click="closeMoreMenuAnd(() => editorPanelRef?.triggerFileInput('.md,.markdown,.docx,.doc,.html,.htm,.txt'))"><Upload size="14" /><span>导入文档</span></button>
+                          <button class="popout-item" @click="closeMoreMenuAnd(() => exportMD())"><Download size="14" /><span>导出 Markdown</span></button>
+                          <button class="popout-item" @click="closeMoreMenuAnd(() => exportWord())"><FileText size="14" /><span>导出 Word (.docx)</span></button>
+                          <button class="popout-item" @click="closeMoreMenuAnd(() => exportPDF())"><Download size="14" /><span>导出 PDF</span></button>
+                          <button class="popout-item" @click="closeMoreMenuAnd(() => exportPNG())"><Image size="14" /><span>导出 PNG 长图</span></button>
+                          <button class="popout-item" @click="closeMoreMenuAnd(openCollageModal)"><LayoutGrid size="14" /><span>封面拼图</span></button>
+                          <div class="popout-divider"></div>
+                        </template>
+                        <button class="popout-item" @click="closeMoreMenuAnd(() => openSyntaxPreview('headings'))"><BookOpen size="14" /><span>Markdown 语法速查</span></button>
+                        <button class="popout-item" @click="closeMoreMenuAnd(() => toggleUrlImportMenu(moreMenuRef?.querySelector('.toolbar-more-btn')))"><Link size="14" /><span>链接导入</span></button>
+                        <button class="popout-item" @click="closeMoreMenuAnd(() => handleInsertMermaidDiagram(mermaidDiagramVariants[0]))"><Code2 size="14" /><span>插入 Mermaid 图表</span></button>
+                        <button class="popout-item" @click="closeMoreMenuAnd(() => openDocHistory(activeDocument))"><History size="14" /><span>历史版本</span></button>
+                        <button class="popout-item" @click="closeMoreMenuAnd(() => editorPanelRef?.openFindReplace())"><Search size="14" /><span>查找与替换</span></button>
+                        <div class="popout-divider"></div>
+                        <button class="popout-item" @click="closeMoreMenuAnd(handleToolbarZhuqueClick)"><ScanSearch size="14" /><span>朱雀 AI 检测</span></button>
+                        <button class="popout-item" @click="closeMoreMenuAnd(toggleFocusMode)">
+                          <Minimize v-if="focusMode" size="14" />
+                          <Maximize v-else size="14" />
+                          <span>{{ focusMode ? '退出专注模式' : '专注模式' }}</span>
+                        </button>
+                      </template>
                     </div>
                   </Transition>
                 </Teleport>
@@ -5609,7 +5658,24 @@ watch(customStyles, () => {
                 @cloud-sync-action="handleSidebarCloudSync"
                 @open-cloud-settings="openSettings('cloud')"
                 @toast="triggerAppToast"
-              />
+              >
+                <template #footer-left>
+                  <DocSaveStatus
+                    placement="footer"
+                    :localState="docLocalSaveState"
+                    :localSavedAt="docLocalSavedAt"
+                    :cloudConfigured="Boolean(cloudSyncMeta?.configured)"
+                    :cloudEnabled="Boolean(cloudSyncMeta?.enabled)"
+                    :cloudAutoSync="Boolean(cloudSyncMeta?.config?.autoSync)"
+                    :cloudProvider="cloudSyncMeta?.provider || ''"
+                    :cloudState="docCloudSyncState"
+                    :cloudSyncedAt="cloudSyncMeta?.lastSyncTime || null"
+                    :docUpdatedAt="activeDocument?.updatedAt || null"
+                    :cloudError="docCloudSyncError"
+                    @save-now="handleManualSaveAndBackup"
+                  />
+                </template>
+              </EditorPanel>
               <Transition name="liquid-pop-right">
                 <ZhuqueDetectCard
                   v-if="activeZhuqueState && activeZhuqueState.cardOpen"

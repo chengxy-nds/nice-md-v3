@@ -1512,6 +1512,7 @@ html.dark .toolbar-glider.is-active-tone {
   gap: 4px;
   align-items: center;
   width: 100%;
+  min-width: 0;
 }
 
 .toolbar-btn-group {
@@ -1521,6 +1522,7 @@ html.dark .toolbar-glider.is-active-tone {
   padding: 4px 0;
   border-radius: 8px;
   background: transparent;
+  flex-shrink: 0;
   transition: all 0.2s ease;
 }
 
@@ -1531,10 +1533,12 @@ html.dark .toolbar-glider.is-active-tone {
   display: inline-block;
   margin: 0 4px;
   opacity: 1;
+  flex-shrink: 0;
 }
 
 .toolbar-spacer {
-  flex: 1;
+  flex: 1 1 4px;
+  min-width: 4px;
 }
 
 .workspace-toolbar .btn-icon {
@@ -4469,6 +4473,144 @@ html[data-color-mode="dark"] .workspace-toolbar .btn-toolbar-ai-detect.is-active
 html.dark .workspace-toolbar .btn-toolbar-ai-detect .ai-detect-btn-pct,
 html[data-color-mode="dark"] .workspace-toolbar .btn-toolbar-ai-detect .ai-detect-btn-pct {
   background: rgba(248, 134, 134, 0.22);
+}
+
+/* ── Desktop Workspace Toolbar Progressive Responsiveness ──
+   Uses actual `.workspace-toolbar` container width tiers (`compact`, `tight`,
+   `xtight` via ResizeObserver) so narrowing the window or opening the sidebar
+   never clips right-hand controls (theme picker / split-pane toggles). */
+.workspace-toolbar .toolbar-doc-theme-container,
+.workspace-toolbar .toolbar-more-container {
+  flex-shrink: 0;
+}
+
+.workspace-toolbar .btn-toolbar-dropdown .dropdown-label-val {
+  display: inline-block;
+  max-width: 148px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+.workspace-toolbar .more-menu-panel:not(.is-floating) {
+  min-width: 184px;
+  max-height: min(440px, calc(100vh - 96px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@media (min-width: 641px) {
+  /* Tier: compact (760px – 939px) — all tools remain visible, tighter spacing */
+  .workspace-toolbar.is-toolbar-compact {
+    padding: 0 12px;
+  }
+
+  .workspace-toolbar.is-toolbar-compact .header-actions {
+    gap: 2px;
+  }
+
+  .workspace-toolbar.is-toolbar-compact .toolbar-btn-group {
+    gap: 1px;
+  }
+
+  .workspace-toolbar.is-toolbar-compact .toolbar-sep {
+    margin: 0 2px;
+  }
+
+  .workspace-toolbar.is-toolbar-compact .btn-icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .workspace-toolbar.is-toolbar-compact .btn-toolbar-ai-detect {
+    padding: 0 7px;
+    gap: 4px;
+  }
+
+  .workspace-toolbar.is-toolbar-compact .toolbar-doc-theme-container .btn-toolbar-dropdown {
+    padding: 0 8px 0 6px;
+    gap: 5px;
+  }
+
+  .workspace-toolbar.is-toolbar-compact .toolbar-doc-theme-container .dropdown-label-prefix,
+  .workspace-toolbar.is-toolbar-compact .toolbar-doc-theme-container .dropdown-label-sep {
+    display: none;
+  }
+
+  .workspace-toolbar.is-toolbar-compact .toolbar-doc-theme-container .dropdown-label-val {
+    max-width: 92px;
+  }
+
+  .workspace-toolbar.is-toolbar-compact .pane-toggle-group {
+    margin-left: 4px;
+    padding-left: 6px;
+    gap: 2px;
+  }
+
+  .workspace-toolbar.is-toolbar-compact .btn-icon.pane-toggle-btn {
+    width: 26px;
+    height: 26px;
+  }
+
+  /* Tier: tight (540px – 759px) — fold Tier-1 tools into "···" overflow menu */
+  .workspace-toolbar.is-toolbar-tight {
+    padding: 0 10px;
+  }
+
+  .workspace-toolbar.is-toolbar-tight .toolbar-fold-tier1 {
+    display: none !important;
+  }
+
+  .workspace-toolbar.is-toolbar-tight .btn-icon.toolbar-more-btn {
+    display: inline-flex;
+  }
+
+  .workspace-toolbar.is-toolbar-tight .btn-toolbar-ai-detect {
+    padding: 0 6px;
+    min-width: 28px;
+    justify-content: center;
+  }
+
+  .workspace-toolbar.is-toolbar-tight .btn-toolbar-ai-detect .ai-detect-btn-label {
+    display: none;
+  }
+
+  .workspace-toolbar.is-toolbar-tight .toolbar-doc-theme-container .dropdown-label-val {
+    max-width: 68px;
+  }
+
+  /* Tier: xtight (< 540px on >640px desktop) — fold Tier-2 tools & compact theme trigger */
+  .workspace-toolbar.is-toolbar-xtight {
+    padding: 0 8px;
+  }
+
+  .workspace-toolbar.is-toolbar-xtight .toolbar-fold-tier2,
+  .workspace-toolbar.is-toolbar-xtight .toolbar-group-io {
+    display: none !important;
+  }
+
+  .workspace-toolbar.is-toolbar-xtight .btn-icon {
+    width: 26px;
+    height: 26px;
+  }
+
+  .workspace-toolbar.is-toolbar-xtight .toolbar-doc-theme-container .btn-toolbar-dropdown {
+    width: 36px;
+    height: 28px;
+    padding: 0;
+    justify-content: center;
+    gap: 3px;
+  }
+
+  .workspace-toolbar.is-toolbar-xtight .toolbar-doc-theme-container .dropdown-label-val {
+    display: none;
+  }
+
+  .workspace-toolbar.is-toolbar-xtight .pane-toggle-group {
+    margin-left: 2px;
+    padding-left: 5px;
+  }
 }
 
 

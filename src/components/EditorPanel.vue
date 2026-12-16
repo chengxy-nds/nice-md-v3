@@ -3547,13 +3547,16 @@ defineExpose({
     </div>
 
         <div class="editor-footer">
-          <div class="editor-footer-sync">
-            <MobileHeaderSync
-              placement="footer"
-              :isCloudSyncing="isCloudSyncing"
-              @cloud-sync-action="(action, provider) => emit('cloud-sync-action', action, provider)"
-              @open-cloud-settings="emit('open-cloud-settings')"
-            />
+          <div class="editor-footer-left">
+            <div class="editor-footer-sync">
+              <MobileHeaderSync
+                placement="footer"
+                :isCloudSyncing="isCloudSyncing"
+                @cloud-sync-action="(action, provider) => emit('cloud-sync-action', action, provider)"
+                @open-cloud-settings="emit('open-cloud-settings')"
+              />
+            </div>
+            <slot name="footer-left" />
           </div>
           <div class="editor-footer-stats">
             <span>{{ displayStats.words }} 词</span>
@@ -3850,15 +3853,17 @@ html[data-color-mode="dark"] .codemirror-markdown-editor :deep(.cm-activeLineGut
 }
 
 .editor-footer {
+  position: relative;
+  z-index: 25;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 14px;
+  justify-content: space-between;
+  gap: 12px;
   /* 底部横条安全区：全面屏手机上字数行不被 Home Indicator 顶到；
      全局是 border-box，所以高度里把 inset 加回来，内容区仍是 28px。
      env() 在桌面端是 0，桌面端高度不变。 */
   height: calc(28px + env(safe-area-inset-bottom));
-  padding: 0 20px env(safe-area-inset-bottom);
+  padding: 0 20px env(safe-area-inset-bottom) 12px;
   border-top: 1px solid rgba(15, 23, 42, 0.06);
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(244, 248, 252, 0.66) 100%);
   backdrop-filter: blur(18px) saturate(160%);
@@ -3868,6 +3873,14 @@ html[data-color-mode="dark"] .codemirror-markdown-editor :deep(.cm-activeLineGut
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: #94A3B8;
+  flex-shrink: 0;
+}
+
+.editor-footer-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
   flex-shrink: 0;
 }
 
@@ -3883,6 +3896,7 @@ html[data-color-mode="dark"] .codemirror-markdown-editor :deep(.cm-activeLineGut
   align-items: center;
   gap: 14px;
   min-width: 0;
+  margin-left: auto;
 }
 
 @media (max-width: 960px) {

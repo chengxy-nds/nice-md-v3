@@ -267,11 +267,14 @@ function truncateExcerpt(text) {
 <style scoped>
 .zhuque-floating-card {
   position: absolute;
-  top: 14px;
-  right: 16px;
+  top: 12px;
+  right: 20px;
   z-index: 28;
-  width: 284px;
-  max-width: calc(100% - 28px);
+  display: flex;
+  flex-direction: column;
+  width: min(296px, calc(100% - 28px));
+  max-height: calc(100% - 54px);
+  container-type: inline-size;
   border-radius: 12px;
   background: var(--bg-card, #ffffff);
   border: 1px solid var(--border-color, rgba(15, 23, 42, 0.1));
@@ -281,6 +284,7 @@ function truncateExcerpt(text) {
   color: var(--text-main);
   overflow: hidden;
   user-select: none;
+  box-sizing: border-box;
 }
 
 html.dark .zhuque-floating-card,
@@ -293,9 +297,11 @@ html[data-color-mode="dark"] .zhuque-floating-card {
 }
 
 .zhuque-card-header {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   padding: 10px 12px 8px;
   border-bottom: 1px solid var(--border-subtle, rgba(15, 23, 42, 0.06));
 }
@@ -304,10 +310,12 @@ html[data-color-mode="dark"] .zhuque-floating-card {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
 }
 
 .zhuque-title-icon {
   color: var(--text-secondary);
+  flex-shrink: 0;
 }
 
 .zhuque-card-title {
@@ -315,12 +323,16 @@ html[data-color-mode="dark"] .zhuque-floating-card {
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .zhuque-card-header-actions {
   display: flex;
   align-items: center;
   gap: 2px;
+  flex-shrink: 0;
 }
 
 .zhuque-icon-btn {
@@ -358,6 +370,7 @@ html[data-color-mode="dark"] .zhuque-floating-card {
 }
 
 .zhuque-donut-section {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -366,8 +379,8 @@ html[data-color-mode="dark"] .zhuque-floating-card {
 
 .zhuque-donut-wrap {
   position: relative;
-  width: 92px;
-  height: 92px;
+  width: 88px;
+  height: 88px;
   flex-shrink: 0;
 }
 
@@ -423,7 +436,7 @@ html[data-color-mode="dark"] .zhuque-donut-track {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
 }
 
 .zhuque-legend-item {
@@ -431,6 +444,7 @@ html[data-color-mode="dark"] .zhuque-donut-track {
   align-items: center;
   gap: 7px;
   width: 100%;
+  min-width: 0;
   padding: 4px 7px;
   border: 1px solid transparent;
   border-radius: 7px;
@@ -465,9 +479,12 @@ html[data-color-mode="dark"] .zhuque-donut-track {
 
 .zhuque-legend-name {
   flex: 1;
+  min-width: 0;
   text-align: left;
   color: var(--text-secondary);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .zhuque-legend-item.is-active .zhuque-legend-name {
@@ -475,17 +492,21 @@ html[data-color-mode="dark"] .zhuque-donut-track {
 }
 
 .zhuque-legend-pct {
+  flex-shrink: 0;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   font-size: 11.5px;
   color: var(--text-main);
+  white-space: nowrap;
 }
 
 .zhuque-control-bar {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
   padding: 8px 12px 10px;
   border-top: 1px solid var(--border-subtle, rgba(15, 23, 42, 0.06));
 }
@@ -500,6 +521,7 @@ html[data-color-mode="dark"] .zhuque-donut-track {
   font-family: inherit;
   font-size: 11.5px;
   font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
@@ -519,6 +541,7 @@ html[data-color-mode="dark"] .zhuque-donut-track {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  margin-left: auto;
 }
 
 .zhuque-nav-counter {
@@ -526,6 +549,7 @@ html[data-color-mode="dark"] .zhuque-donut-track {
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
   margin-right: 2px;
+  white-space: nowrap;
 }
 
 .zhuque-nav-btn {
@@ -550,13 +574,20 @@ html[data-color-mode="dark"] .zhuque-donut-track {
 .zhuque-nav-empty {
   font-size: 11.5px;
   color: var(--text-muted);
+  white-space: nowrap;
 }
 
 .zhuque-segments-footer {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
   border-top: 1px solid var(--border-subtle, rgba(15, 23, 42, 0.06));
 }
 
 .zhuque-segments-toggle {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -577,8 +608,11 @@ html[data-color-mode="dark"] .zhuque-donut-track {
 }
 
 .zhuque-segment-list {
-  max-height: 164px;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: min(192px, 32vh);
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 0 6px 6px;
   display: flex;
   flex-direction: column;
@@ -632,5 +666,208 @@ html[data-color-mode="dark"] .zhuque-donut-track {
   flex-shrink: 0;
   font-size: 10.5px;
   color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* ── Container Queries: adapt smoothly when editor pane is narrowed (split / theme panel / zoom) ── */
+@container (max-width: 274px) {
+  .zhuque-card-header {
+    padding: 8px 10px 7px;
+  }
+
+  .zhuque-card-title {
+    font-size: 12px;
+  }
+
+  .zhuque-donut-section {
+    gap: 9px;
+    padding: 9px 10px 8px;
+  }
+
+  .zhuque-donut-wrap {
+    width: 74px;
+    height: 74px;
+  }
+
+  .zhuque-donut-value {
+    font-size: 12.5px;
+  }
+
+  .zhuque-donut-sub {
+    font-size: 9.5px;
+  }
+
+  .zhuque-legend-item {
+    gap: 5px;
+    padding: 3px 5px;
+    font-size: 11.5px;
+  }
+
+  .zhuque-legend-swatch {
+    width: 10px;
+    height: 7px;
+  }
+
+  .zhuque-legend-pct {
+    font-size: 11px;
+  }
+
+  .zhuque-control-bar {
+    padding: 7px 10px 8px;
+  }
+
+  .zhuque-risk-toggle {
+    height: 24px;
+    padding: 0 7px;
+    font-size: 11px;
+  }
+
+  .zhuque-segments-toggle {
+    padding: 6px 10px;
+    font-size: 11px;
+  }
+}
+
+@container (max-width: 226px) {
+  .zhuque-donut-section {
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 9px;
+  }
+
+  .zhuque-donut-wrap {
+    width: 68px;
+    height: 68px;
+  }
+
+  .zhuque-legend-list {
+    width: 100%;
+  }
+
+  .zhuque-control-bar {
+    justify-content: space-between;
+  }
+}
+
+/* ── Wide / 2K / 4K Displays ── */
+@media (min-width: 1680px) {
+  .zhuque-floating-card {
+    top: 16px;
+    right: 24px;
+    width: min(316px, calc(100% - 36px));
+    max-height: calc(100% - 64px);
+  }
+
+  .zhuque-donut-wrap {
+    width: 94px;
+    height: 94px;
+  }
+}
+
+/* ── Compact Laptop / Narrow Desktop ── */
+@media (max-width: 1280px) {
+  .zhuque-floating-card {
+    top: 10px;
+    right: 14px;
+    width: min(276px, calc(100% - 22px));
+    max-height: calc(100% - 48px);
+  }
+}
+
+/* ── Short Viewport Heights (720p / Split Horizontal / Landscape) ── */
+@media (max-height: 700px) {
+  .zhuque-card-header {
+    padding: 7px 10px 6px;
+  }
+
+  .zhuque-donut-section {
+    padding: 8px 10px 7px;
+    gap: 10px;
+  }
+
+  .zhuque-donut-wrap {
+    width: 74px;
+    height: 74px;
+  }
+
+  .zhuque-donut-value {
+    font-size: 13px;
+  }
+
+  .zhuque-control-bar {
+    padding: 6px 10px 7px;
+  }
+
+  .zhuque-segment-list {
+    max-height: min(130px, 24vh);
+  }
+}
+
+@media (max-height: 520px) {
+  .zhuque-floating-card {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    max-height: calc(100% - 40px);
+  }
+
+  .zhuque-donut-wrap {
+    width: 64px;
+    height: 64px;
+  }
+}
+
+/* ── Tablet & Mobile: dock cleanly above the editor footer so top writing area stays clear ── */
+@media (max-width: 768px) {
+  .zhuque-floating-card {
+    top: auto;
+    left: 10px;
+    right: 10px;
+    bottom: calc(46px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    max-width: 440px;
+    margin-left: auto;
+    max-height: min(52dvh, calc(100% - 58px));
+    border-radius: 14px;
+  }
+
+  .zhuque-icon-btn,
+  .zhuque-nav-btn {
+    width: 28px;
+    height: 28px;
+  }
+
+  .zhuque-risk-toggle {
+    height: 28px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+
+  .zhuque-segment-row {
+    padding: 7px 8px;
+    font-size: 12px;
+  }
+
+  .zhuque-segment-list {
+    max-height: min(176px, 26dvh);
+  }
+}
+
+@media (max-width: 400px) {
+  .zhuque-floating-card {
+    left: 8px;
+    right: 8px;
+    bottom: calc(44px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .zhuque-donut-section {
+    gap: 10px;
+    padding: 10px;
+  }
+
+  .zhuque-donut-wrap {
+    width: 78px;
+    height: 78px;
+  }
 }
 </style>
