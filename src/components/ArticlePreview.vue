@@ -195,9 +195,25 @@ function detectDarkColorMode() {
 const isDarkMode = ref(detectDarkColorMode());
 const shouldAdaptDarkPreview = computed(() => isDarkMode.value);
 let darkModeObserver = null;
+let darkModeSyncRaf = 0;
 
 function syncDarkModeState() {
-  isDarkMode.value = detectDarkColorMode();
+  const next = detectDarkColorMode();
+  if (next === isDarkMode.value) return;
+  if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') {
+    isDarkMode.value = next;
+    return;
+  }
+  if (darkModeSyncRaf) {
+    window.cancelAnimationFrame(darkModeSyncRaf);
+  }
+  darkModeSyncRaf = window.requestAnimationFrame(() => {
+    darkModeSyncRaf = 0;
+    const latest = detectDarkColorMode();
+    if (latest !== isDarkMode.value) {
+      isDarkMode.value = latest;
+    }
+  });
 }
 
 // ── Preview-Only Reading Width State & Persistence ──
@@ -1558,6 +1574,10 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener(APPEARANCE_MODE_UPDATED_EVENT, syncDarkModeState);
+  if (darkModeSyncRaf && typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+    window.cancelAnimationFrame(darkModeSyncRaf);
+    darkModeSyncRaf = 0;
+  }
   if (darkModeObserver) {
     darkModeObserver.disconnect();
     darkModeObserver = null;

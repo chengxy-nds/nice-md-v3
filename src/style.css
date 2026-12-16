@@ -2016,5 +2016,40 @@ html[data-color-mode="dark"] .liquid-droplet-wave {
   .is-droplet-rebound-row {
     animation: none !important;
   }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none !important;
+  }
 }
+
+/* ── Smooth Appearance Theme Switching (GPU Crossfade, Zero Per-Element Stutter) ── */
+html.is-theme-switching *,
+html.is-theme-switching *::before,
+html.is-theme-switching *::after {
+  transition-duration: 0s !important;
+}
+
+html.is-theme-switching .appearance-seg-glider {
+  transition-duration: 280ms !important;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 260ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  mix-blend-mode: normal;
+}
+
+html.is-theme-fade,
+html.is-theme-fade body,
+html.is-theme-fade .modal-card,
+html.is-theme-fade .modal-sidebar,
+html.is-theme-fade .settings-main-form,
+html.is-theme-fade .general-group-card {
+  transition:
+    background-color 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 

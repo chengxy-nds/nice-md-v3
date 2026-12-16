@@ -535,3 +535,208 @@ export async function fetchArticleImage(rawUrl) {
   };
 }
 
+export const DEFAULT_ZHUQUE_ENDPOINT =
+  'https://ai-gateway.edgeone.link/v1/providers/zhuque-text/classify';
+const ZHUQUE_TIMEOUT_MS = 30000;
+const ZHUQUE_MAX_TEXT_LENGTH = 120000;
+const ZHUQUE_POLL_MAX_ATTEMPTS = 15;
+const ZHUQUE_POLL_INTERVAL_MS = 800;
+
+export function resolveZhuqueDefaultConfig(env = {}) {
+  const apiKey = String(env.MAKERS_MODELS_KEY || env.ZHUQUE_API_KEY || '').trim();
+  const rawEndpoint = String(env.ZHUQUE_ENDPOINT || '').trim();
+  const checked = validateZhuqueEndpointUrl(rawEndpoint || DEFAULT_ZHUQUE_ENDPOINT);
+  const endpoint = checked.ok ? checked.url.href : DEFAULT_ZHUQUE_ENDPOINT;
+  return {
+    hasDefaultKey: Boolean(apiKey),
+    apiKey,
+    endpoint,
+  };
+}
+
+export function validateZhuqueEndpointUrl(rawUrl) {
+  const candidate =
+    typeof rawUrl === 'string' && rawUrl.trim() ? rawUrl.trim() : DEFAULT_ZHUQUE_ENDPOINT;
+  const baseCheck = validateExternalFetchUrl(candidate);
+  if (!baseCheck.ok) {
+    return baseCheck;
+  }
+  if (baseCheck.url.protocol !== 'https:') {
+    return { ok: false, error: '朱雀检测接口仅支持 https:// 安全协议' };
+  }
+  return baseCheck;
+}
+
+function extractZhuqueErrorMessage(payload, fallback) {
+  if (!payload || typeof payload !== 'object') return fallback;
+  const direct =
+    payload.error?.message ||
+    (typeof payload.error === 'string' ? payload.error : '') ||
+    payload.message ||
+    payload.msg ||
+    payload.detail ||
+    payload.Response?.Error?.Message;
+  return typeof direct === 'string' && direct.trim() ? direct.trim() : fallback;
+}
+
+function hasZhuqueResultPayload(payload) {
+  if (!payload || typeof payload !== 'object') return false;
+  const root = payload.data && typeof payload.data === 'object' ? payload.data : payload;
+  return Boolean(
+    Array.isArray(root.segment_labels) ||
+      Array.isArray(root.segments) ||
+      (root.labels_ratio && typeof root.labels_ratio === 'object') ||
+      typeof root.softmax_confidence === 'number'
+  );
+}
+
+function extractZhuqueTaskId(payload) {
+  if (!payload || typeof payload !== 'object') return '';
+  const root = payload.data && typeof payload.data === 'object' ? payload.data : payload;
+  const raw = root.TaskId || root.taskId || root.task_id || '';
+  return typeof raw === 'string' ? raw.trim() : '';
+}
+
+export async function callZhuqueTextDetect({ text, isMerge = false, apiKey = '', endpoint = '' } = {}) {
+  const cleanText = typeof text === 'string' ? text.trim() : '';
+  if (!cleanText) {
+    const err = new Error('检测文本不能为空');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (cleanText.length > ZHUQUE_MAX_TEXT_LENGTH) {
+    const err = new Error(`单次检测文本请控制在 ${ZHUQUE_MAX_TEXT_LENGTH} 字以内`);
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const cleanKey = typeof apiKey === 'string' ? apiKey.trim() : '';
+  if (!cleanKey) {
+    const err = new Error('请先在「配置中心 → AI 检测」填写腾讯朱雀 API Key');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const endpointCheck = validateZhuqueEndpointUrl(endpoint);
+  if (!endpointCheck.ok) {
+    const err = new Error(endpointCheck.error || '朱雀接口地址无效');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const targetUrl = endpointCheck.url;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ZHUQUE_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(targetUrl.href, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Authorization: `Bearer ${cleanKey}`,
+      },
+      body: JSON.stringify({
+        text: cleanText,
+        is_merge: Boolean(isMerge),
+      }),
+      redirect: 'error',
+      signal: controller.signal,
+    });
+
+    const rawText = await response.text();
+    let payload = null;
+    try {
+      payload = rawText ? JSON.parse(rawText) : null;
+    } catch {
+      payload = null;
+    }
+
+    if (!response.ok) {
+      const msg = extractZhuqueErrorMessage(
+        payload,
+        response.status === 401 || response.status === 403
+          ? '朱雀 API Key 无效或无调用权限'
+          : `朱雀检测接口返回 HTTP ${response.status}`
+      );
+      const err = new Error(msg);
+      err.statusCode = response.status >= 400 && response.status < 500 ? response.status : 502;
+      throw err;
+    }
+
+    if (!payload || typeof payload !== 'object') {
+      const err = new Error('朱雀检测接口返回了无法解析的响应格式');
+      err.statusCode = 502;
+      throw err;
+    }
+
+    if (hasZhuqueResultPayload(payload)) {
+      return payload;
+    }
+
+    // Optional async task polling if gateway returns a TaskId
+    const taskId = extractZhuqueTaskId(payload);
+    if (!taskId) {
+      return payload;
+    }
+
+    const queryUrl = `${targetUrl.origin}/v1/providers/zhuque-text/query/${encodeURIComponent(taskId)}`;
+    for (let attempt = 0; attempt < ZHUQUE_POLL_MAX_ATTEMPTS; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, ZHUQUE_POLL_INTERVAL_MS));
+      const pollRes = await fetch(queryUrl, {
+        method: 'GET',
+        headers: {
+          Accept: 'application/json',
+          Authorization: `Bearer ${cleanKey}`,
+          'Work-Infer-Action': 'query',
+        },
+        redirect: 'error',
+        signal: controller.signal,
+      });
+
+      const pollText = await pollRes.text();
+      let pollPayload = null;
+      try {
+        pollPayload = pollText ? JSON.parse(pollText) : null;
+      } catch {
+        pollPayload = null;
+      }
+
+      if (!pollRes.ok) {
+        const err = new Error(
+          extractZhuqueErrorMessage(pollPayload, `查询朱雀检测结果失败（HTTP ${pollRes.status}）`)
+        );
+        err.statusCode = pollRes.status >= 400 && pollRes.status < 500 ? pollRes.status : 502;
+        throw err;
+      }
+
+      if (hasZhuqueResultPayload(pollPayload)) {
+        return pollPayload;
+      }
+
+      const statusText = String(
+        pollPayload?.status || pollPayload?.data?.status || ''
+      ).toLowerCase();
+      if (statusText === 'failed' || statusText === 'error') {
+        const err = new Error(extractZhuqueErrorMessage(pollPayload, '朱雀检测任务执行失败'));
+        err.statusCode = 502;
+        throw err;
+      }
+    }
+
+    const timeoutErr = new Error('朱雀异步检测等待超时，请稍后重试');
+    timeoutErr.statusCode = 504;
+    throw timeoutErr;
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      const timeoutErr = new Error('朱雀检测请求超时，请稍后重试');
+      timeoutErr.statusCode = 504;
+      throw timeoutErr;
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+

@@ -132,6 +132,88 @@ export function applyAppearanceMode(
   return effective;
 }
 
+let themeSwitchCleanupTimer: ReturnType<typeof setTimeout> | null = null;
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  try {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch {
+    return false;
+  }
+}
+
+export function applyAppearanceModeWithTransition(
+  mode: AppearanceMode,
+  options?: { persist?: boolean; emit?: boolean; systemPrefersDark?: boolean }
+): EffectiveColorMode {
+  const normalized = normalizeAppearanceMode(mode);
+  const prefersDark =
+    typeof options?.systemPrefersDark === 'boolean'
+      ? options.systemPrefersDark
+      : getSystemPrefersDark();
+  const nextEffective = resolveEffectiveColorMode(normalized, prefersDark);
+
+  if (typeof document === 'undefined' || !document.documentElement) {
+    return applyAppearanceMode(normalized, options);
+  }
+
+  const root = document.documentElement;
+  const prevEffective: EffectiveColorMode =
+    root.classList.contains('dark') || root.getAttribute('data-color-mode') === 'dark'
+      ? 'dark'
+      : 'light';
+
+  if (prevEffective === nextEffective || prefersReducedMotion()) {
+    return applyAppearanceMode(normalized, options);
+  }
+
+  if (themeSwitchCleanupTimer !== null) {
+    clearTimeout(themeSwitchCleanupTimer);
+    themeSwitchCleanupTimer = null;
+  }
+
+  const startViewTransition = (document as unknown as {
+    startViewTransition?: (cb: () => void) => { finished?: Promise<void> };
+  }).startViewTransition;
+
+  if (typeof startViewTransition === 'function') {
+    root.classList.add('is-theme-switching');
+    const clearSwitchingFlag = () => {
+      root.classList.remove('is-theme-switching');
+      if (themeSwitchCleanupTimer !== null) {
+        clearTimeout(themeSwitchCleanupTimer);
+        themeSwitchCleanupTimer = null;
+      }
+    };
+
+    try {
+      const transition = startViewTransition.call(document, () => {
+        applyAppearanceMode(normalized, options);
+      });
+      themeSwitchCleanupTimer = setTimeout(clearSwitchingFlag, 420);
+      if (transition && transition.finished && typeof transition.finished.finally === 'function') {
+        transition.finished.finally(clearSwitchingFlag).catch(() => {});
+      }
+      return nextEffective;
+    } catch {
+      clearSwitchingFlag();
+      return applyAppearanceMode(normalized, options);
+    }
+  }
+
+  // Fallback for browsers without View Transitions API: soft unified root transition
+  root.classList.add('is-theme-fade');
+  const result = applyAppearanceMode(normalized, options);
+  themeSwitchCleanupTimer = setTimeout(() => {
+    root.classList.remove('is-theme-fade');
+    themeSwitchCleanupTimer = null;
+  }, 280);
+  return result;
+}
+
 let systemMediaQuery: MediaQueryList | null = null;
 let systemChangeListener: ((e: MediaQueryListEvent) => void) | null = null;
 let storageListener: ((e: StorageEvent) => void) | null = null;

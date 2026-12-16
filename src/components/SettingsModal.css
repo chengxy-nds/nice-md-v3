@@ -384,17 +384,19 @@ html[data-color-mode="dark"] .settings-sidebar {
   height: 36px;
   padding: 0 16px;
   border-radius: 8px;
-  border: 1px solid transparent;
-  background: var(--accent-color);
-  color: #fff;
+  border: 1px solid var(--btn-primary-border);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  box-shadow: var(--btn-primary-shadow);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: opacity 0.18s ease, transform 0.18s ease;
+  transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
 }
 
 .btn-create-custom-platform:hover {
-  opacity: 0.92;
+  background: var(--btn-primary-hover);
+  box-shadow: var(--btn-primary-hover-shadow);
   transform: translateY(-1px);
 }
 
@@ -651,24 +653,45 @@ html[data-color-mode="dark"] .local-folder-btn.is-primary {
 }
 
 .appearance-segmented {
+  position: relative;
   display: inline-grid;
-  grid-template-columns: repeat(3, minmax(0, auto));
+  grid-template-columns: repeat(3, minmax(76px, 1fr));
   align-items: center;
-  gap: 3px;
+  gap: 0;
   padding: 3px;
   border-radius: 10px;
   background: var(--bg-app);
   border: 1px solid var(--border-color);
   flex-shrink: 0;
+  isolation: isolate;
+}
+
+.appearance-seg-glider {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc((100% - 6px) / 3);
+  border-radius: 7px;
+  background: var(--bg-card);
+  border: 1px solid rgba(24, 24, 27, 0.14);
+  box-shadow: 0 2px 6px rgba(24, 24, 27, 0.08);
+  transform: translate3d(calc(var(--seg-index, 0) * 100%), 0, 0);
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  z-index: 0;
+  will-change: transform;
 }
 
 .appearance-seg-btn {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 5px;
   height: 30px;
-  padding: 0 11px;
+  padding: 0 10px;
   border: 1px solid transparent;
   border-radius: 7px;
   background: transparent;
@@ -678,12 +701,11 @@ html[data-color-mode="dark"] .local-folder-btn.is-primary {
   font-weight: 400;
   white-space: nowrap;
   cursor: pointer;
-  transition: transform 0.2s cubic-bezier(0.22, 1.15, 0.36, 1), background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  transition: transform 0.18s cubic-bezier(0.22, 1.15, 0.36, 1), color 0.18s ease;
 }
 
 .appearance-seg-btn:hover:not(.is-active) {
   color: var(--text-main);
-  background: rgba(15, 23, 42, 0.04);
 }
 
 .appearance-seg-btn:active {
@@ -691,24 +713,24 @@ html[data-color-mode="dark"] .local-folder-btn.is-primary {
 }
 
 .appearance-seg-btn.is-active {
-  background: var(--bg-card);
-  color: var(--brand-primary);
+  background: transparent;
+  color: var(--text-main);
   font-weight: 500;
-  border-color: rgba(24, 24, 27, 0.16);
-  box-shadow: 0 2px 6px rgba(24, 24, 27, 0.08);
+  border-color: transparent;
+  box-shadow: none;
 }
 
 html.dark .appearance-seg-btn:hover:not(.is-active),
 html[data-color-mode="dark"] .appearance-seg-btn:hover:not(.is-active) {
-  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-main);
 }
 
 html.dark .appearance-seg-btn.is-active,
 html[data-color-mode="dark"] .appearance-seg-btn.is-active {
-  background: rgba(244, 243, 239, 0.12);
-  color: var(--brand-primary);
-  border-color: rgba(244, 243, 239, 0.24);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  background: transparent;
+  color: #f4f3ef;
+  border-color: transparent;
+  box-shadow: none;
 }
 
 .general-select-wrap {
@@ -1468,24 +1490,25 @@ html[data-color-mode="dark"] .storage-fields .input-with-icon.is-invalid select 
 }
 
 .btn-save-storage {
-  background: var(--accent-color);
-  border: 1px solid var(--border-color);
-  color: #1e1e1e;
+  background: var(--btn-primary-bg);
+  border: 1px solid var(--btn-primary-border);
+  color: var(--btn-primary-text);
   padding: 8px 20px;
   border-radius: 8px;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   display: flex;
   align-items: center;
   gap: 6px;
   cursor: pointer;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--btn-primary-shadow);
   transition: background-color 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275), color 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275), transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
   font-family: inherit;
 }
 
 .btn-save-storage:hover {
-  background: var(--accent-hover);
+  background: var(--btn-primary-hover);
+  box-shadow: var(--btn-primary-hover-shadow);
   transform: translateY(-1px);
 }
 
@@ -1857,14 +1880,16 @@ html[data-color-mode="dark"] .storage-fields .input-with-icon.is-invalid select 
 }
 
 .hero-toggle-btn.btn-activate-switch {
-  background: var(--accent-color);
-  color: #ffffff;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  border-color: var(--btn-primary-border);
+  box-shadow: var(--btn-primary-shadow);
 }
 
 .hero-toggle-btn.btn-activate-switch:hover {
+  background: var(--btn-primary-hover);
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--btn-primary-hover-shadow);
 }
 
 /* 4. Connection Config Card */
@@ -2149,12 +2174,17 @@ html[data-color-mode="dark"] .storage-fields .input-with-icon.is-invalid select 
   border-radius: 7px;
   background: var(--btn-primary-bg);
   box-shadow: var(--btn-primary-shadow);
-  color: #fff;
+  color: var(--btn-primary-text);
   font: inherit;
   font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.sync-state-button:hover:not(:disabled):not(.is-active) {
+  background: var(--btn-primary-hover);
+  box-shadow: var(--btn-primary-hover-shadow);
 }
 
 .sync-state-button.is-active {
@@ -2347,21 +2377,25 @@ html[data-color-mode="dark"] .storage-fields .input-with-icon.is-invalid select 
   border-radius: 8px;
   font-size: 12px;
   font-weight: 600;
-  background: var(--accent-color);
-  color: #ffffff;
-  border: none;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  border: 1px solid var(--btn-primary-border);
+  box-shadow: var(--btn-primary-shadow);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
   font-family: inherit;
 }
 
 .btn-cloud-save:hover {
+  background: var(--btn-primary-hover);
   transform: translateY(-1px);
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--btn-primary-hover-shadow);
 }
 
 .btn-cloud-save.is-saved {
   background: #10b981;
+  color: #ffffff;
+  border-color: #059669;
 }
 
 /* 7. Result Banner & Stat Badges */
@@ -2771,7 +2805,7 @@ html[data-color-mode="dark"] .storage-fields .input-with-icon.is-invalid select 
     position: relative;
     isolation: isolate;
     display: grid !important;
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
     padding: 3px !important;
     gap: 0 !important;
     overflow: hidden !important;
@@ -2794,7 +2828,7 @@ html[data-color-mode="dark"] .storage-fields .input-with-icon.is-invalid select 
     top: 3px;
     bottom: 3px;
     left: 3px;
-    width: calc((100% - 6px) / 3);
+    width: calc((100% - 6px) / 4);
     border-radius: 999px;
     background: linear-gradient(180deg, #ffffff 0%, #f4f8fb 100%);
     box-shadow:
@@ -2819,7 +2853,8 @@ html[data-color-mode="dark"] .storage-fields .input-with-icon.is-invalid select 
   .platform-tab-btn,
   .general-tab-btn,
   .storage-tab-btn,
-  .cloud-tab-btn {
+  .cloud-tab-btn,
+  .ai-detect-tab-btn {
     position: relative;
     z-index: 1;
     overflow: hidden;
@@ -3624,7 +3659,7 @@ html[data-color-mode="dark"] .storage-fields .input-with-icon.is-invalid select 
   .btn-cloud-save,
   .sync-state-button:not(.is-active) {
     background: var(--btn-primary-bg) !important;
-    color: #ffffff !important;
+    color: var(--btn-primary-text) !important;
     border: 1px solid var(--btn-primary-border) !important;
     box-shadow: var(--btn-primary-shadow) !important;
   }
@@ -3645,7 +3680,7 @@ html[data-color-mode="dark"] .storage-fields .input-with-icon.is-invalid select 
   html[data-color-mode="dark"] .btn-cloud-save,
   html[data-color-mode="dark"] .sync-state-button:not(.is-active) {
     background: var(--btn-primary-bg) !important;
-    color: #ffffff !important;
+    color: var(--btn-primary-text) !important;
     border-color: var(--btn-primary-border) !important;
     box-shadow: var(--btn-primary-shadow) !important;
   }
@@ -3729,11 +3764,22 @@ html[data-color-mode="dark"] .storage-fields .input-with-icon.is-invalid select 
     grid-template-columns: repeat(3, minmax(0, 1fr));
     width: 100%;
     padding: 4px;
-    gap: 4px;
+    gap: 0;
     border-radius: 999px;
     background: rgba(15, 23, 42, 0.055);
     border: 1px solid rgba(15, 23, 42, 0.065);
     box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+  }
+
+  .appearance-seg-glider {
+    top: 4px;
+    bottom: 4px;
+    left: 4px;
+    width: calc((100% - 8px) / 3);
+    border-radius: 999px;
+    background: var(--btn-primary-bg);
+    border: 1px solid var(--btn-primary-border);
+    box-shadow: var(--btn-primary-shadow);
   }
 
   .appearance-seg-btn {
@@ -3744,15 +3790,15 @@ html[data-color-mode="dark"] .storage-fields .input-with-icon.is-invalid select 
     font-weight: 500;
     color: #475569;
     gap: 5px;
-    transition: transform 0.24s cubic-bezier(0.22, 1.15, 0.36, 1), background-color 0.2s ease, color 0.2s ease, box-shadow 0.22s ease;
+    transition: transform 0.24s cubic-bezier(0.22, 1.15, 0.36, 1), color 0.2s ease;
   }
 
   .appearance-seg-btn.is-active {
-    background: var(--btn-primary-bg);
-    color: #ffffff;
+    background: transparent;
+    color: var(--btn-primary-text);
     font-weight: 600;
-    border-color: var(--btn-primary-border);
-    box-shadow: var(--btn-primary-shadow);
+    border-color: transparent;
+    box-shadow: none;
   }
 
   .appearance-seg-btn:active {
@@ -3766,6 +3812,13 @@ html[data-color-mode="dark"] .storage-fields .input-with-icon.is-invalid select 
     box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
   }
 
+  html.dark .appearance-seg-glider,
+  html[data-color-mode="dark"] .appearance-seg-glider {
+    background: var(--btn-primary-bg);
+    border-color: var(--btn-primary-border);
+    box-shadow: var(--btn-primary-shadow);
+  }
+
   html.dark .appearance-seg-btn,
   html[data-color-mode="dark"] .appearance-seg-btn {
     color: #94a0b2;
@@ -3773,10 +3826,10 @@ html[data-color-mode="dark"] .storage-fields .input-with-icon.is-invalid select 
 
   html.dark .appearance-seg-btn.is-active,
   html[data-color-mode="dark"] .appearance-seg-btn.is-active {
-    background: var(--btn-primary-bg);
-    color: #ffffff;
-    border-color: var(--btn-primary-border);
-    box-shadow: var(--btn-primary-shadow);
+    background: transparent;
+    color: var(--btn-primary-text);
+    border-color: transparent;
+    box-shadow: none;
   }
 }
 
@@ -4014,7 +4067,7 @@ html[data-color-mode="dark"] .storage-fields .input-with-icon.is-invalid select 
     0 1px 0 rgba(255, 255, 255, 0.82);
 }
 
-.appearance-seg-btn.is-active {
+.appearance-seg-glider {
   background: linear-gradient(160deg, rgba(255, 255, 255, 0.98) 0%, rgba(244, 249, 254, 0.90) 100%);
   border: 1px solid rgba(255, 255, 255, 0.98);
   box-shadow:
@@ -4138,8 +4191,8 @@ html[data-color-mode="dark"] .appearance-segmented {
   box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.40);
 }
 
-html.dark .appearance-seg-btn.is-active,
-html[data-color-mode="dark"] .appearance-seg-btn.is-active {
+html.dark .appearance-seg-glider,
+html[data-color-mode="dark"] .appearance-seg-glider {
   background: linear-gradient(160deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.09) 100%);
   border-color: rgba(255, 255, 255, 0.16);
   box-shadow:
@@ -4212,4 +4265,167 @@ html[data-color-mode="dark"] .settings-card .form-group textarea:focus {
   border-color: rgba(255, 255, 255, 0.34);
   box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.10);
 }
+
+/* ── Tencent Zhuque AI Detection Settings Panel ── */
+.ai-detect-cred-card {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ai-detect-ready-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 7px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #15803d;
+  background: rgba(34, 197, 94, 0.12);
+}
+
+html.dark .ai-detect-ready-badge,
+html[data-color-mode="dark"] .ai-detect-ready-badge {
+  color: #86efac;
+  background: rgba(34, 197, 94, 0.16);
+}
+
+.ai-detect-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.ai-detect-field-head label {
+  margin-bottom: 0 !important;
+}
+
+.ai-detect-field-tag {
+  font-size: 11px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: var(--text-muted);
+}
+
+.ai-detect-cred-card .form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin-bottom: 0;
+}
+
+.ai-detect-cred-card .form-group label {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-main);
+}
+
+.ai-detect-cred-card .form-group input[type="text"],
+.ai-detect-cred-card .form-group input[type="password"],
+.ai-detect-cred-card .form-group input[type="url"] {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-input, var(--bg-card));
+  color: var(--text-main);
+  font-size: 13px;
+  font-family: inherit;
+  box-sizing: border-box;
+  outline: none;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+.ai-detect-cred-card .form-group input::placeholder {
+  color: var(--text-muted);
+  opacity: 0.72;
+}
+
+.ai-detect-cred-card .form-hint {
+  margin: 6px 0 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.ai-detect-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.ai-detect-password-wrap input {
+  width: 100%;
+  padding-right: 38px !important;
+}
+
+.ai-detect-eye-btn {
+  position: absolute;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.ai-detect-eye-btn:hover {
+  color: var(--text-main);
+  background: var(--sidebar-hover);
+}
+
+.ai-detect-test-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+
+.ai-detect-test-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-main);
+  cursor: pointer;
+}
+
+.ai-detect-test-msg {
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.ai-detect-test-msg.is-success {
+  color: #15803d;
+}
+
+.ai-detect-test-msg.is-error {
+  color: #dc2626;
+}
+
+html.dark .ai-detect-test-msg.is-success,
+html[data-color-mode="dark"] .ai-detect-test-msg.is-success {
+  color: #86efac;
+}
+
+html.dark .ai-detect-test-msg.is-error,
+html[data-color-mode="dark"] .ai-detect-test-msg.is-error {
+  color: #fca5a5;
+}
+
 

@@ -4386,4 +4386,90 @@ html[data-color-mode="dark"] .app-container.has-desktop-titlebar .tc-studio {
   border-right-color: transparent;
 }
 
+/* ── Tencent Zhuque AI Detection Toolbar Trigger & Floating Card Anchor ── */
+.workspace-column.editor-column {
+  position: relative;
+}
+
+.workspace-toolbar .btn-toolbar-ai-detect {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+
+.workspace-toolbar .btn-toolbar-ai-detect:hover:not(:disabled) {
+  background: rgba(15, 23, 42, 0.06);
+  color: var(--text-main);
+}
+
+.workspace-toolbar .btn-toolbar-ai-detect:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.workspace-toolbar .btn-toolbar-ai-detect.is-active {
+  background: rgba(248, 196, 196, 0.28);
+  border-color: rgba(220, 92, 92, 0.28);
+  color: #9f2d2d;
+}
+
+.workspace-toolbar .btn-toolbar-ai-detect:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.workspace-toolbar .btn-toolbar-ai-detect .ai-detect-btn-pct {
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(220, 92, 92, 0.14);
+}
+
+.workspace-toolbar .btn-toolbar-ai-detect .spin-icon {
+  animation: toolbar-ai-spin 0.85s linear infinite;
+}
+
+@keyframes toolbar-ai-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+html.dark .workspace-toolbar .btn-toolbar-ai-detect,
+html[data-color-mode="dark"] .workspace-toolbar .btn-toolbar-ai-detect {
+  color: var(--text-secondary);
+}
+
+html.dark .workspace-toolbar .btn-toolbar-ai-detect:hover:not(:disabled),
+html[data-color-mode="dark"] .workspace-toolbar .btn-toolbar-ai-detect:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-main);
+}
+
+html.dark .workspace-toolbar .btn-toolbar-ai-detect.is-active,
+html[data-color-mode="dark"] .workspace-toolbar .btn-toolbar-ai-detect.is-active {
+  background: rgba(248, 134, 134, 0.18);
+  border-color: rgba(248, 134, 134, 0.34);
+  color: #fca5a5;
+}
+
+html.dark .workspace-toolbar .btn-toolbar-ai-detect .ai-detect-btn-pct,
+html[data-color-mode="dark"] .workspace-toolbar .btn-toolbar-ai-detect .ai-detect-btn-pct {
+  background: rgba(248, 134, 134, 0.22);
+}
+
+
 

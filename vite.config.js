@@ -11,6 +11,9 @@ import {
   isAllowedProxyHeader,
   fetchArticleHtml,
   fetchArticleImage,
+  DEFAULT_ZHUQUE_ENDPOINT,
+  resolveZhuqueDefaultConfig,
+  callZhuqueTextDetect,
 } from './api/lib/proxy-shared.js'
 
 function normalizeGithubRepoSlug(raw) {
@@ -365,6 +368,101 @@ function createLatestVersionMiddleware() {
   };
 }
 
+function resolveLocalDefaultZhuqueConfig() {
+  return resolveZhuqueDefaultConfig({
+    ...process.env,
+    ...loadEnv('development', process.cwd(), ''),
+  });
+}
+
+function createZhuqueDetectMiddleware() {
+  return async (req, res, next) => {
+    const pathname = (req.url || '').split('?')[0];
+    if (pathname !== '/api/zhuque-detect') {
+      next();
+      return;
+    }
+
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Zhuque-Api-Key');
+
+    if (req.method === 'OPTIONS') {
+      res.statusCode = 204;
+      res.end();
+      return;
+    }
+
+    const defaultCfg = resolveLocalDefaultZhuqueConfig();
+
+    if (req.method === 'GET') {
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.end(
+        JSON.stringify({
+          status: 'ok',
+          hasDefaultKey: defaultCfg.hasDefaultKey,
+          defaultEndpoint: defaultCfg.endpoint || DEFAULT_ZHUQUE_ENDPOINT,
+        })
+      );
+      return;
+    }
+
+    if (req.method === 'POST') {
+      const chunks = [];
+      let totalBytes = 0;
+      let aborted = false;
+      req.on('data', (chunk) => {
+        totalBytes += chunk.length;
+        if (totalBytes > 2 * 1024 * 1024) {
+          aborted = true;
+          res.statusCode = 413;
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.end(JSON.stringify({ success: false, error: '请求体过大' }));
+          req.destroy();
+          return;
+        }
+        chunks.push(chunk);
+      });
+      req.on('end', async () => {
+        if (aborted) return;
+        try {
+          const bodyStr = Buffer.concat(chunks).toString('utf8');
+          const body = bodyStr ? JSON.parse(bodyStr) : {};
+          const rawHeaderKey = req.headers['x-zhuque-api-key'];
+          const headerKey = typeof rawHeaderKey === 'string' ? rawHeaderKey.trim() : '';
+          const bodyKey = typeof body?.apiKey === 'string' ? body.apiKey.trim() : '';
+          const userKey = headerKey || bodyKey;
+          const effectiveKey = userKey || defaultCfg.apiKey;
+          const effectiveEndpoint =
+            typeof body?.endpoint === 'string' && body.endpoint.trim()
+              ? body.endpoint.trim()
+              : defaultCfg.endpoint;
+
+          const result = await callZhuqueTextDetect({
+            text: body?.text,
+            isMerge: Boolean(body?.is_merge),
+            apiKey: effectiveKey,
+            endpoint: effectiveEndpoint,
+          });
+          res.statusCode = 200;
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.end(JSON.stringify(result));
+        } catch (err) {
+          res.statusCode = err?.statusCode || 502;
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.end(JSON.stringify({ success: false, error: err?.message || '朱雀检测请求失败' }));
+        }
+      });
+      return;
+    }
+
+    res.statusCode = 405;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.end(JSON.stringify({ success: false, error: 'Method Not Allowed' }));
+  };
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   base: process.env.ELECTRON_BUILD === '1' ? './' : '/',
@@ -394,12 +492,14 @@ export default defineConfig({
         server.middlewares.use(createOssProxyMiddleware());
         server.middlewares.use(createTidbProxyMiddleware());
         server.middlewares.use(createArticleProxyMiddleware());
+        server.middlewares.use(createZhuqueDetectMiddleware());
         server.middlewares.use(createLatestVersionMiddleware());
       },
       configurePreviewServer(server) {
         server.middlewares.use(createOssProxyMiddleware());
         server.middlewares.use(createTidbProxyMiddleware());
         server.middlewares.use(createArticleProxyMiddleware());
+        server.middlewares.use(createZhuqueDetectMiddleware());
         server.middlewares.use(createLatestVersionMiddleware());
       }
     },

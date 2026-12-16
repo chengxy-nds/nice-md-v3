@@ -32,14 +32,25 @@ import {
   Moon,
   FolderOpen,
   HardDrive,
-  ExternalLink
+  ExternalLink,
+  ScanSearch
 } from '@lucide/vue';
 import {
   APPEARANCE_MODE_OPTIONS,
   DEFAULT_APPEARANCE_MODE,
   loadAppearanceMode,
-  applyAppearanceMode
+  applyAppearanceMode,
+  applyAppearanceModeWithTransition
 } from '../utils/appearanceMode';
+import {
+  DEFAULT_ZHUQUE_ENDPOINT,
+  ZHUQUE_CONFIG_UPDATED_EVENT,
+  loadZhuqueConfig,
+  saveZhuqueConfig,
+  isZhuqueReady,
+  checkZhuqueProxyStatus,
+  requestZhuqueDetect
+} from '../utils/zhuqueDetect';
 import { showConfirm } from '../utils/confirmDialog';
 import { soundEngine } from '../utils/synthAudio';
 import {
@@ -1507,10 +1518,15 @@ async function handleClearLocalFolder() {
   void flushDesktopConfigBackup();
 }
 
+const appearanceModeIndex = computed(() => {
+  const idx = APPEARANCE_MODE_OPTIONS.findIndex((opt) => opt.value === appearanceMode.value);
+  return idx >= 0 ? idx : 0;
+});
+
 const selectAppearanceMode = (mode) => {
   if (appearanceMode.value === mode) return;
   appearanceMode.value = mode;
-  applyAppearanceMode(mode, { persist: true, emit: true });
+  applyAppearanceModeWithTransition(mode, { persist: true, emit: true });
   soundEngine.playClick();
   const labelMap = {
     system: '已切换为跟随系统',
@@ -1519,6 +1535,72 @@ const selectAppearanceMode = (mode) => {
   };
   notifyToast(labelMap[mode] || '已更新外观主题', 'success');
 };
+
+// ── Tencent Zhuque AI Detection Settings ──
+const zhuqueForm = reactive(loadZhuqueConfig());
+const showZhuqueApiKey = ref(false);
+const zhuqueServerHasDefaultKey = ref(false);
+const zhuqueTesting = ref(false);
+const zhuqueTestState = ref('');
+const zhuqueTestMessage = ref('');
+
+const zhuqueReadyState = computed(() =>
+  isZhuqueReady(zhuqueForm, zhuqueServerHasDefaultKey.value)
+);
+
+async function refreshZhuqueSettingsState() {
+  const loaded = loadZhuqueConfig();
+  zhuqueForm.enabled = loaded.enabled;
+  zhuqueForm.apiKey = loaded.apiKey;
+  zhuqueForm.endpoint = loaded.endpoint || DEFAULT_ZHUQUE_ENDPOINT;
+  zhuqueForm.skipCodeAndFrontMatter = loaded.skipCodeAndFrontMatter;
+  zhuqueTestState.value = '';
+  zhuqueTestMessage.value = '';
+  const status = await checkZhuqueProxyStatus();
+  zhuqueServerHasDefaultKey.value = Boolean(status?.hasDefaultKey);
+}
+
+function resetZhuqueEndpointToDefault() {
+  soundEngine.playClick();
+  zhuqueForm.endpoint = DEFAULT_ZHUQUE_ENDPOINT;
+}
+
+async function handleTestZhuqueConnection() {
+  if (zhuqueTesting.value) return;
+  soundEngine.playClick();
+
+  const hasKey = Boolean(String(zhuqueForm.apiKey || '').trim()) || zhuqueServerHasDefaultKey.value;
+  if (!hasKey) {
+    zhuqueTestState.value = 'error';
+    zhuqueTestMessage.value = '请先填写 API Key';
+    return;
+  }
+
+  zhuqueTesting.value = true;
+  zhuqueTestState.value = '';
+  zhuqueTestMessage.value = '';
+  try {
+    const sample =
+      '今天下午整理了一周的笔记，顺手把编辑器里的排版细节重新打磨了一遍。真正好用的工具往往安静克制，不会打断写作时的节奏。';
+    const result = await requestZhuqueDetect({
+      markdown: sample,
+      config: {
+        enabled: true,
+        apiKey: zhuqueForm.apiKey,
+        endpoint: zhuqueForm.endpoint,
+        skipCodeAndFrontMatter: false
+      }
+    });
+    zhuqueTestState.value = 'success';
+    zhuqueTestMessage.value = `连接正常 · 示例文本人工特征 ${result.ratios.human.toFixed(1)}%`;
+    soundEngine.playChime();
+  } catch (err) {
+    zhuqueTestState.value = 'error';
+    zhuqueTestMessage.value = err?.message || '连接测试失败，请检查密钥与接口地址';
+  } finally {
+    zhuqueTesting.value = false;
+  }
+}
 
 const emitSettingsUpdated = () => {
   window.dispatchEvent(new CustomEvent(EDITOR_SETTINGS_UPDATED_EVENT));
@@ -1628,7 +1710,7 @@ watch(() => props.isOpen, (newVal) => {
     if (
       typeof window !== 'undefined' &&
       window.innerWidth <= 768 &&
-      !['general', 'storage', 'cloud', 'neon'].includes(activeTab.value)
+      !['general', 'storage', 'cloud', 'neon', 'ai-detect'].includes(activeTab.value)
     ) {
       activeTab.value = 'general';
     }
@@ -1638,6 +1720,7 @@ watch(() => props.isOpen, (newVal) => {
     refreshCloudState();
     cloudProvider.value = getActiveCloudProvider();
     resetCloudTransientUi();
+    void refreshZhuqueSettingsState();
     storageTestResult.value = '';
     storageTestMsg.value = '';
     clearStorageValidationState();
@@ -1675,6 +1758,7 @@ const openPlatformManagement = () => {
 function getCurrentSaveToastLabel() {
   if (activeTab.value === 'general') return '已保存通用设置';
   if (activeTab.value === 'storage') return `已保存 ${activeProviderMeta.value?.name || '图床'} 配置`;
+  if (activeTab.value === 'ai-detect') return '已保存朱雀 AI 检测配置';
   if (activeTab.value === 'cloud' || activeTab.value === 'neon') {
     const providerLabel = CLOUD_SYNC_PROVIDERS[cloudProvider.value]?.name || '云端同步';
     return `已保存 ${providerLabel} 同步配置`;
@@ -1749,6 +1833,17 @@ const handleSave = async () => {
     if (currentCustom) {
       const latest = persistedCustomPlatforms.find((p) => p.id === currentCustom.id);
       if (latest) realtimeSyncCustomPlatform(latest);
+    }
+
+    const persistedZhuque = saveZhuqueConfig({
+      enabled: zhuqueForm.enabled,
+      apiKey: zhuqueForm.apiKey,
+      endpoint: zhuqueForm.endpoint,
+      skipCodeAndFrontMatter: zhuqueForm.skipCodeAndFrontMatter
+    });
+    zhuqueForm.endpoint = persistedZhuque.endpoint;
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(ZHUQUE_CONFIG_UPDATED_EVENT, { detail: persistedZhuque }));
     }
 
     // Flush all persistent settings to Electron userData disk mirror immediately
@@ -1839,6 +1934,28 @@ const handleReset = async () => {
       storageTestMsg.value = '';
       clearStorageValidationState();
       notifyToast('已恢复默认图床设置', 'warning');
+    }
+    return;
+  }
+  if (activeTab.value === 'ai-detect') {
+    const ok = await showConfirm({
+      title: '恢复默认 AI 检测设置',
+      message: '确认清空朱雀 API Key 并恢复默认检测接口地址吗？',
+      confirmText: '恢复默认',
+      danger: true
+    });
+    if (ok) {
+      zhuqueForm.enabled = false;
+      zhuqueForm.apiKey = '';
+      zhuqueForm.endpoint = DEFAULT_ZHUQUE_ENDPOINT;
+      zhuqueForm.skipCodeAndFrontMatter = true;
+      const saved = saveZhuqueConfig({ ...zhuqueForm });
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent(ZHUQUE_CONFIG_UPDATED_EVENT, { detail: saved }));
+      }
+      zhuqueTestState.value = '';
+      zhuqueTestMessage.value = '';
+      notifyToast('已恢复默认 AI 检测设置', 'warning');
     }
     return;
   }
@@ -1972,6 +2089,18 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || Bo
               <span v-if="isCloudSyncEnabled()" class="cloud-active-dot" title="云端同步已开启"></span>
             </button>
 
+            <!-- AI 检测 Tab (腾讯朱雀) -->
+            <button
+              type="button"
+              class="platform-tab-btn ai-detect-tab-btn"
+              :class="{ 'is-active': activeTab === 'ai-detect' }"
+              @click="selectPlatform('ai-detect')"
+            >
+              <ScanSearch size="14" class="ai-detect-indicator-icon" />
+              <span class="tab-label">AI 检测</span>
+              <span v-if="zhuqueReadyState" class="cloud-active-dot" title="朱雀 AI 检测已启用"></span>
+            </button>
+
             <div class="sidebar-divider"></div>
             <div class="sidebar-title platform-management-title">内容分发</div>
             <button
@@ -2008,7 +2137,13 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || Bo
                     }}
                   </p>
                 </div>
-                <div class="appearance-segmented" role="radiogroup" aria-label="外观主题">
+                <div
+                  class="appearance-segmented"
+                  role="radiogroup"
+                  aria-label="外观主题"
+                  :style="{ '--seg-index': appearanceModeIndex }"
+                >
+                  <span class="appearance-seg-glider" aria-hidden="true"></span>
                   <button
                     v-for="opt in APPEARANCE_MODE_OPTIONS"
                     :key="opt.value"
@@ -2959,6 +3094,126 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || Bo
           </div>
         </div>
 
+        <!-- AI 检测 (腾讯朱雀) View -->
+        <div class="settings-main-form general-settings-form ai-detect-settings-form" v-else-if="activeTab === 'ai-detect'">
+          <section class="general-section">
+            <div class="general-section-label">检测引擎</div>
+            <div class="general-group-card">
+              <div class="general-row">
+                <div class="general-row-info">
+                  <div class="general-row-title-line">
+                    <span class="general-row-title">腾讯朱雀 AI 文本检测</span>
+                    <span v-if="zhuqueReadyState" class="ai-detect-ready-badge">已就绪</span>
+                  </div>
+                  <p class="general-row-desc">启用后设为默认引擎，可在编辑器顶部工具栏一键检测并三色标注段落。</p>
+                </div>
+                <label class="modern-switch">
+                  <input
+                    type="checkbox"
+                    aria-label="启用腾讯朱雀 AI 检测并设为默认"
+                    v-model="zhuqueForm.enabled"
+                  />
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div class="general-row">
+                <div class="general-row-info">
+                  <div class="general-row-title-line">
+                    <span class="general-row-title">跳过代码块与 Front Matter</span>
+                  </div>
+                  <p class="general-row-desc">仅检测正文段落，减少代码与文档头部的误判干扰。</p>
+                </div>
+                <label class="modern-switch">
+                  <input
+                    type="checkbox"
+                    aria-label="跳过代码块与 Front Matter"
+                    v-model="zhuqueForm.skipCodeAndFrontMatter"
+                  />
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+          </section>
+
+          <section class="general-section">
+            <div class="general-section-label">接口凭据</div>
+            <div class="general-group-card ai-detect-cred-card">
+              <div class="form-group">
+                <div class="ai-detect-field-head">
+                  <label for="zhuque-api-key-input">API Key</label>
+                  <span class="ai-detect-field-tag">MAKERS_MODELS_KEY</span>
+                </div>
+                <div class="ai-detect-password-wrap">
+                  <input
+                    id="zhuque-api-key-input"
+                    :type="showZhuqueApiKey ? 'text' : 'password'"
+                    v-model="zhuqueForm.apiKey"
+                    autocomplete="off"
+                    spellcheck="false"
+                    :placeholder="zhuqueServerHasDefaultKey ? '服务端已配置默认密钥（填写可覆盖）' : '输入 EdgeOne Makers API Key'"
+                  />
+                  <button
+                    type="button"
+                    class="ai-detect-eye-btn"
+                    :aria-label="showZhuqueApiKey ? '隐藏密钥' : '显示密钥'"
+                    @click="showZhuqueApiKey = !showZhuqueApiKey"
+                  >
+                    <EyeOff v-if="showZhuqueApiKey" :size="15" />
+                    <Eye v-else :size="15" />
+                  </button>
+                </div>
+                <small v-if="zhuqueServerHasDefaultKey" class="help-text">
+                  检测到服务端默认密钥，留空即可直接调用。
+                </small>
+              </div>
+
+              <div class="form-group">
+                <div class="ai-detect-field-head">
+                  <label for="zhuque-endpoint-input">检测接口地址</label>
+                  <button
+                    v-if="zhuqueForm.endpoint !== DEFAULT_ZHUQUE_ENDPOINT"
+                    type="button"
+                    class="general-inline-action"
+                    @click="resetZhuqueEndpointToDefault"
+                  >
+                    恢复默认
+                  </button>
+                </div>
+                <input
+                  id="zhuque-endpoint-input"
+                  type="url"
+                  v-model="zhuqueForm.endpoint"
+                  autocomplete="off"
+                  spellcheck="false"
+                  :placeholder="DEFAULT_ZHUQUE_ENDPOINT"
+                />
+                <small class="help-text">默认走腾讯 EdgeOne Makers 网关（HTTPS），请求经本地/服务端安全转发。</small>
+              </div>
+
+              <div class="ai-detect-test-row">
+                <button
+                  type="button"
+                  class="btn-test-connection ai-detect-test-btn"
+                  :disabled="zhuqueTesting"
+                  @click="handleTestZhuqueConnection"
+                >
+                  <RefreshCw v-if="zhuqueTesting" :size="14" class="spin-icon" />
+                  <Wifi v-else :size="14" />
+                  <span>{{ zhuqueTesting ? '检测连接中...' : '测试连接' }}</span>
+                </button>
+                <span
+                  v-if="zhuqueTestMessage"
+                  class="ai-detect-test-msg"
+                  :class="zhuqueTestState === 'success' ? 'is-success' : 'is-error'"
+                >
+                  {{ zhuqueTestMessage }}
+                </span>
+              </div>
+            </div>
+          </section>
+        </div>
+
         <div class="settings-main-form empty-form-state" v-else>
           <Info size="24" />
           <p>请在左侧选择配置项</p>
@@ -2982,7 +3237,7 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || Bo
             <Save v-if="saveStatus !== 'success'" size="14" />
             <span v-if="saveStatus === ''">保存配置</span>
             <span v-else-if="saveStatus === 'saving'">保存中...</span>
-            <span v-else-if="saveStatus === 'success'">{{ activeTab === 'storage' ? '图床配置已保存' : (activeTab === 'cloud' || activeTab === 'neon') ? '云端配置已保存' : '配置已保存' }}</span>
+            <span v-else-if="saveStatus === 'success'">{{ activeTab === 'storage' ? '图床配置已保存' : activeTab === 'ai-detect' ? '检测配置已保存' : (activeTab === 'cloud' || activeTab === 'neon') ? '云端配置已保存' : '配置已保存' }}</span>
             <span v-else-if="saveStatus === 'error'">保存失败</span>
           </button>
         </div>

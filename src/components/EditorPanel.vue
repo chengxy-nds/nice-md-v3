@@ -106,9 +106,10 @@ import {
   rectangularSelection,
   crosshairCursor,
   highlightActiveLine,
-  keymap
+  keymap,
+  Decoration
 } from '@codemirror/view';
-import { EditorSelection, EditorState } from '@codemirror/state';
+import { EditorSelection, EditorState, RangeSetBuilder, StateEffect, StateField } from '@codemirror/state';
 import {
   indentOnInput,
   syntaxHighlighting,
@@ -2117,6 +2118,83 @@ const markdownHighlightStyle = HighlightStyle.define([
 
 const editorStateCache = createLruCache(24);
 let cachedCmExtensionsKey = '';
+const setZhuqueDecorationsEffect = StateEffect.define();
+
+const zhuqueDecorationsField = StateField.define({
+  create() {
+    return Decoration.none;
+  },
+  update(decorations, tr) {
+    let next = decorations.map(tr.changes);
+    for (const effect of tr.effects) {
+      if (effect.is(setZhuqueDecorationsEffect)) {
+        next = effect.value;
+      }
+    }
+    return next;
+  },
+  provide: (field) => EditorView.decorations.from(field)
+});
+
+function buildZhuqueDecorationSet(docLength, segments = [], activeSegmentId = '') {
+  if (!Array.isArray(segments) || segments.length === 0 || docLength <= 0) {
+    return Decoration.none;
+  }
+  const normalized = segments
+    .map((seg) => {
+      const from = Math.max(0, Math.min(docLength, Number(seg?.from ?? 0)));
+      const to = Math.max(0, Math.min(docLength, Number(seg?.to ?? 0)));
+      return {
+        id: seg?.id || '',
+        from,
+        to,
+        category: seg?.category || 'human'
+      };
+    })
+    .filter((seg) => seg.to > seg.from)
+    .sort((a, b) => (a.from !== b.from ? a.from - b.from : a.to - b.to));
+
+  const builder = new RangeSetBuilder();
+  for (const seg of normalized) {
+    const cls =
+      seg.category === 'ai'
+        ? 'cm-zhuque-ai'
+        : seg.category === 'suspected'
+          ? 'cm-zhuque-suspected'
+          : 'cm-zhuque-human';
+    const activeCls = activeSegmentId && seg.id === activeSegmentId ? ' cm-zhuque-active' : '';
+    builder.add(seg.from, seg.to, Decoration.mark({ class: `${cls}${activeCls}` }));
+  }
+  return builder.finish();
+}
+
+function setZhuqueHighlights(segments = [], activeSegmentId = '') {
+  if (!cmView) return;
+  const deco = buildZhuqueDecorationSet(cmView.state.doc.length, segments, activeSegmentId);
+  cmView.dispatch({
+    effects: setZhuqueDecorationsEffect.of(deco)
+  });
+}
+
+function clearZhuqueHighlights() {
+  if (!cmView) return;
+  cmView.dispatch({
+    effects: setZhuqueDecorationsEffect.of(Decoration.none)
+  });
+}
+
+function focusZhuqueSegment(from, to) {
+  if (!cmView) return;
+  const docLen = cmView.state.doc.length;
+  const safeFrom = Math.max(0, Math.min(docLen, Number(from ?? 0)));
+  const safeTo = Math.max(safeFrom, Math.min(docLen, Number(to ?? safeFrom)));
+  cmView.dispatch({
+    selection: EditorSelection.range(safeFrom, safeTo),
+    effects: EditorView.scrollIntoView(safeFrom, { y: 'center' })
+  });
+  cmView.focus();
+}
+
 let cachedCmExtensions = null;
 
 function buildCmExtensions() {
@@ -2257,6 +2335,7 @@ function buildCmExtensions() {
     cmPlaceholder("从这里开始写作… 支持 Markdown，也可以直接粘贴或拖入文件。"),
     markdown(),
     EditorView.lineWrapping,
+    zhuqueDecorationsField,
     customMarkdownTheme,
     EditorView.domEventHandlers({
       focus: () => {
@@ -2552,7 +2631,10 @@ defineExpose({
   triggerFileInput,
   clearContent,
   insertTextAtCursor,
-  openCropper: handleStartCrop
+  openCropper: handleStartCrop,
+  setZhuqueHighlights,
+  clearZhuqueHighlights,
+  focusZhuqueSegment
 })
 </script>
 
@@ -6110,5 +6192,54 @@ html[data-color-mode="dark"] .url-import-cover-btn {
     padding: 9px 10px;
     gap: 6px;
   }
+}
+
+/* ── Tencent Zhuque AI Detection 3-Color Segment Highlights ── */
+.codemirror-markdown-editor .cm-zhuque-human {
+  background-color: rgba(191, 227, 180, 0.46);
+  border-radius: 3px;
+  padding: 1px 0;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.codemirror-markdown-editor .cm-zhuque-suspected {
+  background-color: rgba(245, 216, 169, 0.56);
+  border-radius: 3px;
+  padding: 1px 0;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.codemirror-markdown-editor .cm-zhuque-ai {
+  background-color: rgba(248, 196, 196, 0.60);
+  border-radius: 3px;
+  padding: 1px 0;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.codemirror-markdown-editor .cm-zhuque-active {
+  box-shadow: 0 0 0 1.5px rgba(217, 119, 6, 0.78);
+}
+
+html.dark .codemirror-markdown-editor .cm-zhuque-human,
+html[data-color-mode="dark"] .codemirror-markdown-editor .cm-zhuque-human {
+  background-color: rgba(134, 210, 122, 0.22);
+}
+
+html.dark .codemirror-markdown-editor .cm-zhuque-suspected,
+html[data-color-mode="dark"] .codemirror-markdown-editor .cm-zhuque-suspected {
+  background-color: rgba(245, 192, 108, 0.26);
+}
+
+html.dark .codemirror-markdown-editor .cm-zhuque-ai,
+html[data-color-mode="dark"] .codemirror-markdown-editor .cm-zhuque-ai {
+  background-color: rgba(248, 134, 134, 0.28);
+}
+
+html.dark .codemirror-markdown-editor .cm-zhuque-active,
+html[data-color-mode="dark"] .codemirror-markdown-editor .cm-zhuque-active {
+  box-shadow: 0 0 0 1.5px rgba(251, 191, 36, 0.85);
 }
 </style>

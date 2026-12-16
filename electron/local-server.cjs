@@ -132,7 +132,7 @@ function applySameOriginCors(req, res, expectedOrigin) {
     res.setHeader('Vary', 'Origin');
   }
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-TiDB-Target-URL, X-TiDB-Use-Default, TiDB-Database');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-TiDB-Target-URL, X-TiDB-Use-Default, TiDB-Database, X-Zhuque-Api-Key');
 }
 
 /**
@@ -439,6 +439,67 @@ async function startLocalServer(options = {}) {
           message: err?.message || 'TiDB Proxy Gateway Error',
         });
       }
+      return;
+    }
+
+    // ── 3.5 `/api/zhuque-detect` ──
+    if (pathname === '/api/zhuque-detect') {
+      if (!isAllowedLoopbackOrigin(req, boundOrigin)) {
+        sendJson(res, 403, { success: false, error: 'Cross-origin request rejected' });
+        return;
+      }
+      applySameOriginCors(req, res, boundOrigin);
+      if (req.method === 'OPTIONS') {
+        res.statusCode = 204;
+        res.end();
+        return;
+      }
+
+      const env = resolveDesktopEnv(envDirs);
+      const defaultCfg = shared.resolveZhuqueDefaultConfig(env);
+
+      if (req.method === 'GET') {
+        sendJson(res, 200, {
+          status: 'ok',
+          runtime: 'electron-local',
+          hasDefaultKey: defaultCfg.hasDefaultKey,
+          defaultEndpoint: defaultCfg.endpoint || shared.DEFAULT_ZHUQUE_ENDPOINT,
+        });
+        return;
+      }
+
+      if (req.method === 'POST') {
+        try {
+          const bodyBuf = await readRequestBody(req);
+          const bodyStr = bodyBuf.toString('utf8');
+          const body = bodyStr ? JSON.parse(bodyStr) : {};
+          const rawHeaderKey = req.headers['x-zhuque-api-key'];
+          const headerKey = typeof rawHeaderKey === 'string' ? rawHeaderKey.trim() : '';
+          const bodyKey = typeof body?.apiKey === 'string' ? body.apiKey.trim() : '';
+          const userKey = headerKey || bodyKey;
+          const effectiveKey = userKey || defaultCfg.apiKey;
+          const effectiveEndpoint =
+            typeof body?.endpoint === 'string' && body.endpoint.trim()
+              ? body.endpoint.trim()
+              : defaultCfg.endpoint;
+
+          const result = await shared.callZhuqueTextDetect({
+            text: body?.text,
+            isMerge: Boolean(body?.is_merge),
+            apiKey: effectiveKey,
+            endpoint: effectiveEndpoint,
+          });
+          sendJson(res, 200, result);
+        } catch (err) {
+          sendJson(res, err?.statusCode || 502, {
+            success: false,
+            error: err?.message || '朱雀检测请求失败',
+          });
+        }
+        return;
+      }
+
+      sendJson(res, 405, { success: false, error: 'Method Not Allowed' });
       return;
     }
 

@@ -99,6 +99,7 @@ test('getSettingsTabGliderIndex maps top-level tabs accurately', () => {
   assert.equal(getSettingsTabGliderIndex('storage'), 1);
   assert.equal(getSettingsTabGliderIndex('cloud'), 2);
   assert.equal(getSettingsTabGliderIndex('neon'), 2);
+  assert.equal(getSettingsTabGliderIndex('ai-detect'), 3);
   assert.equal(getSettingsTabGliderIndex('wechat'), -1);
   assert.equal(getSettingsTabGliderIndex(null), -1);
 });

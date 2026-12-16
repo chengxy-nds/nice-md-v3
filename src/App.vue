@@ -5,7 +5,7 @@ import {
   Eye, EyeOff, Download, Undo2, Redo2, Code2, MoreHorizontal,
   ChevronDown, ChevronRight, FileCode, FileText, Globe, Settings, Check, X,
   History, Copy, Plus, Pencil, PenLine, ArrowLeftToLine, ArrowRightToLine, CircleX, ListX, Send, Palette,
-  LayoutGrid, Maximize, Minimize
+  LayoutGrid, Maximize, Minimize, ScanSearch, Loader2
 } from '@lucide/vue';
 import { applyTheme, getThemeDefaultStyles, getThemeSavedStyles, groupThemesByCategory, themes as themePresets } from './utils/themePresets';
 import { codeThemes } from './utils/codeThemes';
@@ -27,6 +27,15 @@ import Sidebar from './components/Sidebar.vue';
 import NavSidebar from './components/NavSidebar.vue';
 import DocSaveStatus from './components/DocSaveStatus.vue';
 import DesktopTitleBar from './components/DesktopTitleBar.vue';
+import ZhuqueDetectCard from './components/ZhuqueDetectCard.vue';
+import {
+  ZHUQUE_CONFIG_UPDATED_EVENT,
+  loadZhuqueConfig,
+  isZhuqueReady,
+  checkZhuqueProxyStatus,
+  requestZhuqueDetect,
+  filterZhuqueSegments
+} from './utils/zhuqueDetect';
 import { compileToWeChatHtml, cleanEmptyListItems, stripOssProcessFromMarkdown } from './utils/wechatStyles';
 import { getCompiledWeChatPreviewHtml } from './utils/previewCompiler';
 import { writeTextToClipboard } from './utils/clipboard';
@@ -3293,6 +3302,159 @@ const openSettings = (tab = '') => {
   isSettingsOpen.value = true;
 };
 
+// ── Tencent Zhuque AI Text Detection ──
+const zhuqueConfig = ref(loadZhuqueConfig());
+const zhuqueServerHasDefaultKey = ref(false);
+const zhuqueDetecting = ref(false);
+const zhuqueResultsByDoc = reactive({});
+
+const activeZhuqueState = computed(() => {
+  const id = activeDocId.value;
+  return id ? zhuqueResultsByDoc[id] || null : null;
+});
+
+const activeZhuqueBadgeText = computed(() => {
+  const ratio = activeZhuqueState.value?.result?.ratios?.ai;
+  if (typeof ratio !== 'number' || !Number.isFinite(ratio)) return '';
+  return `${Math.round(ratio)}%`;
+});
+
+function refreshZhuqueConfigFromStorage() {
+  zhuqueConfig.value = loadZhuqueConfig();
+}
+
+function applyActiveZhuqueHighlights() {
+  const panel = editorPanelRef.value;
+  if (!panel || typeof panel.setZhuqueHighlights !== 'function') return;
+  const state = activeZhuqueState.value;
+  if (!state || !state.result) {
+    panel.clearZhuqueHighlights?.();
+    return;
+  }
+  const filtered = filterZhuqueSegments(state.result.segments || [], state.filter || 'all');
+  panel.setZhuqueHighlights(filtered, state.activeSegmentId || '');
+}
+
+watch(activeDocId, () => {
+  nextTick(() => {
+    applyActiveZhuqueHighlights();
+  });
+});
+
+async function runZhuqueDetection() {
+  if (zhuqueDetecting.value) return;
+  const docId = activeDocId.value;
+  if (!docId) return;
+
+  refreshZhuqueConfigFromStorage();
+  if (!isZhuqueReady(zhuqueConfig.value, zhuqueServerHasDefaultKey.value)) {
+    triggerAppToast('请先在「配置中心 → AI 检测」启用并填写朱雀 API Key', 'warning');
+    openSettings('ai-detect');
+    return;
+  }
+
+  const content = String(markdownContent.value || '');
+  if (!content.trim()) {
+    triggerAppToast('当前文档暂无可检测内容', 'warning');
+    return;
+  }
+
+  zhuqueDetecting.value = true;
+  soundEngine.playClick();
+  try {
+    const result = await requestZhuqueDetect({
+      markdown: content,
+      config: zhuqueConfig.value
+    });
+    const existingFilter = zhuqueResultsByDoc[docId]?.filter || 'all';
+    zhuqueResultsByDoc[docId] = {
+      result,
+      filter: existingFilter,
+      activeSegmentId: '',
+      cardOpen: true
+    };
+    if (!editorVisible.value) {
+      editorVisible.value = true;
+    }
+    if (isNarrowToolbar.value) {
+      mobileActiveView.value = 'editor';
+    }
+    await nextTick();
+    applyActiveZhuqueHighlights();
+    soundEngine.playChime();
+    triggerAppToast(`检测完成 · AI特征 ${result.ratios.ai.toFixed(1)}%`, 'success');
+  } catch (err) {
+    triggerAppToast(err?.message || '朱雀 AI 检测失败，请稍后重试', 'error');
+  } finally {
+    zhuqueDetecting.value = false;
+  }
+}
+
+function handleToolbarZhuqueClick() {
+  if (zhuqueDetecting.value) return;
+  const state = activeZhuqueState.value;
+  if (state && !state.cardOpen) {
+    soundEngine.playClick();
+    state.cardOpen = true;
+    applyActiveZhuqueHighlights();
+    return;
+  }
+  void runZhuqueDetection();
+}
+
+function handleZhuqueFilterChange(nextFilter) {
+  const state = activeZhuqueState.value;
+  if (!state) return;
+  state.filter = nextFilter || 'all';
+  state.activeSegmentId = '';
+  applyActiveZhuqueHighlights();
+}
+
+function handleZhuqueSelectSegment(seg) {
+  const state = activeZhuqueState.value;
+  if (!state || !seg) return;
+  state.activeSegmentId = seg.id;
+  applyActiveZhuqueHighlights();
+  editorPanelRef.value?.focusZhuqueSegment?.(seg.from, seg.to);
+}
+
+function handleZhuqueStepSegment(delta) {
+  const state = activeZhuqueState.value;
+  if (!state || !state.result) return;
+  const visible = filterZhuqueSegments(state.result.segments || [], state.filter || 'all');
+  const pool =
+    state.filter === 'all'
+      ? (() => {
+          const risk = visible.filter((s) => s.category === 'ai' || s.category === 'suspected');
+          return risk.length > 0 ? risk : visible;
+        })()
+      : visible;
+  if (pool.length === 0) return;
+
+  const curIdx = pool.findIndex((s) => s.id === state.activeSegmentId);
+  const nextIdx =
+    curIdx < 0
+      ? delta >= 0
+        ? 0
+        : pool.length - 1
+      : (curIdx + delta + pool.length) % pool.length;
+  handleZhuqueSelectSegment(pool[nextIdx]);
+}
+
+function handleZhuqueCollapseCard() {
+  const state = activeZhuqueState.value;
+  if (!state) return;
+  state.cardOpen = false;
+}
+
+function handleZhuqueClearResult() {
+  const docId = activeDocId.value;
+  if (docId && zhuqueResultsByDoc[docId]) {
+    delete zhuqueResultsByDoc[docId];
+  }
+  editorPanelRef.value?.clearZhuqueHighlights?.();
+}
+
 async function handleSidebarCloudSync(action) {
   if (isSidebarSyncing.value) return;
 
@@ -4251,9 +4413,15 @@ onMounted(async () => {
   setTimeout(() => {
     window.postMessage({ type: 'NICEMD_PING' }, '*');
   }, 1000);
+
+  window.addEventListener(ZHUQUE_CONFIG_UPDATED_EVENT, refreshZhuqueConfigFromStorage);
+  void checkZhuqueProxyStatus().then((status) => {
+    zhuqueServerHasDefaultKey.value = Boolean(status?.hasDefaultKey);
+  });
 });
 
 onUnmounted(() => {
+  window.removeEventListener(ZHUQUE_CONFIG_UPDATED_EVENT, refreshZhuqueConfigFromStorage);
   if (typeof document !== 'undefined') {
     document.documentElement.classList.remove('has-desktop-titlebar');
     document.documentElement.style.removeProperty('--desktop-titlebar-offset');
@@ -5048,6 +5216,29 @@ watch(customStyles, () => {
                 <button @click="editorPanelRef?.openFindReplace()" class="btn-icon tb-ic-search hide-on-narrow" title="查找替换"><Search size="14.5" /></button>
               </div>
 
+              <span class="toolbar-sep hide-on-narrow"></span>
+
+              <!-- Tencent Zhuque AI Detection One-Click Trigger -->
+              <div class="toolbar-btn-group">
+                <button
+                  type="button"
+                  class="btn-toolbar-ai-detect hide-on-narrow"
+                  :class="{
+                    'is-active': Boolean(activeZhuqueState),
+                    'is-loading': zhuqueDetecting
+                  }"
+                  :disabled="zhuqueDetecting"
+                  :title="activeZhuqueState ? '查看或重新运行朱雀 AI 味检测' : '朱雀 AI 味检测'"
+                  aria-label="朱雀 AI 味检测"
+                  @click="handleToolbarZhuqueClick"
+                >
+                  <Loader2 v-if="zhuqueDetecting" :size="13.5" class="spin-icon" />
+                  <ScanSearch v-else :size="14" />
+                  <span class="ai-detect-btn-label">{{ zhuqueDetecting ? '检测中' : 'AI检测' }}</span>
+                  <span v-if="!zhuqueDetecting && activeZhuqueBadgeText" class="ai-detect-btn-pct">{{ activeZhuqueBadgeText }}</span>
+                </button>
+              </div>
+
               <!-- Spacer pushing Theme & Code style dropdowns to the far right -->
               <span class="toolbar-spacer"></span>
 
@@ -5078,6 +5269,7 @@ watch(customStyles, () => {
                       <div class="popout-divider"></div>
                       <button class="popout-item" @click="closeMoreMenuAnd(() => openSyntaxPreview('headings'))"><BookOpen size="14" /><span>Markdown 语法速查</span></button>
                       <button class="popout-item" @click="closeMoreMenuAnd(() => { mobileActiveView = 'editor'; nextTick(() => editorPanelRef?.openFindReplace()); })"><Search size="14" /><span>查找与替换</span></button>
+                      <button class="popout-item" @click="closeMoreMenuAnd(handleToolbarZhuqueClick)"><ScanSearch size="14" /><span>朱雀 AI 检测</span></button>
                       <button class="popout-item" @click="closeMoreMenuAnd(() => openDocHistory(activeDocument))"><History size="14" /><span>历史版本</span></button>
                       <button class="popout-item" @click="closeMoreMenuAnd(toggleFocusMode)">
                         <Minimize v-if="focusMode" size="14" />
@@ -5418,6 +5610,22 @@ watch(customStyles, () => {
                 @open-cloud-settings="openSettings('cloud')"
                 @toast="triggerAppToast"
               />
+              <Transition name="liquid-pop-right">
+                <ZhuqueDetectCard
+                  v-if="activeZhuqueState && activeZhuqueState.cardOpen"
+                  :result="activeZhuqueState.result"
+                  :filter="activeZhuqueState.filter"
+                  :activeSegmentId="activeZhuqueState.activeSegmentId"
+                  :loading="zhuqueDetecting"
+                  @update:filter="handleZhuqueFilterChange"
+                  @select-segment="handleZhuqueSelectSegment"
+                  @prev-segment="handleZhuqueStepSegment(-1)"
+                  @next-segment="handleZhuqueStepSegment(1)"
+                  @redetect="runZhuqueDetection"
+                  @collapse="handleZhuqueCollapseCard"
+                  @clear="handleZhuqueClearResult"
+                />
+              </Transition>
             </div>
             <div class="workspace-column preview-column">
               <PreviewPanel
