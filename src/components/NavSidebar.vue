@@ -178,8 +178,9 @@
           data-key="update"
           :class="{
             'is-active': isUpdateOpen || showUpdateCard,
-            'has-update': updateInfo?.hasUpdate && !isUpdateDownloading && !isUpdateDownloaded,
+            'has-update': updateInfo?.hasUpdate && !isUpdateDownloading && !isUpdateInstalling && !isUpdateDownloaded,
             'is-downloading': isUpdateDownloading,
+            'is-installing': isUpdateInstalling,
             'is-downloaded': isUpdateDownloaded,
             'is-checking': updateInfo?.checking
           }"
@@ -190,7 +191,7 @@
         >
           <!-- Precision rounded-rect perimeter border progress ring -->
           <svg
-            v-if="isUpdateDownloading || isUpdateDownloaded"
+            v-if="isUpdateDownloading || isUpdateInstalling || isUpdateDownloaded"
             class="nav-update-ring"
             viewBox="0 0 38 38"
             aria-hidden="true"
@@ -206,7 +207,7 @@
             />
             <rect
               class="nav-update-ring-progress"
-              :class="{ 'is-indeterminate': isUpdateDownloading && updateDownloadPercent <= 0 }"
+              :class="{ 'is-indeterminate': (isUpdateDownloading && updateDownloadPercent <= 0) || isUpdateInstalling }"
               x="1.5"
               y="1.5"
               width="35"
@@ -218,7 +219,16 @@
             />
           </svg>
 
-          <span v-if="isUpdateDownloading && updateDownloadPercent > 0" class="nav-update-pct">
+          <span
+            v-if="updateInfo?.hasUpdate && !isUpdateDownloading && !isUpdateInstalling && !isUpdateDownloaded"
+            class="nav-update-dot"
+            aria-hidden="true"
+          ></span>
+
+          <span v-if="isUpdateInstalling" class="nav-btn-icon ic-sync is-spinning">
+            <RefreshCw size="16" stroke-width="2" />
+          </span>
+          <span v-else-if="isUpdateDownloading && updateDownloadPercent > 0" class="nav-update-pct">
             {{ updateDownloadPercent }}%
           </span>
           <span v-else-if="isUpdateDownloaded" class="nav-btn-icon ic-update-done">
@@ -237,10 +247,10 @@
           </div>
         </button>
 
-        <!-- Downloading / Downloaded compact popover beside rail -->
+        <!-- Downloading / Installing / Downloaded compact popover beside rail -->
         <Transition name="nav-sync-pop">
           <div
-            v-if="showUpdateCard && (isUpdateDownloading || isUpdateDownloaded)"
+            v-if="showUpdateCard && (isUpdateDownloading || isUpdateInstalling || isUpdateDownloaded)"
             class="nav-update-popover"
             role="status"
             aria-live="polite"
@@ -248,9 +258,11 @@
             <div class="nav-update-pop-head">
               <span class="nav-update-pop-title">
                 {{
-                  isUpdateDownloaded
-                    ? `v${updateDownloadVersion} 已下载完成`
-                    : `正在下载 v${updateDownloadVersion}`
+                  isUpdateInstalling
+                    ? `正在静默安装 v${updateDownloadVersion}`
+                    : isUpdateDownloaded
+                      ? `v${updateDownloadVersion} 已下载完成`
+                      : `正在下载 v${updateDownloadVersion}`
                 }}
               </span>
               <span v-if="isUpdateDownloading" class="nav-update-pop-pct">
@@ -258,10 +270,11 @@
               </span>
             </div>
 
-            <div v-if="isUpdateDownloading" class="nav-update-pop-bar">
+            <div v-if="isUpdateDownloading || isUpdateInstalling" class="nav-update-pop-bar">
               <div
                 class="nav-update-pop-bar-fill"
-                :style="{ width: `${Math.max(4, updateDownloadPercent)}%` }"
+                :class="{ 'is-installing': isUpdateInstalling }"
+                :style="{ width: `${isUpdateInstalling ? 100 : Math.max(4, updateDownloadPercent)}%` }"
               ></div>
             </div>
 
@@ -269,7 +282,7 @@
               {{ updateDownloadDetailMeta }}
             </div>
 
-            <div class="nav-update-pop-actions">
+            <div v-if="!isUpdateInstalling" class="nav-update-pop-actions">
               <template v-if="isUpdateDownloaded">
                 <button
                   type="button"
@@ -427,16 +440,17 @@ const updatePopoverRef = ref(null);
 
 const updateDownload = computed(() => props.updateInfo?.download || { state: 'idle', percent: 0 });
 const isUpdateDownloading = computed(() => updateDownload.value?.state === 'downloading');
+const isUpdateInstalling = computed(() => updateDownload.value?.state === 'installing');
 const isUpdateDownloaded = computed(() => updateDownload.value?.state === 'completed');
 const updateDownloadPercent = computed(() => {
-  if (isUpdateDownloaded.value) return 100;
+  if (isUpdateDownloaded.value || isUpdateInstalling.value) return 100;
   return Number(updateDownload.value?.percent) || 0;
 });
 const updateDownloadVersion = computed(
   () => updateDownload.value?.version || props.updateInfo?.latestVersion || ''
 );
 const updateRingDashOffset = computed(() => {
-  if (isUpdateDownloaded.value) return 0;
+  if (isUpdateDownloaded.value || isUpdateInstalling.value) return 0;
   if (isUpdateDownloading.value && updateDownloadPercent.value <= 0) {
     return buildBorderProgressDashOffset(22, UPDATE_RING_PERIMETER);
   }
@@ -446,8 +460,11 @@ const updateRingDashOffset = computed(() => {
 const updateDownloadDetailMeta = computed(() => {
   const d = updateDownload.value;
   if (!d) return '';
+  if (isUpdateInstalling.value) {
+    return '安装完成后将自动重启，无需手动操作';
+  }
   if (isUpdateDownloaded.value) {
-    return d.fileName || '点击立即打开安装包';
+    return d.fileName || '点击立即安装并重启';
   }
   const parts = [];
   if (d.totalBytes > 0) {
@@ -457,18 +474,20 @@ const updateDownloadDetailMeta = computed(() => {
   }
   const speed = formatDownloadSpeed(d.bytesPerSecond);
   if (speed) parts.push(speed);
-  return parts.join(' · ') || '正在连接 GitHub 下载…';
+  return parts.join(' · ') || '下载完将自动静默安装并重启…';
 });
 
 const updateTooltipLabel = computed(() => {
+  if (isUpdateInstalling.value) return `正在静默安装 v${updateDownloadVersion.value}`;
   if (isUpdateDownloading.value) return `正在下载 v${updateDownloadVersion.value}`;
   if (isUpdateDownloaded.value) return '安装包已就绪';
   if (props.updateInfo?.checking) return '正在检查更新';
-  if (props.updateInfo?.hasUpdate) return '点击下载新版本';
+  if (props.updateInfo?.hasUpdate) return '点击一键更新';
   return '检查更新';
 });
 
 const updateTooltipMeta = computed(() => {
+  if (isUpdateInstalling.value) return '即将自动重启';
   if (isUpdateDownloading.value) return `${updateDownloadPercent.value}%`;
   if (isUpdateDownloaded.value) return '点击安装';
   if (props.updateInfo?.checking) return '';
@@ -492,7 +511,7 @@ function handleUpdateButtonClick(e) {
     gliderRef.value.classList.remove('is-visible');
   }
 
-  if (isUpdateDownloading.value) {
+  if (isUpdateDownloading.value || isUpdateInstalling.value) {
     showUpdateCard.value = !showUpdateCard.value;
     return;
   }
@@ -532,7 +551,7 @@ function handleOpenUpdateDetails() {
 watch(
   () => updateDownload.value?.state,
   (nextState, prevState) => {
-    if (nextState === 'completed' && prevState === 'downloading') {
+    if (nextState === 'installing' || (nextState === 'completed' && prevState === 'downloading')) {
       showUpdateCard.value = true;
     } else if (nextState === 'idle' || nextState === 'canceled' || nextState === 'error') {
       showUpdateCard.value = false;
@@ -1367,7 +1386,25 @@ html.dark .nav-sync-item:hover .nav-sync-item-svg {
     0 0 0 1px rgba(16, 185, 129, 0.38);
 }
 
-.nav-update-btn.is-downloading {
+.nav-update-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6.5px;
+  height: 6.5px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 0 1.5px var(--bg-main, #faf9f6);
+  pointer-events: none;
+}
+
+html.dark .nav-update-dot {
+  background: #34d399;
+  box-shadow: 0 0 0 1.5px #1c1c1a;
+}
+
+.nav-update-btn.is-downloading,
+.nav-update-btn.is-installing {
   color: #047857;
   background: rgba(16, 185, 129, 0.08);
 }
@@ -1401,7 +1438,8 @@ html.dark .nav-update-btn.has-update:hover {
     0 0 0 1px rgba(52, 211, 153, 0.44);
 }
 
-html.dark .nav-update-btn.is-downloading {
+html.dark .nav-update-btn.is-downloading,
+html.dark .nav-update-btn.is-installing {
   color: #34d399;
   background: rgba(16, 185, 129, 0.12);
 }

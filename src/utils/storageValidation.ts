@@ -183,5 +183,6 @@ export function getSettingsTabGliderIndex(activeTab: string | null | undefined):
   if (activeTab === 'storage') return 1;
   if (activeTab === 'cloud' || activeTab === 'neon') return 2;
   if (activeTab === 'ai-detect') return 3;
+  if (activeTab === 'credentials') return 4;
   return -1;
 }

@@ -2938,7 +2938,7 @@ html.dark .btn-header-settings:hover {
 
 .sidebar-backdrop {
   position: fixed;
-  top: 0;
+  top: var(--desktop-titlebar-offset, 0px);
   left: 0;
   right: 0;
   bottom: 0;
@@ -3449,30 +3449,37 @@ html.dark .btn-header-settings:hover {
     display: contents !important;
   }
 
-  /* Sidebar as floating Liquid Glass mobile drawer */
+  /* Sidebar as edge-docked drawer below desktop titlebar with subtle right-side radius only */
   .sidebar-container {
     position: fixed !important;
-    top: calc(8px + env(safe-area-inset-top, 0px)) !important;
-    left: 8px !important;
-    bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important;
-    width: min(304px, calc(86vw - 8px)) !important;
+    top: calc(var(--desktop-titlebar-offset, 0px) + env(safe-area-inset-top, 0px)) !important;
+    left: 0 !important;
+    bottom: 0 !important;
+    width: min(304px, 86vw) !important;
     height: auto !important;
-    border-radius: 28px !important;
+    border-radius: 0 10px 10px 0 !important;
     overflow: hidden;
-    padding-bottom: 6px !important;
-    padding-top: 8px !important;
+    padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+    padding-top: 6px !important;
     z-index: 100 !important;
     background: var(--ios-popover-fallback) !important;
     background: var(--ios-popover-bg) !important;
     backdrop-filter: var(--ios-glass-blur);
     -webkit-backdrop-filter: var(--ios-glass-blur);
     border: 1px solid var(--ios-glass-stroke) !important;
+    border-left: none !important;
+    border-bottom: none !important;
     box-shadow:
-      inset 0 1.5px 0 0 rgba(255, 255, 255, 0.98),
-      0 24px 56px -12px rgba(20, 20, 22, 0.24),
-      0 6px 18px rgba(20, 20, 22, 0.08) !important;
-    transform: translateX(calc(-100% - 20px)) scale(0.96);
-    transition: transform 420ms var(--ios-ease-liquid-out) !important;
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.92),
+      0 18px 44px -12px rgba(20, 20, 22, 0.22),
+      0 4px 14px rgba(20, 20, 22, 0.08) !important;
+    transform: translateX(-100%);
+    transition: transform 320ms var(--ios-ease-liquid-out) !important;
+  }
+
+  html.has-desktop-titlebar .sidebar-container {
+    border-top-color: rgba(24, 24, 23, 0.085) !important;
+    border-right-color: rgba(24, 24, 23, 0.085) !important;
   }
 
   html.dark .sidebar-container,
@@ -3482,13 +3489,21 @@ html.dark .btn-header-settings:hover {
     backdrop-filter: var(--ios-glass-blur-dark);
     -webkit-backdrop-filter: var(--ios-glass-blur-dark);
     border-color: var(--ios-glass-stroke-dark) !important;
+    border-left: none !important;
+    border-bottom: none !important;
     box-shadow:
-      inset 0 1px 0 0 rgba(255, 255, 255, 0.20),
-      0 24px 60px rgba(0, 0, 0, 0.62) !important;
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.14),
+      0 20px 52px rgba(0, 0, 0, 0.58) !important;
   }
-  
+
+  html.dark.has-desktop-titlebar .sidebar-container,
+  html[data-color-mode="dark"].has-desktop-titlebar .sidebar-container {
+    border-top-color: rgba(255, 255, 255, 0.09) !important;
+    border-right-color: rgba(255, 255, 255, 0.09) !important;
+  }
+
   .sidebar-container.mobile-drawer-open {
-    transform: translateX(0) scale(1);
+    transform: translateX(0);
   }
   
   .workspace-grid {
@@ -4316,6 +4331,7 @@ html.has-desktop-titlebar *::after {
 
 /* Keep former semi-transparent frosted bars/scrims crisp without blur on desktop */
 html.has-desktop-titlebar .modal-overlay {
+  top: var(--desktop-titlebar-offset, 0px);
   background: rgba(15, 23, 42, 0.36);
 }
 
@@ -4494,16 +4510,18 @@ html[data-color-mode="dark"] .workspace-toolbar .btn-toolbar-ai-detect .ai-detec
 }
 
 .workspace-toolbar .more-menu-panel:not(.is-floating) {
-  min-width: 184px;
+  left: 0;
+  right: auto;
+  min-width: 176px;
   max-height: min(440px, calc(100vh - 96px));
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
 @media (min-width: 641px) {
-  /* Tier: compact (760px – 939px) — all tools remain visible, tighter spacing */
+  /* Tier: compact (715px – 879px) — all 15 tools remain visible, tighter spacing */
   .workspace-toolbar.is-toolbar-compact {
-    padding: 0 12px;
+    padding: 0 10px;
   }
 
   .workspace-toolbar.is-toolbar-compact .header-actions {
@@ -4519,18 +4537,20 @@ html[data-color-mode="dark"] .workspace-toolbar .btn-toolbar-ai-detect .ai-detec
   }
 
   .workspace-toolbar.is-toolbar-compact .btn-icon {
-    width: 28px;
-    height: 28px;
+    width: 26px;
+    height: 26px;
   }
 
   .workspace-toolbar.is-toolbar-compact .btn-toolbar-ai-detect {
-    padding: 0 7px;
+    padding: 0 6px;
     gap: 4px;
+    height: 26px;
   }
 
   .workspace-toolbar.is-toolbar-compact .toolbar-doc-theme-container .btn-toolbar-dropdown {
     padding: 0 8px 0 6px;
     gap: 5px;
+    height: 28px;
   }
 
   .workspace-toolbar.is-toolbar-compact .toolbar-doc-theme-container .dropdown-label-prefix,
@@ -4539,7 +4559,7 @@ html[data-color-mode="dark"] .workspace-toolbar .btn-toolbar-ai-detect .ai-detec
   }
 
   .workspace-toolbar.is-toolbar-compact .toolbar-doc-theme-container .dropdown-label-val {
-    max-width: 92px;
+    max-width: 108px;
   }
 
   .workspace-toolbar.is-toolbar-compact .pane-toggle-group {
@@ -4553,7 +4573,7 @@ html[data-color-mode="dark"] .workspace-toolbar .btn-toolbar-ai-detect .ai-detec
     height: 26px;
   }
 
-  /* Tier: tight (540px – 759px) — fold Tier-1 tools into "···" overflow menu */
+  /* Tier: tight (540px – 714px) — fold Tier-1 tools into "···" right beside left tools */
   .workspace-toolbar.is-toolbar-tight {
     padding: 0 10px;
   }
@@ -4568,7 +4588,7 @@ html[data-color-mode="dark"] .workspace-toolbar .btn-toolbar-ai-detect .ai-detec
 
   .workspace-toolbar.is-toolbar-tight .btn-toolbar-ai-detect {
     padding: 0 6px;
-    min-width: 28px;
+    min-width: 26px;
     justify-content: center;
   }
 
@@ -4577,7 +4597,7 @@ html[data-color-mode="dark"] .workspace-toolbar .btn-toolbar-ai-detect .ai-detec
   }
 
   .workspace-toolbar.is-toolbar-tight .toolbar-doc-theme-container .dropdown-label-val {
-    max-width: 68px;
+    max-width: 104px;
   }
 
   /* Tier: xtight (< 540px on >640px desktop) — fold Tier-2 tools & compact theme trigger */
@@ -4593,6 +4613,11 @@ html[data-color-mode="dark"] .workspace-toolbar .btn-toolbar-ai-detect .ai-detec
   .workspace-toolbar.is-toolbar-xtight .btn-icon {
     width: 26px;
     height: 26px;
+  }
+
+  .workspace-toolbar.is-toolbar-xtight .more-menu-panel:not(.is-floating) {
+    left: -24px;
+    right: auto;
   }
 
   .workspace-toolbar.is-toolbar-xtight .toolbar-doc-theme-container .btn-toolbar-dropdown {

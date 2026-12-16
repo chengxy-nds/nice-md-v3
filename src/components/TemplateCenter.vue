@@ -1892,7 +1892,10 @@ html[data-color-mode="dark"] .tc-inspector :deep(.customizer-footer) {
    ============================================================================ */
 .tc-modal-overlay {
   position: fixed;
-  inset: 0;
+  top: var(--desktop-titlebar-offset, 0px);
+  left: 0;
+  right: 0;
+  bottom: 0;
   z-index: 1200;
   background: rgba(15, 23, 42, 0.34);
   backdrop-filter: blur(8px);

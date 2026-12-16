@@ -64,6 +64,7 @@ const hasUpdate = computed(() => Boolean(props.updateState?.hasUpdate && props.u
 const isChecking = computed(() => Boolean(props.updateState?.checking));
 const isError = computed(() => props.updateState?.status === 'error' && !isChecking.value);
 const isDownloading = computed(() => download.value?.state === 'downloading');
+const isInstalling = computed(() => download.value?.state === 'installing');
 const isDownloaded = computed(() => download.value?.state === 'completed');
 
 const primaryAsset = computed(() => result.value?.primaryAsset || null);
@@ -196,7 +197,7 @@ onUnmounted(() => {
               <!-- 实时下载进度区 -->
               <div v-if="isDownloading" class="update-download-box">
                 <div class="update-download-top">
-                  <span class="update-download-label">正在下载安装包…</span>
+                  <span class="update-download-label">正在下载安装包，完成后自动静默安装…</span>
                   <span class="update-download-pct">{{ download.percent }}%</span>
                 </div>
                 <div class="update-progress-track">
@@ -217,7 +218,24 @@ onUnmounted(() => {
                 </div>
               </div>
 
-              <!-- 下载完成区 -->
+              <!-- 静默安装中 -->
+              <div v-else-if="isInstalling" class="update-download-box">
+                <div class="update-download-top">
+                  <span class="update-download-label update-installing-row">
+                    <RefreshCw :size="13.5" class="is-spinning" />
+                    <span>正在静默安装 {{ latestVersionLabel }}…</span>
+                  </span>
+                  <span class="update-download-pct">100%</span>
+                </div>
+                <div class="update-progress-track">
+                  <div class="update-progress-fill" style="width: 100%"></div>
+                </div>
+                <div class="update-download-bottom">
+                  <span class="update-download-meta">安装完成后将自动重启，桌面快捷方式会自动保留</span>
+                </div>
+              </div>
+
+              <!-- 下载完成区（仅在需手动触发或重试时展示） -->
               <div v-else-if="isDownloaded" class="update-actions-block">
                 <button
                   type="button"
@@ -225,7 +243,7 @@ onUnmounted(() => {
                   @click="emit('install-downloaded')"
                 >
                   <CheckCircle2 :size="15" />
-                  <span>打开安装包立即更新</span>
+                  <span>立即静默安装并重启</span>
                 </button>
                 <div class="update-secondary-links">
                   <button
@@ -250,8 +268,8 @@ onUnmounted(() => {
                   <span>
                     {{
                       primaryAsset
-                        ? `立即下载 ${formatAssetDisplayLabel(primaryAsset)}`
-                        : `下载 ${latestVersionLabel} 安装包`
+                        ? `一键更新 · ${formatAssetDisplayLabel(primaryAsset)}`
+                        : `下载并自动更新 ${latestVersionLabel}`
                     }}
                   </span>
                 </button>
@@ -296,7 +314,10 @@ onUnmounted(() => {
 <style scoped>
 .modal-overlay {
   position: fixed;
-  inset: 0;
+  top: var(--desktop-titlebar-offset, 0px);
+  left: 0;
+  right: 0;
+  bottom: 0;
   background: rgba(15, 23, 42, 0.44);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
@@ -636,6 +657,12 @@ html.dark .update-download-box {
   font-size: 12.5px;
   font-weight: 500;
   color: var(--text-main, #18181b);
+}
+
+.update-installing-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 html.dark .update-download-label {

@@ -559,10 +559,13 @@ async function copyHistoricalContent() {
 /* ── Mask & Modal Backdrop ── */
 .history-modal-mask {
   position: fixed;
-  inset: 0;
+  top: var(--desktop-titlebar-offset, 0px);
+  left: 0;
+  right: 0;
+  bottom: 0;
   width: 100vw;
-  height: 100vh;
-  height: 100dvh;
+  height: calc(100vh - var(--desktop-titlebar-offset, 0px));
+  height: calc(100dvh - var(--desktop-titlebar-offset, 0px));
   background: rgba(15, 23, 42, 0.42);
   z-index: 999999;
   display: flex;
@@ -580,8 +583,8 @@ html[data-color-mode="dark"] .history-modal-mask {
   position: relative;
   width: 96vw;
   max-width: 1460px;
-  height: 90vh;
-  max-height: 880px;
+  height: min(90vh, calc(100% - 8px));
+  max-height: min(880px, calc(100% - 8px));
   background: var(--glass-modal-bg);
   -webkit-backdrop-filter: var(--glass-modal-blur);
   backdrop-filter: var(--glass-modal-blur);

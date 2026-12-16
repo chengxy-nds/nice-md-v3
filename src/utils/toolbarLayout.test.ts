@@ -16,10 +16,10 @@ test('resolveToolbarWidthTier returns full for spacious desktop toolbars and pre
 });
 
 test('resolveToolbarWidthTier steps down cleanly through compact, tight, and xtight', () => {
-  assert.equal(resolveToolbarWidthTier(939), 'compact');
+  assert.equal(resolveToolbarWidthTier(879), 'compact');
   assert.equal(resolveToolbarWidthTier(TOOLBAR_TIER_THRESHOLDS.compact), 'compact');
 
-  assert.equal(resolveToolbarWidthTier(759), 'tight');
+  assert.equal(resolveToolbarWidthTier(714), 'tight');
   assert.equal(resolveToolbarWidthTier(TOOLBAR_TIER_THRESHOLDS.tight), 'tight');
 
   assert.equal(resolveToolbarWidthTier(539), 'xtight');
@@ -27,19 +27,19 @@ test('resolveToolbarWidthTier steps down cleanly through compact, tight, and xti
 });
 
 test('resolveToolbarWidthTier applies hysteresis deadband when stepping up to prevent oscillation', () => {
-  // Stepping down from full -> compact at 939px, then jittering inside [940..955] stays compact
-  let tier = resolveToolbarWidthTier(939, 'full');
+  // Stepping down from full -> compact at 879px, then jittering inside [880..895] stays compact
+  let tier = resolveToolbarWidthTier(879, 'full');
   assert.equal(tier, 'compact');
-  assert.equal(resolveToolbarWidthTier(940, tier), 'compact');
-  assert.equal(resolveToolbarWidthTier(948, tier), 'compact');
+  assert.equal(resolveToolbarWidthTier(880, tier), 'compact');
+  assert.equal(resolveToolbarWidthTier(888, tier), 'compact');
   assert.equal(resolveToolbarWidthTier(TOOLBAR_TIER_THRESHOLDS.full + TOOLBAR_TIER_HYSTERESIS - 1, tier), 'compact');
   // Crossing full + hysteresis cleanly restores full
   assert.equal(resolveToolbarWidthTier(TOOLBAR_TIER_THRESHOLDS.full + TOOLBAR_TIER_HYSTERESIS, tier), 'full');
 
   // Same deadband protection for compact <-> tight and tight <-> xtight
-  tier = resolveToolbarWidthTier(759, 'compact');
+  tier = resolveToolbarWidthTier(714, 'compact');
   assert.equal(tier, 'tight');
-  assert.equal(resolveToolbarWidthTier(765, tier), 'tight');
+  assert.equal(resolveToolbarWidthTier(722, tier), 'tight');
   assert.equal(resolveToolbarWidthTier(TOOLBAR_TIER_THRESHOLDS.compact + TOOLBAR_TIER_HYSTERESIS, tier), 'compact');
 
   tier = resolveToolbarWidthTier(539, 'tight');

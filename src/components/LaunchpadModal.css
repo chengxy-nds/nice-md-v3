@@ -1174,7 +1174,10 @@ html.dark .orange-ring-radio.is-checked .ring-inner {
 /* Platform Management Modal (Single-Column Focused Layout) */
 .manage-modal-backdrop {
   position: fixed;
-  inset: 0;
+  top: var(--desktop-titlebar-offset, 0px);
+  left: 0;
+  right: 0;
+  bottom: 0;
   background: rgba(15, 23, 42, 0.46);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
@@ -1902,7 +1905,10 @@ html.dark .orange-ring-radio.is-checked .ring-inner {
 /* Modern Immersive Lightbox Preview */
 .cover-lightbox-backdrop {
   position: fixed;
-  inset: 0;
+  top: var(--desktop-titlebar-offset, 0px);
+  left: 0;
+  right: 0;
+  bottom: 0;
   background: radial-gradient(circle at 50% 42%, rgba(22, 30, 48, 0.68) 0%, rgba(10, 14, 24, 0.84) 100%);
   backdrop-filter: blur(28px) saturate(165%);
   -webkit-backdrop-filter: blur(28px) saturate(165%);
@@ -2085,7 +2091,10 @@ html.dark .orange-ring-radio.is-checked .ring-inner {
 /* Cover Image Picker Modal */
 .cover-picker-backdrop {
   position: fixed;
-  inset: 0;
+  top: var(--desktop-titlebar-offset, 0px);
+  left: 0;
+  right: 0;
+  bottom: 0;
   background: rgba(15, 23, 42, 0.55);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
@@ -2397,7 +2406,8 @@ html.dark .orange-ring-radio.is-checked .ring-inner {
 
 .btn-picker-confirm:hover {
   transform: translateY(-1px);
-  background: var(--btn-primary-hover-bg);
+  background: var(--btn-primary-hover, #27272A);
+  color: var(--btn-primary-text, #FAFAF9);
   box-shadow: var(--btn-primary-hover-shadow);
 }
 
@@ -3100,8 +3110,15 @@ html.dark .btn-picker-confirm,
 html[data-color-mode="dark"] .btn-picker-confirm {
   background: var(--btn-primary-bg);
   border-color: var(--btn-primary-border);
-  color: var(--btn-primary-text, #062228);
+  color: var(--btn-primary-text, #161614);
   box-shadow: var(--btn-primary-shadow);
+}
+
+html.dark .btn-picker-confirm:hover,
+html[data-color-mode="dark"] .btn-picker-confirm:hover {
+  background: var(--btn-primary-hover, #F2F0EA);
+  color: var(--btn-primary-text, #161614);
+  box-shadow: var(--btn-primary-hover-shadow);
 }
 
 /* ─── Redesigned Liquid Glass Distribution Drawer (Desktop & Mobile, Light & Dark) ─── */

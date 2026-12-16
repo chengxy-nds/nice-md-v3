@@ -1,8 +1,8 @@
 export type ToolbarWidthTier = 'full' | 'compact' | 'tight' | 'xtight';
 
 export const TOOLBAR_TIER_THRESHOLDS = {
-  full: 940,
-  compact: 760,
+  full: 880,
+  compact: 715,
   tight: 540,
 } as const;
 

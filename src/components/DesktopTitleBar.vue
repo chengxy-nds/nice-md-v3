@@ -166,7 +166,7 @@ defineExpose({
 <style scoped>
 .desktop-titlebar {
   position: relative;
-  z-index: 900;
+  z-index: 1200;
   height: 36px;
   width: 100%;
   flex-shrink: 0;
@@ -174,7 +174,7 @@ defineExpose({
   align-items: center;
   padding-left: 10px;
   box-sizing: border-box;
-  background: transparent;
+  background: #faf9f6;
   user-select: none;
   -webkit-app-region: drag;
 }
@@ -274,7 +274,7 @@ defineExpose({
   display: flex;
   flex-direction: column;
   gap: 1px;
-  z-index: 910;
+  z-index: 1210;
   -webkit-app-region: no-drag;
 }
 
@@ -331,6 +331,11 @@ defineExpose({
 }
 
 /* Dark mode */
+html.dark .desktop-titlebar,
+html[data-color-mode="dark"] .desktop-titlebar {
+  background: #1c1c1a;
+}
+
 html.dark .desktop-menu-trigger,
 html[data-color-mode="dark"] .desktop-menu-trigger {
   color: #b5b2aa;

@@ -586,7 +586,10 @@ onUnmounted(() => {
 <style scoped>
 .cropper-backdrop {
   position: fixed;
-  inset: 0;
+  top: var(--desktop-titlebar-offset, 0px);
+  left: 0;
+  right: 0;
+  bottom: 0;
   z-index: 10000;
   background: rgba(15, 23, 42, 0.28);
   backdrop-filter: blur(20px) saturate(145%);
@@ -599,8 +602,8 @@ onUnmounted(() => {
 
 .cropper-modal-container {
   width: min(1280px, 100%);
-  height: min(820px, calc(100vh - 32px));
-  height: min(820px, calc(100dvh - 32px));
+  height: min(820px, calc(100vh - var(--desktop-titlebar-offset, 0px) - 32px));
+  height: min(820px, calc(100dvh - var(--desktop-titlebar-offset, 0px) - 32px));
   min-width: 0;
   min-height: 0;
   background: linear-gradient(180deg, rgba(252, 254, 255, 0.82) 0%, rgba(242, 246, 252, 0.74) 100%);

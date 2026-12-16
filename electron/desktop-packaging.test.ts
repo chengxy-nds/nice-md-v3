@@ -54,6 +54,8 @@ test('package.json electron-builder config supports free macOS (.dmg/.zip) and W
   assert.match(workflowSrc, /electron@38\.8\.6/);
   assert.doesNotMatch(workflowSrc, /electron@35\./, 'Electron 35.x triggers macOS 26+ WindowServer GPU lag');
   assert.equal(pkg.build.nsis.shortcutName, 'EasyMD');
+  assert.equal(pkg.build.nsis.createDesktopShortcut, 'always');
+  assert.equal(pkg.build.nsis.perMachine, false);
   assert.ok(pkg.build.files.includes('api/lib/proxy-shared.js'), 'embedded proxy-shared.js must be packaged');
 
   // Free macOS config: identity must be explicitly null, no hardenedRuntime / gatekeeperAssess
@@ -122,6 +124,7 @@ test('all Electron and build scripts pass Node syntax verification', () => {
     'electron/local-server.cjs',
     'electron/desktop-bridge.cjs',
     'electron/cors-headers.cjs',
+    'electron/silent-updater.cjs',
     'scripts/build-desktop.cjs',
     'scripts/desktop-after-pack.cjs',
     'scripts/generate-desktop-icons.cjs',
@@ -145,9 +148,11 @@ test('all Electron and build scripts pass Node syntax verification', () => {
   assert.match(mainSrc, /ipcMain\.handle\('nicemd-pick-local-folder'/);
   assert.match(mainSrc, /ipcMain\.handle\('nicemd-sync-local-folder'/);
   assert.match(mainSrc, /ipcMain\.handle\('nicemd-load-local-folder'/);
+  assert.match(mainSrc, /ipcMain\.handle\('nicemd-install-downloaded-update'/);
   assert.match(mainSrc, /DEFAULT_DESKTOP_PORT/);
   assert.match(mainSrc, /requestSingleInstanceLock/);
   assert.match(mainSrc, /new Tray\(/);
+  assert.match(preloadSrc, /installDownloadedUpdate:\s*\(payload\)\s*=>\s*ipcRenderer\.invoke\('nicemd-install-downloaded-update'/);
   assert.match(preloadSrc, /nativeFetch:\s*\(payload\)\s*=>\s*ipcRenderer\.invoke\('nicemd-native-fetch'/);
   assert.match(preloadSrc, /getAppInfo:\s*\(\)\s*=>\s*ipcRenderer\.invoke\('nicemd-get-app-info'\)/);
   assert.match(preloadSrc, /openExternal:\s*\(url\)\s*=>\s*ipcRenderer\.invoke\('nicemd-open-external'/);
@@ -255,6 +260,7 @@ test('desktop packaging enforces bundle size optimizations and Electron runtime 
     'electron/desktop-bridge.cjs',
     'electron/cors-headers.cjs',
     'electron/publish-adapters.cjs',
+    'electron/silent-updater.cjs',
     'api/lib/proxy-shared.js',
   ];
   const nodeBuiltins = new Set([

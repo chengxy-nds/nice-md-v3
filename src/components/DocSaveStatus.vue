@@ -17,6 +17,7 @@
         <CheckCircle2 v-else size="13.5" stroke-width="2" />
       </span>
       <span class="doc-save-label">{{ status.shortLabel }}</span>
+      <span v-if="placement === 'footer' && status.timeLabel" class="doc-save-time">· {{ status.timeLabel }}</span>
     </button>
 
     <div class="doc-save-popover" role="tooltip">
@@ -167,6 +168,16 @@ const status = computed(() => resolveDocSaveStatus({
 .doc-save-label {
   line-height: 1;
   font-variant-numeric: tabular-nums;
+}
+
+.doc-save-time {
+  line-height: 1;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-muted, #94A3B8);
+  opacity: 0.82;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
 }
 
 @keyframes docSaveSpin {

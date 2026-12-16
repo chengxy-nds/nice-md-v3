@@ -1,9 +1,18 @@
 const { app, BrowserWindow, Menu, Tray, nativeImage, dialog, shell, ipcMain, session, safeStorage, nativeTheme, net } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
+const os = require('node:os');
+const { spawn } = require('node:child_process');
 const { pathToFileURL } = require('node:url');
 const { setupWebRequestRules, openLoginWindow, checkAllLogins } = require('./desktop-bridge.cjs');
 const { startLocalServer, DEFAULT_DESKTOP_PORT } = require('./local-server.cjs');
+const {
+  classifyInstallerStrategy,
+  resolveMacAppBundlePath,
+  buildWindowsSilentInstallScript,
+  buildMacSilentInstallScript,
+  isPathWritable,
+} = require('./silent-updater.cjs');
 
 const isDev = process.env.NODE_ENV === 'development' || !app.isPackaged;
 const isMac = process.platform === 'darwin';
@@ -24,6 +33,7 @@ let desktopPrefs = { closeToTray: true };
 let localServerInstance = null;
 let proxySharedPromise = null;
 let activeUpdateDownload = null;
+let isInstallingUpdate = false;
 
 function loadProxyShared() {
   if (!proxySharedPromise) {
@@ -778,6 +788,115 @@ app.whenReady().then(async () => {
     }
     const errStr = await shell.openPath(safePath);
     return errStr ? { success: false, error: errStr } : { success: true };
+  });
+
+  ipcMain.handle('nicemd-install-downloaded-update', async (event, payload) => {
+    const rawPath = typeof payload === 'string' ? payload : payload?.filePath;
+    const version = typeof payload === 'object' && typeof payload?.version === 'string' ? payload.version.trim() : '';
+    const safePath = resolveInsideDownloads(rawPath);
+    if (!safePath || !fs.existsSync(safePath)) {
+      return { success: false, error: '未找到已下载的安装包' };
+    }
+    if (isInstallingUpdate) {
+      return { success: true, mode: 'silent' };
+    }
+
+    const fileName = path.basename(safePath);
+    const strategy = classifyInstallerStrategy(safePath, process.platform);
+
+    const openManuallyFallback = async () => {
+      const errStr = await shell.openPath(safePath);
+      return errStr
+        ? { success: false, mode: 'manual', error: errStr }
+        : { success: true, mode: 'manual' };
+    };
+
+    if (!app.isPackaged || strategy === 'manual-open') {
+      return await openManuallyFallback();
+    }
+
+    const scheduleCleanQuitForUpdate = () => {
+      isInstallingUpdate = true;
+      sendUpdateDownloadProgress({
+        state: 'installing',
+        percent: 100,
+        receivedBytes: 0,
+        totalBytes: 0,
+        bytesPerSecond: 0,
+        fileName,
+        filePath: safePath,
+        version,
+      });
+      setTimeout(() => {
+        isQuitting = true;
+        try {
+          app.releaseSingleInstanceLock();
+        } catch {
+          // ignore
+        }
+        app.quit();
+      }, 240);
+    };
+
+    try {
+      if (strategy === 'win-nsis-silent') {
+        const exePath = process.execPath;
+        const installDir = path.dirname(exePath);
+        const scriptContent = buildWindowsSilentInstallScript({
+          pid: process.pid,
+          installerPath: safePath,
+          relaunchExePath: exePath,
+          installDir,
+          shortcutName: 'EasyMD',
+        });
+        const scriptPath = path.join(os.tmpdir(), `easymd-silent-update-${process.pid}-${Date.now()}.ps1`);
+        // Prefix UTF-8 BOM so Windows PowerShell 5.1 preserves non-ASCII (e.g. Chinese) user paths
+        fs.writeFileSync(scriptPath, `\uFEFF${scriptContent}`, 'utf8');
+
+        const child = spawn(
+          'powershell.exe',
+          ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', scriptPath],
+          {
+            detached: true,
+            stdio: 'ignore',
+            windowsHide: true,
+          }
+        );
+        child.unref();
+        scheduleCleanQuitForUpdate();
+        return { success: true, mode: 'silent' };
+      }
+
+      if (strategy === 'mac-dmg-silent' || strategy === 'mac-zip-silent') {
+        const targetAppPath = resolveMacAppBundlePath(process.execPath);
+        if (!targetAppPath || !isPathWritable(targetAppPath)) {
+          return await openManuallyFallback();
+        }
+        const scriptContent = buildMacSilentInstallScript({
+          pid: process.pid,
+          installerPath: safePath,
+          targetAppPath,
+          strategy,
+        });
+        const scriptPath = path.join(os.tmpdir(), `easymd-silent-update-${process.pid}-${Date.now()}.sh`);
+        fs.writeFileSync(scriptPath, scriptContent, { encoding: 'utf8', mode: 0o700 });
+
+        const child = spawn('/bin/sh', [scriptPath], {
+          detached: true,
+          stdio: 'ignore',
+        });
+        child.unref();
+        scheduleCleanQuitForUpdate();
+        return { success: true, mode: 'silent' };
+      }
+
+      return await openManuallyFallback();
+    } catch (e) {
+      isInstallingUpdate = false;
+      const fallback = await openManuallyFallback();
+      if (fallback.success) return fallback;
+      return { success: false, error: e?.message || '自动安装启动失败' };
+    }
   });
 
   ipcMain.handle('nicemd-reveal-downloaded-installer', (event, filePath) => {

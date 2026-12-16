@@ -26,6 +26,7 @@ export interface DocSaveStatusInput {
 export interface DocSaveStatusView {
   kind: DocSaveStatusKind;
   shortLabel: string;
+  timeLabel: string;
   localDetail: string;
   cloudDetail: string;
   actionHint: string;
@@ -59,6 +60,7 @@ export function resolveDocSaveStatus(input: DocSaveStatusInput): DocSaveStatusVi
     return {
       kind: 'saving',
       shortLabel: '保存中',
+      timeLabel: '',
       localDetail,
       cloudDetail,
       actionHint: cloudActive ? '点击立即保存并备份' : '点击立即保存',
@@ -70,6 +72,7 @@ export function resolveDocSaveStatus(input: DocSaveStatusInput): DocSaveStatusVi
     return {
       kind: 'syncing',
       shortLabel: '备份中',
+      timeLabel: '',
       localDetail,
       cloudDetail: `正在备份至 ${providerLabel}`,
       actionHint: '正在同步云端...',
@@ -81,6 +84,7 @@ export function resolveDocSaveStatus(input: DocSaveStatusInput): DocSaveStatusVi
     return {
       kind: 'error',
       shortLabel: '备份失败',
+      timeLabel: cloudTime || '',
       localDetail,
       cloudDetail: input.cloudError
         ? `${providerLabel} 失败`
@@ -95,6 +99,7 @@ export function resolveDocSaveStatus(input: DocSaveStatusInput): DocSaveStatusVi
       return {
         kind: 'pending-backup',
         shortLabel: '待备份',
+        timeLabel: cloudTime || localTime || '',
         localDetail,
         cloudDetail: `等待自动备份至 ${providerLabel}`,
         actionHint: '点击立即备份至云端',
@@ -106,6 +111,7 @@ export function resolveDocSaveStatus(input: DocSaveStatusInput): DocSaveStatusVi
       return {
         kind: 'backed-up',
         shortLabel: '已备份',
+        timeLabel: cloudTime || localTime || '',
         localDetail,
         cloudDetail: cloudTime ? `已备份至 ${providerLabel} · ${cloudTime}` : `已备份至 ${providerLabel}`,
         actionHint: '点击再次同步备份',
@@ -119,6 +125,7 @@ export function resolveDocSaveStatus(input: DocSaveStatusInput): DocSaveStatusVi
       return {
         kind: 'pending-backup',
         shortLabel: '待备份',
+        timeLabel: cloudTime || localTime || '',
         localDetail,
         cloudDetail: `待同步至 ${providerLabel}`,
         actionHint: '点击立即备份至云端',
@@ -129,6 +136,7 @@ export function resolveDocSaveStatus(input: DocSaveStatusInput): DocSaveStatusVi
     return {
       kind: 'saved-local',
       shortLabel: '已保存',
+      timeLabel: cloudTime || localTime || '',
       localDetail,
       cloudDetail: `${providerLabel} · 未自动备份`,
       actionHint: '点击立即备份至云端',
@@ -139,6 +147,7 @@ export function resolveDocSaveStatus(input: DocSaveStatusInput): DocSaveStatusVi
   return {
     kind: 'saved-local',
     shortLabel: '已保存',
+    timeLabel: localTime || '',
     localDetail,
     cloudDetail: '未开启云端备份',
     actionHint: '点击立即保存本地',

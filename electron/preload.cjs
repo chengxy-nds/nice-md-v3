@@ -154,9 +154,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Integrated desktop titlebar theme sync & native menu commands
   setTitleBarTheme: (effectiveMode) => ipcRenderer.invoke('nicemd-set-titlebar-theme', effectiveMode),
   runMenuAction: (action) => ipcRenderer.invoke('nicemd-menu-action', action),
-  // Direct desktop installer download with real-time progress
+  // Direct desktop installer download with real-time progress & silent auto-install
   downloadUpdate: (payload) => ipcRenderer.invoke('nicemd-download-update', payload),
   cancelUpdateDownload: () => ipcRenderer.invoke('nicemd-cancel-update-download'),
+  installDownloadedUpdate: (payload) => ipcRenderer.invoke('nicemd-install-downloaded-update', payload),
   openDownloadedInstaller: (filePath) => ipcRenderer.invoke('nicemd-open-downloaded-installer', filePath),
   revealDownloadedInstaller: (filePath) => ipcRenderer.invoke('nicemd-reveal-downloaded-installer', filePath),
   onUpdateDownloadProgress: (listener) => {

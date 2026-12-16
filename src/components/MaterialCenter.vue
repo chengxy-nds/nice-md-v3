@@ -1037,7 +1037,10 @@ function handleApplyBackground(mat) {
 /* ── 审阅弹窗 ── */
 .mc-preview-modal-backdrop {
   position: fixed;
-  inset: 0;
+  top: var(--desktop-titlebar-offset, 0px);
+  left: 0;
+  right: 0;
+  bottom: 0;
   z-index: 12000;
   display: flex;
   align-items: center;

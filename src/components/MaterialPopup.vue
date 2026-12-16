@@ -367,10 +367,13 @@ function hasPrefixOption(id) {
 <style scoped>
 .material-popup-wrapper {
   position: fixed;
-  inset: 0;
+  top: var(--desktop-titlebar-offset, 0px);
+  left: 0;
+  right: 0;
+  bottom: 0;
   width: 100vw;
-  height: 100vh;
-  height: 100dvh;
+  height: calc(100vh - var(--desktop-titlebar-offset, 0px));
+  height: calc(100dvh - var(--desktop-titlebar-offset, 0px));
   z-index: 999990;
   pointer-events: auto;
 }
@@ -394,8 +397,7 @@ html[data-color-mode="dark"] .material-popup-backdrop {
   bottom: 0;
   width: 480px;
   max-width: 95vw;
-  height: 100vh;
-  height: 100dvh;
+  height: 100%;
   background: var(--bg-sidebar, #F8FAFC);
   border-left: 1px solid var(--border-color, rgba(15, 23, 42, 0.08));
   box-shadow: -12px 0 36px rgba(15, 23, 42, 0.10);

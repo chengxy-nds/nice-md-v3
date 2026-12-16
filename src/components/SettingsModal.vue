@@ -12,6 +12,7 @@ import {
   Sliders,
   Globe,
   Code,
+  Copy,
   Volume2,
   VolumeX,
   Type,
@@ -33,7 +34,10 @@ import {
   FolderOpen,
   HardDrive,
   ExternalLink,
-  ScanSearch
+  ScanSearch,
+  Download,
+  Upload,
+  KeyRound
 } from '@lucide/vue';
 import {
   APPEARANCE_MODE_OPTIONS,
@@ -167,6 +171,13 @@ import {
   migrateLegacySecrets,
   clearSecureSecret
 } from '../utils/secureCredentials';
+import {
+  buildMigrationPayload,
+  summarizeMigrationPayload,
+  encodeCredentialMigrationKey,
+  decodeCredentialMigrationKey
+} from '../utils/credentialMigrationKey';
+import { writeTextToClipboard } from '../utils/clipboard';
 import { getAllDocSnapshots, saveAllDocSnapshots } from '../utils/docHistory';
 import { loadCustomThemes, saveCustomThemes, mergeCustomThemes } from '../utils/themePresets';
 import {
@@ -864,6 +875,196 @@ async function handleMigrateCredentials() {
   }
 }
 
+// ── 跨设备加密迁移密钥（EasyMD 专属 AES-256-GCM 封装） ──
+const generatedMigrationKey = ref('');
+const generatedMigrationSummary = ref([]);
+const isGeneratingMigrationKey = ref(false);
+const migrationExportError = ref('');
+const migrationKeyCopied = ref(false);
+let migrationCopyTimer = null;
+
+const importMigrationKey = ref('');
+const isImportingMigrationKey = ref(false);
+const migrationImportStatus = ref(''); // '' | 'success' | 'error'
+const migrationImportMsg = ref('');
+const migrationFileInputRef = ref(null);
+
+const exportableCredentialItems = computed(() => {
+  const payload = buildMigrationPayload({
+    storageConfig: storageConfig.value,
+    cloudProvider: cloudProvider.value,
+    cloudConfigs,
+    zhuqueConfig: zhuqueForm,
+    customPlatforms: customPlatforms.value,
+  });
+  return summarizeMigrationPayload(payload);
+});
+
+async function handleGenerateMigrationKey() {
+  if (isGeneratingMigrationKey.value) return;
+  soundEngine.playClick();
+  migrationExportError.value = '';
+  isGeneratingMigrationKey.value = true;
+  try {
+    const payload = buildMigrationPayload({
+      storageConfig: storageConfig.value,
+      cloudProvider: cloudProvider.value,
+      cloudConfigs,
+      zhuqueConfig: zhuqueForm,
+      customPlatforms: customPlatforms.value,
+    });
+    const key = await encodeCredentialMigrationKey(payload);
+    generatedMigrationKey.value = key;
+    generatedMigrationSummary.value = summarizeMigrationPayload(payload);
+    migrationKeyCopied.value = false;
+    soundEngine.playChime();
+    notifyToast('已生成迁移密钥', 'success');
+  } catch (err) {
+    migrationExportError.value = err?.message || '生成迁移密钥失败';
+    notifyToast(migrationExportError.value, 'warning');
+  } finally {
+    isGeneratingMigrationKey.value = false;
+  }
+}
+
+async function handleCopyMigrationKey() {
+  if (!generatedMigrationKey.value) return;
+  soundEngine.playClick();
+  try {
+    await writeTextToClipboard(generatedMigrationKey.value);
+    migrationKeyCopied.value = true;
+    notifyToast('已复制迁移密钥', 'success');
+    if (migrationCopyTimer) clearTimeout(migrationCopyTimer);
+    migrationCopyTimer = setTimeout(() => {
+      migrationKeyCopied.value = false;
+    }, 1800);
+  } catch {
+    notifyToast('复制失败，请手动全选复制', 'error');
+  }
+}
+
+function handleDownloadMigrationKey() {
+  if (!generatedMigrationKey.value) return;
+  soundEngine.playClick();
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
+  const blob = new Blob([`${generatedMigrationKey.value}\n`], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `easymd-credentials-${stamp}.emdkey`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  notifyToast('已下载密钥文件', 'success');
+}
+
+function triggerImportMigrationFile() {
+  soundEngine.playClick();
+  migrationFileInputRef.value?.click();
+}
+
+async function handleImportMigrationFile(event) {
+  const file = event?.target?.files?.[0];
+  if (event?.target) event.target.value = '';
+  if (!file) return;
+  try {
+    const text = await file.text();
+    importMigrationKey.value = text.trim();
+    await handleImportMigrationKey();
+  } catch {
+    migrationImportStatus.value = 'error';
+    migrationImportMsg.value = '读取密钥文件失败';
+    notifyToast('读取密钥文件失败', 'error');
+  }
+}
+
+async function handleImportMigrationKey() {
+  if (isImportingMigrationKey.value) return;
+  soundEngine.playClick();
+  migrationImportStatus.value = '';
+  migrationImportMsg.value = '';
+  isImportingMigrationKey.value = true;
+  try {
+    const payload = await decodeCredentialMigrationKey(importMigrationKey.value);
+    const restoredLabels = summarizeMigrationPayload(payload);
+
+    if (payload.storage && typeof payload.storage === 'object') {
+      const currentStorage = getStorageConfig();
+      const mergedProviders = {
+        ...(currentStorage.providers || {}),
+        ...(payload.storage.providers || {}),
+      };
+      const nextStorage = {
+        ...currentStorage,
+        ...payload.storage,
+        providers: mergedProviders,
+      };
+      storageConfig.value = nextStorage;
+      saveStorageConfig(await prepareSecureSave('oss', { ...nextStorage }));
+    }
+
+    if (payload.cloud && typeof payload.cloud === 'object') {
+      for (const [providerId, cfg] of Object.entries(payload.cloud)) {
+        if (!CLOUD_SYNC_PROVIDERS[providerId] || !CLOUD_PROVIDER_OPS[providerId] || !cloudConfigs[providerId]) {
+          continue;
+        }
+        Object.assign(cloudConfigs[providerId], cfg);
+        const secured = await prepareSecureSave(
+          CLOUD_SYNC_PROVIDERS[providerId].secureId,
+          { ...cloudConfigs[providerId] }
+        );
+        CLOUD_PROVIDER_OPS[providerId].saveConfig(secured);
+      }
+      if (payload.cloudProvider && CLOUD_SYNC_PROVIDERS[payload.cloudProvider]) {
+        cloudProvider.value = payload.cloudProvider;
+        setActiveCloudProvider(payload.cloudProvider);
+      }
+    }
+
+    if (payload.zhuque && typeof payload.zhuque === 'object') {
+      const persistedZhuque = saveZhuqueConfig({
+        enabled: Boolean(payload.zhuque.enabled),
+        apiKey: String(payload.zhuque.apiKey || ''),
+        endpoint: String(payload.zhuque.endpoint || DEFAULT_ZHUQUE_ENDPOINT),
+        skipCodeAndFrontMatter: payload.zhuque.skipCodeAndFrontMatter !== false,
+      });
+      zhuqueForm.enabled = persistedZhuque.enabled;
+      zhuqueForm.apiKey = persistedZhuque.apiKey;
+      zhuqueForm.endpoint = persistedZhuque.endpoint;
+      zhuqueForm.skipCodeAndFrontMatter = persistedZhuque.skipCodeAndFrontMatter;
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent(ZHUQUE_CONFIG_UPDATED_EVENT, { detail: persistedZhuque }));
+      }
+    }
+
+    if (Array.isArray(payload.customPlatforms) && payload.customPlatforms.length > 0) {
+      customPlatforms.value = mergeCustomPlatforms(payload.customPlatforms);
+      syncCustomPlatformsWithExtension();
+    }
+
+    loadStorageConfig();
+    loadAllCloudConfigs();
+    refreshCredentialSecurity();
+    refreshCloudState();
+    await flushDesktopConfigBackup();
+
+    importMigrationKey.value = '';
+    migrationImportStatus.value = 'success';
+    migrationImportMsg.value = `已自动解密并填入：${restoredLabels.join('、')}`;
+    soundEngine.playChime();
+    notifyToast(`已导入 ${restoredLabels.length} 项配置`, 'success');
+  } catch (err) {
+    migrationImportStatus.value = 'error';
+    migrationImportMsg.value = err?.message || '解密失败，请检查密钥是否完整';
+    notifyToast(migrationImportMsg.value, 'error');
+  } finally {
+    isImportingMigrationKey.value = false;
+  }
+}
+
 function setCloudProvider(p) {
   cloudProvider.value = p;
   cloudFieldErrors.value = {};
@@ -1298,8 +1499,13 @@ onMounted(() => {
 
   window.addEventListener(CUSTOM_PLATFORMS_UPDATED_EVENT, () => {
     customPlatforms.value = loadCustomPlatforms();
-    if (isPlatformTabActive.value && activeTab.value !== 'platforms' && !customPlatforms.value.some((p) => p.id === activeTab.value)) {
-      activeTab.value = customPlatforms.value[0]?.id || 'platforms';
+    if (
+      isPlatformTabActive.value &&
+      activeTab.value !== 'platforms' &&
+      activeTab.value !== EXAMPLE_WECHAT_PLATFORM_ID &&
+      !customPlatforms.value.some((p) => p.id === activeTab.value)
+    ) {
+      activeTab.value = customPlatforms.value[0]?.id || EXAMPLE_WECHAT_PLATFORM_ID;
     }
   });
 
@@ -1705,12 +1911,14 @@ const mobileSettingsSegIndex = computed(() => getSettingsTabGliderIndex(activeTa
 watch(() => props.isOpen, (newVal) => {
   if (newVal) {
     if (props.initialTab) {
-      activeTab.value = props.initialTab;
+      activeTab.value = props.initialTab === 'platforms'
+        ? (customPlatforms.value[0]?.id || EXAMPLE_WECHAT_PLATFORM_ID)
+        : props.initialTab;
     }
     if (
       typeof window !== 'undefined' &&
       window.innerWidth <= 768 &&
-      !['general', 'storage', 'cloud', 'neon', 'ai-detect'].includes(activeTab.value)
+      !['general', 'storage', 'cloud', 'neon', 'ai-detect', 'credentials'].includes(activeTab.value)
     ) {
       activeTab.value = 'general';
     }
@@ -1751,20 +1959,23 @@ const selectPlatform = (id) => {
 };
 
 const openPlatformManagement = () => {
-  const currentIsCustom = customPlatforms.value.some(platform => platform.id === activeTab.value);
-  selectPlatform(currentIsCustom ? activeTab.value : (customPlatforms.value[0]?.id || 'platforms'));
+  const currentIsValid =
+    activeTab.value === EXAMPLE_WECHAT_PLATFORM_ID ||
+    customPlatforms.value.some(platform => platform.id === activeTab.value);
+  selectPlatform(currentIsValid ? activeTab.value : (customPlatforms.value[0]?.id || EXAMPLE_WECHAT_PLATFORM_ID));
 };
 
 function getCurrentSaveToastLabel() {
   if (activeTab.value === 'general') return '已保存通用设置';
   if (activeTab.value === 'storage') return `已保存 ${activeProviderMeta.value?.name || '图床'} 配置`;
   if (activeTab.value === 'ai-detect') return '已保存朱雀 AI 检测配置';
+  if (activeTab.value === 'credentials') return '配置已保存';
   if (activeTab.value === 'cloud' || activeTab.value === 'neon') {
     const providerLabel = CLOUD_SYNC_PROVIDERS[cloudProvider.value]?.name || '云端同步';
     return `已保存 ${providerLabel} 同步配置`;
   }
   const plat = getActivePlatform();
-  return plat?.name ? `已保存「${plat.name}」自建平台` : '配置已保存';
+  return plat && !plat.isExample && plat.name ? `已保存「${plat.name}」自建平台` : '配置已保存';
 }
 
 let saveFallbackTimer = null;
@@ -1825,12 +2036,12 @@ const handleSave = async () => {
     refreshCredentialSecurity();
 
     const currentCustom = getActivePlatform();
-    if (currentCustom) {
+    if (currentCustom && !currentCustom.isExample) {
       currentCustom.updatedAt = Date.now();
     }
     const persistedCustomPlatforms = saveCustomPlatforms(customPlatforms.value);
     customPlatforms.value = persistedCustomPlatforms;
-    if (currentCustom) {
+    if (currentCustom && !currentCustom.isExample) {
       const latest = persistedCustomPlatforms.find((p) => p.id === currentCustom.id);
       if (latest) realtimeSyncCustomPlatform(latest);
     }
@@ -1959,9 +2170,19 @@ const handleReset = async () => {
     }
     return;
   }
+  if (activeTab.value === 'credentials') {
+    generatedMigrationKey.value = '';
+    generatedMigrationSummary.value = [];
+    migrationExportError.value = '';
+    importMigrationKey.value = '';
+    migrationImportStatus.value = '';
+    migrationImportMsg.value = '';
+    notifyToast('已清空当前密钥框', 'warning');
+    return;
+  }
   const currentCustom = getActivePlatform();
-  if (!currentCustom) {
-    notifyToast('暂无可重置的自建平台', 'warning');
+  if (!currentCustom || currentCustom.isExample) {
+    notifyToast(currentCustom?.isExample ? '范例配置不可修改' : '暂无可重置的自建平台', 'warning');
     return;
   }
   const ok = await showConfirm({
@@ -1984,6 +2205,25 @@ const handleReset = async () => {
   }
 };
 
+const EXAMPLE_WECHAT_PLATFORM_ID = 'example_wechat';
+
+const wechatExamplePlatform = computed(() => {
+  const source = builtInPlatforms.value.find((p) => p && p.id === 'wechat') || defaultFallbackConfig[0];
+  return {
+    id: EXAMPLE_WECHAT_PLATFORM_ID,
+    name: source.name || '微信公众号',
+    color: source.color || '#07c160',
+    writeUrl: source.writeUrl || 'https://mp.weixin.qq.com/',
+    matchHosts: Array.isArray(source.matchHosts) ? [...source.matchHosts] : ['mp.weixin.qq.com'],
+    selectors: {
+      title: source.selectors?.title || '',
+      editor: source.selectors?.editor || '',
+      format: source.selectors?.format === 'text/html' ? 'text/html' : 'text/plain'
+    },
+    isExample: true
+  };
+});
+
 const addCustomPlatform = () => {
   soundEngine.playClick();
   const newPlat = createDefaultCustomPlatform();
@@ -1994,7 +2234,26 @@ const addCustomPlatform = () => {
   notifyToast('已添加自建平台', 'success');
 };
 
+const createFromExample = () => {
+  soundEngine.playClick();
+  const example = wechatExamplePlatform.value;
+  const base = createDefaultCustomPlatform();
+  const cloned = {
+    ...base,
+    name: '自建平台',
+    writeUrl: example.writeUrl,
+    matchHosts: [...example.matchHosts],
+    selectors: { ...example.selectors }
+  };
+  customPlatforms.value = saveCustomPlatforms([...customPlatforms.value, cloned]);
+  activeTab.value = cloned.id;
+  realtimeSyncCustomPlatform(cloned);
+  syncCustomPlatformsWithExtension();
+  notifyToast('已基于范例新建平台', 'success');
+};
+
 const deletePlatform = async (id) => {
+  if (id === EXAMPLE_WECHAT_PLATFORM_ID) return;
   soundEngine.playClick('backspace');
   const ok = await showConfirm({
     title: '删除自建平台',
@@ -2011,7 +2270,7 @@ const deletePlatform = async (id) => {
       realtimeDeleteCustomPlatform(id);
       syncCustomPlatformsWithExtension();
       if (activeTab.value === id) {
-        activeTab.value = customPlatforms.value[0]?.id || 'platforms';
+        activeTab.value = customPlatforms.value[0]?.id || EXAMPLE_WECHAT_PLATFORM_ID;
       }
       notifyToast(`已删除「${removedName}」`, 'warning');
     }
@@ -2019,12 +2278,20 @@ const deletePlatform = async (id) => {
 };
 
 const getActivePlatform = () => {
-  return customPlatforms.value.find(p => p.id === activeTab.value) || null;
+  if (activeTab.value === EXAMPLE_WECHAT_PLATFORM_ID) {
+    return wechatExamplePlatform.value;
+  }
+  const found = customPlatforms.value.find(p => p.id === activeTab.value);
+  if (found) return found;
+  if (activeTab.value === 'platforms') {
+    return customPlatforms.value[0] || wechatExamplePlatform.value;
+  }
+  return null;
 };
 
 // Cached computed for template bindings — avoids repeated O(n) find() calls
 const activePlatform = computed(() => getActivePlatform());
-const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || Boolean(activePlatform.value));
+const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || activeTab.value === EXAMPLE_WECHAT_PLATFORM_ID || Boolean(activePlatform.value));
 </script>
 
 <template>
@@ -2033,11 +2300,11 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || Bo
     <div class="modal-card settings-card nx-modal-card">
       <div class="modal-header">
         <div class="title-area">
-          <Settings class="settings-gear" size="18" />
+          <Settings class="settings-gear" size="16" />
           <h2>配置中心</h2>
         </div>
-        <button @click="emit('close')" class="btn-close">
-          <X size="20" />
+        <button @click="emit('close')" class="btn-close" aria-label="关闭配置中心">
+          <X size="17" />
         </button>
       </div>
 
@@ -2099,6 +2366,18 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || Bo
               <ScanSearch size="14" class="ai-detect-indicator-icon" />
               <span class="tab-label">AI 检测</span>
               <span v-if="zhuqueReadyState" class="cloud-active-dot" title="朱雀 AI 检测已启用"></span>
+            </button>
+
+            <!-- 凭证加密与迁移 Tab -->
+            <button
+              type="button"
+              class="platform-tab-btn credentials-tab-btn"
+              :class="{ 'is-active': activeTab === 'credentials' }"
+              @click="selectPlatform('credentials')"
+            >
+              <Lock size="14" class="credentials-indicator-icon" />
+              <span class="tab-label">凭证迁移</span>
+              <span v-if="hasPlaintextCredentials" class="credentials-warn-dot" title="发现待迁移明文密钥"></span>
             </button>
 
             <div class="sidebar-divider"></div>
@@ -2930,49 +3209,25 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || Bo
                   {{ currentCloudUi.syncMsg }}
                 </div>
               </details>
-
-              <!-- 4. Collapsible Credential Security -->
-              <details class="cloud-security-box" :open="hasPlaintextCredentials">
-                <summary class="ops-header">
-                  <Lock size="14" class="text-primary" />
-                  <span class="ops-title">凭证加密与迁移</span>
-                  <span v-if="hasPlaintextCredentials" class="security-hint-text">发现明文密钥</span>
-                  <ChevronDown size="14" class="ops-chevron" />
-                </summary>
-                <div class="cloud-security-body">
-                  <p class="credential-security-desc">
-                    新保存的密钥将自动加密存储（桌面端使用系统密钥库，网页端使用浏览器加密）。
-                  </p>
-                  <div class="credential-security-rows">
-                    <div v-for="item in credentialSecurity" :key="item.id" class="credential-security-row">
-                      <span class="credential-security-label">{{ item.label }}</span>
-                      <span v-if="!item.configured" class="credential-security-text is-unset">未配置</span>
-                      <span v-else-if="item.secured && !item.legacyPlaintext" class="credential-security-text is-secured">已加密</span>
-                      <span v-else class="credential-security-text is-plaintext">明文 · 建议迁移</span>
-                    </div>
-                  </div>
-                  <div class="credential-security-actions">
-                    <button
-                      type="button"
-                      class="credential-migrate-btn"
-                      :disabled="isMigratingCredentials || !hasPlaintextCredentials"
-                      @click="handleMigrateCredentials"
-                    >
-                      {{ isMigratingCredentials ? '迁移中…' : '一键迁移明文密钥' }}
-                    </button>
-                    <span v-if="credentialMigrateMsg" class="credential-migrate-msg">{{ credentialMigrateMsg }}</span>
-                  </div>
-                </div>
-              </details>
             </div>
           </div>
         </div>
 
-        <!-- Custom Platform Config View (Only User-Created Platforms) -->
+        <!-- Custom Platform Config View (With Built-in WeChat Reference Example) -->
         <div class="settings-main-form publishing-settings-main" v-else-if="isPlatformTabActive">
           <div class="publishing-settings-layout">
             <div class="publishing-platform-nav" aria-label="分发平台列表">
               <div class="publishing-platform-heading">分发平台</div>
+              <button
+                type="button"
+                class="publishing-platform-tab is-example-tab"
+                :class="{ 'is-active': activePlatform?.id === wechatExamplePlatform.id }"
+                @click="selectPlatform(wechatExamplePlatform.id)"
+              >
+                <span class="color-indicator" :style="{ backgroundColor: wechatExamplePlatform.color }"></span>
+                <span class="tab-label">{{ wechatExamplePlatform.name }}</span>
+                <span class="publishing-example-tag">范例</span>
+              </button>
               <button
                 v-for="plat in customPlatforms"
                 :key="plat.id"
@@ -2990,9 +3245,21 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || Bo
               </button>
             </div>
 
-            <div class="publishing-config-form" v-if="activePlatform">
-              <div class="publishing-config-actions">
+            <div class="publishing-config-form" :class="{ 'is-example': activePlatform.isExample }" v-if="activePlatform">
+              <div class="publishing-config-actions" :class="{ 'is-example': activePlatform.isExample }">
+                <template v-if="activePlatform.isExample">
+                  <span class="publishing-example-note">内置范例，仅供对照填写</span>
+                  <button
+                    type="button"
+                    @click="createFromExample"
+                    class="btn-clone-example"
+                  >
+                    <Copy size="13" />
+                    <span>以此新建</span>
+                  </button>
+                </template>
                 <button
+                  v-else
                   type="button"
                   @click="deletePlatform(activePlatform.id)"
                   class="btn-delete-plat"
@@ -3009,7 +3276,13 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || Bo
                   <label>平台展示名称</label>
                   <div class="input-with-icon">
                     <Sliders class="input-icon" size="14" />
-                    <input type="text" v-model="activePlatform.name" placeholder="例如：独立博客 / 内部知识库" />
+                    <input
+                      type="text"
+                      :value="activePlatform.name"
+                      :readonly="activePlatform.isExample"
+                      @input="e => { if (!activePlatform.isExample) activePlatform.name = e.target.value; }"
+                      placeholder="例如：独立博客 / 内部知识库"
+                    />
                   </div>
                 </div>
 
@@ -3017,8 +3290,21 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || Bo
                 <div class="form-group">
                   <label>品牌标识色</label>
                   <div class="color-picker-group">
-                    <input type="color" v-model="activePlatform.color" class="color-input-picker" />
-                    <input type="text" v-model="activePlatform.color" placeholder="#0ea5e9" class="color-text-input" />
+                    <input
+                      type="color"
+                      :value="activePlatform.color"
+                      :disabled="activePlatform.isExample"
+                      @input="e => { if (!activePlatform.isExample) activePlatform.color = e.target.value; }"
+                      class="color-input-picker"
+                    />
+                    <input
+                      type="text"
+                      :value="activePlatform.color"
+                      :readonly="activePlatform.isExample"
+                      @input="e => { if (!activePlatform.isExample) activePlatform.color = e.target.value; }"
+                      placeholder="#0ea5e9"
+                      class="color-text-input"
+                    />
                   </div>
                 </div>
 
@@ -3027,9 +3313,15 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || Bo
                   <label>编辑器创作页面</label>
                   <div class="input-with-icon">
                     <Globe class="input-icon" size="14" />
-                    <input type="text" v-model="activePlatform.writeUrl" placeholder="https://..." />
+                    <input
+                      type="text"
+                      :value="activePlatform.writeUrl"
+                      :readonly="activePlatform.isExample"
+                      @input="e => { if (!activePlatform.isExample) activePlatform.writeUrl = e.target.value; }"
+                      placeholder="https://..."
+                    />
                   </div>
-                  <small class="help-text">点击一键发布时，浏览器插件会自动在新标签页中打开此 URL</small>
+                  <small class="help-text">发布时自动打开的创作页地址</small>
                 </div>
 
                 <!-- Target Match Hosts -->
@@ -3040,11 +3332,12 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || Bo
                     <input
                       type="text"
                       :value="(activePlatform.matchHosts || []).join(', ')"
-                      @input="e => activePlatform.matchHosts = e.target.value.split(',').map(s => s.trim()).filter(Boolean)"
+                      :readonly="activePlatform.isExample"
+                      @input="e => { if (!activePlatform.isExample) activePlatform.matchHosts = e.target.value.split(',').map(s => s.trim()).filter(Boolean); }"
                       placeholder="blog.example.com, cms.example.com"
                     />
                   </div>
-                  <small class="help-text">匹配这些域名的网页打开时，插件才会自动运行内容填装逻辑（逗号分隔）</small>
+                  <small class="help-text">允许自动填装的域名，逗号分隔</small>
                 </div>
 
                 <!-- Title Selector -->
@@ -3052,9 +3345,15 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || Bo
                   <label>文章标题 DOM 选择器</label>
                   <div class="input-with-icon">
                     <Code class="input-icon" size="14" />
-                    <input type="text" v-model="activePlatform.selectors.title" placeholder="input#title, .title-input" />
+                    <input
+                      type="text"
+                      :value="activePlatform.selectors.title"
+                      :readonly="activePlatform.isExample"
+                      @input="e => { if (!activePlatform.isExample) activePlatform.selectors.title = e.target.value; }"
+                      placeholder="input#title, .title-input"
+                    />
                   </div>
-                  <small class="help-text">CSS 选择器，用于精确定位标题输入框，可使用逗号指定备选选择器</small>
+                  <small class="help-text">定位标题输入框的 CSS 选择器，逗号分隔备选</small>
                 </div>
 
                 <!-- Editor Selector -->
@@ -3062,33 +3361,30 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || Bo
                   <label>编辑器主体 DOM 选择器</label>
                   <div class="input-with-icon">
                     <Code class="input-icon" size="14" />
-                    <input type="text" v-model="activePlatform.selectors.editor" placeholder=".ProseMirror, [contenteditable='true'], textarea" />
+                    <input
+                      type="text"
+                      :value="activePlatform.selectors.editor"
+                      :readonly="activePlatform.isExample"
+                      @input="e => { if (!activePlatform.isExample) activePlatform.selectors.editor = e.target.value; }"
+                      placeholder=".ProseMirror, [contenteditable='true'], textarea"
+                    />
                   </div>
-                  <small class="help-text">用于匹配富文本或 Markdown 编辑框的主编辑区域</small>
+                  <small class="help-text">定位正文编辑区的 CSS 选择器</small>
                 </div>
 
                 <!-- Inject Format -->
                 <div class="form-group">
                   <label>填装格式</label>
-                  <select v-model="activePlatform.selectors.format" class="format-select">
-                    <option value="text/plain">纯文本 / Markdown (Paste text/plain)</option>
-                    <option value="text/html">富文本 / HTML (Paste text/html)</option>
+                  <select
+                    :value="activePlatform.selectors.format"
+                    :disabled="activePlatform.isExample"
+                    @change="e => { if (!activePlatform.isExample) activePlatform.selectors.format = e.target.value; }"
+                    class="format-select"
+                  >
+                    <option value="text/plain">纯文本 / Markdown (text/plain)</option>
+                    <option value="text/html">富文本 / HTML (text/html)</option>
                   </select>
                 </div>
-              </div>
-            </div>
-
-            <div class="publishing-config-form publishing-empty-state" v-else>
-              <div class="publishing-empty-card">
-                <div class="publishing-empty-icon">
-                  <Globe size="22" />
-                </div>
-                <h3>暂无分发平台</h3>
-                <p>内置渠道已在分发面板中开箱即用。如需接入独立博客或内部 CMS，点击下方新建分发平台，保存后将随云端同步一同备份。</p>
-                <button type="button" @click="addCustomPlatform" class="btn-create-custom-platform">
-                  <Plus size="15" />
-                  <span>新建分发平台</span>
-                </button>
               </div>
             </div>
           </div>
@@ -3209,6 +3505,151 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || Bo
                 >
                   {{ zhuqueTestMessage }}
                 </span>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- 凭证加密与迁移 View -->
+        <div class="settings-main-form general-settings-form credentials-settings-form" v-else-if="activeTab === 'credentials'">
+          <section class="general-section">
+            <div class="general-section-label">跨设备迁移密钥</div>
+            <div class="general-group-card credentials-migration-card">
+              <!-- Export Key -->
+              <div class="migration-block">
+                <div class="migration-block-head">
+                  <div>
+                    <div class="general-row-title">生成迁移密钥</div>
+                    <p class="general-row-desc">将当前图床、云端同步与 AI 检测配置打包为 EasyMD 专属加密密钥。</p>
+                  </div>
+                  <button
+                    type="button"
+                    class="migration-primary-btn"
+                    :disabled="isGeneratingMigrationKey || exportableCredentialItems.length === 0"
+                    @click="handleGenerateMigrationKey"
+                  >
+                    <KeyRound :size="13.5" />
+                    <span>{{ isGeneratingMigrationKey ? '生成中…' : (generatedMigrationKey ? '重新生成' : '生成密钥') }}</span>
+                  </button>
+                </div>
+
+                <div class="migration-detected-line">
+                  <template v-if="exportableCredentialItems.length > 0">
+                    已包含：{{ exportableCredentialItems.join('、') }}
+                  </template>
+                  <template v-else>
+                    暂无可导出的凭证配置
+                  </template>
+                </div>
+
+                <div v-if="migrationExportError" class="migration-status-msg is-error">
+                  {{ migrationExportError }}
+                </div>
+
+                <div v-if="generatedMigrationKey" class="migration-key-output">
+                  <textarea
+                    class="migration-key-textarea"
+                    :value="generatedMigrationKey"
+                    readonly
+                    rows="3"
+                    spellcheck="false"
+                    aria-label="已生成的迁移密钥"
+                    @focus="e => e.target.select()"
+                  ></textarea>
+                  <div class="migration-key-toolbar">
+                    <button type="button" class="migration-secondary-btn" @click="handleCopyMigrationKey">
+                      <Check v-if="migrationKeyCopied" :size="13.5" />
+                      <Copy v-else :size="13.5" />
+                      <span>{{ migrationKeyCopied ? '已复制' : '复制密钥' }}</span>
+                    </button>
+                    <button type="button" class="migration-secondary-btn" @click="handleDownloadMigrationKey">
+                      <Download :size="13.5" />
+                      <span>下载文件</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Import Key -->
+              <div class="migration-block migration-block-divider">
+                <div class="migration-block-head">
+                  <div>
+                    <div class="general-row-title">导入迁移密钥</div>
+                    <p class="general-row-desc">粘贴其他设备导出的密钥，自动解密并填入对应配置项。</p>
+                  </div>
+                  <button
+                    type="button"
+                    class="migration-secondary-btn"
+                    :disabled="isImportingMigrationKey"
+                    @click="triggerImportMigrationFile"
+                  >
+                    <Upload :size="13.5" />
+                    <span>选择文件</span>
+                  </button>
+                  <input
+                    ref="migrationFileInputRef"
+                    type="file"
+                    accept=".emdkey,.txt"
+                    class="sr-only-file-input"
+                    @change="handleImportMigrationFile"
+                  />
+                </div>
+
+                <textarea
+                  v-model="importMigrationKey"
+                  class="migration-key-textarea"
+                  rows="3"
+                  spellcheck="false"
+                  placeholder="粘贴 EMDKEY1.… 迁移密钥"
+                  aria-label="粘贴迁移密钥"
+                ></textarea>
+
+                <div class="migration-import-actions">
+                  <button
+                    type="button"
+                    class="migration-primary-btn"
+                    :disabled="isImportingMigrationKey || !importMigrationKey.trim()"
+                    @click="handleImportMigrationKey"
+                  >
+                    <KeyRound :size="13.5" />
+                    <span>{{ isImportingMigrationKey ? '解密中…' : '解密并填入' }}</span>
+                  </button>
+                  <span
+                    v-if="migrationImportMsg"
+                    class="migration-status-msg"
+                    :class="migrationImportStatus === 'success' ? 'is-success' : 'is-error'"
+                  >
+                    {{ migrationImportMsg }}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="general-section">
+            <div class="general-section-label">本地密钥加密状态</div>
+            <div class="general-group-card credentials-local-card">
+              <p class="credential-security-desc">
+                新保存的密钥自动加密存储（桌面端系统密钥库，网页端浏览器加密）。
+              </p>
+              <div class="credential-security-rows">
+                <div v-for="item in credentialSecurity" :key="item.id" class="credential-security-row">
+                  <span class="credential-security-label">{{ item.label }}</span>
+                  <span v-if="!item.configured" class="credential-security-text is-unset">未配置</span>
+                  <span v-else-if="item.secured && !item.legacyPlaintext" class="credential-security-text is-secured">已加密</span>
+                  <span v-else class="credential-security-text is-plaintext">明文 · 建议迁移</span>
+                </div>
+              </div>
+              <div class="credential-security-actions">
+                <button
+                  type="button"
+                  class="credential-migrate-btn"
+                  :disabled="isMigratingCredentials || !hasPlaintextCredentials"
+                  @click="handleMigrateCredentials"
+                >
+                  {{ isMigratingCredentials ? '迁移中…' : '一键迁移明文密钥' }}
+                </button>
+                <span v-if="credentialMigrateMsg" class="credential-migrate-msg">{{ credentialMigrateMsg }}</span>
               </div>
             </div>
           </section>

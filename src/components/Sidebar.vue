@@ -3297,9 +3297,13 @@ html.dark .children {
   transition: background-color 0.14s var(--ease-glide);
 }
 
-/* 当根目录下存在文件夹时，根目录文档标题左边缘与根文件夹图标对齐（7px padding + 14px 箭头 + 6px 间距 + ~1.5px 图标视觉内距 - 1px 边框 ≈ 28px） */
+/* 当根目录下存在文件夹时，根目录文档左边缘与根文件夹展开箭头对齐（7px 文件夹左内距 + 4px 箭头可视偏移 = 11px），标题仍与文件夹图标左齐 */
+.root-doc-list.has-root-folders {
+  padding-left: 11px;
+}
+
 .root-doc-list.has-root-folders :deep(.file-row) {
-  padding-left: 28px;
+  padding-left: 16px;
   border-radius: 8px;
 }
 

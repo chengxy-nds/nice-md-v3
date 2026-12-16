@@ -3833,8 +3833,66 @@ async function runAppUpdateCheck({ silent = true } = {}) {
   }
 }
 
+async function runDownloadedUpdateInstall(filePath, version = '') {
+  if (!filePath || typeof window === 'undefined') {
+    openUpdateModal();
+    return;
+  }
+
+  const targetVersion = version || appUpdateState.download.version || appUpdateState.latestVersion || '';
+  if (window.electronAPI?.installDownloadedUpdate) {
+    applyUpdateDownloadProgress({
+      ...appUpdateState.download,
+      state: 'installing',
+      percent: 100,
+      filePath,
+      version: targetVersion,
+      error: ''
+    });
+
+    const res = await window.electronAPI.installDownloadedUpdate({
+      filePath,
+      version: targetVersion
+    });
+
+    if (res?.success && res.mode === 'silent') {
+      triggerAppToast(`正在静默安装 v${targetVersion}，完成后将自动重启`, 'sync');
+      return;
+    }
+
+    // Manual fallback (e.g. portable build, dev mode, or non-writable macOS /Applications)
+    applyUpdateDownloadProgress({
+      ...appUpdateState.download,
+      state: 'completed',
+      percent: 100,
+      filePath,
+      version: targetVersion,
+      error: res?.success ? '' : (res?.error || '')
+    });
+
+    if (res?.success) {
+      triggerAppToast(`v${targetVersion} 安装包已打开`, 'sync');
+    } else if (res?.error) {
+      triggerAppToast(res.error, 'warning');
+    }
+    return;
+  }
+
+  if (window.electronAPI?.openDownloadedInstaller) {
+    const res = await window.electronAPI.openDownloadedInstaller(filePath);
+    if (!res?.success && res?.error) {
+      triggerAppToast(res.error, 'warning');
+    }
+    return;
+  }
+
+  openUpdateModal();
+}
+
 async function startDirectUpdateDownload(assetOverride = null) {
-  if (appUpdateState.download.state === 'downloading') return;
+  if (appUpdateState.download.state === 'downloading' || appUpdateState.download.state === 'installing') {
+    return;
+  }
   const asset = assetOverride || appUpdateState.result?.primaryAsset || null;
   const targetUrl = asset?.browser_download_url || appUpdateState.result?.releaseUrl || '';
   if (!targetUrl) {
@@ -3865,8 +3923,10 @@ async function startDirectUpdateDownload(assetOverride = null) {
       version: targetVersion
     });
 
-    if (res?.success) {
-      triggerAppToast(`v${targetVersion} 安装包已下载完成`, 'sync');
+    if (res?.success && res.filePath) {
+      // Brief pause so 100% progress registers smoothly before silent install & auto-relaunch
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      await runDownloadedUpdateInstall(res.filePath, targetVersion);
     } else if (res?.canceled) {
       triggerAppToast('已取消更新下载');
     } else if (res?.error) {
@@ -3880,6 +3940,7 @@ async function startDirectUpdateDownload(assetOverride = null) {
 }
 
 async function cancelDirectUpdateDownload() {
+  if (appUpdateState.download.state === 'installing') return;
   if (typeof window !== 'undefined' && window.electronAPI?.cancelUpdateDownload) {
     await window.electronAPI.cancelUpdateDownload();
   }
@@ -3898,14 +3959,7 @@ async function cancelDirectUpdateDownload() {
 
 async function openDownloadedUpdateInstaller() {
   const filePath = appUpdateState.download.filePath;
-  if (!filePath || !window.electronAPI?.openDownloadedInstaller) {
-    openUpdateModal();
-    return;
-  }
-  const res = await window.electronAPI.openDownloadedInstaller(filePath);
-  if (!res?.success && res?.error) {
-    triggerAppToast(res.error, 'warning');
-  }
+  await runDownloadedUpdateInstall(filePath, appUpdateState.download.version || appUpdateState.latestVersion || '');
 }
 
 async function revealDownloadedUpdateInstaller() {
@@ -5274,12 +5328,8 @@ watch(customStyles, () => {
                 </button>
               </div>
 
-              <!-- Spacer pushing Theme & Code style dropdowns to the far right -->
-              <span class="toolbar-spacer"></span>
-
-              <!-- 窄屏“···”更多工具：只在 ≤640px 显示（见 App.css .toolbar-more-btn），
-                   溢出工具收进这里，工具栏不再横向滚动。菜单复用浮动锚定
-                   （anchorToolbarPopout），每项先关菜单再调和原按钮一样的 handler。 -->
+              <!-- 溢出“···”更多工具：桌面端紧贴左侧工具末尾（spacer 之前），避免和工具间出现大片空隙；
+                   ≤640px 手机端仍通过 CSS order: 30 固定在最右端。 -->
               <div class="export-trigger-container toolbar-more-container" ref="moreMenuRef">
                 <button
                   @click="toggleMoreMenu"
@@ -5294,7 +5344,7 @@ watch(customStyles, () => {
                 </button>
                 <!-- 窄屏“···”菜单：Teleport 到 body，避免被工具栏 backdrop-filter 形成 fixed 包含块导致错位 -->
                 <Teleport to="body" :disabled="!isNarrowToolbar">
-                  <Transition name="liquid-pop-right">
+                  <Transition :name="isNarrowToolbar ? 'liquid-pop-right' : 'liquid-pop-left'">
                     <div ref="moreMenuPanelRef" class="header-popout-panel more-menu-panel" v-if="showMoreMenu" :class="{ 'is-floating': isNarrowToolbar }" :style="isNarrowToolbar ? toolbarPopoutStyle : null">
                       <template v-if="isNarrowToolbar">
                         <div class="popout-menu-header" aria-hidden="true">更多工具</div>
@@ -5485,6 +5535,9 @@ watch(customStyles, () => {
                   </Transition>
                 </Teleport>
               </div>
+
+              <!-- Spacer pushing Theme & Split Pane toggles to the far right -->
+              <span class="toolbar-spacer"></span>
 
               <!-- Document Theme Dropdown：与右侧代码主题并列，窄屏下压成 36px 色块 + 箭头 -->
               <div class="export-trigger-container hide-on-narrow show-on-mobile toolbar-doc-theme-container" ref="docThemeMenuRef">

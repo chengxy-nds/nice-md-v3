@@ -612,6 +612,7 @@ html[data-color-mode="light"] {
   --btn-shadow: none;
   --btn-primary-bg: #18181B;
   --btn-primary-hover: #27272A;
+  --btn-primary-hover-bg: #27272A;
   --btn-primary-active: #09090B;
   --btn-primary-text: #FAFAF9;
   --btn-primary-border: rgba(24, 24, 27, 0.16);
@@ -776,6 +777,7 @@ body.dark {
   /* Dark Mode Primary Button Tokens (Warm Alabaster + Deep Obsidian Ink) */
   --btn-primary-bg: #E5E3DD !important;
   --btn-primary-hover: #F2F0EA !important;
+  --btn-primary-hover-bg: #F2F0EA !important;
   --btn-primary-active: #D6D4CE !important;
   --btn-primary-text: #161614 !important;
   --btn-primary-border: rgba(255, 255, 255, 0.20) !important;
