@@ -66,7 +66,10 @@ import {
   resolveToolbarGliderTarget,
   getToolbarGliderTone,
 } from './utils/toolbarHoverGlider';
-import { resolveToolbarWidthTier } from './utils/toolbarLayout';
+import {
+  measureToolbarBorderBoxWidth,
+  resolveToolbarWidthTier,
+} from './utils/toolbarLayout';
 import { attachMobileViewportLock } from './utils/mobileViewportLock';
 import {
   saveDocuments, normalizeDoc,
@@ -1804,10 +1807,11 @@ let narrowToolbarQuery = null;
 function updateNarrowToolbar() {
   isNarrowToolbar.value = narrowToolbarQuery ? narrowToolbarQuery.matches : window.innerWidth <= 640;
 }
-function syncWorkspaceToolbarTier(el = workspaceToolbarRef.value) {
+function syncWorkspaceToolbarTier(el = workspaceToolbarRef.value, entry = null, useHysteresis = true) {
   if (!el) return;
-  const width = el.clientWidth || el.getBoundingClientRect().width;
-  const nextTier = resolveToolbarWidthTier(width);
+  const width = measureToolbarBorderBoxWidth(el, entry);
+  if (width <= 0) return;
+  const nextTier = resolveToolbarWidthTier(width, useHysteresis ? toolbarWidthTier.value : undefined);
   if (toolbarWidthTier.value !== nextTier) {
     toolbarWidthTier.value = nextTier;
     hideToolbarGlider();
@@ -1815,22 +1819,30 @@ function syncWorkspaceToolbarTier(el = workspaceToolbarRef.value) {
 }
 watch(workspaceToolbarRef, (el, _prev, onCleanup) => {
   if (!el || typeof window === 'undefined') return;
-  syncWorkspaceToolbarTier(el);
-  const onResize = () => syncWorkspaceToolbarTier(el);
+  let rafId = 0;
+  let pendingEntry = null;
+  const scheduleSync = (entry = null) => {
+    pendingEntry = entry;
+    if (rafId) return;
+    rafId = window.requestAnimationFrame(() => {
+      rafId = 0;
+      const latestEntry = pendingEntry;
+      pendingEntry = null;
+      syncWorkspaceToolbarTier(el, latestEntry, true);
+    });
+  };
+  syncWorkspaceToolbarTier(el, null, false);
+  const onResize = () => scheduleSync(null);
   window.addEventListener('resize', onResize, { passive: true });
   let observer = null;
   if (typeof ResizeObserver !== 'undefined') {
     observer = new ResizeObserver((entries) => {
-      const entryWidth = entries[0]?.contentRect?.width;
-      const nextTier = resolveToolbarWidthTier(entryWidth ?? el.clientWidth);
-      if (toolbarWidthTier.value !== nextTier) {
-        toolbarWidthTier.value = nextTier;
-        hideToolbarGlider();
-      }
+      scheduleSync(entries[0] ?? null);
     });
-    observer.observe(el);
+    observer.observe(el, { box: 'border-box' });
   }
   onCleanup(() => {
+    if (rafId) window.cancelAnimationFrame(rafId);
     window.removeEventListener('resize', onResize);
     observer?.disconnect();
   });
