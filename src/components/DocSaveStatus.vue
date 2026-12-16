@@ -8,14 +8,11 @@
       :disabled="status.kind === 'syncing'"
       @click="$emit('save-now')"
     >
-      <span class="doc-save-icon" :class="{ 'is-spinning': status.kind === 'saving' || status.kind === 'syncing' }">
-        <Loader2 v-if="status.kind === 'saving'" size="13.5" stroke-width="2.1" />
-        <RefreshCw v-else-if="status.kind === 'syncing'" size="13.5" stroke-width="2" />
-        <CloudCheck v-else-if="status.kind === 'backed-up'" size="14.5" stroke-width="1.95" />
-        <CloudUpload v-else-if="status.kind === 'pending-backup'" size="14.5" stroke-width="1.95" />
-        <AlertCircle v-else-if="status.kind === 'error'" size="14" stroke-width="2" />
-        <CheckCircle2 v-else size="13.5" stroke-width="2" />
-      </span>
+      <span
+        class="doc-save-dot"
+        :class="{ 'is-blinking': status.kind === 'saving' || status.kind === 'syncing' || status.kind === 'pending-backup' }"
+        aria-hidden="true"
+      ></span>
       <span class="doc-save-label">{{ status.shortLabel }}</span>
       <span v-if="placement === 'footer' && status.timeLabel" class="doc-save-time">· {{ status.timeLabel }}</span>
     </button>
@@ -38,14 +35,6 @@
 
 <script setup>
 import { computed } from 'vue';
-import {
-  CheckCircle2,
-  CloudCheck,
-  CloudUpload,
-  Loader2,
-  RefreshCw,
-  AlertCircle
-} from '@lucide/vue';
 import { resolveDocSaveStatus } from '../utils/docSaveStatus';
 
 const props = defineProps({
@@ -90,7 +79,7 @@ const status = computed(() => resolveDocSaveStatus({
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   height: 26px;
   padding: 0 7px;
   border: 1px solid transparent;
@@ -121,13 +110,9 @@ const status = computed(() => resolveDocSaveStatus({
     box-shadow: none;
   }
 
-  .doc-save-status-btn:hover:not(:disabled) .doc-save-icon:not(.is-spinning) {
-    transform: scale(1.1);
+  .doc-save-status-btn:hover:not(:disabled) .doc-save-dot:not(.is-blinking) {
+    transform: scale(1.18);
   }
-}
-
-.doc-save-icon {
-  transition: transform 0.22s var(--ease-spring, cubic-bezier(0.22, 1.24, 0.34, 1));
 }
 
 .doc-save-status-btn:active:not(:disabled) {
@@ -138,31 +123,51 @@ const status = computed(() => resolveDocSaveStatus({
   cursor: wait;
 }
 
-.doc-save-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.doc-save-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
   flex-shrink: 0;
-  transition: color 0.16s ease;
+  background-color: #10b981;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.16);
+  transition: background-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s var(--ease-spring, cubic-bezier(0.22, 1.24, 0.34, 1));
 }
 
-.doc-save-status-btn.is-saved-local .doc-save-icon,
-.doc-save-status-btn.is-backed-up .doc-save-icon {
-  color: #10b981;
+.doc-save-status-btn.is-saved-local .doc-save-dot,
+.doc-save-status-btn.is-backed-up .doc-save-dot {
+  background-color: #10b981;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.16);
 }
 
-.doc-save-status-btn.is-saving .doc-save-icon,
-.doc-save-status-btn.is-pending-backup .doc-save-icon,
-.doc-save-status-btn.is-syncing .doc-save-icon {
-  color: var(--text-muted, #64748B);
+.doc-save-status-btn.is-saving .doc-save-dot,
+.doc-save-status-btn.is-pending-backup .doc-save-dot,
+.doc-save-status-btn.is-syncing .doc-save-dot {
+  background-color: #f59e0b;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.20);
 }
 
 .doc-save-status-btn.is-error {
   color: #dc2626;
 }
 
-.doc-save-status-btn.is-error .doc-save-icon {
-  color: #dc2626;
+.doc-save-status-btn.is-error .doc-save-dot {
+  background-color: #ef4444;
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.20);
+}
+
+@keyframes docSaveDotBlink {
+  0%, 100% {
+    opacity: 1;
+    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.28);
+  }
+  50% {
+    opacity: 0.32;
+    box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.08);
+  }
+}
+
+.doc-save-dot.is-blinking {
+  animation: docSaveDotBlink 1.15s ease-in-out infinite;
 }
 
 .doc-save-label {
@@ -180,18 +185,10 @@ const status = computed(() => resolveDocSaveStatus({
   letter-spacing: 0.01em;
 }
 
-@keyframes docSaveSpin {
-  to { transform: rotate(360deg); }
-}
-
-.doc-save-icon.is-spinning {
-  animation: docSaveSpin 0.9s linear infinite;
-}
-
 .doc-save-status-btn.is-footer {
   height: 22px;
   padding: 0 6px;
-  gap: 4.5px;
+  gap: 6px;
   border-radius: 5px;
   font-size: 11.5px;
   color: var(--text-muted, #64748B);
@@ -292,25 +289,34 @@ html.dark .doc-save-status-btn.is-footer:hover:not(:disabled) {
 }
 
 html.dark .doc-save-status-btn {
-  color: #94a3b8;
+  color: var(--text-muted, #96938B);
 }
 
 html.dark .doc-save-status-btn:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.08);
-  color: #f1f5f9;
+  color: var(--text-main, #D9D7D0);
 }
 
-html.dark .doc-save-status-btn.is-saved-local .doc-save-icon,
-html.dark .doc-save-status-btn.is-backed-up .doc-save-icon {
-  color: #34d399;
+html.dark .doc-save-status-btn.is-saved-local .doc-save-dot,
+html.dark .doc-save-status-btn.is-backed-up .doc-save-dot {
+  background-color: #34d399;
+  box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.18);
+}
+
+html.dark .doc-save-status-btn.is-saving .doc-save-dot,
+html.dark .doc-save-status-btn.is-pending-backup .doc-save-dot,
+html.dark .doc-save-status-btn.is-syncing .doc-save-dot {
+  background-color: #fbbf24;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.22);
 }
 
 html.dark .doc-save-status-btn.is-error {
   color: #f87171;
 }
 
-html.dark .doc-save-status-btn.is-error .doc-save-icon {
-  color: #f87171;
+html.dark .doc-save-status-btn.is-error .doc-save-dot {
+  background-color: #f87171;
+  box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.22);
 }
 
 html.dark .doc-save-popover {
@@ -320,7 +326,7 @@ html.dark .doc-save-popover {
 }
 
 html.dark .doc-save-row-val {
-  color: #f1f5f9;
+  color: var(--text-main, #D9D7D0);
 }
 
 html.dark .doc-save-row-val.is-ok {
@@ -333,7 +339,7 @@ html.dark .doc-save-row-val.is-error {
 
 html.dark .doc-save-hint {
   border-top-color: rgba(255, 255, 255, 0.08);
-  color: #94a3b8;
+  color: var(--text-muted, #96938B);
 }
 
 @media (max-width: 960px) {

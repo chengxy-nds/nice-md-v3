@@ -58,15 +58,20 @@ test('desktop menu groups contain four clean top-level menus and include native 
   );
 });
 
-test('overlay colors match light and dark warm alabaster/charcoal shell tokens', () => {
+test('overlay colors match light, warm graphite dark, and IDEA dark shell tokens', () => {
   assert.deepEqual(resolveTitleBarOverlayColors('light'), {
     color: '#faf9f6',
     symbolColor: '#3f3f46',
     height: DESKTOP_TITLEBAR_HEIGHT,
   });
   assert.deepEqual(resolveTitleBarOverlayColors('dark'), {
-    color: '#1c1c1a',
-    symbolColor: '#d4d4d8',
+    color: '#21211f',
+    symbolColor: '#d6d4ce',
+    height: DESKTOP_TITLEBAR_HEIGHT,
+  });
+  assert.deepEqual(resolveTitleBarOverlayColors('dark', 'idea'), {
+    color: '#2b2d30',
+    symbolColor: '#cfd2d8',
     height: DESKTOP_TITLEBAR_HEIGHT,
   });
 });

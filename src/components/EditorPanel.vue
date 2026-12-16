@@ -3972,10 +3972,10 @@ html[data-color-mode="dark"] .codemirror-markdown-editor :deep(.cm-activeLineGut
 
 html.dark .editor-footer,
 html[data-color-mode="dark"] .editor-footer {
-  background: #242422;
-  border-top-color: rgba(255, 255, 255, 0.08);
+  background: var(--bg-toolbar, #2b2b28);
+  border-top-color: var(--border-subtle, rgba(255, 255, 255, 0.08));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  color: var(--text-muted, #9C9890);
+  color: var(--text-muted, #96938B);
 }
 
 .editor-footer-img-btn {

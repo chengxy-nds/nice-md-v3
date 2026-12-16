@@ -34,7 +34,10 @@ import {
   isZhuqueReady,
   checkZhuqueProxyStatus,
   requestZhuqueDetect,
-  filterZhuqueSegments
+  filterZhuqueSegments,
+  loadZhuqueHistory,
+  appendZhuqueHistory,
+  clearZhuqueHistory
 } from './utils/zhuqueDetect';
 import { compileToWeChatHtml, cleanEmptyListItems, stripOssProcessFromMarkdown } from './utils/wechatStyles';
 import { getCompiledWeChatPreviewHtml } from './utils/previewCompiler';
@@ -3352,10 +3355,20 @@ const zhuqueConfig = ref(loadZhuqueConfig());
 const zhuqueServerHasDefaultKey = ref(false);
 const zhuqueDetecting = ref(false);
 const zhuqueResultsByDoc = reactive({});
+const zhuqueHistoryByDoc = reactive({});
 
 const activeZhuqueState = computed(() => {
   const id = activeDocId.value;
   return id ? zhuqueResultsByDoc[id] || null : null;
+});
+
+const activeZhuqueHistory = computed(() => {
+  const id = activeDocId.value;
+  if (!id) return [];
+  if (!Array.isArray(zhuqueHistoryByDoc[id])) {
+    zhuqueHistoryByDoc[id] = loadZhuqueHistory(id);
+  }
+  return zhuqueHistoryByDoc[id];
 });
 
 const activeZhuqueBadgeText = computed(() => {
@@ -3418,6 +3431,7 @@ async function runZhuqueDetection() {
       activeSegmentId: '',
       cardOpen: true
     };
+    zhuqueHistoryByDoc[docId] = appendZhuqueHistory(docId, result);
     if (!editorVisible.value) {
       editorVisible.value = true;
     }
@@ -3498,6 +3512,14 @@ function handleZhuqueClearResult() {
     delete zhuqueResultsByDoc[docId];
   }
   editorPanelRef.value?.clearZhuqueHighlights?.();
+}
+
+function handleZhuqueClearHistory() {
+  const docId = activeDocId.value;
+  if (!docId) return;
+  clearZhuqueHistory(docId);
+  zhuqueHistoryByDoc[docId] = [];
+  triggerAppToast('已清空本文档检测历史', 'info');
 }
 
 async function handleSidebarCloudSync(action) {
@@ -5748,6 +5770,7 @@ watch(customStyles, () => {
                   :filter="activeZhuqueState.filter"
                   :activeSegmentId="activeZhuqueState.activeSegmentId"
                   :loading="zhuqueDetecting"
+                  :history="activeZhuqueHistory"
                   @update:filter="handleZhuqueFilterChange"
                   @select-segment="handleZhuqueSelectSegment"
                   @prev-segment="handleZhuqueStepSegment(-1)"
@@ -5755,6 +5778,7 @@ watch(customStyles, () => {
                   @redetect="runZhuqueDetection"
                   @collapse="handleZhuqueCollapseCard"
                   @clear="handleZhuqueClearResult"
+                  @clear-history="handleZhuqueClearHistory"
                 />
               </Transition>
             </div>

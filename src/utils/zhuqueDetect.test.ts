@@ -2,12 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_ZHUQUE_ENDPOINT,
+  MAX_ZHUQUE_HISTORY_PER_DOC,
   normalizeZhuqueEndpoint,
   extractDetectableTextWithMap,
   normalizeZhuqueCategory,
   normalizeZhuqueResponse,
   buildDonutChartArcs,
-  filterZhuqueSegments
+  filterZhuqueSegments,
+  loadZhuqueHistory,
+  appendZhuqueHistory,
+  clearZhuqueHistory,
+  computeZhuqueAiDelta,
+  formatZhuqueHistoryTime
 } from './zhuqueDetect';
 
 test('normalizeZhuqueEndpoint resolves full URLs and EdgeOne baseURLs cleanly', () => {
@@ -119,4 +125,81 @@ test('normalizeZhuqueResponse maps Zhuque segment_labels and labels_ratio to exa
   assert.equal(arcs[0].percentText, '26.31%');
   assert.equal(arcs[1].percentText, '25.68%');
   assert.equal(arcs[2].percentText, '48.01%');
+});
+
+test('per-document Zhuque detection history persists, caps at 12, computes AI delta, and formats timestamps', () => {
+  const backing = new Map<string, string>();
+  const mockStorage = {
+    getItem: (key: string) => (backing.has(key) ? backing.get(key)! : null),
+    setItem: (key: string, val: string) => {
+      backing.set(key, val);
+    }
+  };
+
+  assert.deepEqual(loadZhuqueHistory('doc-a', mockStorage), []);
+  assert.equal(computeZhuqueAiDelta([]), null);
+
+  const first = appendZhuqueHistory(
+    'doc-a',
+    {
+      ratios: { human: 50, suspected: 8, ai: 42 },
+      detectedAt: 1700000000000,
+      plainLength: 800,
+      counts: { total: 12 }
+    },
+    mockStorage
+  );
+  assert.equal(first.length, 1);
+  assert.equal(computeZhuqueAiDelta(first), null);
+
+  const second = appendZhuqueHistory(
+    'doc-a',
+    {
+      ratios: { human: 66.55, suspected: 3.42, ai: 30.03 },
+      detectedAt: 1700000600000,
+      plainLength: 820,
+      counts: { total: 14 }
+    },
+    mockStorage
+  );
+  assert.equal(second.length, 2);
+  assert.equal(second[0].ratios.ai, 30.03);
+  assert.equal(computeZhuqueAiDelta(second), -12);
+
+  // Separate doc remains isolated
+  appendZhuqueHistory(
+    'doc-b',
+    {
+      ratios: { human: 80, suspected: 5, ai: 15 },
+      detectedAt: 1700000700000,
+      plainLength: 500
+    },
+    mockStorage
+  );
+  assert.equal(loadZhuqueHistory('doc-b', mockStorage).length, 1);
+  assert.equal(loadZhuqueHistory('doc-a', mockStorage).length, 2);
+
+  // Capped at MAX_ZHUQUE_HISTORY_PER_DOC
+  for (let i = 0; i < MAX_ZHUQUE_HISTORY_PER_DOC + 5; i += 1) {
+    appendZhuqueHistory(
+      'doc-a',
+      {
+        ratios: { human: 70, suspected: 5, ai: 25 - i * 0.5 },
+        detectedAt: 1700001000000 + i * 1000,
+        plainLength: 900
+      },
+      mockStorage
+    );
+  }
+  assert.equal(loadZhuqueHistory('doc-a', mockStorage).length, MAX_ZHUQUE_HISTORY_PER_DOC);
+
+  clearZhuqueHistory('doc-a', mockStorage);
+  assert.deepEqual(loadZhuqueHistory('doc-a', mockStorage), []);
+  assert.equal(loadZhuqueHistory('doc-b', mockStorage).length, 1);
+
+  const now = new Date(2026, 4, 15, 16, 30).getTime();
+  const todayTs = new Date(2026, 4, 15, 9, 5).getTime();
+  const prevDayTs = new Date(2026, 4, 14, 18, 42).getTime();
+  assert.equal(formatZhuqueHistoryTime(todayTs, now), '09:05');
+  assert.equal(formatZhuqueHistoryTime(prevDayTs, now), '05/14 18:42');
 });

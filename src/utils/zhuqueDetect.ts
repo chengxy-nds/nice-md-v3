@@ -54,6 +54,22 @@ export interface ZhuqueDetectResult {
   plainLength: number;
 }
 
+export const ZHUQUE_HISTORY_STORAGE_KEY = 'easymd_zhuque_detect_history_v1';
+export const MAX_ZHUQUE_HISTORY_PER_DOC = 12;
+
+export interface ZhuqueHistoryEntry {
+  id: string;
+  detectedAt: number;
+  ratios: ZhuqueRatios;
+  segmentCount: number;
+  plainLength: number;
+}
+
+export interface ZhuqueStorageLike {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
 export interface DonutArcItem {
   category: ZhuqueCategory;
   label: string;
@@ -673,4 +689,143 @@ export async function requestZhuqueDetect({
   }
 
   return normalizeZhuqueResponse(data, markdown, extraction);
+}
+
+function getZhuqueStorage(storage?: ZhuqueStorageLike | null): ZhuqueStorageLike | null {
+  if (storage) return storage;
+  if (typeof localStorage !== 'undefined') return localStorage;
+  return null;
+}
+
+function readAllZhuqueHistoryMap(storage?: ZhuqueStorageLike | null): Record<string, ZhuqueHistoryEntry[]> {
+  const store = getZhuqueStorage(storage);
+  if (!store) return {};
+  try {
+    const raw = store.getItem(ZHUQUE_HISTORY_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    return parsed as Record<string, ZhuqueHistoryEntry[]>;
+  } catch {
+    return {};
+  }
+}
+
+function writeAllZhuqueHistoryMap(
+  map: Record<string, ZhuqueHistoryEntry[]>,
+  storage?: ZhuqueStorageLike | null
+): void {
+  const store = getZhuqueStorage(storage);
+  if (!store) return;
+  try {
+    store.setItem(ZHUQUE_HISTORY_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function sanitizeHistoryEntry(raw: unknown): ZhuqueHistoryEntry | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const item = raw as Record<string, unknown>;
+  const detectedAt = Number(item.detectedAt);
+  const ratiosObj = item.ratios && typeof item.ratios === 'object' ? (item.ratios as Record<string, unknown>) : null;
+  if (!Number.isFinite(detectedAt) || detectedAt <= 0 || !ratiosObj) return null;
+  const clampPct = (v: unknown) => {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return 0;
+    return Math.max(0, Math.min(100, Math.round(n * 100) / 100));
+  };
+  return {
+    id: String(item.id || `zq-h-${detectedAt}`),
+    detectedAt,
+    ratios: {
+      human: clampPct(ratiosObj.human),
+      suspected: clampPct(ratiosObj.suspected),
+      ai: clampPct(ratiosObj.ai)
+    },
+    segmentCount: Math.max(0, Math.floor(Number(item.segmentCount) || 0)),
+    plainLength: Math.max(0, Math.floor(Number(item.plainLength) || 0))
+  };
+}
+
+export function loadZhuqueHistory(
+  docId: string,
+  storage?: ZhuqueStorageLike | null
+): ZhuqueHistoryEntry[] {
+  const key = String(docId || '').trim();
+  if (!key) return [];
+  const all = readAllZhuqueHistoryMap(storage);
+  const rawList = Array.isArray(all[key]) ? all[key] : [];
+  return rawList
+    .map(sanitizeHistoryEntry)
+    .filter((entry): entry is ZhuqueHistoryEntry => entry !== null)
+    .slice(0, MAX_ZHUQUE_HISTORY_PER_DOC);
+}
+
+export function appendZhuqueHistory(
+  docId: string,
+  result: Pick<ZhuqueDetectResult, 'ratios' | 'detectedAt' | 'plainLength'> & {
+    segments?: unknown[];
+    counts?: { total?: number };
+  },
+  storage?: ZhuqueStorageLike | null
+): ZhuqueHistoryEntry[] {
+  const key = String(docId || '').trim();
+  if (!key || !result) return [];
+  const detectedAt = Number.isFinite(Number(result.detectedAt)) && Number(result.detectedAt) > 0
+    ? Number(result.detectedAt)
+    : Date.now();
+  const entry = sanitizeHistoryEntry({
+    id: `zq-h-${detectedAt}-${Math.random().toString(36).slice(2, 6)}`,
+    detectedAt,
+    ratios: result.ratios,
+    segmentCount: Array.isArray(result.segments)
+      ? result.segments.length
+      : Number(result.counts?.total || 0),
+    plainLength: result.plainLength
+  });
+  if (!entry) return loadZhuqueHistory(key, storage);
+
+  const all = readAllZhuqueHistoryMap(storage);
+  const existing = loadZhuqueHistory(key, storage);
+  const next = [entry, ...existing].slice(0, MAX_ZHUQUE_HISTORY_PER_DOC);
+  all[key] = next;
+  writeAllZhuqueHistoryMap(all, storage);
+  return next;
+}
+
+export function clearZhuqueHistory(
+  docId: string,
+  storage?: ZhuqueStorageLike | null
+): void {
+  const key = String(docId || '').trim();
+  if (!key) return;
+  const all = readAllZhuqueHistoryMap(storage);
+  if (key in all) {
+    delete all[key];
+    writeAllZhuqueHistoryMap(all, storage);
+  }
+}
+
+export function computeZhuqueAiDelta(history: ZhuqueHistoryEntry[]): number | null {
+  if (!Array.isArray(history) || history.length < 2) return null;
+  const latest = Number(history[0]?.ratios?.ai);
+  const previous = Number(history[1]?.ratios?.ai);
+  if (!Number.isFinite(latest) || !Number.isFinite(previous)) return null;
+  return Math.round((latest - previous) * 10) / 10;
+}
+
+export function formatZhuqueHistoryTime(timestamp: number, now: number = Date.now()): string {
+  const ts = Number(timestamp);
+  if (!Number.isFinite(ts) || ts <= 0) return '--:--';
+  const d = new Date(ts);
+  const ref = new Date(now);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const hhmm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const sameDay =
+    d.getFullYear() === ref.getFullYear() &&
+    d.getMonth() === ref.getMonth() &&
+    d.getDate() === ref.getDate();
+  if (sameDay) return hhmm;
+  return `${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${hhmm}`;
 }

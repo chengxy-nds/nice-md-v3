@@ -42,9 +42,13 @@ import {
 import {
   APPEARANCE_MODE_OPTIONS,
   DEFAULT_APPEARANCE_MODE,
+  DARK_THEME_STYLE_OPTIONS,
+  DEFAULT_DARK_THEME_STYLE,
   loadAppearanceMode,
+  loadDarkThemeStyle,
   applyAppearanceMode,
-  applyAppearanceModeWithTransition
+  applyAppearanceModeWithTransition,
+  applyDarkThemeStyle
 } from '../utils/appearanceMode';
 import {
   DEFAULT_ZHUQUE_ENDPOINT,
@@ -1724,6 +1728,8 @@ async function handleClearLocalFolder() {
   void flushDesktopConfigBackup();
 }
 
+const darkThemeStyle = ref(loadDarkThemeStyle());
+
 const appearanceModeIndex = computed(() => {
   const idx = APPEARANCE_MODE_OPTIONS.findIndex((opt) => opt.value === appearanceMode.value);
   return idx >= 0 ? idx : 0;
@@ -1740,6 +1746,26 @@ const selectAppearanceMode = (mode) => {
     dark: '已切换为暗色主题'
   };
   notifyToast(labelMap[mode] || '已更新外观主题', 'success');
+};
+
+const selectDarkThemeStyle = (style) => {
+  const isCurrentlyDark =
+    typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
+  const changedStyle = darkThemeStyle.value !== style;
+  const needSwitchDark = !isCurrentlyDark;
+  if (!changedStyle && !needSwitchDark) return;
+  darkThemeStyle.value = style;
+  applyDarkThemeStyle(style, { persist: true, emit: true });
+  if (needSwitchDark) {
+    appearanceMode.value = 'dark';
+    applyAppearanceModeWithTransition('dark', { persist: true, emit: true });
+  }
+  soundEngine.playClick();
+  const labelMap = {
+    graphite: '已切换为暖石墨暗色',
+    idea: '已切换为 IDEA 暗色'
+  };
+  notifyToast(labelMap[style] || '已更新暗色风格', 'success');
 };
 
 // ── Tencent Zhuque AI Detection Settings ──
@@ -1935,6 +1961,7 @@ watch(() => props.isOpen, (newVal) => {
     isHydratingGeneralSettings = true;
     try {
       appearanceMode.value = loadAppearanceMode();
+      darkThemeStyle.value = loadDarkThemeStyle();
       soundMuted.value = soundEngine.getMuteState();
       syncScroll.value = loadSyncScrollPreference();
       const editorPrefs = loadEditorPreferences();
@@ -2102,6 +2129,8 @@ const handleReset = async () => {
       isHydratingGeneralSettings = true;
       try {
         appearanceMode.value = DEFAULT_APPEARANCE_MODE;
+        darkThemeStyle.value = DEFAULT_DARK_THEME_STYLE;
+        applyDarkThemeStyle(DEFAULT_DARK_THEME_STYLE, { persist: true, emit: true });
         applyAppearanceMode(DEFAULT_APPEARANCE_MODE, { persist: true, emit: true });
         soundMuted.value = false;
         syncScroll.value = true;
@@ -2411,7 +2440,7 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || ac
                       appearanceMode === 'system'
                         ? '自动跟随系统浅色或暗色外观（默认）。'
                         : appearanceMode === 'dark'
-                          ? '始终使用深邃曜石暗色主题，夜间阅读更柔和。'
+                          ? '始终使用暗色主题，夜间写作更柔和。'
                           : '始终使用温润石膏浅色主题。'
                     }}
                   </p>
@@ -2437,6 +2466,41 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || ac
                     <Sun v-else-if="opt.value === 'light'" :size="13" aria-hidden="true" />
                     <Moon v-else :size="13" aria-hidden="true" />
                     <span>{{ opt.shortLabel }}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="general-row general-row-dark-style">
+                <div class="general-row-info">
+                  <div class="general-row-title-line">
+                    <span class="general-row-title">暗色风格</span>
+                  </div>
+                  <p class="general-row-desc">
+                    {{
+                      darkThemeStyle === 'idea'
+                        ? 'IntelliJ IDEA Dark 风格：深灰面板与冷调蓝高亮。'
+                        : '柔和暖石墨调，减少黑底眩光与视觉疲劳。'
+                    }}
+                  </p>
+                </div>
+                <div class="dark-style-picker" role="radiogroup" aria-label="暗色风格">
+                  <button
+                    v-for="opt in DARK_THEME_STYLE_OPTIONS"
+                    :key="opt.value"
+                    type="button"
+                    role="radio"
+                    :aria-checked="darkThemeStyle === opt.value"
+                    class="dark-style-option"
+                    :class="[`is-theme-${opt.value}`, { 'is-active': darkThemeStyle === opt.value }]"
+                    @click="selectDarkThemeStyle(opt.value)"
+                  >
+                    <span class="dark-style-swatch" aria-hidden="true">
+                      <span class="dark-style-swatch-chrome"></span>
+                      <span class="dark-style-swatch-canvas">
+                        <span class="dark-style-swatch-accent"></span>
+                      </span>
+                    </span>
+                    <span class="dark-style-label">{{ opt.label }}</span>
                   </button>
                 </div>
               </div>

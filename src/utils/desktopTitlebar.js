@@ -113,11 +113,13 @@ export function getDesktopMenuGroups({ isElectron = false } = {}) {
   ];
 }
 
-export function resolveTitleBarOverlayColors(effectiveMode) {
+export function resolveTitleBarOverlayColors(effectiveMode, darkStyle = 'graphite') {
   const isDark = effectiveMode === 'dark';
+  const darkBg = darkStyle === 'idea' ? '#2b2d30' : '#21211f';
+  const darkSymbol = darkStyle === 'idea' ? '#cfd2d8' : '#d6d4ce';
   return {
-    color: isDark ? '#1c1c1a' : '#faf9f6',
-    symbolColor: isDark ? '#d4d4d8' : '#3f3f46',
+    color: isDark ? darkBg : '#faf9f6',
+    symbolColor: isDark ? darkSymbol : '#3f3f46',
     height: DESKTOP_TITLEBAR_HEIGHT,
   };
 }

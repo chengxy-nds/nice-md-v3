@@ -41,6 +41,10 @@ import {
   filterAndPartitionManagePlatforms,
   resolveUserEnabledMap,
 } from '../utils/platformManageFilter.js';
+import coverAlpineDawn from '../assets/images/cover_alpine_dawn_1797416586461.jpg';
+import coverStudioDesk from '../assets/images/cover_studio_desk_1797416548833.jpg';
+import coverNightHorizon from '../assets/images/cover_night_horizon_1797416548243.jpg';
+import coverSilkAbstract from '../assets/images/cover_silk_abstract_1797416549945.jpg';
 import {
   computeBatchLaunchProgress,
   advanceLiquidProgress,
@@ -138,13 +142,37 @@ const customCoverUrl = ref('');
 const hasNoCover = ref(false);
 const fileInputRef = ref(null);
 
-// Preset curated covers
+// Preset curated covers (bundled locally so desktop/offline clients never fail to load)
 const presetCovers = [
-  'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=800&q=80'
+  coverAlpineDawn,
+  coverStudioDesk,
+  coverNightHorizon,
+  coverSilkAbstract
 ];
+
+async function resolvePublishCover(rawCover) {
+  const url = String(rawCover || '').trim();
+  if (!url) return '';
+  if (url.startsWith('data:') || /^https?:\/\//i.test(url)) return url;
+  try {
+    const absUrl = new URL(url, window.location.href).href;
+    const res = await fetch(absUrl);
+    if (!res.ok) return absUrl;
+    const blob = await res.blob();
+    return await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : absUrl);
+      reader.onerror = () => resolve(absUrl);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    try {
+      return new URL(url, window.location.href).href;
+    } catch {
+      return url;
+    }
+  }
+}
 
 // Extract all images from markdown & html
 const articleImages = computed(() => {
@@ -2096,7 +2124,8 @@ const toggleSelectAll = () => {
 
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
-const publishPlatform = (plat, title, targetHtml) => {
+const publishPlatform = async (plat, title, targetHtml) => {
+  const resolvedCover = await resolvePublishCover(coverImage.value);
   return new Promise((resolve) => {
     const handler = (event) => {
       if (event.source !== window) return;
@@ -2123,7 +2152,7 @@ const publishPlatform = (plat, title, targetHtml) => {
         html: targetHtml,
         scheduled: isScheduled.value ? scheduledTime.value : null,
         isOriginal: isOriginalDeclaration.value,
-        cover: coverImage.value,
+        cover: resolvedCover,
         cmsCredentials: cmsCreds
       }
     }, '*');

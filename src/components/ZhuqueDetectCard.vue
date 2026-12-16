@@ -7,13 +7,16 @@ import {
   ChevronRight,
   ChevronDown,
   ChevronUp,
+  History,
   Minimize2,
   X
 } from '@lucide/vue';
 import {
   ZHUQUE_CATEGORY_META,
   buildDonutChartArcs,
-  filterZhuqueSegments
+  filterZhuqueSegments,
+  computeZhuqueAiDelta,
+  formatZhuqueHistoryTime
 } from '../utils/zhuqueDetect';
 
 const props = defineProps({
@@ -32,6 +35,10 @@ const props = defineProps({
   loading: {
     type: Boolean,
     default: false
+  },
+  history: {
+    type: Array,
+    default: () => []
   }
 });
 
@@ -42,16 +49,32 @@ const emit = defineEmits([
   'next-segment',
   'redetect',
   'collapse',
-  'clear'
+  'clear',
+  'clear-history'
 ]);
 
-const listExpanded = ref(false);
+const activeDrawer = ref(null);
 
 const donutArcs = computed(() => buildDonutChartArcs(props.result?.ratios, 42));
 
 const visibleSegments = computed(() =>
   filterZhuqueSegments(props.result?.segments || [], props.filter)
 );
+
+const historyEntries = computed(() => (Array.isArray(props.history) ? props.history : []));
+
+const latestAiDelta = computed(() => computeZhuqueAiDelta(historyEntries.value));
+
+const latestDeltaBadge = computed(() => {
+  const delta = latestAiDelta.value;
+  if (delta === null || Math.abs(delta) < 0.05) return null;
+  const arrow = delta < 0 ? '↓' : '↑';
+  return {
+    text: `${arrow}${Math.abs(delta).toFixed(1)}%`,
+    tone: delta < 0 ? 'is-improved' : 'is-worsened',
+    title: `较上次 AI 特征${delta < 0 ? '下降' : '上升'} ${Math.abs(delta).toFixed(1)}%`
+  };
+});
 
 const navSegments = computed(() => {
   const segs = visibleSegments.value;
@@ -72,6 +95,12 @@ const aiPercentShort = computed(() => {
   return `${val.toFixed(1)}%`;
 });
 
+const showFooter = computed(() => visibleSegments.value.length > 0 || historyEntries.value.length > 0);
+
+function toggleDrawer(kind) {
+  activeDrawer.value = activeDrawer.value === kind ? null : kind;
+}
+
 function toggleCategoryFilter(category) {
   emit('update:filter', props.filter === category ? 'all' : category);
 }
@@ -87,6 +116,25 @@ function getCategoryMeta(category) {
 function truncateExcerpt(text) {
   const clean = String(text || '').replace(/\s+/g, ' ').trim();
   return clean.length > 36 ? `${clean.slice(0, 36)}…` : clean;
+}
+
+function formatShortPct(val) {
+  const n = Number(val);
+  return Number.isFinite(n) ? `${Math.max(0, Math.min(100, n)).toFixed(1)}%` : '0.0%';
+}
+
+function getHistoryRowDelta(index) {
+  const list = historyEntries.value;
+  if (index < 0 || index + 1 >= list.length) return null;
+  const cur = Number(list[index]?.ratios?.ai ?? 0);
+  const prev = Number(list[index + 1]?.ratios?.ai ?? 0);
+  if (!Number.isFinite(cur) || !Number.isFinite(prev)) return null;
+  const diff = Math.round((cur - prev) * 10) / 10;
+  if (Math.abs(diff) < 0.05) return null;
+  return {
+    text: `${diff < 0 ? '↓' : '↑'}${Math.abs(diff).toFixed(1)}%`,
+    tone: diff < 0 ? 'is-improved' : 'is-worsened'
+  };
 }
 </script>
 
@@ -231,19 +279,53 @@ function truncateExcerpt(text) {
       <span v-else class="zhuque-nav-empty">无匹配段落</span>
     </div>
 
-    <!-- Expandable Segment List -->
-    <div class="zhuque-segments-footer" v-if="visibleSegments.length > 0">
-      <button
-        type="button"
-        class="zhuque-segments-toggle"
-        @click="listExpanded = !listExpanded"
-      >
-        <span>分段明细（{{ visibleSegments.length }}）</span>
-        <ChevronUp v-if="listExpanded" :size="13" />
-        <ChevronDown v-else :size="13" />
-      </button>
+    <!-- Compact Dual Footer Bar: Segment Details & Per-Doc Detection History (zero extra height when collapsed) -->
+    <div class="zhuque-segments-footer" v-if="showFooter">
+      <div class="zhuque-footer-tabs">
+        <button
+          v-if="visibleSegments.length > 0"
+          type="button"
+          class="zhuque-footer-tab"
+          :class="{ 'is-open': activeDrawer === 'segments' }"
+          :aria-expanded="activeDrawer === 'segments'"
+          @click="toggleDrawer('segments')"
+        >
+          <span class="zhuque-footer-tab-label">分段明细（{{ visibleSegments.length }}）</span>
+          <ChevronUp v-if="activeDrawer === 'segments'" :size="12.5" class="zhuque-footer-chevron" />
+          <ChevronDown v-else :size="12.5" class="zhuque-footer-chevron" />
+        </button>
 
-      <div v-if="listExpanded" class="zhuque-segment-list">
+        <span
+          v-if="visibleSegments.length > 0 && historyEntries.length > 0"
+          class="zhuque-footer-divider"
+          aria-hidden="true"
+        ></span>
+
+        <button
+          v-if="historyEntries.length > 0"
+          type="button"
+          class="zhuque-footer-tab zhuque-history-tab"
+          :class="{ 'is-open': activeDrawer === 'history' }"
+          :aria-expanded="activeDrawer === 'history'"
+          :title="latestDeltaBadge ? latestDeltaBadge.title : '查看本文档历史检测指标'"
+          @click="toggleDrawer('history')"
+        >
+          <History :size="11.5" class="zhuque-history-icon" aria-hidden="true" />
+          <span class="zhuque-footer-tab-label">历史（{{ historyEntries.length }}）</span>
+          <span
+            v-if="latestDeltaBadge"
+            class="zhuque-delta-tag"
+            :class="latestDeltaBadge.tone"
+          >
+            {{ latestDeltaBadge.text }}
+          </span>
+          <ChevronUp v-if="activeDrawer === 'history'" :size="12.5" class="zhuque-footer-chevron" />
+          <ChevronDown v-else :size="12.5" class="zhuque-footer-chevron" />
+        </button>
+      </div>
+
+      <!-- Segments Drawer -->
+      <div v-if="activeDrawer === 'segments' && visibleSegments.length > 0" class="zhuque-segment-list">
         <button
           v-for="seg in visibleSegments"
           :key="seg.id"
@@ -259,6 +341,59 @@ function truncateExcerpt(text) {
           <span class="zhuque-segment-text">{{ truncateExcerpt(seg.text) }}</span>
           <span class="zhuque-segment-tag">{{ getCategoryMeta(seg.category).shortLabel }}</span>
         </button>
+      </div>
+
+      <!-- History Drawer -->
+      <div v-else-if="activeDrawer === 'history' && historyEntries.length > 0" class="zhuque-history-panel">
+        <div class="zhuque-history-list">
+          <div
+            v-for="(entry, idx) in historyEntries"
+            :key="entry.id"
+            class="zhuque-history-row"
+            :class="{ 'is-latest': idx === 0 }"
+          >
+            <div class="zhuque-history-row-top">
+              <span class="zhuque-history-time">{{ formatZhuqueHistoryTime(entry.detectedAt) }}</span>
+              <span class="zhuque-history-ai">
+                AI {{ formatShortPct(entry.ratios?.ai) }}
+                <span
+                  v-if="getHistoryRowDelta(idx)"
+                  class="zhuque-delta-tag"
+                  :class="getHistoryRowDelta(idx).tone"
+                >
+                  {{ getHistoryRowDelta(idx).text }}
+                </span>
+              </span>
+              <span class="zhuque-history-sub">
+                疑 {{ formatShortPct(entry.ratios?.suspected) }} · 人 {{ formatShortPct(entry.ratios?.human) }}
+              </span>
+            </div>
+            <div class="zhuque-history-bar" aria-hidden="true">
+              <span
+                class="zhuque-history-bar-seg is-human"
+                :style="{ width: `${Math.max(0, Number(entry.ratios?.human || 0))}%` }"
+              ></span>
+              <span
+                class="zhuque-history-bar-seg is-suspected"
+                :style="{ width: `${Math.max(0, Number(entry.ratios?.suspected || 0))}%` }"
+              ></span>
+              <span
+                class="zhuque-history-bar-seg is-ai"
+                :style="{ width: `${Math.max(0, Number(entry.ratios?.ai || 0))}%` }"
+              ></span>
+            </div>
+          </div>
+        </div>
+        <div class="zhuque-history-footer">
+          <span class="zhuque-history-cap">近 {{ historyEntries.length }} 次检测</span>
+          <button
+            type="button"
+            class="zhuque-history-clear-btn"
+            @click="emit('clear-history')"
+          >
+            清空
+          </button>
+        </div>
       </div>
     </div>
   </aside>
@@ -289,11 +424,11 @@ function truncateExcerpt(text) {
 
 html.dark .zhuque-floating-card,
 html[data-color-mode="dark"] .zhuque-floating-card {
-  background: #262624;
-  border-color: rgba(255, 255, 255, 0.12);
+  background: var(--bg-popover, #2e2e2b);
+  border-color: var(--border-color, rgba(255, 255, 255, 0.12));
   box-shadow:
-    0 16px 38px -10px rgba(0, 0, 0, 0.56),
-    0 2px 8px rgba(0, 0, 0, 0.32);
+    0 16px 38px -10px rgba(0, 0, 0, 0.50),
+    0 2px 8px rgba(0, 0, 0, 0.28);
 }
 
 .zhuque-card-header {
@@ -396,7 +531,7 @@ html[data-color-mode="dark"] .zhuque-floating-card {
 
 html.dark .zhuque-donut-track,
 html[data-color-mode="dark"] .zhuque-donut-track {
-  stroke: rgba(255, 255, 255, 0.06);
+  stroke: rgba(255, 255, 255, 0.07);
 }
 
 .zhuque-donut-arc {
@@ -586,25 +721,89 @@ html[data-color-mode="dark"] .zhuque-donut-track {
   border-top: 1px solid var(--border-subtle, rgba(15, 23, 42, 0.06));
 }
 
-.zhuque-segments-toggle {
+.zhuque-footer-tabs {
   flex-shrink: 0;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  padding: 7px 12px;
+  min-height: 32px;
+}
+
+.zhuque-footer-tab {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 9px;
   border: none;
   background: transparent;
   color: var(--text-muted);
   font-family: inherit;
   font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
   transition: color 0.15s ease, background-color 0.15s ease;
 }
 
-.zhuque-segments-toggle:hover {
+.zhuque-footer-tab:hover {
   color: var(--text-main);
   background: var(--sidebar-hover);
+}
+
+.zhuque-footer-tab.is-open {
+  color: var(--text-main);
+  background: var(--sidebar-hover);
+}
+
+.zhuque-footer-tab-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.zhuque-footer-chevron {
+  flex-shrink: 0;
+  opacity: 0.72;
+}
+
+.zhuque-history-icon {
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.zhuque-footer-divider {
+  width: 1px;
+  height: 14px;
+  background: var(--border-subtle, rgba(15, 23, 42, 0.08));
+  flex-shrink: 0;
+}
+
+.zhuque-delta-tag {
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+
+.zhuque-delta-tag.is-improved {
+  color: #16a34a;
+}
+
+.zhuque-delta-tag.is-worsened {
+  color: #dc2626;
+}
+
+html.dark .zhuque-delta-tag.is-improved,
+html[data-color-mode="dark"] .zhuque-delta-tag.is-improved {
+  color: #6ee7b7;
+}
+
+html.dark .zhuque-delta-tag.is-worsened,
+html[data-color-mode="dark"] .zhuque-delta-tag.is-worsened {
+  color: #fca5a5;
 }
 
 .zhuque-segment-list {
@@ -613,7 +812,8 @@ html[data-color-mode="dark"] .zhuque-donut-track {
   max-height: min(192px, 32vh);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 0 6px 6px;
+  padding: 4px 6px 6px;
+  border-top: 1px solid var(--border-subtle, rgba(15, 23, 42, 0.06));
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -669,6 +869,129 @@ html[data-color-mode="dark"] .zhuque-donut-track {
   white-space: nowrap;
 }
 
+/* ── Compact Per-Document Detection History Panel ── */
+.zhuque-history-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-top: 1px solid var(--border-subtle, rgba(15, 23, 42, 0.06));
+}
+
+.zhuque-history-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: min(176px, 30vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 5px 8px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.zhuque-history-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px 7px;
+  border-radius: 7px;
+  background: transparent;
+  transition: background-color 0.14s ease;
+}
+
+.zhuque-history-row:hover {
+  background: var(--sidebar-hover);
+}
+
+.zhuque-history-row.is-latest {
+  background: var(--sidebar-hover);
+}
+
+.zhuque-history-row-top {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.zhuque-history-time {
+  flex-shrink: 0;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.zhuque-history-ai {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-main);
+  white-space: nowrap;
+}
+
+.zhuque-history-sub {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.zhuque-history-bar {
+  display: flex;
+  width: 100%;
+  height: 3px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(128, 128, 128, 0.14);
+}
+
+.zhuque-history-bar-seg {
+  display: block;
+  height: 100%;
+}
+
+.zhuque-history-bar-seg.is-human {
+  background: #BFE3B4;
+}
+
+.zhuque-history-bar-seg.is-suspected {
+  background: #F5D8A9;
+}
+
+.zhuque-history-bar-seg.is-ai {
+  background: #F8C4C4;
+}
+
+.zhuque-history-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 10px 6px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.zhuque-history-clear-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 10.5px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: color 0.14s ease, background-color 0.14s ease;
+}
+
+.zhuque-history-clear-btn:hover {
+  color: var(--text-main);
+  background: var(--sidebar-hover);
+}
+
 /* ── Container Queries: adapt smoothly when editor pane is narrowed (split / theme panel / zoom) ── */
 @container (max-width: 274px) {
   .zhuque-card-header {
@@ -722,9 +1045,13 @@ html[data-color-mode="dark"] .zhuque-donut-track {
     font-size: 11px;
   }
 
-  .zhuque-segments-toggle {
-    padding: 6px 10px;
+  .zhuque-footer-tab {
+    padding: 0 6px;
     font-size: 11px;
+  }
+
+  .zhuque-history-sub {
+    display: none;
   }
 }
 
@@ -799,7 +1126,8 @@ html[data-color-mode="dark"] .zhuque-donut-track {
     padding: 6px 10px 7px;
   }
 
-  .zhuque-segment-list {
+  .zhuque-segment-list,
+  .zhuque-history-list {
     max-height: min(130px, 24vh);
   }
 }
@@ -848,7 +1176,8 @@ html[data-color-mode="dark"] .zhuque-donut-track {
     font-size: 12px;
   }
 
-  .zhuque-segment-list {
+  .zhuque-segment-list,
+  .zhuque-history-list {
     max-height: min(176px, 26dvh);
   }
 }

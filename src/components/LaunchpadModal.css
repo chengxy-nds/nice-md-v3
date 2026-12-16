@@ -2727,8 +2727,8 @@ html.dark .manage-modal-card,
 html[data-color-mode="dark"] .manage-modal-card,
 html.dark .cover-picker-card,
 html[data-color-mode="dark"] .cover-picker-card {
-  background: #20201e;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: var(--bg-popover, #2e2e2b);
+  border: 1px solid var(--border-color, rgba(255, 255, 255, 0.14));
   box-shadow: var(--glass-modal-shadow, 0 24px 64px -16px rgba(0, 0, 0, 0.46));
 }
 
@@ -2736,8 +2736,8 @@ html.dark .manage-modal-header,
 html[data-color-mode="dark"] .manage-modal-header,
 html.dark .cover-picker-header,
 html[data-color-mode="dark"] .cover-picker-header {
-  background: #242422;
-  border-bottom-color: rgba(255, 255, 255, 0.10);
+  background: var(--bg-toolbar, #2b2b28);
+  border-bottom-color: var(--border-subtle, rgba(255, 255, 255, 0.10));
 }
 
 html.dark .manage-modal-title,

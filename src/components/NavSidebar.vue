@@ -790,8 +790,8 @@ html.dark .nav-sidebar.is-unified-with-docs {
   border-right-color: transparent;
 }
 html.dark .nav-sidebar.is-unified-with-docs::before {
-  background: #1c1c1a;
-  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.045);
+  background: var(--bg-rail, #21211f);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.055);
 }
 .nav-rail {
   display: flex;

@@ -3061,13 +3061,22 @@ html.dark .folder-lucide.gray {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
+  color: var(--sidebar-text, #4B5563);
+  transition: color 0.14s ease;
+}
+
+.folder-row:hover .folder-name {
   color: var(--text-main, #1E293B);
 }
 
 html.dark .folder-name {
-  color: #F1F5F9;
+  color: var(--sidebar-text, #CECCC4);
+}
+
+html.dark .folder-row:hover .folder-name {
+  color: var(--text-main, #E8E6E0);
 }
 
 /* 仅在 hover / 按钮聚焦时为右侧 4 个操作按钮留出空间，常态下名字可直达数字角标旁，不再提前截断 */
@@ -3270,7 +3279,7 @@ html.dark .children {
 }
 
 .folder-row.is-subfolder-row .folder-name {
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .children.is-subfolder-children {
@@ -3297,13 +3306,13 @@ html.dark .children {
   transition: background-color 0.14s var(--ease-glide);
 }
 
-/* 当根目录下存在文件夹时，根目录文档左边缘与根文件夹展开箭头对齐（7px 文件夹左内距 + 4px 箭头可视偏移 = 11px），标题仍与文件夹图标左齐 */
+/* 当根目录下存在文件夹时，根目录文档左边缘与根文件夹展开箭头对齐（11px），卡片内部保持常规 10px 左内边距 */
 .root-doc-list.has-root-folders {
   padding-left: 11px;
 }
 
 .root-doc-list.has-root-folders :deep(.file-row) {
-  padding-left: 16px;
+  padding-left: 10px;
   border-radius: 8px;
 }
 
@@ -3764,7 +3773,7 @@ html.dark .trash-doc-item .meta {
   }
 
   .root-doc-list.has-root-folders :deep(.file-row) {
-    padding-left: 29px;
+    padding-left: 10px;
   }
 
   .children {
@@ -4049,7 +4058,7 @@ html.dark .trash-doc-item .meta {
   }
   html.dark .folder-name,
   html[data-color-mode="dark"] .folder-name {
-    color: #f4f4f5;
+    color: var(--sidebar-text, #CECCC4);
   }
   html.dark .folder-row .folder-lucide,
   html[data-color-mode="dark"] .folder-row .folder-lucide {

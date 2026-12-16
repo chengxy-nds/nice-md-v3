@@ -18,10 +18,12 @@ const isDev = process.env.NODE_ENV === 'development' || !app.isPackaged;
 const isMac = process.platform === 'darwin';
 const TITLEBAR_HEIGHT = 36;
 
-function getTitleBarOverlayTheme(isDark) {
+function getTitleBarOverlayTheme(isDark, darkStyle = 'graphite') {
+  const darkColor = darkStyle === 'idea' ? '#2b2d30' : '#21211f';
+  const darkSymbol = darkStyle === 'idea' ? '#cfd2d8' : '#d6d4ce';
   return {
-    color: isDark ? '#1c1c1a' : '#faf9f6',
-    symbolColor: isDark ? '#d4d4d8' : '#3f3f46',
+    color: isDark ? darkColor : '#faf9f6',
+    symbolColor: isDark ? darkSymbol : '#3f3f46',
     height: TITLEBAR_HEIGHT,
   };
 }
@@ -1160,10 +1162,10 @@ app.whenReady().then(async () => {
     return { success: true, prefs: saveDesktopPrefs(nextPrefs) };
   });
 
-  ipcMain.handle('nicemd-set-titlebar-theme', (event, effectiveMode) => {
+  ipcMain.handle('nicemd-set-titlebar-theme', (event, effectiveMode, darkStyle) => {
     if (!mainWindow || mainWindow.isDestroyed()) return { success: false };
     const isDark = effectiveMode === 'dark';
-    const overlay = getTitleBarOverlayTheme(isDark);
+    const overlay = getTitleBarOverlayTheme(isDark, darkStyle);
     try {
       mainWindow.setBackgroundColor(overlay.color);
       if (!isMac && typeof mainWindow.setTitleBarOverlay === 'function') {

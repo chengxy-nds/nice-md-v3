@@ -555,6 +555,19 @@ html.dark .file-row.selected:hover {
   border-color: rgba(244, 243, 239, 0.28);
 }
 
+html.dark[data-dark-style="idea"] .file-row.selected {
+  background: rgba(53, 116, 240, 0.22);
+  border-color: rgba(84, 138, 247, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(128, 174, 255, 0.14),
+    0 2px 8px -3px rgba(0, 0, 0, 0.36);
+}
+
+html.dark[data-dark-style="idea"] .file-row.selected:hover {
+  background: rgba(53, 116, 240, 0.28);
+  border-color: rgba(84, 138, 247, 0.54);
+}
+
 .file-row.is-drag-source {
   opacity: 0.36;
 }

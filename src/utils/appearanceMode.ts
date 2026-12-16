@@ -1,14 +1,24 @@
 export type AppearanceMode = 'system' | 'light' | 'dark';
 export type EffectiveColorMode = 'light' | 'dark';
+export type DarkThemeStyle = 'graphite' | 'idea';
 
 export const APPEARANCE_MODE_STORAGE_KEY = 'easymd_appearance_mode_v1';
 export const APPEARANCE_MODE_UPDATED_EVENT = 'easymd-appearance-mode-updated';
 export const DEFAULT_APPEARANCE_MODE: AppearanceMode = 'system';
 
+export const DARK_THEME_STYLE_STORAGE_KEY = 'easymd_dark_theme_style_v1';
+export const DEFAULT_DARK_THEME_STYLE: DarkThemeStyle = 'graphite';
+
 export interface AppearanceModeOption {
   value: AppearanceMode;
   label: string;
   shortLabel: string;
+}
+
+export interface DarkThemeStyleOption {
+  value: DarkThemeStyle;
+  label: string;
+  desc: string;
 }
 
 export const APPEARANCE_MODE_OPTIONS: readonly AppearanceModeOption[] = [
@@ -17,11 +27,23 @@ export const APPEARANCE_MODE_OPTIONS: readonly AppearanceModeOption[] = [
   { value: 'dark', label: '暗色主题', shortLabel: '暗色' }
 ] as const;
 
+export const DARK_THEME_STYLE_OPTIONS: readonly DarkThemeStyleOption[] = [
+  { value: 'graphite', label: '暖石墨', desc: '柔和暖灰，低眩光' },
+  { value: 'idea', label: 'IDEA 暗色', desc: '冷灰分层，清晰聚焦' }
+] as const;
+
 export function normalizeAppearanceMode(raw: unknown): AppearanceMode {
   if (raw === 'light' || raw === 'dark' || raw === 'system') {
     return raw;
   }
   return DEFAULT_APPEARANCE_MODE;
+}
+
+export function normalizeDarkThemeStyle(raw: unknown): DarkThemeStyle {
+  if (raw === 'idea' || raw === 'graphite') {
+    return raw;
+  }
+  return DEFAULT_DARK_THEME_STYLE;
 }
 
 export function resolveEffectiveColorMode(
@@ -71,9 +93,38 @@ export function saveAppearanceMode(
   return normalized;
 }
 
-function syncThemeColorMeta(effective: EffectiveColorMode): void {
+export function loadDarkThemeStyle(storage?: Pick<Storage, 'getItem'> | null): DarkThemeStyle {
+  const store = storage ?? (typeof localStorage !== 'undefined' ? localStorage : null);
+  if (!store) return DEFAULT_DARK_THEME_STYLE;
+  try {
+    return normalizeDarkThemeStyle(store.getItem(DARK_THEME_STYLE_STORAGE_KEY));
+  } catch {
+    return DEFAULT_DARK_THEME_STYLE;
+  }
+}
+
+export function saveDarkThemeStyle(
+  style: DarkThemeStyle,
+  storage?: Pick<Storage, 'setItem'> | null
+): DarkThemeStyle {
+  const normalized = normalizeDarkThemeStyle(style);
+  const store = storage ?? (typeof localStorage !== 'undefined' ? localStorage : null);
+  if (store) {
+    try {
+      store.setItem(DARK_THEME_STYLE_STORAGE_KEY, normalized);
+    } catch {
+      // Ignore private-mode storage quota errors
+    }
+  }
+  return normalized;
+}
+
+function syncThemeColorMeta(effective: EffectiveColorMode, darkStyle: DarkThemeStyle = DEFAULT_DARK_THEME_STYLE): void {
   if (typeof document === 'undefined') return;
-  const color = effective === 'dark' ? '#20201e' : '#F3F6F8';
+  const color =
+    effective === 'dark'
+      ? (darkStyle === 'idea' ? '#2b2d30' : '#262624')
+      : '#F3F6F8';
   let meta = document.querySelector('meta[name="theme-color"][data-dynamic-theme="true"]');
   if (!meta) {
     meta = document.createElement('meta');
@@ -84,9 +135,53 @@ function syncThemeColorMeta(effective: EffectiveColorMode): void {
   meta.setAttribute('content', color);
 }
 
+export function applyDarkThemeStyle(
+  style: DarkThemeStyle,
+  options?: { persist?: boolean; emit?: boolean }
+): DarkThemeStyle {
+  const normalized = normalizeDarkThemeStyle(style);
+  const persist = options?.persist ?? false;
+  const emit = options?.emit ?? true;
+  if (persist) {
+    saveDarkThemeStyle(normalized);
+  }
+
+  let effective: EffectiveColorMode = 'light';
+  if (typeof document !== 'undefined' && document.documentElement) {
+    const root = document.documentElement;
+    root.setAttribute('data-dark-style', normalized);
+    effective =
+      root.classList.contains('dark') || root.getAttribute('data-color-mode') === 'dark'
+        ? 'dark'
+        : 'light';
+    syncThemeColorMeta(effective, normalized);
+  }
+
+  if (typeof window !== 'undefined') {
+    const setTitleBarTheme = (window as any).electronAPI?.setTitleBarTheme;
+    if (typeof setTitleBarTheme === 'function') {
+      try {
+        Promise.resolve(setTitleBarTheme(effective, normalized)).catch(() => {});
+      } catch {
+        // Ignore bridge errors in non-desktop environments
+      }
+    }
+  }
+
+  if (emit && typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    window.dispatchEvent(
+      new CustomEvent(APPEARANCE_MODE_UPDATED_EVENT, {
+        detail: { mode: loadAppearanceMode(), effective, darkStyle: normalized }
+      })
+    );
+  }
+
+  return normalized;
+}
+
 export function applyAppearanceMode(
   mode: AppearanceMode,
-  options?: { persist?: boolean; emit?: boolean; systemPrefersDark?: boolean }
+  options?: { persist?: boolean; emit?: boolean; systemPrefersDark?: boolean; darkStyle?: DarkThemeStyle }
 ): EffectiveColorMode {
   const normalized = normalizeAppearanceMode(mode);
   const persist = options?.persist ?? false;
@@ -95,6 +190,7 @@ export function applyAppearanceMode(
     saveAppearanceMode(normalized);
   }
 
+  const darkStyle = normalizeDarkThemeStyle(options?.darkStyle ?? loadDarkThemeStyle());
   const prefersDark =
     typeof options?.systemPrefersDark === 'boolean'
       ? options.systemPrefersDark
@@ -106,15 +202,16 @@ export function applyAppearanceMode(
     root.classList.toggle('dark', effective === 'dark');
     root.setAttribute('data-color-mode', effective);
     root.setAttribute('data-appearance-mode', normalized);
+    root.setAttribute('data-dark-style', darkStyle);
     root.style.colorScheme = effective;
-    syncThemeColorMeta(effective);
+    syncThemeColorMeta(effective, darkStyle);
   }
 
   if (typeof window !== 'undefined') {
     const setTitleBarTheme = (window as any).electronAPI?.setTitleBarTheme;
     if (typeof setTitleBarTheme === 'function') {
       try {
-        Promise.resolve(setTitleBarTheme(effective)).catch(() => {});
+        Promise.resolve(setTitleBarTheme(effective, darkStyle)).catch(() => {});
       } catch {
         // Ignore bridge errors in non-desktop environments
       }
@@ -124,7 +221,7 @@ export function applyAppearanceMode(
   if (emit && typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
     window.dispatchEvent(
       new CustomEvent(APPEARANCE_MODE_UPDATED_EVENT, {
-        detail: { mode: normalized, effective }
+        detail: { mode: normalized, effective, darkStyle }
       })
     );
   }
@@ -251,7 +348,7 @@ export function initAppearanceMode(): EffectiveColorMode {
 
   if (!storageListener) {
     storageListener = (event: StorageEvent) => {
-      if (event.key === APPEARANCE_MODE_STORAGE_KEY) {
+      if (event.key === APPEARANCE_MODE_STORAGE_KEY || event.key === DARK_THEME_STYLE_STORAGE_KEY) {
         applyAppearanceMode(loadAppearanceMode(), { persist: false, emit: true });
       }
     };

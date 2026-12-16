@@ -776,4 +776,106 @@ onBeforeUnmount(() => {
 @keyframes drawCheck {
   to { stroke-dashoffset: 0; }
 }
+
+</style>
+
+<style>
+/* Dark mode (Warm Graphite): high-contrast warm alabaster CTA matching EasyMD primary buttons */
+html.dark .pipe-water-btn:not(.has-water):not(.is-publishing):not(.is-done):not(.is-disabled),
+html[data-color-mode="dark"] .pipe-water-btn:not(.has-water):not(.is-publishing):not(.is-done):not(.is-disabled) {
+  background: linear-gradient(180deg, #F4F2EC 0%, #E5E2DA 100%);
+  color: #161614;
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.88),
+    0 6px 18px rgba(0, 0, 0, 0.32);
+}
+
+html.dark .pipe-water-btn:not(.has-water):not(.is-publishing):not(.is-done):not(.is-disabled):hover:not(:disabled),
+html[data-color-mode="dark"] .pipe-water-btn:not(.has-water):not(.is-publishing):not(.is-done):not(.is-disabled):hover:not(:disabled) {
+  background: linear-gradient(180deg, #FAF9F5 0%, #ECEAE2 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 10px 24px rgba(0, 0, 0, 0.40);
+}
+
+html.dark .pipe-water-btn:not(.has-water):not(.is-publishing):not(.is-done):not(.is-disabled) .btn-content,
+html[data-color-mode="dark"] .pipe-water-btn:not(.has-water):not(.is-publishing):not(.is-done):not(.is-disabled) .btn-content {
+  text-shadow: none;
+}
+
+html.dark .pipe-water-btn:not(.has-water):not(.is-publishing):not(.is-done):not(.is-disabled) .pipe-glass-shell,
+html[data-color-mode="dark"] .pipe-water-btn:not(.has-water):not(.is-publishing):not(.is-done):not(.is-disabled) .pipe-glass-shell {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.36) 0%,
+    rgba(255, 255, 255, 0) 24%,
+    rgba(0, 0, 0, 0.04) 100%
+  );
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+html.dark .pipe-water-btn.is-disabled,
+html[data-color-mode="dark"] .pipe-water-btn.is-disabled {
+  background: linear-gradient(180deg, #3A3A36 0%, #32322F 100%);
+  color: #A6A39B;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: none;
+  opacity: 0.88;
+}
+
+html.dark .pipe-water-btn.is-disabled .btn-content,
+html[data-color-mode="dark"] .pipe-water-btn.is-disabled .btn-content {
+  text-shadow: none;
+}
+
+html.dark .pipe-water-btn.is-disabled .pipe-glass-shell,
+html[data-color-mode="dark"] .pipe-water-btn.is-disabled .pipe-glass-shell {
+  background: none;
+  box-shadow: none;
+}
+
+/* IDEA Dark mode: JetBrains New UI crisp blue CTA */
+html.dark[data-dark-style="idea"] .pipe-water-btn:not(.has-water):not(.is-publishing):not(.is-done):not(.is-disabled),
+html[data-color-mode="dark"][data-dark-style="idea"] .pipe-water-btn:not(.has-water):not(.is-publishing):not(.is-done):not(.is-disabled) {
+  background: linear-gradient(180deg, #4382F6 0%, #3574F0 100%);
+  color: #FFFFFF;
+  border: 1px solid rgba(114, 166, 255, 0.48);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 6px 18px rgba(20, 42, 92, 0.44);
+}
+
+html.dark[data-dark-style="idea"] .pipe-water-btn:not(.has-water):not(.is-publishing):not(.is-done):not(.is-disabled):hover:not(:disabled),
+html[data-color-mode="dark"][data-dark-style="idea"] .pipe-water-btn:not(.has-water):not(.is-publishing):not(.is-done):not(.is-disabled):hover:not(:disabled) {
+  background: linear-gradient(180deg, #548AF7 0%, #3D7BF2 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 10px 24px rgba(24, 52, 114, 0.52);
+}
+
+html.dark[data-dark-style="idea"] .pipe-water-btn:not(.has-water):not(.is-publishing):not(.is-done):not(.is-disabled) .btn-content,
+html[data-color-mode="dark"][data-dark-style="idea"] .pipe-water-btn:not(.has-water):not(.is-publishing):not(.is-done):not(.is-disabled) .btn-content {
+  text-shadow: 0 1px 2px rgba(10, 24, 58, 0.28);
+}
+
+html.dark[data-dark-style="idea"] .pipe-water-btn:not(.has-water):not(.is-publishing):not(.is-done):not(.is-disabled) .pipe-glass-shell,
+html[data-color-mode="dark"][data-dark-style="idea"] .pipe-water-btn:not(.has-water):not(.is-publishing):not(.is-done):not(.is-disabled) .pipe-glass-shell {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.18) 0%,
+    rgba(255, 255, 255, 0) 20%,
+    rgba(0, 10, 34, 0.10) 100%
+  );
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+html.dark[data-dark-style="idea"] .pipe-water-btn.is-disabled,
+html[data-color-mode="dark"][data-dark-style="idea"] .pipe-water-btn.is-disabled {
+  background: linear-gradient(180deg, #393B41 0%, #323439 100%);
+  color: #8E939E;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: none;
+  opacity: 0.88;
+}
 </style>

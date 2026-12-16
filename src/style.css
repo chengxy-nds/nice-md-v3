@@ -671,126 +671,238 @@ html[data-color-mode="light"] {
 html.dark,
 html[data-color-mode="dark"],
 body.dark {
-  /* ── 暗色设计语言：暖象牙高对比强调 + 深暖炭黑画布 ── */
+  /* ── 暗色设计语言（暖石墨）：暖象牙高对比强调 + 柔和微亮暖石墨画布 ── */
   --brand-primary: #F4F3EF;
   --brand-primary-hover: #FFFFFF;
   --brand-primary-active: #E5E3DC;
-  --brand-on-primary: #141413;
+  --brand-on-primary: #161614;
   --brand-primary-light: #FAFAF8;
-  --brand-primary-subtle: rgba(244, 243, 239, 0.11);
-  --brand-subtle: rgba(244, 243, 239, 0.12);
+  --brand-primary-subtle: rgba(244, 243, 239, 0.12);
+  --brand-subtle: rgba(244, 243, 239, 0.13);
   --brand-primary-border: rgba(244, 243, 239, 0.26);
-  --brand-primary-tint: rgba(244, 243, 239, 0.14);
-  --brand-primary-ring: rgba(244, 243, 239, 0.22);
-  --brand-primary-glow: 0 6px 20px -4px rgba(0, 0, 0, 0.45);
+  --brand-primary-tint: rgba(244, 243, 239, 0.15);
+  --brand-primary-ring: rgba(244, 243, 239, 0.24);
+  --brand-primary-glow: 0 6px 20px -4px rgba(0, 0, 0, 0.40);
 
-  /* ── 暗色分层浮层令牌（统一温润暖石墨 #20201E 主色调体系）── */
-  --glass-chrome-bg: linear-gradient(155deg, rgba(39, 39, 37, 0.94) 0%, rgba(32, 32, 30, 0.92) 100%);
+  /* ── 暗色分层浮层令牌（柔和提亮暖石墨 #262624 主色调体系）── */
+  --glass-chrome-bg: linear-gradient(155deg, rgba(46, 46, 43, 0.95) 0%, rgba(38, 38, 36, 0.93) 100%);
   --glass-chrome-blur: blur(24px) saturate(140%);
-  --glass-chrome-border: rgba(255, 255, 255, 0.095);
+  --glass-chrome-border: rgba(255, 255, 255, 0.105);
   --glass-chrome-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.10),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.24),
-    0 4px 18px rgba(0, 0, 0, 0.28);
+    inset 0 1px 0 rgba(255, 255, 255, 0.11),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.22),
+    0 4px 18px rgba(0, 0, 0, 0.26);
 
-  --glass-modal-bg: linear-gradient(158deg, rgba(35, 35, 33, 0.98) 0%, rgba(32, 32, 30, 0.97) 56%, rgba(33, 33, 31, 0.98) 100%);
+  --glass-modal-bg: linear-gradient(158deg, rgba(44, 44, 41, 0.98) 0%, rgba(39, 39, 37, 0.97) 56%, rgba(41, 41, 38, 0.98) 100%);
   --glass-modal-blur: blur(28px) saturate(145%);
-  --glass-modal-border: rgba(255, 255, 255, 0.12);
+  --glass-modal-border: rgba(255, 255, 255, 0.13);
   --glass-modal-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.34),
-    0 28px 68px -12px rgba(0, 0, 0, 0.56),
-    0 0 0 1px rgba(255, 255, 255, 0.075);
-
-  --glass-popover-bg: linear-gradient(160deg, rgba(40, 40, 38, 0.98) 0%, rgba(35, 35, 33, 0.97) 100%);
-  --glass-popover-blur: blur(28px) saturate(145%);
-  --glass-popover-border: rgba(255, 255, 255, 0.13);
-  --glass-popover-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.34),
-    0 20px 48px -8px rgba(0, 0, 0, 0.50),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.30),
+    0 28px 68px -12px rgba(0, 0, 0, 0.50),
     0 0 0 1px rgba(255, 255, 255, 0.08);
 
-  --ios-glass-bg-dark: linear-gradient(155deg, rgba(40, 40, 38, 0.94) 0%, rgba(32, 32, 30, 0.92) 100%);
-  --ios-glass-fallback-dark: #20201E;
-  --ios-popover-bg-dark: linear-gradient(162deg, rgba(40, 40, 38, 0.98) 0%, rgba(34, 34, 32, 0.97) 100%);
-  --ios-sheet-bg-dark: linear-gradient(168deg, rgba(36, 36, 34, 0.98) 0%, rgba(32, 32, 30, 0.97) 100%);
-  --ios-popover-fallback-dark: #262624;
+  --glass-popover-bg: linear-gradient(160deg, rgba(48, 48, 45, 0.98) 0%, rgba(42, 42, 39, 0.97) 100%);
+  --glass-popover-blur: blur(28px) saturate(145%);
+  --glass-popover-border: rgba(255, 255, 255, 0.14);
+  --glass-popover-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.15),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.30),
+    0 20px 48px -8px rgba(0, 0, 0, 0.44),
+    0 0 0 1px rgba(255, 255, 255, 0.085);
+
+  --ios-glass-bg-dark: linear-gradient(155deg, rgba(48, 48, 45, 0.95) 0%, rgba(39, 39, 36, 0.93) 100%);
+  --ios-glass-fallback-dark: #262624;
+  --ios-popover-bg-dark: linear-gradient(162deg, rgba(48, 48, 45, 0.98) 0%, rgba(42, 42, 39, 0.97) 100%);
+  --ios-sheet-bg-dark: linear-gradient(168deg, rgba(44, 44, 41, 0.98) 0%, rgba(39, 39, 36, 0.97) 100%);
+  --ios-popover-fallback-dark: #2E2E2B;
 
   /* Dark Mode Studio Tokens */
-  --wandor-dark: #E3E1DB;
-  --wandor-text: #D1CFC9;
-  --wandor-muted: #9E9B93;
+  --wandor-dark: #E8E6E0;
+  --wandor-text: #D9D7D0;
+  --wandor-muted: #A6A39B;
   --wandor-prompt: #6EE7B7;
-  --modal-close-bg: rgba(255, 255, 255, 0.05);
-  --modal-close-bg-hover: rgba(255, 255, 255, 0.12);
-  --modal-close-fg: #B5B2AA;
-  --modal-close-fg-hover: #ECEAE4;
-  --glass-bg: rgba(36, 36, 34, 0.96);
-  --glass-border: rgba(255, 255, 255, 0.13);
-  --glass-shadow: 0 1.25rem 3.125rem rgba(0, 0, 0, 0.44);
+  --modal-close-bg: rgba(255, 255, 255, 0.06);
+  --modal-close-bg-hover: rgba(255, 255, 255, 0.13);
+  --modal-close-fg: #BEBBAF;
+  --modal-close-fg-hover: #F2F0EA;
+  --glass-bg: rgba(44, 44, 41, 0.96);
+  --glass-border: rgba(255, 255, 255, 0.14);
+  --glass-shadow: 0 1.25rem 3.125rem rgba(0, 0, 0, 0.40);
 
-  /* Warm Graphite Studio Surfaces (Unified #20201E System) */
-  --bg-app: #20201E !important;
-  --bg-rail: #1C1C1A !important;
-  --bg-card: #2A2A28 !important;
-  --bg-header: rgba(36, 36, 34, 0.94) !important;
-  --bg-sidebar: #1E1E1C !important;
-  --bg-toolbar: #242422 !important;
-  --bg-editor: #20201E !important;
-  --bg-preview-canvas: #1C1C1A !important;
-  --bg-preview: #242422 !important;
-  --bg-popover: #262624 !important;
-  --bg-capsule: #2E2E2B !important;
-  --bg-capsule-btn-hover: #383834 !important;
+  /* Warm Graphite Studio Surfaces (+1 Lightness Step, Less Pitch-Black) */
+  --bg-app: #262624 !important;
+  --bg-rail: #21211F !important;
+  --bg-card: #32322F !important;
+  --bg-header: rgba(43, 43, 40, 0.94) !important;
+  --bg-sidebar: #242422 !important;
+  --bg-toolbar: #2B2B28 !important;
+  --bg-editor: #262624 !important;
+  --bg-preview-canvas: #21211F !important;
+  --bg-preview: #2B2B28 !important;
+  --bg-popover: #2E2E2B !important;
+  --bg-capsule: #363632 !important;
+  --bg-capsule-btn-hover: #40403C !important;
 
   /* Typography — Matte Warm Parchment Ladder (Zero Pure-White Glare) */
-  --text-main: #D1CFC9 !important;
-  --text-secondary: #ABA8A0 !important;
-  --text-muted: #8E8B83 !important;
-  --text-subtle: #706D66 !important;
+  --text-main: #D9D7D0 !important;
+  --text-secondary: #B4B1A9 !important;
+  --text-muted: #96938B !important;
+  --text-subtle: #78756E !important;
 
   /* Borders & Dividers */
-  --border-color: rgba(255, 255, 255, 0.115) !important;
-  --border-subtle: rgba(255, 255, 255, 0.075) !important;
-  --border-strong: rgba(255, 255, 255, 0.20) !important;
-  --border-focus: #E3E1DB !important;
+  --border-color: rgba(255, 255, 255, 0.12) !important;
+  --border-subtle: rgba(255, 255, 255, 0.08) !important;
+  --border-strong: rgba(255, 255, 255, 0.21) !important;
+  --border-focus: #E8E6E0 !important;
 
   /* Sidebar Tokens */
-  --sidebar-hover: rgba(255, 255, 255, 0.07) !important;
-  --sidebar-selected: rgba(235, 233, 227, 0.13) !important;
-  --sidebar-text: #C5C2BA !important;
+  --sidebar-hover: rgba(255, 255, 255, 0.075) !important;
+  --sidebar-selected: rgba(235, 233, 227, 0.14) !important;
+  --sidebar-text: #CECCC4 !important;
   --sidebar-radius: 10px !important;
   --sidebar-radius-sm: 8px !important;
 
   /* Elevation / Shadows */
-  --shadow-header: 0 1px 0 rgba(255, 255, 255, 0.08) !important;
-  --shadow-sidebar-left: 1px 0 0 rgba(255, 255, 255, 0.085) !important;
-  --shadow-sidebar-right: -1px 0 0 rgba(255, 255, 255, 0.085) !important;
-  --shadow-toolbar: 0 1px 0 rgba(255, 255, 255, 0.08) !important;
-  --shadow-popover: 0 14px 36px rgba(0, 0, 0, 0.44) !important;
-  --shadow-capsule: 0 3px 12px rgba(0, 0, 0, 0.28) !important;
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.28) !important;
-  --shadow-md: 0 8px 28px rgba(0, 0, 0, 0.36) !important;
-  --shadow-lg: 0 14px 40px rgba(0, 0, 0, 0.44) !important;
+  --shadow-header: 0 1px 0 rgba(255, 255, 255, 0.085) !important;
+  --shadow-sidebar-left: 1px 0 0 rgba(255, 255, 255, 0.09) !important;
+  --shadow-sidebar-right: -1px 0 0 rgba(255, 255, 255, 0.09) !important;
+  --shadow-toolbar: 0 1px 0 rgba(255, 255, 255, 0.085) !important;
+  --shadow-popover: 0 14px 36px rgba(0, 0, 0, 0.40) !important;
+  --shadow-capsule: 0 3px 12px rgba(0, 0, 0, 0.24) !important;
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.24) !important;
+  --shadow-md: 0 8px 28px rgba(0, 0, 0, 0.32) !important;
+  --shadow-lg: 0 14px 40px rgba(0, 0, 0, 0.40) !important;
 
   /* Dark Mode Primary Button Tokens (Warm Alabaster + Deep Obsidian Ink) */
-  --btn-primary-bg: #E5E3DD !important;
-  --btn-primary-hover: #F2F0EA !important;
-  --btn-primary-hover-bg: #F2F0EA !important;
-  --btn-primary-active: #D6D4CE !important;
+  --btn-primary-bg: #E8E6E0 !important;
+  --btn-primary-hover: #F4F2EC !important;
+  --btn-primary-hover-bg: #F4F2EC !important;
+  --btn-primary-active: #D8D6D0 !important;
   --btn-primary-text: #161614 !important;
-  --btn-primary-border: rgba(255, 255, 255, 0.20) !important;
-  --btn-primary-shadow: 0 1px 2px rgba(0, 0, 0, 0.32), 0 4px 12px -4px rgba(0, 0, 0, 0.40) !important;
-  --btn-primary-hover-shadow: 0 2px 6px rgba(0, 0, 0, 0.38), 0 8px 18px -4px rgba(0, 0, 0, 0.48) !important;
+  --btn-primary-border: rgba(255, 255, 255, 0.22) !important;
+  --btn-primary-shadow: 0 1px 2px rgba(0, 0, 0, 0.30), 0 4px 12px -4px rgba(0, 0, 0, 0.36) !important;
+  --btn-primary-hover-shadow: 0 2px 6px rgba(0, 0, 0, 0.36), 0 8px 18px -4px rgba(0, 0, 0, 0.44) !important;
 
   /* Accents & Highlights */
-  --accent-color: #E3E1DB !important;
-  --accent-hover: #F2F0EA !important;
-  --accent-bg: rgba(227, 225, 219, 0.13) !important;
+  --accent-color: #E8E6E0 !important;
+  --accent-hover: #F4F2EC !important;
+  --accent-bg: rgba(232, 230, 224, 0.14) !important;
   --accent-coral: #6EE7B7 !important;
-  --code-bg: #2A2A28 !important;
+  --code-bg: #32322F !important;
   --code-text: #6EE7B7 !important;
+}
+
+/* ── IDEA 暗色主题（仿 JetBrains IntelliJ IDEA New UI Dark：#2B2D30 面板 + #1E1F22 编辑器 + #3574F0 蓝调）── */
+html.dark[data-dark-style="idea"],
+html[data-color-mode="dark"][data-dark-style="idea"] {
+  --brand-primary: #3574F0;
+  --brand-primary-hover: #4681F5;
+  --brand-primary-active: #2D66D8;
+  --brand-on-primary: #FFFFFF;
+  --brand-primary-light: #548AF7;
+  --brand-primary-subtle: rgba(53, 116, 240, 0.16);
+  --brand-subtle: rgba(53, 116, 240, 0.18);
+  --brand-primary-border: rgba(84, 138, 247, 0.42);
+  --brand-primary-tint: rgba(53, 116, 240, 0.20);
+  --brand-primary-ring: rgba(84, 138, 247, 0.35);
+  --brand-primary-glow: 0 6px 20px -4px rgba(53, 116, 240, 0.36);
+
+  --glass-chrome-bg: linear-gradient(155deg, rgba(43, 45, 48, 0.97) 0%, rgba(40, 42, 46, 0.95) 100%);
+  --glass-chrome-border: rgba(255, 255, 255, 0.085);
+  --glass-chrome-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.28),
+    0 4px 18px rgba(0, 0, 0, 0.32);
+
+  --glass-modal-bg: linear-gradient(160deg, rgba(45, 47, 51, 0.985) 0%, rgba(43, 45, 48, 0.98) 100%);
+  --glass-modal-border: rgba(255, 255, 255, 0.105);
+  --glass-modal-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.34),
+    0 26px 64px -12px rgba(0, 0, 0, 0.58),
+    0 0 0 1px rgba(57, 59, 64, 0.85);
+
+  --glass-popover-bg: linear-gradient(160deg, rgba(48, 50, 55, 0.985) 0%, rgba(43, 45, 48, 0.98) 100%);
+  --glass-popover-border: rgba(255, 255, 255, 0.115);
+  --glass-popover-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.34),
+    0 18px 46px -8px rgba(0, 0, 0, 0.52),
+    0 0 0 1px rgba(57, 59, 64, 0.85);
+
+  --ios-glass-bg-dark: linear-gradient(155deg, rgba(45, 47, 51, 0.96) 0%, rgba(40, 42, 46, 0.95) 100%);
+  --ios-glass-fallback-dark: #2B2D30;
+  --ios-popover-bg-dark: linear-gradient(162deg, rgba(48, 50, 55, 0.98) 0%, rgba(43, 45, 48, 0.98) 100%);
+  --ios-sheet-bg-dark: linear-gradient(168deg, rgba(45, 47, 51, 0.98) 0%, rgba(40, 42, 46, 0.98) 100%);
+  --ios-popover-fallback-dark: #2B2D30;
+
+  --wandor-dark: #DFE1E5;
+  --wandor-text: #DFE1E5;
+  --wandor-muted: #8C909A;
+  --wandor-prompt: #548AF7;
+  --modal-close-bg: rgba(255, 255, 255, 0.05);
+  --modal-close-bg-hover: rgba(255, 255, 255, 0.11);
+  --modal-close-fg: #B4B7BF;
+  --modal-close-fg-hover: #F0F2F5;
+  --glass-bg: rgba(43, 45, 48, 0.97);
+  --glass-border: rgba(255, 255, 255, 0.105);
+  --glass-shadow: 0 1.25rem 3.125rem rgba(0, 0, 0, 0.48);
+
+  /* IntelliJ IDEA New UI Dark Surface Hierarchy */
+  --bg-app: #1E1F22 !important;
+  --bg-rail: #2B2D30 !important;
+  --bg-card: #313338 !important;
+  --bg-header: rgba(43, 45, 48, 0.96) !important;
+  --bg-sidebar: #2B2D30 !important;
+  --bg-toolbar: #2B2D30 !important;
+  --bg-editor: #1E1F22 !important;
+  --bg-preview-canvas: #1E1F22 !important;
+  --bg-preview: #26282E !important;
+  --bg-popover: #2B2D30 !important;
+  --bg-capsule: #35373C !important;
+  --bg-capsule-btn-hover: #3F4248 !important;
+
+  /* Crisp Cool Neutral Typography */
+  --text-main: #DFE1E5 !important;
+  --text-secondary: #B4B7BF !important;
+  --text-muted: #8C909A !important;
+  --text-subtle: #6F737A !important;
+
+  /* Clean Structural Dividers (#393B40) */
+  --border-color: rgba(255, 255, 255, 0.10) !important;
+  --border-subtle: rgba(255, 255, 255, 0.068) !important;
+  --border-strong: rgba(255, 255, 255, 0.18) !important;
+  --border-focus: #548AF7 !important;
+
+  /* Sidebar Tokens with JetBrains Blue Selection Tint */
+  --sidebar-hover: rgba(255, 255, 255, 0.065) !important;
+  --sidebar-selected: rgba(53, 116, 240, 0.24) !important;
+  --sidebar-text: #CFD2D8 !important;
+
+  /* Elevation / Shadows */
+  --shadow-header: 0 1px 0 #393B40 !important;
+  --shadow-sidebar-left: 1px 0 0 #393B40 !important;
+  --shadow-sidebar-right: -1px 0 0 #393B40 !important;
+  --shadow-toolbar: 0 1px 0 #393B40 !important;
+
+  /* Primary CTA (IntelliJ Blue #3574F0) */
+  --btn-primary-bg: #3574F0 !important;
+  --btn-primary-hover: #4681F5 !important;
+  --btn-primary-hover-bg: #4681F5 !important;
+  --btn-primary-active: #2D66D8 !important;
+  --btn-primary-text: #FFFFFF !important;
+  --btn-primary-border: rgba(114, 162, 255, 0.45) !important;
+  --btn-primary-shadow: 0 1px 2px rgba(0, 0, 0, 0.34), 0 4px 14px -4px rgba(53, 116, 240, 0.45) !important;
+  --btn-primary-hover-shadow: 0 2px 8px rgba(53, 116, 240, 0.42), 0 8px 20px -4px rgba(53, 116, 240, 0.50) !important;
+
+  /* Accents & Highlights */
+  --accent-color: #548AF7 !important;
+  --accent-hover: #709EF9 !important;
+  --accent-bg: rgba(53, 116, 240, 0.18) !important;
+  --accent-coral: #6AAB73 !important;
+  --code-bg: #2B2D30 !important;
+  --code-text: #6AAB73 !important;
 }
 
 @media (max-width: 960px) {
@@ -804,13 +916,24 @@ body.dark {
   html.dark,
   html[data-color-mode="dark"],
   body.dark {
-    --bg-app: #20201E !important;
-    --bg-editor: #20201E !important;
-    --bg-preview: #242422 !important;
-    --bg-preview-canvas: #1C1C1A !important;
-    --bg-card: #2A2A28 !important;
-    --bg-toolbar: #242422 !important;
-    --bg-popover: #262624 !important;
+    --bg-app: #262624 !important;
+    --bg-editor: #262624 !important;
+    --bg-preview: #2B2B28 !important;
+    --bg-preview-canvas: #21211F !important;
+    --bg-card: #32322F !important;
+    --bg-toolbar: #2B2B28 !important;
+    --bg-popover: #2E2E2B !important;
+  }
+
+  html.dark[data-dark-style="idea"],
+  html[data-color-mode="dark"][data-dark-style="idea"] {
+    --bg-app: #1E1F22 !important;
+    --bg-editor: #1E1F22 !important;
+    --bg-preview: #26282E !important;
+    --bg-preview-canvas: #1E1F22 !important;
+    --bg-card: #313338 !important;
+    --bg-toolbar: #2B2D30 !important;
+    --bg-popover: #2B2D30 !important;
   }
 }
 

@@ -3,10 +3,15 @@ import assert from 'node:assert/strict';
 import {
   APPEARANCE_MODE_STORAGE_KEY,
   DEFAULT_APPEARANCE_MODE,
+  DARK_THEME_STYLE_STORAGE_KEY,
+  DEFAULT_DARK_THEME_STYLE,
   loadAppearanceMode,
+  loadDarkThemeStyle,
   normalizeAppearanceMode,
+  normalizeDarkThemeStyle,
   resolveEffectiveColorMode,
-  saveAppearanceMode
+  saveAppearanceMode,
+  saveDarkThemeStyle
 } from './appearanceMode';
 
 test('normalizeAppearanceMode defaults invalid and missing values to system', () => {
@@ -49,4 +54,28 @@ test('loadAppearanceMode and saveAppearanceMode persist cleanly via storage inte
 
   backing.set(APPEARANCE_MODE_STORAGE_KEY, 'corrupted-value');
   assert.equal(loadAppearanceMode(mockStorage), 'system');
+});
+
+test('dark theme style normalizes and persists Warm Graphite vs IDEA Dark cleanly', () => {
+  const backing = new Map<string, string>();
+  const mockStorage = {
+    getItem: (key: string) => (backing.has(key) ? backing.get(key)! : null),
+    setItem: (key: string, val: string) => {
+      backing.set(key, val);
+    }
+  };
+
+  assert.equal(DEFAULT_DARK_THEME_STYLE, 'graphite');
+  assert.equal(normalizeDarkThemeStyle(undefined), 'graphite');
+  assert.equal(normalizeDarkThemeStyle('unknown'), 'graphite');
+  assert.equal(normalizeDarkThemeStyle('idea'), 'idea');
+  assert.equal(normalizeDarkThemeStyle('graphite'), 'graphite');
+
+  assert.equal(loadDarkThemeStyle(mockStorage), 'graphite');
+  saveDarkThemeStyle('idea', mockStorage);
+  assert.equal(backing.get(DARK_THEME_STYLE_STORAGE_KEY), 'idea');
+  assert.equal(loadDarkThemeStyle(mockStorage), 'idea');
+
+  backing.set(DARK_THEME_STYLE_STORAGE_KEY, 'bad');
+  assert.equal(loadDarkThemeStyle(mockStorage), 'graphite');
 });
