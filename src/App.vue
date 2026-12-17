@@ -3399,6 +3399,18 @@ watch(activeDocId, () => {
   });
 });
 
+function collapsePreviewForZhuqueDetect() {
+  if (!editorVisible.value || previewVisible.value) {
+    applyPaneVisibility(
+      { editorVisible: true, previewVisible: false },
+      { persistPreviewPreference: false, autoHiddenForEmpty: false }
+    );
+  }
+  if (isNarrowToolbar.value) {
+    mobileActiveView.value = 'editor';
+  }
+}
+
 async function runZhuqueDetection() {
   if (zhuqueDetecting.value) return;
   const docId = activeDocId.value;
@@ -3417,6 +3429,7 @@ async function runZhuqueDetection() {
     return;
   }
 
+  collapsePreviewForZhuqueDetect();
   zhuqueDetecting.value = true;
   soundEngine.playClick();
   try {
@@ -3432,12 +3445,7 @@ async function runZhuqueDetection() {
       cardOpen: true
     };
     zhuqueHistoryByDoc[docId] = appendZhuqueHistory(docId, result);
-    if (!editorVisible.value) {
-      editorVisible.value = true;
-    }
-    if (isNarrowToolbar.value) {
-      mobileActiveView.value = 'editor';
-    }
+    collapsePreviewForZhuqueDetect();
     await nextTick();
     applyActiveZhuqueHighlights();
     soundEngine.playChime();
@@ -3454,8 +3462,11 @@ function handleToolbarZhuqueClick() {
   const state = activeZhuqueState.value;
   if (state && !state.cardOpen) {
     soundEngine.playClick();
+    collapsePreviewForZhuqueDetect();
     state.cardOpen = true;
-    applyActiveZhuqueHighlights();
+    nextTick(() => {
+      applyActiveZhuqueHighlights();
+    });
     return;
   }
   void runZhuqueDetection();
@@ -3475,6 +3486,17 @@ function handleZhuqueSelectSegment(seg) {
   state.activeSegmentId = seg.id;
   applyActiveZhuqueHighlights();
   editorPanelRef.value?.focusZhuqueSegment?.(seg.from, seg.to);
+}
+
+function handleMinimapZhuqueSegmentSelect(payload) {
+  if (!payload) return;
+  const state = activeZhuqueState.value;
+  const seg = state?.result?.segments?.find((item) => item.id === payload.id);
+  if (seg) {
+    handleZhuqueSelectSegment(seg);
+    return;
+  }
+  editorPanelRef.value?.focusZhuqueSegment?.(payload.from, payload.to);
 }
 
 function handleZhuqueStepSegment(delta) {
@@ -5745,6 +5767,7 @@ watch(customStyles, () => {
                 @cloud-sync-action="handleSidebarCloudSync"
                 @open-cloud-settings="openSettings('cloud')"
                 @toast="triggerAppToast"
+                @select-zhuque-segment="handleMinimapZhuqueSegmentSelect"
               >
                 <template #footer-left>
                   <DocSaveStatus
@@ -5771,6 +5794,7 @@ watch(customStyles, () => {
                   :activeSegmentId="activeZhuqueState.activeSegmentId"
                   :loading="zhuqueDetecting"
                   :history="activeZhuqueHistory"
+                  :minimapVisible="!previewVisible && Boolean(markdownContent && markdownContent.trim().length > 0)"
                   @update:filter="handleZhuqueFilterChange"
                   @select-segment="handleZhuqueSelectSegment"
                   @prev-segment="handleZhuqueStepSegment(-1)"

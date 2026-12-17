@@ -797,9 +797,17 @@ html[data-color-mode="dark"] .toast-hud-text {
   z-index: 11;
 }
 
-html.dark .workspace-tabs {
-  background: linear-gradient(180deg, #1c1c1a 0%, #1e1e1c 100%);
-  border-bottom-color: rgba(255, 255, 255, 0.08);
+html.dark .workspace-tabs,
+html[data-color-mode="dark"] .workspace-tabs {
+  background: linear-gradient(180deg, #191917 0%, #1c1c1a 100%);
+  border-bottom-color: rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+html.dark[data-dark-style="idea"] .workspace-tabs,
+html[data-color-mode="dark"][data-dark-style="idea"] .workspace-tabs {
+  background: linear-gradient(180deg, #1b1c1f 0%, #1e1f22 100%);
+  border-bottom-color: rgba(255, 255, 255, 0.09);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
@@ -881,19 +889,44 @@ html.dark .workspace-tabs {
   transition: none;
 }
 
-html.dark .workspace-tab-glider {
-  background: #242422;
+html.dark .workspace-tab-glider,
+html[data-color-mode="dark"] .workspace-tab-glider {
+  background: #30302c;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.11),
-    0 -1px 4px rgba(0, 0, 0, 0.28);
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 1px 0 0 rgba(255, 255, 255, 0.06),
+    inset -1px 0 0 rgba(255, 255, 255, 0.06),
+    0 -1px 6px rgba(0, 0, 0, 0.34);
 }
 
-html.dark .workspace-tab-glider::before {
-  background: radial-gradient(circle at 0 0, transparent 9.6px, #242422 10.2px);
+html.dark .workspace-tab-glider::before,
+html[data-color-mode="dark"] .workspace-tab-glider::before {
+  background: radial-gradient(circle at 0 0, transparent 9.6px, #30302c 10.2px);
 }
 
-html.dark .workspace-tab-glider::after {
-  background: radial-gradient(circle at 100% 0, transparent 9.6px, #242422 10.2px);
+html.dark .workspace-tab-glider::after,
+html[data-color-mode="dark"] .workspace-tab-glider::after {
+  background: radial-gradient(circle at 100% 0, transparent 9.6px, #30302c 10.2px);
+}
+
+html.dark[data-dark-style="idea"] .workspace-tab-glider,
+html[data-color-mode="dark"][data-dark-style="idea"] .workspace-tab-glider {
+  background: #32353c;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 1px 0 0 rgba(255, 255, 255, 0.065),
+    inset -1px 0 0 rgba(255, 255, 255, 0.065),
+    0 -1px 6px rgba(0, 0, 0, 0.38);
+}
+
+html.dark[data-dark-style="idea"] .workspace-tab-glider::before,
+html[data-color-mode="dark"][data-dark-style="idea"] .workspace-tab-glider::before {
+  background: radial-gradient(circle at 0 0, transparent 9.6px, #32353c 10.2px);
+}
+
+html.dark[data-dark-style="idea"] .workspace-tab-glider::after,
+html[data-color-mode="dark"][data-dark-style="idea"] .workspace-tab-glider::after {
+  background: radial-gradient(circle at 100% 0, transparent 9.6px, #32353c 10.2px);
 }
 
 /* ── 标签栏过渡（nx-tab / TransitionGroup）──
@@ -1043,10 +1076,16 @@ html.dark .workspace-tab-item::after {
   z-index: 2;
 }
 
-html.dark .workspace-tab-item.is-active {
+html.dark .workspace-tab-item.is-active,
+html[data-color-mode="dark"] .workspace-tab-item.is-active {
   background: transparent;
   box-shadow: none;
-  color: #E5E3DD;
+  color: #F2F0EA;
+}
+
+html.dark[data-dark-style="idea"] .workspace-tab-item.is-active,
+html[data-color-mode="dark"][data-dark-style="idea"] .workspace-tab-item.is-active {
+  color: #F0F2F6;
 }
 
 .workspace-tab-icon {
@@ -1068,7 +1107,12 @@ html.dark .workspace-tab-item:hover:not(.is-active) .workspace-tab-icon {
 }
 
 html.dark .workspace-tab-item.is-active .workspace-tab-icon {
-  color: #E5E3DD;
+  color: #F2F0EA;
+}
+
+html.dark[data-dark-style="idea"] .workspace-tab-item.is-active .workspace-tab-icon,
+html[data-color-mode="dark"][data-dark-style="idea"] .workspace-tab-item.is-active .workspace-tab-icon {
+  color: #548AF7;
 }
 
 .workspace-tab-title {

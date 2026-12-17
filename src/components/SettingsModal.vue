@@ -1,5 +1,5 @@
 <script setup>
-import { ref, reactive, watch, onMounted, computed, nextTick } from 'vue';
+import { ref, reactive, watch, onMounted, onUnmounted, computed, nextTick } from 'vue';
 import {
   X,
   Settings,
@@ -41,9 +41,12 @@ import {
 } from '@lucide/vue';
 import {
   APPEARANCE_MODE_OPTIONS,
+  APPEARANCE_MODE_UPDATED_EVENT,
   DEFAULT_APPEARANCE_MODE,
   DARK_THEME_STYLE_OPTIONS,
   DEFAULT_DARK_THEME_STYLE,
+  getSystemPrefersDark,
+  resolveEffectiveColorMode,
   loadAppearanceMode,
   loadDarkThemeStyle,
   applyAppearanceMode,
@@ -1501,6 +1504,8 @@ onMounted(() => {
     refreshCloudState();
   }).catch(() => {});
 
+  window.addEventListener(APPEARANCE_MODE_UPDATED_EVENT, handleAppearanceUpdated);
+
   window.addEventListener(CUSTOM_PLATFORMS_UPDATED_EVENT, () => {
     customPlatforms.value = loadCustomPlatforms();
     if (
@@ -1729,6 +1734,21 @@ async function handleClearLocalFolder() {
 }
 
 const darkThemeStyle = ref(loadDarkThemeStyle());
+const systemPrefersDark = ref(getSystemPrefersDark());
+
+const isDarkAppearanceActive = computed(
+  () => resolveEffectiveColorMode(appearanceMode.value, systemPrefersDark.value) === 'dark'
+);
+
+const handleAppearanceUpdated = () => {
+  systemPrefersDark.value = getSystemPrefersDark();
+  appearanceMode.value = loadAppearanceMode();
+  darkThemeStyle.value = loadDarkThemeStyle();
+};
+
+onUnmounted(() => {
+  window.removeEventListener(APPEARANCE_MODE_UPDATED_EVENT, handleAppearanceUpdated);
+});
 
 const appearanceModeIndex = computed(() => {
   const idx = APPEARANCE_MODE_OPTIONS.findIndex((opt) => opt.value === appearanceMode.value);
@@ -1962,6 +1982,7 @@ watch(() => props.isOpen, (newVal) => {
     try {
       appearanceMode.value = loadAppearanceMode();
       darkThemeStyle.value = loadDarkThemeStyle();
+      systemPrefersDark.value = getSystemPrefersDark();
       soundMuted.value = soundEngine.getMuteState();
       syncScroll.value = loadSyncScrollPreference();
       const editorPrefs = loadEditorPreferences();
@@ -2470,7 +2491,7 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || ac
                 </div>
               </div>
 
-              <div class="general-row general-row-dark-style">
+              <div v-if="isDarkAppearanceActive" class="general-row general-row-dark-style">
                 <div class="general-row-info">
                   <div class="general-row-title-line">
                     <span class="general-row-title">暗色风格</span>

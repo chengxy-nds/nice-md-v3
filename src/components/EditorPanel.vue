@@ -61,6 +61,7 @@ import { computeFormatEdit, FLOAT_BAR_TEXT_COLORS } from '../utils/editorFormatt
 import { resolveClipboardPastePayload } from '../utils/editorPaste';
 import ImageCropperModal from './ImageCropperModal.vue';
 import MobileHeaderSync from './MobileHeaderSync.vue';
+import EditorMinimap from './EditorMinimap.vue';
 import { soundEngine } from '../utils/synthAudio';
 import {
   EDITOR_SETTINGS_UPDATED_EVENT,
@@ -177,7 +178,7 @@ const props = defineProps({
   }
 });
 
-const emit = defineEmits(['update:modelValue', 'update:currentTheme', 'update:currentCodeTheme', 'import', 'scroll', 'focusActive', 'editor-click', 'togglePreview', 'cloud-sync-action', 'open-cloud-settings', 'toast', 'export-md', 'export-html', 'export-word', 'export-pdf', 'export-pdf-raw', 'export-png']);
+const emit = defineEmits(['update:modelValue', 'update:currentTheme', 'update:currentCodeTheme', 'import', 'scroll', 'focusActive', 'editor-click', 'togglePreview', 'cloud-sync-action', 'open-cloud-settings', 'toast', 'export-md', 'export-html', 'export-word', 'export-pdf', 'export-pdf-raw', 'export-png', 'select-zhuque-segment']);
 
 const showDocThemeMenu = ref(false);
 const showCodeThemeMenu = ref(false);
@@ -2155,7 +2156,10 @@ function buildZhuqueDecorationSet(docLength, segments = [], activeSegmentId = ''
     .sort((a, b) => (a.from !== b.from ? a.from - b.from : a.to - b.to));
 
   const builder = new RangeSetBuilder();
+  let lastTo = 0;
   for (const seg of normalized) {
+    const start = Math.max(seg.from, lastTo);
+    if (seg.to <= start) continue;
     const cls =
       seg.category === 'ai'
         ? 'cm-zhuque-ai'
@@ -2163,20 +2167,106 @@ function buildZhuqueDecorationSet(docLength, segments = [], activeSegmentId = ''
           ? 'cm-zhuque-suspected'
           : 'cm-zhuque-human';
     const activeCls = activeSegmentId && seg.id === activeSegmentId ? ' cm-zhuque-active' : '';
-    builder.add(seg.from, seg.to, Decoration.mark({ class: `${cls}${activeCls}` }));
+    builder.add(start, seg.to, Decoration.mark({ class: `${cls}${activeCls}` }));
+    lastTo = seg.to;
   }
   return builder.finish();
 }
 
+const zhuqueHighlights = ref([]);
+const zhuqueActiveSegmentId = ref('');
+const minimapScrollTop = ref(0);
+const minimapScrollHeight = ref(0);
+const minimapClientHeight = ref(0);
+const showEditorMinimap = computed(() => {
+  if (props.previewVisible) return false;
+  return Boolean(editorText.value && editorText.value.trim().length > 0);
+});
+let minimapScrollRaf = 0;
+let minimapResizeObserver = null;
+
+watch(showEditorMinimap, (visible) => {
+  if (visible) {
+    nextTick(() => {
+      scheduleMinimapMetricsSync();
+    });
+  }
+});
+
+function getActiveScrollContainer() {
+  if (isSyntaxHighlightActive.value && cmView?.scrollDOM) {
+    return cmView.scrollDOM;
+  }
+  return textareaRef.value || null;
+}
+
+function syncMinimapScrollMetrics() {
+  minimapScrollRaf = 0;
+  const el = getActiveScrollContainer();
+  if (!el) return;
+  minimapScrollTop.value = el.scrollTop || 0;
+  minimapScrollHeight.value = el.scrollHeight || 0;
+  minimapClientHeight.value = el.clientHeight || 0;
+}
+
+function scheduleMinimapMetricsSync() {
+  if (minimapScrollRaf) return;
+  minimapScrollRaf = window.requestAnimationFrame(syncMinimapScrollMetrics);
+}
+
+function observeActiveScrollContainer() {
+  minimapResizeObserver?.disconnect();
+  minimapResizeObserver = null;
+  if (typeof ResizeObserver === 'undefined') return;
+  const el = getActiveScrollContainer();
+  if (!el) return;
+  minimapResizeObserver = new ResizeObserver(() => {
+    scheduleMinimapMetricsSync();
+  });
+  minimapResizeObserver.observe(el);
+  if (isSyntaxHighlightActive.value && cmView?.contentDOM) {
+    minimapResizeObserver.observe(cmView.contentDOM);
+  }
+  scheduleMinimapMetricsSync();
+}
+
+function handleMinimapScrollTo(nextScrollTop) {
+  const el = getActiveScrollContainer();
+  if (!el) return;
+  const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+  const clamped = Math.max(0, Math.min(maxScroll, Number(nextScrollTop || 0)));
+  el.scrollTop = clamped;
+  minimapScrollTop.value = clamped;
+  if (!isSyntaxHighlightActive.value && lineGutterRef.value) {
+    lineGutterRef.value.scrollTop = clamped;
+  }
+  emit('focusActive', 'editor');
+}
+
+function handleMinimapScrollDelta(deltaY) {
+  const el = getActiveScrollContainer();
+  if (!el) return;
+  handleMinimapScrollTo((el.scrollTop || 0) + Number(deltaY || 0));
+}
+
+function handleMinimapSelectHighlight(payload) {
+  if (!payload) return;
+  emit('select-zhuque-segment', payload);
+}
+
 function setZhuqueHighlights(segments = [], activeSegmentId = '') {
+  zhuqueHighlights.value = Array.isArray(segments) ? segments : [];
+  zhuqueActiveSegmentId.value = activeSegmentId || '';
   if (!cmView) return;
-  const deco = buildZhuqueDecorationSet(cmView.state.doc.length, segments, activeSegmentId);
+  const deco = buildZhuqueDecorationSet(cmView.state.doc.length, zhuqueHighlights.value, zhuqueActiveSegmentId.value);
   cmView.dispatch({
     effects: setZhuqueDecorationsEffect.of(deco)
   });
 }
 
 function clearZhuqueHighlights() {
+  zhuqueHighlights.value = [];
+  zhuqueActiveSegmentId.value = '';
   if (!cmView) return;
   cmView.dispatch({
     effects: setZhuqueDecorationsEffect.of(Decoration.none)
@@ -2187,12 +2277,14 @@ function focusZhuqueSegment(from, to) {
   if (!cmView) return;
   const docLen = cmView.state.doc.length;
   const safeFrom = Math.max(0, Math.min(docLen, Number(from ?? 0)));
-  const safeTo = Math.max(safeFrom, Math.min(docLen, Number(to ?? safeFrom)));
+  // Collapse caret at segment start instead of selecting the entire multi-line range
+  // so CodeMirror's selection rectangle never paints over blank lines or collides with AI highlight colors.
   cmView.dispatch({
-    selection: EditorSelection.range(safeFrom, safeTo),
+    selection: EditorSelection.cursor(safeFrom),
     effects: EditorView.scrollIntoView(safeFrom, { y: 'center' })
   });
   cmView.focus();
+  scheduleMinimapMetricsSync();
 }
 
 let cachedCmExtensions = null;
@@ -2243,10 +2335,11 @@ function buildCmExtensions() {
     ".cm-gutters": {
       display: showLineNumbers.value ? "flex" : "none",
       backgroundColor: "transparent",
-      borderRight: "none",
+      borderRight: "1px solid rgba(15, 23, 42, 0.065)",
       color: "var(--text-muted, #94a3b8)",
       minWidth: "48px",
-      paddingLeft: "10px"
+      paddingLeft: "8px",
+      paddingRight: "6px"
     },
     ".cm-lineNumbers": {
       minWidth: "36px"
@@ -2300,7 +2393,7 @@ function buildCmExtensions() {
       outline: "2px solid #d97706"
     },
     "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground": {
-      backgroundColor: "var(--brand-primary-tint, rgba(0, 200, 215, 0.15)) !important"
+      backgroundColor: "rgba(59, 130, 246, 0.18) !important"
     }
   });
 
@@ -2312,6 +2405,9 @@ function buildCmExtensions() {
       editorText.value = text;
       emit('update:modelValue', text);
       isUpdatingFromCodeMirror = false;
+    }
+    if (update.docChanged || update.geometryChanged || update.viewportChanged) {
+      scheduleMinimapMetricsSync();
     }
   });
 
@@ -2417,10 +2513,11 @@ function initCodeMirror() {
     });
   }
 
-  // Handle CodeMirror scroll for sync preview
+  // Handle CodeMirror scroll for sync preview & minimap
   if (cmView && cmView.scrollDOM) {
     cmView.scrollDOM.addEventListener('scroll', () => {
       hideUrlPreviewImmediately();
+      scheduleMinimapMetricsSync();
       if (isProgrammaticEditorScroll) return;
       if (props.syncScrollEnabled && props.activePane === 'editor' && cmView.scrollDOM) {
         const scrollHeight = cmView.scrollDOM.scrollHeight - cmView.scrollDOM.clientHeight;
@@ -2430,6 +2527,15 @@ function initCodeMirror() {
         }
       }
     });
+    observeActiveScrollContainer();
+  }
+  if (zhuqueHighlights.value.length > 0) {
+    const deco = buildZhuqueDecorationSet(
+      cmView.state.doc.length,
+      zhuqueHighlights.value,
+      zhuqueActiveSegmentId.value
+    );
+    cmView.dispatch({ effects: setZhuqueDecorationsEffect.of(deco) });
   }
 }
 
@@ -2520,7 +2626,21 @@ watch([() => props.docId, () => props.modelValue], ([newDocId, newVal]) => {
   } else if (textareaRef.value && textareaRef.value.value !== val) {
     textareaRef.value.value = val;
   }
+  scheduleMinimapMetricsSync();
 });
+
+watch(
+  () => props.previewVisible,
+  (visible) => {
+    if (!visible) {
+      nextTick(() => {
+        observeActiveScrollContainer();
+        scheduleMinimapMetricsSync();
+        window.setTimeout(scheduleMinimapMetricsSync, 240);
+      });
+    }
+  }
+);
 
 
 
@@ -2611,6 +2731,12 @@ onUnmounted(() => {
   document.removeEventListener('keydown', handleGlobalKeydown);
   cleanupLightboxPanListeners();
   clearUrlHoverTimer();
+  if (minimapScrollRaf) {
+    window.cancelAnimationFrame(minimapScrollRaf);
+    minimapScrollRaf = 0;
+  }
+  minimapResizeObserver?.disconnect();
+  minimapResizeObserver = null;
   if (cmView) {
     cmView.destroy();
     cmView = null;
@@ -2648,7 +2774,7 @@ defineExpose({
     @click="emit('editor-click'); emit('focusActive', 'editor')"
     @mouseenter="emit('focusActive', 'editor')"
   >
-    <div class="editor-body">
+    <div class="editor-body" :class="{ 'has-minimap': showEditorMinimap }">
       <!-- Fallback Line number gutter for standard textarea mode -->
       <div class="line-gutter" ref="lineGutterRef" v-if="!isSyntaxHighlightActive && showLineNumbers">
         <div
@@ -2668,7 +2794,7 @@ defineExpose({
           v-model="editorText"
           @input="handleInput"
           @keydown="handleKeyDown"
-          @scroll="handleScroll"
+          @scroll="handleScroll(); scheduleMinimapMetricsSync()"
           @mouseup="onTextSelect"
           @keyup="onTextSelect"
           @contextmenu.prevent="onContextMenu"
@@ -2680,6 +2806,19 @@ defineExpose({
           spellcheck="false"
         ></textarea>
       </div>
+
+      <EditorMinimap
+        v-if="showEditorMinimap"
+        :content="editorText"
+        :highlights="zhuqueHighlights"
+        :activeSegmentId="zhuqueActiveSegmentId"
+        :scrollTop="minimapScrollTop"
+        :scrollHeight="minimapScrollHeight"
+        :clientHeight="minimapClientHeight"
+        @scroll-to="handleMinimapScrollTo"
+        @scroll-delta="handleMinimapScrollDelta"
+        @select-highlight="handleMinimapSelectHighlight"
+      />
 
       <!-- Floating format bar on text selection (Teleported to body so never clipped by split-pane edges) -->
       <Teleport to="body">
@@ -3633,10 +3772,10 @@ defineExpose({
 
 
 .line-gutter {
-  padding: 28px 0 48px 10px;
+  padding: 28px 6px 48px 8px;
   width: 48px;
   background: transparent;
-  border-right: none;
+  border-right: 1px solid rgba(15, 23, 42, 0.065);
   text-align: center;
   user-select: none;
   font-family: 'JetBrains Mono', Consolas, monospace;
@@ -3647,6 +3786,11 @@ defineExpose({
   overflow-y: hidden;
   box-sizing: border-box;
   flex-shrink: 0;
+}
+
+html.dark .line-gutter,
+html[data-color-mode="dark"] .line-gutter {
+  border-right-color: rgba(255, 255, 255, 0.07);
 }
 
 .line-number {
@@ -3724,6 +3868,16 @@ html[data-color-mode="dark"] .codemirror-markdown-editor {
 html.dark .codemirror-markdown-editor :deep(.cm-editor),
 html[data-color-mode="dark"] .codemirror-markdown-editor :deep(.cm-editor) {
   color: #CECCC6;
+}
+
+html.dark .codemirror-markdown-editor :deep(.cm-gutters),
+html[data-color-mode="dark"] .codemirror-markdown-editor :deep(.cm-gutters) {
+  border-right-color: rgba(255, 255, 255, 0.07);
+}
+
+html.dark[data-dark-style="idea"] .codemirror-markdown-editor :deep(.cm-gutters),
+html[data-color-mode="dark"][data-dark-style="idea"] .codemirror-markdown-editor :deep(.cm-gutters) {
+  border-right-color: rgba(255, 255, 255, 0.08);
 }
 
 html.dark .codemirror-markdown-editor :deep(.cm-lineNumbers .cm-gutterElement),
@@ -4225,6 +4379,23 @@ html.dark .find-input:focus {
   flex-direction: column;
   gap: 4px;
   z-index: 10;
+  transition: right 0.2s ease;
+}
+
+.editor-body.has-minimap .scroll-quick-btns {
+  right: 96px;
+}
+
+@media (max-width: 1023px) {
+  .editor-body.has-minimap .scroll-quick-btns {
+    right: 84px;
+  }
+}
+
+@media (max-width: 768px) {
+  .editor-body.has-minimap .scroll-quick-btns {
+    right: 16px;
+  }
 }
 
 .scroll-quick-btn {
@@ -4404,7 +4575,12 @@ html[data-color-mode="dark"] .scroll-quick-btn:hover {
 }
 
 :deep(.cm-selectionBackground) {
-  background-color: rgba(245, 158, 11, 0.3) !important;
+  background-color: rgba(59, 130, 246, 0.18) !important;
+}
+
+:global(html.dark) :deep(.cm-selectionBackground),
+:global(html[data-color-mode="dark"]) :deep(.cm-selectionBackground) {
+  background-color: rgba(96, 165, 250, 0.26) !important;
 }
 
 /* Editor URL Hover Card */
@@ -6234,7 +6410,22 @@ html[data-color-mode="dark"] .url-import-cover-btn {
 }
 
 .codemirror-markdown-editor .cm-zhuque-active {
+  box-shadow: 0 0 0 1.5px rgba(59, 130, 246, 0.65);
+}
+
+.codemirror-markdown-editor .cm-zhuque-human.cm-zhuque-active {
+  background-color: rgba(162, 214, 148, 0.62);
+  box-shadow: 0 0 0 1.5px rgba(34, 154, 72, 0.72);
+}
+
+.codemirror-markdown-editor .cm-zhuque-suspected.cm-zhuque-active {
+  background-color: rgba(245, 206, 142, 0.72);
   box-shadow: 0 0 0 1.5px rgba(217, 119, 6, 0.78);
+}
+
+.codemirror-markdown-editor .cm-zhuque-ai.cm-zhuque-active {
+  background-color: rgba(246, 174, 174, 0.74);
+  box-shadow: 0 0 0 1.5px rgba(220, 68, 68, 0.76);
 }
 
 html.dark .codemirror-markdown-editor .cm-zhuque-human,
@@ -6254,6 +6445,24 @@ html[data-color-mode="dark"] .codemirror-markdown-editor .cm-zhuque-ai {
 
 html.dark .codemirror-markdown-editor .cm-zhuque-active,
 html[data-color-mode="dark"] .codemirror-markdown-editor .cm-zhuque-active {
+  box-shadow: 0 0 0 1.5px rgba(96, 165, 250, 0.78);
+}
+
+html.dark .codemirror-markdown-editor .cm-zhuque-human.cm-zhuque-active,
+html[data-color-mode="dark"] .codemirror-markdown-editor .cm-zhuque-human.cm-zhuque-active {
+  background-color: rgba(134, 210, 122, 0.34);
+  box-shadow: 0 0 0 1.5px rgba(74, 222, 128, 0.78);
+}
+
+html.dark .codemirror-markdown-editor .cm-zhuque-suspected.cm-zhuque-active,
+html[data-color-mode="dark"] .codemirror-markdown-editor .cm-zhuque-suspected.cm-zhuque-active {
+  background-color: rgba(245, 192, 108, 0.38);
   box-shadow: 0 0 0 1.5px rgba(251, 191, 36, 0.85);
+}
+
+html.dark .codemirror-markdown-editor .cm-zhuque-ai.cm-zhuque-active,
+html[data-color-mode="dark"] .codemirror-markdown-editor .cm-zhuque-ai.cm-zhuque-active {
+  background-color: rgba(248, 134, 134, 0.40);
+  box-shadow: 0 0 0 1.5px rgba(248, 113, 113, 0.85);
 }
 </style>

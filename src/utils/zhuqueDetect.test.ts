@@ -7,6 +7,7 @@ import {
   extractDetectableTextWithMap,
   normalizeZhuqueCategory,
   normalizeZhuqueResponse,
+  sanitizeNonOverlappingZhuqueSegments,
   buildDonutChartArcs,
   filterZhuqueSegments,
   loadZhuqueHistory,
@@ -125,6 +126,54 @@ test('normalizeZhuqueResponse maps Zhuque segment_labels and labels_ratio to exa
   assert.equal(arcs[0].percentText, '26.31%');
   assert.equal(arcs[1].percentText, '25.68%');
   assert.equal(arcs[2].percentText, '48.01%');
+});
+
+test('sanitizeNonOverlappingZhuqueSegments and normalizeZhuqueResponse prevent overlapping or out-of-order highlights', () => {
+  const sanitized = sanitizeNonOverlappingZhuqueSegments(
+    [
+      { id: 'b', from: 10, to: 30, category: 'suspected' },
+      { id: 'a', from: 0, to: 15, category: 'human' },
+      { id: 'c', from: 12, to: 20, category: 'ai' },
+      { id: 'd', from: 25, to: 50, category: 'ai' }
+    ],
+    45
+  );
+  assert.deepEqual(sanitized, [
+    { id: 'a', from: 0, to: 15, category: 'human' },
+    { id: 'b', from: 15, to: 30, category: 'suspected' },
+    { id: 'd', from: 30, to: 45, category: 'ai' }
+  ]);
+  for (let i = 1; i < sanitized.length; i += 1) {
+    assert.ok(sanitized[i].from >= sanitized[i - 1].to);
+  }
+
+  const md = '第一段人工内容。\n\n第二段疑似内容。\n\n第三段AI特征内容。';
+  const extraction = extractDetectableTextWithMap(md, { skipCodeAndFrontMatter: true });
+  const p1 = extraction.plainText.indexOf('第一段');
+  const p2 = extraction.plainText.indexOf('第二段');
+  const p3 = extraction.plainText.indexOf('第三段');
+
+  const result = normalizeZhuqueResponse(
+    {
+      status: 'success',
+      segment_labels: [
+        // Deliberately out-of-order and overlapping positions
+        { order: 3, position: [p3 - 2, extraction.plainText.length], text: '第三段AI特征内容。', label: 2, conf: 0.92 },
+        { order: 1, position: [p1, p2 + 3], text: '第一段人工内容。', label: 0, conf: 0.88 },
+        { order: 2, position: [p2, p3 + 2], text: '第二段疑似内容。', label: 1, conf: 0.72 }
+      ]
+    },
+    md,
+    extraction
+  );
+
+  assert.equal(result.segments.length, 3);
+  for (let i = 1; i < result.segments.length; i += 1) {
+    assert.ok(
+      result.segments[i].from >= result.segments[i - 1].to,
+      `Segment ${i} overlapped previous segment`
+    );
+  }
 });
 
 test('per-document Zhuque detection history persists, caps at 12, computes AI delta, and formats timestamps', () => {

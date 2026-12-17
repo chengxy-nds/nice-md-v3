@@ -39,6 +39,10 @@ const props = defineProps({
   history: {
     type: Array,
     default: () => []
+  },
+  minimapVisible: {
+    type: Boolean,
+    default: false
   }
 });
 
@@ -141,6 +145,7 @@ function getHistoryRowDelta(index) {
 <template>
   <aside
     class="zhuque-floating-card"
+    :class="{ 'has-minimap': minimapVisible }"
     role="region"
     aria-label="朱雀 AI 检测结果"
     @click.stop
@@ -420,6 +425,11 @@ function getHistoryRowDelta(index) {
   overflow: hidden;
   user-select: none;
   box-sizing: border-box;
+  transition: right 0.2s ease;
+}
+
+.zhuque-floating-card.has-minimap {
+  right: 96px;
 }
 
 html.dark .zhuque-floating-card,
@@ -1086,6 +1096,10 @@ html[data-color-mode="dark"] .zhuque-delta-tag.is-worsened {
     max-height: calc(100% - 64px);
   }
 
+  .zhuque-floating-card.has-minimap {
+    right: 100px;
+  }
+
   .zhuque-donut-wrap {
     width: 94px;
     height: 94px;
@@ -1099,6 +1113,16 @@ html[data-color-mode="dark"] .zhuque-delta-tag.is-worsened {
     right: 14px;
     width: min(276px, calc(100% - 22px));
     max-height: calc(100% - 48px);
+  }
+
+  .zhuque-floating-card.has-minimap {
+    right: 94px;
+  }
+}
+
+@media (max-width: 1023px) {
+  .zhuque-floating-card.has-minimap {
+    right: 82px;
   }
 }
 
@@ -1147,7 +1171,8 @@ html[data-color-mode="dark"] .zhuque-delta-tag.is-worsened {
 
 /* ── Tablet & Mobile: dock cleanly above the editor footer so top writing area stays clear ── */
 @media (max-width: 768px) {
-  .zhuque-floating-card {
+  .zhuque-floating-card,
+  .zhuque-floating-card.has-minimap {
     top: auto;
     left: 10px;
     right: 10px;

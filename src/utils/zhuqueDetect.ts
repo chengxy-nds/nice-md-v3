@@ -501,6 +501,39 @@ function locateSegmentInSource(
   return null;
 }
 
+export function sanitizeNonOverlappingZhuqueSegments<T extends { from: number; to: number }>(
+  segments: T[],
+  maxLength?: number
+): T[] {
+  if (!Array.isArray(segments) || segments.length === 0) return [];
+  const cap = typeof maxLength === 'number' && Number.isFinite(maxLength) && maxLength >= 0
+    ? maxLength
+    : Infinity;
+
+  const sorted = segments
+    .map((seg) => {
+      const from = Math.max(0, Math.min(cap, Number(seg?.from ?? 0)));
+      const to = Math.max(0, Math.min(cap, Number(seg?.to ?? 0)));
+      return { ...seg, from, to };
+    })
+    .filter((seg) => seg.to > seg.from)
+    .sort((a, b) => (a.from !== b.from ? a.from - b.from : a.to - b.to));
+
+  const nonOverlapping: T[] = [];
+  let lastTo = 0;
+  for (const seg of sorted) {
+    const start = Math.max(seg.from, lastTo);
+    if (seg.to <= start) continue;
+    nonOverlapping.push({
+      ...seg,
+      from: start,
+      to: seg.to
+    });
+    lastTo = seg.to;
+  }
+  return nonOverlapping;
+}
+
 export function normalizeZhuqueResponse(
   rawResponse: any,
   sourceMarkdown: string,
@@ -510,15 +543,30 @@ export function normalizeZhuqueResponse(
     ? rawResponse.data
     : (rawResponse?.result && typeof rawResponse.result === 'object' ? rawResponse.result : rawResponse || {});
 
-  const rawSegments = Array.isArray(payload.segment_labels)
+  const rawSegmentsInput = Array.isArray(payload.segment_labels)
     ? payload.segment_labels
     : (Array.isArray(payload.segments) ? payload.segments : []);
 
-  const mappedSegments: ZhuqueSegment[] = [];
+  const rawSegments = rawSegmentsInput
+    .map((item: any, idx: number) => ({ item, idx }))
+    .sort((a, b) => {
+      const aPos = Array.isArray(a.item?.position) && Number.isFinite(Number(a.item.position[0]))
+        ? Number(a.item.position[0])
+        : null;
+      const bPos = Array.isArray(b.item?.position) && Number.isFinite(Number(b.item.position[0]))
+        ? Number(b.item.position[0])
+        : null;
+      if (aPos !== null && bPos !== null && aPos !== bPos) return aPos - bPos;
+      const aOrd = Number.isFinite(Number(a.item?.order)) ? Number(a.item.order) : a.idx;
+      const bOrd = Number.isFinite(Number(b.item?.order)) ? Number(b.item.order) : b.idx;
+      return aOrd !== bOrd ? aOrd - bOrd : a.idx - b.idx;
+    });
+
+  const rawMapped: ZhuqueSegment[] = [];
   let cursorSourceIdx = 0;
 
   for (let i = 0; i < rawSegments.length; i += 1) {
-    const item = rawSegments[i];
+    const { item, idx } = rawSegments[i];
     if (!item || typeof item !== 'object') continue;
     const text = String(item.text ?? item.content ?? '');
     const category = normalizeZhuqueCategory(item.label ?? item.label_name ?? item.category);
@@ -527,12 +575,12 @@ export function normalizeZhuqueResponse(
     const range = locateSegmentInSource(text, item.position, sourceMarkdown, extraction, cursorSourceIdx);
     if (!range || range.to <= range.from) continue;
 
-    // Prevent overlapping ranges which would break CodeMirror RangeSetBuilder ordering
+    // Prevent overlapping ranges which would stack highlight colors in CodeMirror
     const adjustedFrom = Math.max(range.from, cursorSourceIdx);
     if (range.to <= adjustedFrom) continue;
 
-    mappedSegments.push({
-      id: `zq-seg-${i + 1}`,
+    rawMapped.push({
+      id: `zq-seg-${idx + 1}`,
       order: Number.isFinite(Number(item.order)) ? Number(item.order) : i + 1,
       from: adjustedFrom,
       to: range.to,
@@ -543,7 +591,7 @@ export function normalizeZhuqueResponse(
     cursorSourceIdx = range.to;
   }
 
-  mappedSegments.sort((a, b) => a.from - b.from);
+  const mappedSegments = sanitizeNonOverlappingZhuqueSegments(rawMapped, sourceMarkdown.length);
 
   const ratios = normalizeRatiosToPercent(payload.labels_ratio, mappedSegments);
   const counts = {
