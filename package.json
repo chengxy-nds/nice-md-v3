@@ -139,6 +139,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": "always",
       "createStartMenuShortcut": true,
+      "runAfterFinish": true,
       "shortcutName": "EasyMD",
       "uninstallDisplayName": "EasyMD"
     },

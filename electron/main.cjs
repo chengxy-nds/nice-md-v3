@@ -2,14 +2,14 @@ const { app, BrowserWindow, Menu, Tray, nativeImage, dialog, shell, ipcMain, ses
 const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
-const { spawn } = require('node:child_process');
 const { pathToFileURL } = require('node:url');
 const { setupWebRequestRules, openLoginWindow, checkAllLogins } = require('./desktop-bridge.cjs');
 const { startLocalServer, DEFAULT_DESKTOP_PORT } = require('./local-server.cjs');
 const {
   classifyInstallerStrategy,
   resolveMacAppBundlePath,
-  buildWindowsSilentInstallScript,
+  buildWindowsNsisSilentArgs,
+  spawnDetachedVerified,
   buildMacSilentInstallScript,
   isPathWritable,
 } = require('./silent-updater.cjs');
@@ -836,42 +836,70 @@ app.whenReady().then(async () => {
         } catch {
           // ignore
         }
+        try {
+          if (tray) {
+            tray.destroy();
+            tray = null;
+          }
+        } catch {
+          // ignore
+        }
+        try {
+          if (localServerInstance) {
+            localServerInstance.close().catch(() => {});
+            localServerInstance = null;
+          }
+        } catch {
+          // ignore
+        }
+        try {
+          app.removeAllListeners('window-all-closed');
+          for (const win of BrowserWindow.getAllWindows()) {
+            if (!win.isDestroyed()) {
+              win.removeAllListeners('close');
+            }
+          }
+        } catch {
+          // ignore
+        }
         app.quit();
+        // Safety net: ensure no lingering Electron process holds app.asar locked during NSIS swap
+        const forceExitTimer = setTimeout(() => {
+          app.exit(0);
+        }, 1200);
+        if (typeof forceExitTimer.unref === 'function') {
+          forceExitTimer.unref();
+        }
       }, 240);
     };
 
     try {
       if (strategy === 'win-nsis-silent') {
-        const exePath = process.execPath;
-        const installDir = path.dirname(exePath);
-        const scriptContent = buildWindowsSilentInstallScript({
-          pid: process.pid,
-          installerPath: safePath,
-          relaunchExePath: exePath,
-          installDir,
-          shortcutName: 'EasyMD',
-        });
-        const scriptPath = path.join(os.tmpdir(), `easymd-silent-update-${process.pid}-${Date.now()}.ps1`);
-        // Prefix UTF-8 BOM so Windows PowerShell 5.1 preserves non-ASCII (e.g. Chinese) user paths
-        fs.writeFileSync(scriptPath, `\uFEFF${scriptContent}`, 'utf8');
+        const installDir = path.dirname(process.execPath);
+        // If installed in a UAC-protected folder (e.g. C:\Program Files\EasyMD), open the
+        // installer interactively via ShellExecute so Windows prompts UAC cleanly instead of
+        // failing silently without elevation.
+        if (!isPathWritable(installDir)) {
+          return await openManuallyFallback();
+        }
 
-        const child = spawn(
-          'powershell.exe',
-          ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', scriptPath],
-          {
-            detached: true,
-            stdio: 'ignore',
-            windowsHide: true,
-          }
-        );
-        child.unref();
+        // Spawn the electron-builder NSIS installer directly with official auto-update flags
+        // (`--updated /S --force-run`), avoiding powershell.exe temp scripts that antivirus
+        // software (Windows Defender / 360 / Huorong) frequently terminates silently.
+        const nsisArgs = buildWindowsNsisSilentArgs({
+          isSilent: true,
+          isForceRunAfter: true,
+        });
+        await spawnDetachedVerified(safePath, nsisArgs, {
+          windowsHide: true,
+        });
         scheduleCleanQuitForUpdate();
         return { success: true, mode: 'silent' };
       }
 
       if (strategy === 'mac-dmg-silent' || strategy === 'mac-zip-silent') {
         const targetAppPath = resolveMacAppBundlePath(process.execPath);
-        if (!targetAppPath || !isPathWritable(targetAppPath)) {
+        if (!targetAppPath || !isPathWritable(targetAppPath, { requireParentWritable: true })) {
           return await openManuallyFallback();
         }
         const scriptContent = buildMacSilentInstallScript({
@@ -883,11 +911,7 @@ app.whenReady().then(async () => {
         const scriptPath = path.join(os.tmpdir(), `easymd-silent-update-${process.pid}-${Date.now()}.sh`);
         fs.writeFileSync(scriptPath, scriptContent, { encoding: 'utf8', mode: 0o700 });
 
-        const child = spawn('/bin/sh', [scriptPath], {
-          detached: true,
-          stdio: 'ignore',
-        });
-        child.unref();
+        await spawnDetachedVerified('/bin/sh', [scriptPath]);
         scheduleCleanQuitForUpdate();
         return { success: true, mode: 'silent' };
       }

@@ -3,13 +3,18 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const {
   classifyInstallerStrategy,
   resolveMacAppBundlePath,
   escapePowerShellSingleQuoted,
   escapePosixSingleQuoted,
-  buildWindowsSilentInstallScript,
+  buildWindowsNsisSilentArgs,
+  spawnDetachedVerified,
   buildMacSilentInstallScript,
+  isPathWritable,
 } = require('./silent-updater.cjs');
 
 test('classifyInstallerStrategy selects silent install for Windows NSIS and macOS dmg/zip, manual for portable', () => {
@@ -37,29 +42,37 @@ test('escape helpers neutralize quotes and control characters', () => {
   assert.equal(escapePosixSingleQuoted("/Users/O'Brien/EasyMD.dmg\nrm -rf /"), "/Users/O'\"'\"'Brien/EasyMD.dmgrm -rf /");
 });
 
-test('buildWindowsSilentInstallScript generates silent NSIS /S install with PID wait, desktop shortcut guarantee, relaunch, and fallback', () => {
-  const script = buildWindowsSilentInstallScript({
-    pid: 4321,
-    installerPath: "C:\\Users\\O'Brien\\Downloads\\EasyMD-1.0.12-win-x64-nsis.exe",
-    relaunchExePath: 'C:\\Users\\OBrien\\AppData\\Local\\Programs\\EasyMD\\EasyMD.exe',
-    installDir: 'C:\\Users\\OBrien\\AppData\\Local\\Programs\\EasyMD',
-    shortcutName: 'EasyMD',
-  });
+test('buildWindowsNsisSilentArgs produces official electron-builder NSIS silent update + force-run flags without spaces', () => {
+  assert.deepEqual(buildWindowsNsisSilentArgs(), ['--updated', '/S', '--force-run']);
+  assert.deepEqual(buildWindowsNsisSilentArgs({ isSilent: true, isForceRunAfter: false }), ['--updated', '/S']);
+  assert.deepEqual(buildWindowsNsisSilentArgs({ isSilent: false, isForceRunAfter: true }), ['--updated', '--force-run']);
+});
 
-  assert.match(script, /\$targetPid = 4321/);
-  assert.match(script, /Get-Process -Id \$targetPid/);
-  assert.match(script, /O''Brien\\Downloads\\EasyMD-1\.0\.12-win-x64-nsis\.exe/);
-  // NSIS requires unquoted /D= as the final argument
-  assert.match(script, /\$nsisArgs = '\/S \/D=' \+ \$installDir/);
-  assert.match(script, /Start-Process -FilePath \$installerPath -ArgumentList \$nsisArgs -Wait -PassThru -WindowStyle Hidden/);
-  // Desktop shortcut verification & creation via WScript.Shell
-  assert.match(script, /GetFolderPath\('Desktop'\)/);
-  assert.match(script, /WScript\.Shell/);
-  assert.match(script, /CreateShortcut\(\$userLnk\)/);
-  // Auto-relaunch & fallback + self cleanup
-  assert.match(script, /Start-Process -FilePath \$exeToLaunch/);
-  assert.match(script, /if \(-not \$proc -or \$proc\.ExitCode -ne 0\)/);
-  assert.match(script, /Remove-Item -LiteralPath \$PSCommandPath -Force/);
+test('spawnDetachedVerified resolves when process spawns and rejects cleanly on missing executable', async () => {
+  const child = await spawnDetachedVerified(process.execPath, ['-e', 'process.exit(0)']);
+  assert.ok(child && typeof child.pid === 'number' && child.pid > 0);
+
+  await assert.rejects(
+    () => spawnDetachedVerified('/nonexistent-easymd-installer-binary-xyz'),
+    (err) => err && (err.code === 'ENOENT' || err instanceof Error)
+  );
+});
+
+test('isPathWritable performs real write probe inside writable directory and main.cjs spawns NSIS directly without powershell.exe', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'easymd-writable-test-'));
+  try {
+    assert.equal(isPathWritable(tmpDir), true);
+    assert.equal(fs.readdirSync(tmpDir).length, 0, 'write probe file must be cleaned up');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+
+  const mainSrc = fs.readFileSync(path.resolve(process.cwd(), 'electron/main.cjs'), 'utf8');
+  assert.doesNotMatch(mainSrc, /['"]powershell(?:\.exe)?['"]/i, 'Windows silent update must not spawn powershell');
+  assert.doesNotMatch(mainSrc, /\.ps1\b/i, 'Windows silent update must not create .ps1 temp scripts');
+  assert.match(mainSrc, /buildWindowsNsisSilentArgs/);
+  assert.match(mainSrc, /spawnDetachedVerified/);
+  assert.match(mainSrc, /isPathWritable\(installDir\)/);
 });
 
 test('buildMacSilentInstallScript handles both .dmg mount and .zip extract with atomic swap, rollback, xattr clear, and relaunch', () => {

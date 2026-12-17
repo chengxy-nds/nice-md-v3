@@ -59,105 +59,70 @@ function escapePosixSingleQuoted(value) {
     .replace(/'/g, "'\"'\"'");
 }
 
+const { spawn } = require('node:child_process');
+
 /**
- * Build a detached Windows PowerShell script that:
- * 1. Waits cleanly for the running EasyMD PID to exit so all file locks release.
- * 2. Runs the NSIS installer completely silently (`/S`, plus `/D=<installDir>` when known)
- *    with zero wizard dialogs and zero user clicks.
- * 3. Falls back to launching the installer interactively only if silent exit code != 0.
- * 4. Guarantees a Desktop shortcut (`EasyMD.lnk`) exists pointing to the updated `EasyMD.exe`.
- * 5. Automatically relaunches `EasyMD.exe` and self-deletes the temporary script.
+ * Build the official electron-builder NSIS command-line arguments for silent in-place updates.
+ * Matches electron-updater's NsisUpdater behavior without spawning powershell.exe (which
+ * Windows Defender / 360 / Huorong / Group Policy frequently terminate silently):
+ * - `--updated`: tells electron-builder NSIS to run in upgrade mode (waits for old EasyMD.exe
+ *   processes to close, reads existing InstallLocation & install scope from Windows Registry,
+ *   and preserves user data & desktop shortcuts).
+ * - `/S`: standard NSIS silent switch (no wizard dialogs).
+ * - `--force-run`: required for assisted installers (`oneClick: false`) so NSIS automatically
+ *   relaunches the updated EasyMD.exe as soon as silent replacement completes.
  */
-function buildWindowsSilentInstallScript({
-  pid,
-  installerPath,
-  relaunchExePath = '',
-  installDir = '',
-  shortcutName = 'EasyMD',
-}) {
-  const numericPid = Math.max(0, Math.floor(Number(pid) || 0));
-  const safeInstaller = escapePowerShellSingleQuoted(installerPath);
-  const safeRelaunchExe = escapePowerShellSingleQuoted(relaunchExePath);
-  const safeInstallDir = escapePowerShellSingleQuoted(installDir);
-  const safeShortcutName = escapePowerShellSingleQuoted(shortcutName || 'EasyMD');
+function buildWindowsNsisSilentArgs({
+  isSilent = true,
+  isForceRunAfter = true,
+} = {}) {
+  const args = ['--updated'];
+  if (isSilent) {
+    args.push('/S');
+  }
+  if (isForceRunAfter) {
+    args.push('--force-run');
+  }
+  return args;
+}
 
-  const lines = [
-    "$ErrorActionPreference = 'SilentlyContinue'",
-    `$targetPid = ${numericPid}`,
-    `$installerPath = '${safeInstaller}'`,
-    `$relaunchExe = '${safeRelaunchExe}'`,
-    `$installDir = '${safeInstallDir}'`,
-    `$shortcutName = '${safeShortcutName}'`,
-    '',
-    '# 1. Wait for current EasyMD process to exit cleanly (up to 30s)',
-    'if ($targetPid -gt 0) {',
-    '  for ($i = 0; $i -lt 120; $i++) {',
-    '    $running = Get-Process -Id $targetPid -ErrorAction SilentlyContinue',
-    '    if (-not $running) { break }',
-    '    Start-Sleep -Milliseconds 250',
-    '  }',
-    '}',
-    'Start-Sleep -Milliseconds 600',
-    '',
-    'try {',
-    '  if (-not (Test-Path -LiteralPath $installerPath)) { exit 1 }',
-    '',
-    '  # 2. Run NSIS installer silently (/D= must be the last unquoted argument per NSIS spec)',
-    '  if ($installDir -and (Test-Path -LiteralPath $installDir)) {',
-    "    $nsisArgs = '/S /D=' + $installDir",
-    '  } else {',
-    "    $nsisArgs = '/S'",
-    '  }',
-    '  $proc = Start-Process -FilePath $installerPath -ArgumentList $nsisArgs -Wait -PassThru -WindowStyle Hidden',
-    '  if (-not $proc -or $proc.ExitCode -ne 0) {',
-    '    # Graceful fallback: open installer UI if silent install failed (e.g. locked Program Files)',
-    '    Start-Process -FilePath $installerPath',
-    '    exit 1',
-    '  }',
-    '',
-    '  Start-Sleep -Milliseconds 400',
-    '',
-    '  # 3. Resolve updated executable path',
-    '  $candidates = @()',
-    '  if ($relaunchExe) { $candidates += $relaunchExe }',
-    "  if ($installDir) { $candidates += (Join-Path $installDir 'EasyMD.exe') }",
-    "  if ($env:LOCALAPPDATA) { $candidates += (Join-Path $env:LOCALAPPDATA 'Programs\\EasyMD\\EasyMD.exe') }",
-    "  if ($env:ProgramFiles) { $candidates += (Join-Path $env:ProgramFiles 'EasyMD\\EasyMD.exe') }",
-    '  $exeToLaunch = $null',
-    '  foreach ($cand in $candidates) {',
-    '    if ($cand -and (Test-Path -LiteralPath $cand)) {',
-    '      $exeToLaunch = $cand',
-    '      break',
-    '    }',
-    '  }',
-    '',
-    '  # 4. Ensure Desktop shortcut exists after silent upgrade',
-    '  if ($exeToLaunch) {',
-    "    $userDesktop = [Environment]::GetFolderPath('Desktop')",
-    "    $commonDesktop = [Environment]::GetFolderPath('CommonDesktopDirectory')",
-    '    $userLnk = if ($userDesktop) { Join-Path $userDesktop ($shortcutName + \'.lnk\') } else { $null }',
-    '    $commonLnk = if ($commonDesktop) { Join-Path $commonDesktop ($shortcutName + \'.lnk\') } else { $null }',
-    '    $hasShortcut = ($userLnk -and (Test-Path -LiteralPath $userLnk)) -or ($commonLnk -and (Test-Path -LiteralPath $commonLnk))',
-    '    if (-not $hasShortcut -and $userLnk) {',
-    '      try {',
-    '        $ws = New-Object -ComObject WScript.Shell',
-    '        $sc = $ws.CreateShortcut($userLnk)',
-    '        $sc.TargetPath = $exeToLaunch',
-    '        $sc.WorkingDirectory = Split-Path -Parent $exeToLaunch',
-    '        $sc.IconLocation = $exeToLaunch + \',0\'',
-    '        $sc.Save()',
-    '      } catch {}',
-    '    }',
-    '',
-    '    # 5. Automatically relaunch updated EasyMD',
-    '    Start-Process -FilePath $exeToLaunch -WorkingDirectory (Split-Path -Parent $exeToLaunch)',
-    '  }',
-    '} finally {',
-    '  Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue',
-    '}',
-  ];
+/**
+ * Spawn a detached child process and wait for Node's `'spawn'` event before resolving.
+ * Prevents the caller from quitting the app when spawning fails asynchronously (e.g. EACCES
+ * requiring UAC elevation, ENOENT, or antivirus blocking).
+ */
+function spawnDetachedVerified(command, args = [], options = {}) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let child;
+    try {
+      child = spawn(command, args, {
+        detached: true,
+        stdio: 'ignore',
+        ...options,
+      });
+    } catch (err) {
+      reject(err);
+      return;
+    }
 
-  return lines.join('\r\n') + '\r\n';
+    child.once('error', (err) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    });
+
+    child.once('spawn', () => {
+      if (settled) return;
+      settled = true;
+      try {
+        child.unref();
+      } catch {
+        // ignore unref errors
+      }
+      resolve(child);
+    });
+  });
 }
 
 /**
@@ -266,17 +231,53 @@ function buildMacSilentInstallScript({
 }
 
 /**
- * Verify whether a target path (or its parent directory) is writable by the current user.
+ * Probe whether a directory truly allows creating/deleting files by the current user.
+ * Unlike `fs.accessSync(dir, W_OK)`, a real create+unlink probe accurately detects Windows
+ * NTFS ACL restrictions (such as `C:\Program Files\EasyMD` without UAC elevation).
  */
-function isPathWritable(targetPath) {
+function canCreateFileInDirectory(dirPath) {
+  if (!dirPath || typeof dirPath !== 'string') return false;
+  const probeFile = path.join(
+    dirPath,
+    `.easymd-write-probe-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+  );
+  try {
+    fs.writeFileSync(probeFile, '');
+    fs.unlinkSync(probeFile);
+    return true;
+  } catch {
+    try {
+      if (fs.existsSync(probeFile)) fs.unlinkSync(probeFile);
+    } catch {
+      // ignore cleanup errors
+    }
+    return false;
+  }
+}
+
+/**
+ * Verify whether a target path (directory or .app bundle) is writable by the current user.
+ * - For an existing directory (e.g. Windows `installDir` or macOS `.app`): verifies real write
+ *   capability inside the directory (and its parent when checking `.app` atomic swap).
+ */
+function isPathWritable(targetPath, { requireParentWritable = false } = {}) {
   if (!targetPath || typeof targetPath !== 'string') return false;
   try {
     const parent = path.dirname(targetPath);
-    fs.accessSync(parent, fs.constants.W_OK);
-    if (fs.existsSync(targetPath)) {
-      fs.accessSync(targetPath, fs.constants.W_OK);
+    if (requireParentWritable) {
+      fs.accessSync(parent, fs.constants.W_OK);
+      if (!canCreateFileInDirectory(parent)) return false;
     }
-    return true;
+    if (fs.existsSync(targetPath)) {
+      const stat = fs.statSync(targetPath);
+      fs.accessSync(targetPath, fs.constants.W_OK);
+      if (stat.isDirectory()) {
+        return canCreateFileInDirectory(targetPath);
+      }
+      return canCreateFileInDirectory(parent);
+    }
+    fs.accessSync(parent, fs.constants.W_OK);
+    return canCreateFileInDirectory(parent);
   } catch {
     return false;
   }
@@ -287,7 +288,9 @@ module.exports = {
   resolveMacAppBundlePath,
   escapePowerShellSingleQuoted,
   escapePosixSingleQuoted,
-  buildWindowsSilentInstallScript,
+  buildWindowsNsisSilentArgs,
+  spawnDetachedVerified,
   buildMacSilentInstallScript,
+  canCreateFileInDirectory,
   isPathWritable,
 };
