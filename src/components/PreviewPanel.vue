@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch, nextTick, onUnmounted } from 'vue';
+import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue';
 import {
   Monitor,
   Smartphone,
@@ -117,6 +117,26 @@ function handleSaveCustomStyles(val) {
 
 const themeCustomizerRef = ref(null);
 const activeInspectKey = ref('');
+const hasOpenedThemePanel = ref(Boolean(props.themePanelVisible && props.previewVisible));
+let themePanelWarmTimer = 0;
+
+watch(() => props.themePanelVisible && props.previewVisible, (shouldShow) => {
+  if (shouldShow && !hasOpenedThemePanel.value) {
+    hasOpenedThemePanel.value = true;
+  }
+}, { immediate: true });
+
+onMounted(() => {
+  if (hasOpenedThemePanel.value || typeof window === 'undefined') return;
+  const warm = () => {
+    hasOpenedThemePanel.value = true;
+  };
+  if (typeof window.requestIdleCallback === 'function') {
+    themePanelWarmTimer = window.requestIdleCallback(warm, { timeout: 1400 });
+  } else {
+    themePanelWarmTimer = window.setTimeout(warm, 900);
+  }
+});
 
 async function handleElementClick(sectionName) {
   if (!String(props.markdown || '').trim()) return;
@@ -584,6 +604,13 @@ const handlePaletteButtonClick = () => {
 };
 
 onUnmounted(() => {
+  if (themePanelWarmTimer) {
+    if (typeof window !== 'undefined' && typeof window.cancelIdleCallback === 'function') {
+      try { window.cancelIdleCallback(themePanelWarmTimer); } catch {}
+    }
+    clearTimeout(themePanelWarmTimer);
+    themePanelWarmTimer = 0;
+  }
   clearCopyHoverTimer();
   clearTimeout(rightStretchTimer);
   clearTimeout(rightGliderSuppressTimer);
@@ -634,27 +661,29 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <!-- Theme Customizer Panel (between preview and slider) -->
-    <Transition name="theme-slide">
-      <div v-if="themePanelVisible && previewVisible" class="theme-sidebar-wrapper">
-        <ThemeCustomizer
-          ref="themeCustomizerRef"
-          :modelValue="activeCustomStyles"
-          :themeId="props.themeId"
-          :codeThemeId="props.codeThemeId"
-          :activeInspectKey="activeInspectKey"
-          :open="true"
-          @update:modelValue="handleLiveStyleUpdate"
-          @update:codeThemeId="val => emit('update:codeThemeId', val)"
-          @section-focus="key => { activeInspectKey = key || ''; }"
-          @save-custom-styles="handleSaveCustomStyles"
-          @save-theme="v => emit('save-theme', v)"
-          @save-custom-theme="v => emit('save-custom-theme', v)"
-          @rename-custom-theme="v => emit('rename-custom-theme', v)"
-          @close="$emit('update:themePanelVisible', false)"
-        />
-      </div>
-    </Transition>
+    <!-- Theme Customizer Panel (mounted once on first open, toggled via v-show to prevent open stutter) -->
+    <template v-if="hasOpenedThemePanel">
+      <Transition name="theme-slide" appear>
+        <div v-show="themePanelVisible && previewVisible" class="theme-sidebar-wrapper">
+          <ThemeCustomizer
+            ref="themeCustomizerRef"
+            :modelValue="activeCustomStyles"
+            :themeId="props.themeId"
+            :codeThemeId="props.codeThemeId"
+            :activeInspectKey="activeInspectKey"
+            :open="themePanelVisible && previewVisible"
+            @update:modelValue="handleLiveStyleUpdate"
+            @update:codeThemeId="val => emit('update:codeThemeId', val)"
+            @section-focus="key => { activeInspectKey = key || ''; }"
+            @save-custom-styles="handleSaveCustomStyles"
+            @save-theme="v => emit('save-theme', v)"
+            @save-custom-theme="v => emit('save-custom-theme', v)"
+            @rename-custom-theme="v => emit('rename-custom-theme', v)"
+            @close="$emit('update:themePanelVisible', false)"
+          />
+        </div>
+      </Transition>
+    </template>
 
     <!-- Preview tools (Right Sidebar with Muse Glider & Micro-interactions) -->
     <aside
@@ -913,6 +942,8 @@ onUnmounted(() => {
   box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.78), var(--shadow-sidebar-right);
   box-sizing: border-box;
   z-index: 6;
+  contain: layout style paint;
+  will-change: transform, opacity;
   transition: background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
 }
 
@@ -920,25 +951,19 @@ html.dark .theme-sidebar-wrapper {
   box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.08), var(--shadow-sidebar-right);
 }
 
-/* 抽屉液态弹性滑入动效 */
+/* 抽屉轻量滑入滑出（纯 GPU transform + opacity，避免逐帧 width 重排整篇预览文章） */
 .theme-slide-enter-active {
-  transform-origin: right center;
-  transition: transform 0.42s cubic-bezier(0.20, 1.14, 0.30, 1), opacity 0.28s ease;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease-out;
 }
 
-/* 收起时面板宽度也收到 0，预览区跟着平滑变宽 */
 .theme-slide-leave-active {
-  transition: width 0.36s var(--ease-glide), opacity 0.24s ease;
+  transition: transform 150ms cubic-bezier(0.4, 0, 1, 1), opacity 120ms ease-in;
+  pointer-events: none;
 }
 
-.theme-slide-enter-from {
-  transform: translate3d(100%, 0, 0) scaleX(0.95);
-  opacity: 0;
-}
-
+.theme-slide-enter-from,
 .theme-slide-leave-to {
-  width: 0;
-  min-width: 0;
+  transform: translate3d(24px, 0, 0);
   opacity: 0;
 }
 

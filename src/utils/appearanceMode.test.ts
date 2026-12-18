@@ -5,6 +5,7 @@ import {
   DEFAULT_APPEARANCE_MODE,
   DARK_THEME_STYLE_STORAGE_KEY,
   DEFAULT_DARK_THEME_STYLE,
+  applyAppearanceModeWithTransition,
   loadAppearanceMode,
   loadDarkThemeStyle,
   normalizeAppearanceMode,
@@ -78,4 +79,43 @@ test('dark theme style normalizes and persists Warm Graphite vs IDEA Dark cleanl
 
   backing.set(DARK_THEME_STYLE_STORAGE_KEY, 'bad');
   assert.equal(loadDarkThemeStyle(mockStorage), 'graphite');
+});
+
+test('applyAppearanceModeWithTransition snaps dark state immediately without calling startViewTransition', () => {
+  const attrs = new Map<string, string>();
+  const classes = new Set<string>();
+  let viewTransitionCalled = false;
+  const mockRoot = {
+    style: { colorScheme: '' },
+    classList: {
+      toggle: (cls: string, force?: boolean) => {
+        if (force) classes.add(cls);
+        else classes.delete(cls);
+      },
+      contains: (cls: string) => classes.has(cls)
+    },
+    setAttribute: (k: string, v: string) => attrs.set(k, v),
+    removeAttribute: (k: string) => attrs.delete(k),
+    getAttribute: (k: string) => attrs.get(k) ?? null
+  };
+  const prevDoc = (globalThis as any).document;
+  (globalThis as any).document = {
+    documentElement: mockRoot,
+    head: { appendChild: () => {} },
+    createElement: () => ({ setAttribute: () => {} }),
+    querySelector: () => null,
+    startViewTransition: () => {
+      viewTransitionCalled = true;
+    }
+  };
+  try {
+    const mode = applyAppearanceModeWithTransition('dark', { persist: false, emit: false });
+    assert.equal(mode, 'dark');
+    assert.equal(viewTransitionCalled, false);
+    assert.equal(classes.has('dark'), true);
+    assert.equal(attrs.get('data-color-mode'), 'dark');
+    assert.equal(attrs.get('data-theme-switching'), '1');
+  } finally {
+    (globalThis as any).document = prevDoc;
+  }
 });

@@ -1494,6 +1494,8 @@ const loadConfigFromExtension = () => {
   window.postMessage({ type: 'NICEMD_GET_CONFIG' }, '*');
 };
 
+let settingsWarmTimer = 0;
+
 onMounted(() => {
   // Decrypt stored credential envelopes into the session cache,
   // then re-read the configs so secured secrets are injected into the form.
@@ -1503,6 +1505,17 @@ onMounted(() => {
     refreshCredentialSecurity();
     refreshCloudState();
   }).catch(() => {});
+
+  if (!hasOpenedOnce.value && typeof window !== 'undefined') {
+    const warm = () => {
+      hasOpenedOnce.value = true;
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      settingsWarmTimer = window.requestIdleCallback(warm, { timeout: 1400 });
+    } else {
+      settingsWarmTimer = window.setTimeout(warm, 800);
+    }
+  }
 
   window.addEventListener(APPEARANCE_MODE_UPDATED_EVENT, handleAppearanceUpdated);
 
@@ -1746,8 +1759,26 @@ const handleAppearanceUpdated = () => {
   darkThemeStyle.value = loadDarkThemeStyle();
 };
 
+let themeSwitchRaf = 0;
+let openHydrateDeferTimer = null;
+
 onUnmounted(() => {
   window.removeEventListener(APPEARANCE_MODE_UPDATED_EVENT, handleAppearanceUpdated);
+  if (settingsWarmTimer) {
+    if (typeof window !== 'undefined' && typeof window.cancelIdleCallback === 'function') {
+      try { window.cancelIdleCallback(settingsWarmTimer); } catch {}
+    }
+    clearTimeout(settingsWarmTimer);
+    settingsWarmTimer = 0;
+  }
+  if (themeSwitchRaf) {
+    cancelAnimationFrame(themeSwitchRaf);
+    themeSwitchRaf = 0;
+  }
+  if (openHydrateDeferTimer) {
+    clearTimeout(openHydrateDeferTimer);
+    openHydrateDeferTimer = null;
+  }
 });
 
 const appearanceModeIndex = computed(() => {
@@ -1757,9 +1788,15 @@ const appearanceModeIndex = computed(() => {
 
 const selectAppearanceMode = (mode) => {
   if (appearanceMode.value === mode) return;
+  // Frame 0: update segmented index first so the GPU glider starts sliding immediately,
+  // then snap root theme attributes on the next animation frame without stalling Frame 0.
   appearanceMode.value = mode;
-  applyAppearanceModeWithTransition(mode, { persist: true, emit: true });
   soundEngine.playClick();
+  if (themeSwitchRaf) cancelAnimationFrame(themeSwitchRaf);
+  themeSwitchRaf = requestAnimationFrame(() => {
+    themeSwitchRaf = 0;
+    applyAppearanceModeWithTransition(mode, { persist: true, emit: true });
+  });
   const labelMap = {
     system: '已切换为跟随系统',
     light: '已切换为浅色主题',
@@ -1775,12 +1812,18 @@ const selectDarkThemeStyle = (style) => {
   const needSwitchDark = !isCurrentlyDark;
   if (!changedStyle && !needSwitchDark) return;
   darkThemeStyle.value = style;
-  applyDarkThemeStyle(style, { persist: true, emit: true });
   if (needSwitchDark) {
     appearanceMode.value = 'dark';
-    applyAppearanceModeWithTransition('dark', { persist: true, emit: true });
   }
   soundEngine.playClick();
+  if (themeSwitchRaf) cancelAnimationFrame(themeSwitchRaf);
+  themeSwitchRaf = requestAnimationFrame(() => {
+    themeSwitchRaf = 0;
+    applyDarkThemeStyle(style, { persist: true, emit: true });
+    if (needSwitchDark) {
+      applyAppearanceModeWithTransition('dark', { persist: true, emit: true });
+    }
+  });
   const labelMap = {
     graphite: '已切换为暖石墨暗色',
     idea: '已切换为 IDEA 暗色'
@@ -1952,10 +1995,36 @@ watch(lineNumbers, (val) => {
 });
 
 const activeTab = ref('general');
+const hasOpenedOnce = ref(Boolean(props.isOpen));
 const mobileSettingsSegIndex = computed(() => getSettingsTabGliderIndex(activeTab.value));
 
+const hydrateSecondarySettingsTabs = (skipTab = '') => {
+  if (skipTab !== 'platforms') loadConfigFromExtension();
+  if (skipTab !== 'storage') {
+    loadStorageConfig();
+    storageTestResult.value = '';
+    storageTestMsg.value = '';
+    clearStorageValidationState();
+  }
+  if (skipTab !== 'cloud' && skipTab !== 'neon') {
+    loadAllCloudConfigs();
+    refreshCloudState();
+    cloudProvider.value = getActiveCloudProvider();
+    resetCloudTransientUi();
+  }
+  if (skipTab !== 'ai-detect') {
+    void refreshZhuqueSettingsState();
+  }
+  void refreshDesktopAndLocalFolderState();
+};
+
 watch(() => props.isOpen, (newVal) => {
+  if (openHydrateDeferTimer) {
+    clearTimeout(openHydrateDeferTimer);
+    openHydrateDeferTimer = null;
+  }
   if (newVal) {
+    hasOpenedOnce.value = true;
     if (props.initialTab) {
       activeTab.value = props.initialTab === 'platforms'
         ? (customPlatforms.value[0]?.id || EXAMPLE_WECHAT_PLATFORM_ID)
@@ -1968,16 +2037,23 @@ watch(() => props.isOpen, (newVal) => {
     ) {
       activeTab.value = 'general';
     }
-    loadConfigFromExtension();
-    loadStorageConfig();
-    loadAllCloudConfigs();
-    refreshCloudState();
-    cloudProvider.value = getActiveCloudProvider();
-    resetCloudTransientUi();
-    void refreshZhuqueSettingsState();
-    storageTestResult.value = '';
-    storageTestMsg.value = '';
-    clearStorageValidationState();
+    const targetTab = activeTab.value;
+    // Only hydrate the immediately visible tab before Frame 1 so modal open stays instant
+    if (targetTab === 'storage') {
+      loadStorageConfig();
+      storageTestResult.value = '';
+      storageTestMsg.value = '';
+      clearStorageValidationState();
+    } else if (targetTab === 'cloud' || targetTab === 'neon') {
+      loadAllCloudConfigs();
+      refreshCloudState();
+      cloudProvider.value = getActiveCloudProvider();
+      resetCloudTransientUi();
+    } else if (targetTab === 'ai-detect') {
+      void refreshZhuqueSettingsState();
+    } else if (targetTab !== 'general' && targetTab !== 'credentials') {
+      loadConfigFromExtension();
+    }
     isHydratingGeneralSettings = true;
     try {
       appearanceMode.value = loadAppearanceMode();
@@ -1990,14 +2066,24 @@ watch(() => props.isOpen, (newVal) => {
       editorFontSize.value = editorPrefs.fontSize;
       editorFontSizeInput.value = String(editorPrefs.fontSizeNumber);
       lineNumbers.value = localStorage.getItem('nicemd_line_numbers') !== 'false';
-      void refreshDesktopAndLocalFolderState();
     } finally {
       setTimeout(() => {
         isHydratingGeneralSettings = false;
       }, 0);
     }
+    // Defer off-tab config hydration until after the modal enter transition settles
+    openHydrateDeferTimer = setTimeout(() => {
+      openHydrateDeferTimer = null;
+      if (!props.isOpen) return;
+      hydrateSecondarySettingsTabs(targetTab);
+    }, 180);
   } else {
     commitFontSizeInput();
+    if (typeof window !== 'undefined') {
+      setTimeout(() => {
+        window.dispatchEvent(new CustomEvent('nicemd-modal-closed'));
+      }, 140);
+    }
   }
 });
 
@@ -2345,8 +2431,9 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || ac
 </script>
 
 <template>
-  <Transition name="nx-modal">
-    <div v-if="isOpen" class="modal-overlay" @click.self="emit('close')">
+  <template v-if="hasOpenedOnce">
+    <Transition name="nx-modal" appear>
+      <div v-show="isOpen" class="modal-overlay" @click.self="emit('close')">
     <div class="modal-card settings-card nx-modal-card">
       <div class="modal-header">
         <div class="title-area">
@@ -3770,7 +3857,8 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || ac
       </div>
     </div>
   </div>
-  </Transition>
+    </Transition>
+  </template>
 </template>
 
 <style scoped src="./SettingsModal.css"></style>

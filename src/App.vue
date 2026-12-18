@@ -40,7 +40,7 @@ import {
   clearZhuqueHistory
 } from './utils/zhuqueDetect';
 import { compileToWeChatHtml, cleanEmptyListItems, stripOssProcessFromMarkdown } from './utils/wechatStyles';
-import { getCompiledWeChatPreviewHtml } from './utils/previewCompiler';
+import { getCompiledMarkdownHtml, getCompiledWeChatPreviewHtml } from './utils/previewCompiler';
 import { writeTextToClipboard } from './utils/clipboard';
 import { EDITOR_SETTINGS_UPDATED_EVENT, loadSyncScrollPreference } from './utils/editorPreferences';
 import { ensureMarkdownExtensions, stripYamlFrontMatter } from './utils/markdownExtensions';
@@ -3662,11 +3662,10 @@ const triggerAppToast = (msg, explicitType = '') => {
   }, 1300);
 };
 
-// Renders html content helper for Launchpad
+// Renders html content helper for Launchpad (LRU-cached to avoid synchronous full-doc re-parse on open)
 const getCompiledHtml = () => {
   if (!markdownContent.value) return '';
-  const rawHtml = parseMarkdownWithDocToc(markdownContent.value);
-  return cleanEmptyListItems(rawHtml);
+  return getCompiledMarkdownHtml(markdownContent.value);
 };
 
 const activeScrollPane = ref('editor');
@@ -3682,6 +3681,23 @@ const isSettingsOpen = ref(false);
 const isUpdateModalOpen = ref(false);
 const isLaunchpadOpen = ref(false);
 const showThemePanel = ref(false);
+const isThemePanelSnapping = ref(false);
+let themePanelSnapRaf1 = 0;
+let themePanelSnapRaf2 = 0;
+
+watch(showThemePanel, () => {
+  if (typeof window === 'undefined') return;
+  cancelAnimationFrame(themePanelSnapRaf1);
+  cancelAnimationFrame(themePanelSnapRaf2);
+  isThemePanelSnapping.value = true;
+  themePanelSnapRaf1 = requestAnimationFrame(() => {
+    themePanelSnapRaf2 = requestAnimationFrame(() => {
+      isThemePanelSnapping.value = false;
+      themePanelSnapRaf1 = 0;
+      themePanelSnapRaf2 = 0;
+    });
+  });
+}, { flush: 'sync' });
 
 watch([isSettingsOpen, isUpdateModalOpen, isLaunchpadOpen], (states) => {
   if (states.some(Boolean)) {
@@ -4957,6 +4973,7 @@ watch(customStyles, () => {
                 'preview-hidden': !previewVisible,
                 'editor-hidden': !editorVisible,
                 'theme-panel-open': showThemePanel,
+                'is-theme-panel-snapping': isThemePanelSnapping,
                 'is-focus': focusMode,
                 'is-sidebar-opening': sidebarMotion === 'opening',
                 'is-sidebar-closing': sidebarMotion === 'closing',

@@ -98,6 +98,7 @@ html[data-color-mode="dark"] .modal-header {
   height: 640px;
   max-height: calc(100vh - var(--desktop-titlebar-offset, 0px) - 32px);
   max-height: calc(100dvh - var(--desktop-titlebar-offset, 0px) - 32px);
+  contain: layout style paint;
 }
 
 .settings-card input::placeholder,

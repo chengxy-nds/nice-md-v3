@@ -806,9 +806,9 @@ html[data-color-mode="dark"] .workspace-tabs {
 
 html.dark[data-dark-style="idea"] .workspace-tabs,
 html[data-color-mode="dark"][data-dark-style="idea"] .workspace-tabs {
-  background: linear-gradient(180deg, #1b1c1f 0%, #1e1f22 100%);
-  border-bottom-color: rgba(255, 255, 255, 0.09);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  background: linear-gradient(180deg, #25272b 0%, #27292e 100%);
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045);
 }
 
 .workspace-tabs-scroll {
@@ -911,22 +911,22 @@ html[data-color-mode="dark"] .workspace-tab-glider::after {
 
 html.dark[data-dark-style="idea"] .workspace-tab-glider,
 html[data-color-mode="dark"][data-dark-style="idea"] .workspace-tab-glider {
-  background: #32353c;
+  background: #33363d;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.16),
     inset 1px 0 0 rgba(255, 255, 255, 0.065),
     inset -1px 0 0 rgba(255, 255, 255, 0.065),
-    0 -1px 6px rgba(0, 0, 0, 0.38);
+    0 -1px 5px rgba(0, 0, 0, 0.28);
 }
 
 html.dark[data-dark-style="idea"] .workspace-tab-glider::before,
 html[data-color-mode="dark"][data-dark-style="idea"] .workspace-tab-glider::before {
-  background: radial-gradient(circle at 0 0, transparent 9.6px, #32353c 10.2px);
+  background: radial-gradient(circle at 0 0, transparent 9.6px, #33363d 10.2px);
 }
 
 html.dark[data-dark-style="idea"] .workspace-tab-glider::after,
 html[data-color-mode="dark"][data-dark-style="idea"] .workspace-tab-glider::after {
-  background: radial-gradient(circle at 100% 0, transparent 9.6px, #32353c 10.2px);
+  background: radial-gradient(circle at 100% 0, transparent 9.6px, #33363d 10.2px);
 }
 
 /* ── 标签栏过渡（nx-tab / TransitionGroup）──
@@ -2773,6 +2773,10 @@ html.dark .workspace-column.editor-column {
   grid-template-columns: calc(50% - 12rem) calc(50% + 12rem);
 }
 
+.workspace-grid.is-theme-panel-snapping .workspace-columns {
+  transition: none !important;
+}
+
 .workspace-grid.theme-panel-open.preview-hidden .workspace-columns {
   /* 同上：收起宽度与右侧栏 52px 对齐，不挤栏。 */
   grid-template-columns: minmax(0, 1fr) minmax(0, 52px);
@@ -4364,10 +4368,24 @@ html[data-color-mode="dark"].has-desktop-titlebar {
   --glass-modal-bg: var(--surface-modal-solid, #222220);
 }
 
-/* Eliminate every full-screen & floating backdrop-filter blur pass on Electron desktop (prevents macOS Retina modal/popup open lag) */
-html.has-desktop-titlebar *,
-html.has-desktop-titlebar *::before,
-html.has-desktop-titlebar *::after {
+/* Eliminate full-screen & floating backdrop-filter blur passes on Electron desktop via targeted selectors
+   (avoids expensive universal `*` selector matching across thousands of nodes during theme/modal updates;
+   CSS blur variables above already disable var(--glass-*-blur) on all chrome/popovers/modals). */
+html.has-desktop-titlebar .modal-overlay,
+html.has-desktop-titlebar .confirm-overlay,
+html.has-desktop-titlebar .confirm-dialog,
+html.has-desktop-titlebar .doc-history-overlay,
+html.has-desktop-titlebar .doc-history-modal,
+html.has-desktop-titlebar .syntax-drawer,
+html.has-desktop-titlebar .header-popout-panel,
+html.has-desktop-titlebar .copy-popout-panel,
+html.has-desktop-titlebar .context-menu,
+html.has-desktop-titlebar .toast-hud,
+html.has-desktop-titlebar .app-floating-toast,
+html.has-desktop-titlebar .toast-deck-card,
+html.has-desktop-titlebar .material-popup-card,
+html.has-desktop-titlebar .bottom-sheet-backdrop,
+html.has-desktop-titlebar .desktop-titlebar {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }

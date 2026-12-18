@@ -2465,6 +2465,8 @@ const copyPlatformContent = async (platform) => {
 };
 
 let openCheckDeferTimer = null;
+let launchpadWarmTimer = 0;
+const hasOpenedOnce = ref(Boolean(props.isOpen));
 
 watch(() => props.isOpen, async (newVal) => {
   if (openCheckDeferTimer) {
@@ -2472,6 +2474,7 @@ watch(() => props.isOpen, async (newVal) => {
     openCheckDeferTimer = null;
   }
   if (newVal) {
+    hasOpenedOnce.value = true;
     initScheduledTime();
     // Defer bridge IPC & progressive status updates until after the drawer slide-in completes
     // so cached statuses render immediately at 0ms without reactive list churn mid-animation.
@@ -2617,9 +2620,27 @@ onMounted(() => {
   setTimeout(() => {
     window.postMessage({ type: 'NICEMD_PING' }, '*');
   }, 300);
+
+  if (!hasOpenedOnce.value && typeof window !== 'undefined') {
+    const warm = () => {
+      hasOpenedOnce.value = true;
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      launchpadWarmTimer = window.requestIdleCallback(warm, { timeout: 1200 });
+    } else {
+      launchpadWarmTimer = window.setTimeout(warm, 700);
+    }
+  }
 });
 
 onUnmounted(() => {
+  if (launchpadWarmTimer) {
+    if (typeof window !== 'undefined' && typeof window.cancelIdleCallback === 'function') {
+      try { window.cancelIdleCallback(launchpadWarmTimer); } catch {}
+    }
+    clearTimeout(launchpadWarmTimer);
+    launchpadWarmTimer = 0;
+  }
   clearLaunchVisualTimers();
   if (openCheckDeferTimer) {
     clearTimeout(openCheckDeferTimer);
@@ -2633,8 +2654,9 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <Transition name="nx-drawer">
-  <div v-if="isOpen" class="modal-overlay" @click.self="emit('close')">
+  <template v-if="hasOpenedOnce">
+    <Transition name="nx-drawer" appear>
+      <div v-show="isOpen" class="modal-overlay" @click.self="emit('close')">
     <aside class="right-drawer-panel">
       <!-- Drawer header -->
       <div class="drawer-top-bar">
@@ -3571,8 +3593,9 @@ onUnmounted(() => {
         </div>
       </div>
     </Teleport>
-  </div>
-</Transition>
+      </div>
+    </Transition>
+  </template>
 </template>
 
 <style scoped src="./LaunchpadModal.css"></style>

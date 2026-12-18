@@ -423,8 +423,28 @@ function handleWheel(e) {
   emit('scroll-delta', e.deltaY);
 }
 
+let lastThemeKey = '';
+let themeRedrawTimer = 0;
+
+function readCurrentThemeKey() {
+  if (typeof document === 'undefined' || !document.documentElement) return '';
+  const root = document.documentElement;
+  const dark = root.classList.contains('dark') || root.getAttribute('data-color-mode') === 'dark';
+  const style = root.getAttribute('data-dark-style') || 'graphite';
+  return `${dark ? 'dark' : 'light'}:${style}`;
+}
+
 function handleThemeChange() {
-  themeTick.value += 1;
+  const nextKey = readCurrentThemeKey();
+  if (nextKey === lastThemeKey) return;
+  lastThemeKey = nextKey;
+  if (themeRedrawTimer) {
+    window.clearTimeout(themeRedrawTimer);
+  }
+  themeRedrawTimer = window.setTimeout(() => {
+    themeRedrawTimer = 0;
+    themeTick.value += 1;
+  }, 160);
 }
 
 watch(
@@ -443,6 +463,7 @@ watch(
 );
 
 onMounted(() => {
+  lastThemeKey = readCurrentThemeKey();
   const el = containerRef.value;
   if (el) {
     const rect = el.getBoundingClientRect();
@@ -478,6 +499,10 @@ onUnmounted(() => {
   if (rafDrawId) {
     window.cancelAnimationFrame(rafDrawId);
     rafDrawId = 0;
+  }
+  if (themeRedrawTimer) {
+    window.clearTimeout(themeRedrawTimer);
+    themeRedrawTimer = 0;
   }
   resizeObserver?.disconnect();
   resizeObserver = null;

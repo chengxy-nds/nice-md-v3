@@ -135,13 +135,54 @@ function syncThemeColorMeta(effective: EffectiveColorMode, darkStyle: DarkThemeS
   meta.setAttribute('content', color);
 }
 
+let themeSwitchCleanupRaf1 = 0;
+let themeSwitchCleanupRaf2 = 0;
+let themeSwitchCleanupTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearThemeSwitchingFlag(root: HTMLElement): void {
+  if (themeSwitchCleanupRaf1 && typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(themeSwitchCleanupRaf1);
+    themeSwitchCleanupRaf1 = 0;
+  }
+  if (themeSwitchCleanupRaf2 && typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(themeSwitchCleanupRaf2);
+    themeSwitchCleanupRaf2 = 0;
+  }
+  if (themeSwitchCleanupTimer !== null) {
+    clearTimeout(themeSwitchCleanupTimer);
+    themeSwitchCleanupTimer = null;
+  }
+  root.removeAttribute('data-theme-switching');
+}
+
+function runWithInstantThemeSnap(root: HTMLElement, mutate: () => void): void {
+  clearThemeSwitchingFlag(root);
+  // Use a dedicated data attribute (not `class`) so class-watching MutationObservers
+  // do not fire spurious extra callbacks on add/remove.
+  root.setAttribute('data-theme-switching', '1');
+  mutate();
+  if (typeof requestAnimationFrame === 'function') {
+    themeSwitchCleanupRaf1 = requestAnimationFrame(() => {
+      themeSwitchCleanupRaf1 = 0;
+      themeSwitchCleanupRaf2 = requestAnimationFrame(() => {
+        themeSwitchCleanupRaf2 = 0;
+        clearThemeSwitchingFlag(root);
+      });
+    });
+  }
+  themeSwitchCleanupTimer = setTimeout(() => {
+    clearThemeSwitchingFlag(root);
+  }, 80);
+}
+
 export function applyDarkThemeStyle(
   style: DarkThemeStyle,
-  options?: { persist?: boolean; emit?: boolean }
+  options?: { persist?: boolean; emit?: boolean; instantSnap?: boolean }
 ): DarkThemeStyle {
   const normalized = normalizeDarkThemeStyle(style);
   const persist = options?.persist ?? false;
   const emit = options?.emit ?? true;
+  const instantSnap = options?.instantSnap ?? true;
   if (persist) {
     saveDarkThemeStyle(normalized);
   }
@@ -149,12 +190,20 @@ export function applyDarkThemeStyle(
   let effective: EffectiveColorMode = 'light';
   if (typeof document !== 'undefined' && document.documentElement) {
     const root = document.documentElement;
-    root.setAttribute('data-dark-style', normalized);
-    effective =
-      root.classList.contains('dark') || root.getAttribute('data-color-mode') === 'dark'
-        ? 'dark'
-        : 'light';
-    syncThemeColorMeta(effective, normalized);
+    const prevStyle = root.getAttribute('data-dark-style');
+    const applyAttr = () => {
+      root.setAttribute('data-dark-style', normalized);
+      effective =
+        root.classList.contains('dark') || root.getAttribute('data-color-mode') === 'dark'
+          ? 'dark'
+          : 'light';
+      syncThemeColorMeta(effective, normalized);
+    };
+    if (instantSnap && prevStyle && prevStyle !== normalized) {
+      runWithInstantThemeSnap(root, applyAttr);
+    } else {
+      applyAttr();
+    }
   }
 
   if (typeof window !== 'undefined') {
@@ -229,19 +278,6 @@ export function applyAppearanceMode(
   return effective;
 }
 
-let themeSwitchCleanupTimer: ReturnType<typeof setTimeout> | null = null;
-
-function prefersReducedMotion(): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    return false;
-  }
-  try {
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  } catch {
-    return false;
-  }
-}
-
 export function applyAppearanceModeWithTransition(
   mode: AppearanceMode,
   options?: { persist?: boolean; emit?: boolean; systemPrefersDark?: boolean }
@@ -263,51 +299,17 @@ export function applyAppearanceModeWithTransition(
       ? 'dark'
       : 'light';
 
-  if (prevEffective === nextEffective || prefersReducedMotion()) {
+  if (prevEffective === nextEffective) {
     return applyAppearanceMode(normalized, options);
   }
 
-  if (themeSwitchCleanupTimer !== null) {
-    clearTimeout(themeSwitchCleanupTimer);
-    themeSwitchCleanupTimer = null;
-  }
-
-  const startViewTransition = (document as unknown as {
-    startViewTransition?: (cb: () => void) => { finished?: Promise<void> };
-  }).startViewTransition;
-
-  if (typeof startViewTransition === 'function') {
-    root.classList.add('is-theme-switching');
-    const clearSwitchingFlag = () => {
-      root.classList.remove('is-theme-switching');
-      if (themeSwitchCleanupTimer !== null) {
-        clearTimeout(themeSwitchCleanupTimer);
-        themeSwitchCleanupTimer = null;
-      }
-    };
-
-    try {
-      const transition = startViewTransition.call(document, () => {
-        applyAppearanceMode(normalized, options);
-      });
-      themeSwitchCleanupTimer = setTimeout(clearSwitchingFlag, 420);
-      if (transition && transition.finished && typeof transition.finished.finally === 'function') {
-        transition.finished.finally(clearSwitchingFlag).catch(() => {});
-      }
-      return nextEffective;
-    } catch {
-      clearSwitchingFlag();
-      return applyAppearanceMode(normalized, options);
-    }
-  }
-
-  // Fallback for browsers without View Transitions API: soft unified root transition
-  root.classList.add('is-theme-fade');
-  const result = applyAppearanceMode(normalized, options);
-  themeSwitchCleanupTimer = setTimeout(() => {
-    root.classList.remove('is-theme-fade');
-    themeSwitchCleanupTimer = null;
-  }, 280);
+  // Never freeze the live viewport with document.startViewTransition():
+  // full-page raster snapshots block the segmented glider's compositor slide for 260ms+.
+  // Instead, snap non-glider colors atomically in 1 frame so the glider animates immediately at 60fps.
+  let result: EffectiveColorMode = nextEffective;
+  runWithInstantThemeSnap(root, () => {
+    result = applyAppearanceMode(normalized, options);
+  });
   return result;
 }
 

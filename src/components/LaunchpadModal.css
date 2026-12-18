@@ -35,6 +35,7 @@
   /* B. 面板滑入改走 style.css 的共享 nx-drawer Transition（glide 曲线，出场 200ms 快收）。 */
   user-select: none;
   font-family: var(--font-sans);
+  contain: layout style paint;
 }
 
 html.has-desktop-titlebar .right-drawer-panel {
@@ -47,12 +48,11 @@ html.has-desktop-titlebar .right-drawer-panel {
   to { transform: translateX(0); }
 }
 
-/* Ambient glow blobs */
+/* Ambient glow blobs (soft radial gradient only — avoids expensive 50px GPU blur texture on open) */
 .ambient-glow {
   position: absolute;
   border-radius: 50%;
   pointer-events: none;
-  filter: blur(3.125rem);
   opacity: 0.65;
   z-index: 0;
 }

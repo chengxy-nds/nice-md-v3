@@ -889,19 +889,27 @@ function handleRedo() {
   if (snap) applyHistorySnapshot(snap);
 }
 
+let openBaselineTimer = null;
+
 watch(
   [() => props.themeId, () => props.open],
   ([themeId, isOpen]) => {
+    if (openBaselineTimer) {
+      clearTimeout(openBaselineTimer);
+      openBaselineTimer = null;
+    }
     if (!isOpen) {
       footerMenuOpen.value = false;
       return;
     }
     syncCustomThemeName(themeId);
-    nextTick(() => {
+    openBaselineTimer = setTimeout(() => {
+      openBaselineTimer = null;
+      if (!props.open) return;
       baselineStylesSnapshot.value = JSON.parse(JSON.stringify(effectiveStyles.value || {}));
       historyManager.reset(captureHistorySnapshot());
       syncHistoryFlags();
-    });
+    }, 220);
   },
   { immediate: true }
 );
@@ -1954,6 +1962,10 @@ watch(rawCssText, (newVal) => {
 });
 
 onBeforeUnmount(() => {
+  if (openBaselineTimer) {
+    clearTimeout(openBaselineTimer);
+    openBaselineTimer = null;
+  }
   if (historyRecordTimer) clearTimeout(historyRecordTimer);
   document.removeEventListener('mousedown', handleGlobalOutsideClick);
   document.removeEventListener('keydown', handleGlobalEscape);

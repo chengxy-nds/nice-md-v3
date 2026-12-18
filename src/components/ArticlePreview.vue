@@ -196,17 +196,57 @@ const isDarkMode = ref(detectDarkColorMode());
 const shouldAdaptDarkPreview = computed(() => isDarkMode.value);
 let darkModeObserver = null;
 let darkModeSyncRaf = 0;
+let darkModeSyncTimer = 0;
+let pendingDarkModeSync = false;
+
+function hasVisibleModalOverlay() {
+  if (typeof document === 'undefined') return false;
+  return Boolean(document.querySelector('.modal-overlay:not([style*="display: none"])'));
+}
+
+function flushPendingDarkModeSync() {
+  if (!pendingDarkModeSync) return;
+  if (hasVisibleModalOverlay()) return;
+  pendingDarkModeSync = false;
+  if (darkModeSyncRaf) {
+    window.cancelAnimationFrame(darkModeSyncRaf);
+    darkModeSyncRaf = 0;
+  }
+  darkModeSyncRaf = window.requestAnimationFrame(() => {
+    darkModeSyncRaf = 0;
+    const latest = detectDarkColorMode();
+    if (latest !== isDarkMode.value) {
+      isDarkMode.value = latest;
+    }
+  });
+}
 
 function syncDarkModeState() {
   const next = detectDarkColorMode();
-  if (next === isDarkMode.value) return;
+  if (next === isDarkMode.value) {
+    pendingDarkModeSync = false;
+    return;
+  }
   if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') {
     isDarkMode.value = next;
     return;
   }
   if (darkModeSyncRaf) {
     window.cancelAnimationFrame(darkModeSyncRaf);
+    darkModeSyncRaf = 0;
   }
+  if (darkModeSyncTimer) {
+    window.clearTimeout(darkModeSyncTimer);
+    darkModeSyncTimer = 0;
+  }
+  // When Settings/Launchpad modal overlays the preview, hold off the heavy inline-HTML
+  // dark-contrast rebuild (which replaces v-html and re-runs KaTeX/Mermaid) until the
+  // modal closes so rapid theme toggles inside Settings stay 60fps.
+  if (hasVisibleModalOverlay()) {
+    pendingDarkModeSync = true;
+    return;
+  }
+  pendingDarkModeSync = false;
   darkModeSyncRaf = window.requestAnimationFrame(() => {
     darkModeSyncRaf = 0;
     const latest = detectDarkColorMode();
@@ -1534,6 +1574,7 @@ watch(materialPopupVisible, (val) => {
 onMounted(() => {
   syncDarkModeState();
   window.addEventListener(APPEARANCE_MODE_UPDATED_EVENT, syncDarkModeState);
+  window.addEventListener('nicemd-modal-closed', flushPendingDarkModeSync);
   if (typeof MutationObserver !== 'undefined' && document.documentElement) {
     darkModeObserver = new MutationObserver(syncDarkModeState);
     darkModeObserver.observe(document.documentElement, {
@@ -1574,9 +1615,14 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener(APPEARANCE_MODE_UPDATED_EVENT, syncDarkModeState);
+  window.removeEventListener('nicemd-modal-closed', flushPendingDarkModeSync);
   if (darkModeSyncRaf && typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
     window.cancelAnimationFrame(darkModeSyncRaf);
     darkModeSyncRaf = 0;
+  }
+  if (darkModeSyncTimer && typeof window !== 'undefined' && typeof window.clearTimeout === 'function') {
+    window.clearTimeout(darkModeSyncTimer);
+    darkModeSyncTimer = 0;
   }
   if (darkModeObserver) {
     darkModeObserver.disconnect();
@@ -2813,7 +2859,7 @@ html.dark .preview-body:not(.is-wechat-wrapper) .markdown-body :deep(.footnote-b
 
 html.dark .preview-body.is-wechat-wrapper,
 html[data-color-mode="dark"] .preview-body.is-wechat-wrapper {
-  background: rgba(0, 0, 0, 0.25);
+  background: var(--bg-preview-canvas, #21211F);
 }
 
 .preview-content-frame.wechat-phone-frame {
@@ -2837,9 +2883,9 @@ html[data-color-mode="dark"] .preview-body.is-wechat-wrapper {
 
 html.dark .preview-content-frame.wechat-phone-frame,
 html[data-color-mode="dark"] .preview-content-frame.wechat-phone-frame {
-  background: #191919;
-  border-color: #2f3746;
-  box-shadow: 0 0 60px rgba(0, 0, 0, 0.55);
+  background: var(--bg-preview, #2B2B28);
+  border-color: var(--surface-hover, #3C3E44);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.36);
 }
 
 .standard-screen-scroll {
@@ -2861,6 +2907,12 @@ html[data-color-mode="dark"] .preview-content-frame.wechat-phone-frame {
   z-index: 20;
 }
 
+html.dark .phone-dynamic-island,
+html[data-color-mode="dark"] .phone-dynamic-island {
+  background: #141518;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
 .phone-status-bar {
   display: flex;
   justify-content: space-between;
@@ -2876,8 +2928,8 @@ html[data-color-mode="dark"] .preview-content-frame.wechat-phone-frame {
 
 html.dark .phone-status-bar,
 html[data-color-mode="dark"] .phone-status-bar {
-  color: #e5e7eb;
-  background: #191919;
+  color: var(--text-main, #DFE1E5);
+  background: var(--bg-preview, #2B2B28);
 }
 
 .phone-screen-scroll {
@@ -2892,8 +2944,8 @@ html[data-color-mode="dark"] .phone-status-bar {
 
 html.dark .phone-screen-scroll,
 html[data-color-mode="dark"] .phone-screen-scroll {
-  background: #191919;
-  color: #e2e8f0;
+  background: var(--bg-preview, #2B2B28);
+  color: var(--text-main, #DFE1E5);
 }
 
 .phone-article-header {
@@ -3118,9 +3170,9 @@ html[data-color-mode="dark"] .phone-screen-metric-icon {
 
 html.dark .phone-article-footer,
 html[data-color-mode="dark"] .phone-article-footer {
-  background: #191919;
-  border-top-color: rgba(255, 255, 255, 0.08);
-  color: #7b8698;
+  background: var(--bg-preview, #2B2B28);
+  border-top-color: var(--border-subtle, rgba(255, 255, 255, 0.08));
+  color: var(--text-muted, #8C909A);
 }
 
 .phone-home-indicator {
@@ -3134,7 +3186,7 @@ html[data-color-mode="dark"] .phone-article-footer {
 
 html.dark .phone-home-indicator,
 html[data-color-mode="dark"] .phone-home-indicator {
-  background: #191919;
+  background: var(--bg-preview, #2B2B28);
 }
 
 .phone-home-indicator::after {
