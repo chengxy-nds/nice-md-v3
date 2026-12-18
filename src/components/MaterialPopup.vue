@@ -910,7 +910,7 @@ html[data-color-mode="dark"] .drawer-search-bar {
 
 html.dark .search-input,
 html[data-color-mode="dark"] .search-input {
-  background: #181816;
+  background: var(--surface-input, #181816);
   border-color: var(--border-color, rgba(255, 255, 255, 0.1));
   color: var(--text-main, #F5F4F0);
 }
@@ -967,22 +967,22 @@ html[data-color-mode="dark"] .drawer-materials-stream {
 
 html.dark .stream-material-row,
 html[data-color-mode="dark"] .stream-material-row {
-  background: #191919;
-  color: #E7E5E0;
-  border-color: rgba(255, 255, 255, 0.1);
+  background: var(--surface-subtle, #191919);
+  color: var(--text-main, #E7E5E0);
+  border-color: var(--border-subtle, rgba(255, 255, 255, 0.1));
 }
 
 html.dark .stream-material-row:hover,
 html[data-color-mode="dark"] .stream-material-row:hover {
-  background: #262624;
-  border-color: rgba(255, 255, 255, 0.2);
+  background: var(--surface-base, #262624);
+  border-color: var(--border-color, rgba(255, 255, 255, 0.2));
 }
 
 html.dark .stream-material-row.is-selected,
 html[data-color-mode="dark"] .stream-material-row.is-selected {
-  background: #282826;
+  background: var(--surface-elevated, #282826);
   border-color: var(--brand-primary, #F4F3EF);
-  box-shadow: 0 0 0 2px rgba(244, 243, 239, 0.18);
+  box-shadow: 0 0 0 2px var(--brand-primary-subtle, rgba(244, 243, 239, 0.18));
 }
 
 html.dark .row-selected-pill,

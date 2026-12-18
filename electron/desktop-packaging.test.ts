@@ -108,6 +108,11 @@ test('GitHub Actions desktop workflow triggers on push and uploads directly to G
   assert.match(wf, /node scripts\/resolve-next-version\.cjs/);
   assert.match(wf, /node scripts\/github-release\.cjs create-draft/);
   assert.match(wf, /node scripts\/github-release\.cjs upload-assets dist_electron/);
+  assert.match(wf, /build-extension:/);
+  assert.match(wf, /EXTENSION_BUILD:\s*'1'/);
+  assert.match(wf, /node scripts\/package-extension\.cjs --version/);
+  assert.match(wf, /node scripts\/github-release\.cjs upload-assets dist_extension/);
+  assert.match(wf, /EXT_ASSETS_META:/);
   assert.match(wf, /node scripts\/github-release\.cjs finalize/);
   assert.doesNotMatch(wf, /actions\/upload-artifact/, 'must not use Actions Artifact storage which hits the 500 MB free-tier quota');
   assert.doesNotMatch(wf, /actions\/download-artifact/, 'must not depend on Actions Artifact storage');
@@ -125,9 +130,11 @@ test('all Electron and build scripts pass Node syntax verification', () => {
     'electron/desktop-bridge.cjs',
     'electron/cors-headers.cjs',
     'electron/silent-updater.cjs',
+    'electron/update-mirrors.cjs',
     'scripts/build-desktop.cjs',
     'scripts/desktop-after-pack.cjs',
     'scripts/generate-desktop-icons.cjs',
+    'scripts/package-extension.cjs',
     'scripts/github-release.cjs',
     'scripts/sync-adapters.cjs',
     'scripts/resolve-next-version.cjs',
@@ -261,6 +268,7 @@ test('desktop packaging enforces bundle size optimizations and Electron runtime 
     'electron/cors-headers.cjs',
     'electron/publish-adapters.cjs',
     'electron/silent-updater.cjs',
+    'electron/update-mirrors.cjs',
     'api/lib/proxy-shared.js',
   ];
   const nodeBuiltins = new Set([
@@ -389,6 +397,7 @@ test('github-release script creates draft release, uploads installers directly w
   try {
     fs.writeFileSync(path.join(tmpDir, 'EasyMD-1.0.10-win-x64-nsis.exe'), Buffer.from('win-installer-bytes'));
     fs.writeFileSync(path.join(tmpDir, 'EasyMD-1.0.10-mac-arm64.dmg'), Buffer.from('mac-dmg-bytes'));
+    fs.writeFileSync(path.join(tmpDir, 'EasyMD-1.0.10-chrome-extension.zip'), Buffer.from('ext-zip-bytes'));
     fs.writeFileSync(path.join(tmpDir, 'ignored.txt'), Buffer.from('should-not-upload'));
 
     const draft = await ghRelease.ensureDraftRelease({
@@ -408,8 +417,12 @@ test('github-release script creates draft release, uploads installers directly w
       dir: tmpDir,
       fetchImpl: mockFetch,
     });
-    assert.equal(meta.length, 2);
+    assert.equal(meta.length, 3);
     assert.equal(uploadedFiles.has('ignored.txt'), false);
+
+    const extMeta = meta.find((m: any) => m.name.includes('chrome-extension'));
+    const macMeta = meta.find((m: any) => m.name.endsWith('.dmg'));
+    const winMeta = meta.find((m: any) => m.name.endsWith('.exe'));
 
     const finalized = await ghRelease.finalizeRelease({
       repo: 'owner/easymd',
@@ -419,18 +432,21 @@ test('github-release script creates draft release, uploads installers directly w
       version: '1.0.10',
       sha: 'abc1234',
       publish: true,
-      macAssetsMeta: [meta[0]],
-      winAssetsMeta: [meta[1]],
+      macAssetsMeta: [macMeta],
+      winAssetsMeta: [winMeta],
+      extAssetsMeta: [extMeta],
       fetchImpl: mockFetch,
     });
 
     assert.equal(finalized.release.draft, false);
     assert.equal(finalized.release.make_latest, 'true');
+    assert.match(finalized.release.body, /EasyMD-1\.0\.10-chrome-extension\.zip/);
     assert.ok(uploadedFiles.has('SHA256SUMS.txt'));
     assert.ok(uploadedFiles.has('latest.json'));
     const latestJson = JSON.parse(uploadedFiles.get('latest.json')!.toString('utf8'));
     assert.equal(latestJson.tag, 'v1.0.10');
-    assert.equal(latestJson.assets.length, 2);
+    assert.equal(latestJson.assets.length, 3);
+    assert.match(latestJson.assets[0].sha256, /^[a-f0-9]{64}$/);
     assert.match(latestJson.assets[0].browser_download_url, /releases\/download\/v1\.0\.10\//);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });

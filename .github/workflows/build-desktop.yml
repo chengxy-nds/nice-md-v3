@@ -185,9 +185,49 @@ jobs:
           RELEASE_ID: ${{ needs.prepare.outputs.release_id }}
         run: node scripts/github-release.cjs upload-assets dist_electron
 
+  build-extension:
+    name: 浏览器插件包 (Chrome / Edge 完整工作台版)
+    needs: prepare
+    runs-on: ubuntu-latest
+    outputs:
+      assets_meta: ${{ steps.upload.outputs.assets_meta }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install project dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Apply upgraded release version & repo metadata (${{ needs.prepare.outputs.tag }})
+        run: |
+          npm version "${{ needs.prepare.outputs.version }}" --no-git-tag-version --allow-same-version
+          node -e "const fs=require('fs'),p=JSON.parse(fs.readFileSync('package.json','utf8'));if(process.env.GITHUB_REPOSITORY){p.repository='https://github.com/'+process.env.GITHUB_REPOSITORY;}fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n');"
+
+      - name: Build embedded EasyMD workspace & package Chrome extension
+        env:
+          EXTENSION_BUILD: '1'
+          VITE_GITHUB_REPO: ${{ github.repository }}
+        run: |
+          npx vite build
+          node scripts/package-extension.cjs --version "${{ needs.prepare.outputs.version }}" --with-app
+          ls -lh dist_extension/*.zip
+
+      - name: Upload Chrome extension package directly to GitHub Release
+        id: upload
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          RELEASE_ID: ${{ needs.prepare.outputs.release_id }}
+        run: node scripts/github-release.cjs upload-assets dist_extension
+
   release:
     name: 发布至 GitHub Releases (${{ needs.prepare.outputs.tag }})
-    needs: [prepare, build-mac, build-windows]
+    needs: [prepare, build-mac, build-windows, build-extension]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -210,5 +250,6 @@ jobs:
           RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
           MAC_ASSETS_META: ${{ needs.build-mac.outputs.assets_meta }}
           WIN_ASSETS_META: ${{ needs.build-windows.outputs.assets_meta }}
+          EXT_ASSETS_META: ${{ needs.build-extension.outputs.assets_meta }}
           PUBLISH_RELEASE: ${{ (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'push' || github.event.inputs.publish_release == 'true') && 'true' || 'false' }}
         run: node scripts/github-release.cjs finalize

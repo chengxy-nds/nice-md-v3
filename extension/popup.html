@@ -17,13 +17,14 @@
         <span class="brand-sub">发布助手</span>
       </div>
       <div class="header-actions">
-        <button id="btn-open-editor" class="btn-ghost-sm" type="button" title="打开 EasyMD 在线编辑器">
+        <button id="btn-open-editor" class="btn-ghost-sm" type="button" title="放大打开完整 EasyMD 编辑工作台">
           <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
             <polyline points="15 3 21 3 21 9"/>
-            <line x1="10" y1="14" x2="21" y2="3"/>
+            <polyline points="9 21 3 21 3 15"/>
+            <line x1="21" y1="3" x2="14" y2="10"/>
+            <line x1="3" y1="21" x2="10" y2="14"/>
           </svg>
-          <span>编辑器</span>
+          <span>放大工作台</span>
         </button>
         <button id="btn-refresh" class="btn-icon-sm" type="button" title="刷新平台登录状态" aria-label="刷新平台登录状态">
           <svg id="icon-refresh" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -153,7 +154,7 @@
           </div>
 
           <div class="edit-actions-primary">
-            <button id="btn-import-editor" class="btn-primary-md" type="button">导入 EasyMD</button>
+            <button id="btn-import-editor" class="btn-primary-md" type="button" title="放大展开完整 EasyMD 工作台，支持主题与样式编辑及多平台发布">放大完整编辑</button>
             <button id="btn-go-publish" class="btn-slate-md" type="button">多平台分发</button>
           </div>
 

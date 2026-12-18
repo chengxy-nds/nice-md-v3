@@ -1002,8 +1002,8 @@ html.dark .preview-right-bar {
 }
 
 html.dark .preview-right-bar::before {
-  background: var(--glass-chrome-bg);
-  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.07);
+  background: var(--glass-chrome-bg, var(--surface-base));
+  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.05);
 }
 
 .bar-top,
@@ -1051,8 +1051,8 @@ html.dark .preview-right-bar::before {
   }
   html.dark .theme-sidebar-wrapper,
   html[data-color-mode="dark"] .theme-sidebar-wrapper {
-    background: #242422;
-    border-top-color: rgba(255, 255, 255, 0.14);
+    background: var(--surface-base, #242422);
+    border-top-color: var(--border-color, rgba(255, 255, 255, 0.14));
     box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.50);
   }
   .theme-slide-enter-active,
@@ -1235,19 +1235,19 @@ html.dark .bar-divider {
 
 html.dark .bar-publish-btn,
 html.dark .bar-action-btn {
-  color: #B2AFA7;
+  color: var(--text-secondary, #B2AFA7);
   background: transparent;
 }
 
 html.dark .bar-publish-btn,
 html.dark .bar-action-btn.copy-main-btn {
-  color: #D1CFC9;
+  color: var(--text-main, #D1CFC9);
 }
 
 html.dark .bar-publish-btn:hover,
 html.dark .bar-action-btn.copy-main-btn:hover,
 html.dark .bar-action-btn:hover {
-  color: #ECEAE4;
+  color: #F4F5F7;
 }
 
 /* 水滴按压微形变回弹 */
@@ -1265,11 +1265,11 @@ html.dark .bar-action-btn:hover {
 }
 
 html.dark .bar-action-btn.is-active {
-  color: #ECEAE4;
-  background: #31312E;
+  color: var(--text-main, #ECEAE4);
+  background: var(--surface-active, #31312E);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    0 0 0 1px rgba(255, 255, 255, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 0 0 1px var(--border-strong, rgba(255, 255, 255, 0.14)),
     0 2px 8px -1px rgba(0, 0, 0, 0.36);
 }
 
@@ -1402,9 +1402,9 @@ html.dark .bar-action-btn.is-active {
 }
 
 html.dark .right-tooltip {
-  background: #262624;
+  background: var(--surface-popover-solid, #262624);
   border-color: rgba(255, 255, 255, 0.12);
-  color: #F5F4F0;
+  color: var(--text-main, #F5F4F0);
   box-shadow: 0 8px 24px -2px rgba(0, 0, 0, 0.5), 0 2px 6px -1px rgba(0, 0, 0, 0.3);
 }
 

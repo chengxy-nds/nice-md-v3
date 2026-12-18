@@ -3964,7 +3964,8 @@ async function startDirectUpdateDownload(assetOverride = null) {
     const res = await window.electronAPI.downloadUpdate({
       url: asset.browser_download_url,
       fileName,
-      version: targetVersion
+      version: targetVersion,
+      sha256: asset.sha256 || ''
     });
 
     if (res?.success && res.filePath) {

@@ -680,7 +680,7 @@ html[data-color-mode="dark"] .btn-header-sync.is-syncing .header-sync-text {
 
 html.dark .header-sync-dropdown,
 html[data-color-mode="dark"] .header-sync-dropdown {
-  background: #262624;
+  background: var(--surface-popover-solid, #262624);
   border-color: rgba(255, 255, 255, 0.13);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.12),

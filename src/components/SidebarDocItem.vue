@@ -629,7 +629,7 @@ html.dark .file-row.is-drop-after::before {
 
 html.dark .file-row.is-drop-before::after,
 html.dark .file-row.is-drop-after::after {
-  background: #20201e;
+  background: var(--surface-base, #20201e);
   border-color: var(--brand-primary, #1FD1E0);
 }
 
@@ -909,9 +909,9 @@ html.dark .more {
 }
 
 html.dark .rename-input {
-  border-color: rgba(255, 255, 255, 0.14);
-  background: #181816;
-  color: #F5F4F0;
+  border-color: var(--border-color, rgba(255, 255, 255, 0.14));
+  background: var(--surface-input, #181816);
+  color: var(--text-main, #F5F4F0);
   box-shadow: none;
 }
 
@@ -920,40 +920,35 @@ html.dark .rename-input:focus {
   box-shadow: 0 0 0 2px var(--brand-primary-subtle);
 }
 
-/* Floating Dropdown Context Menu (Liquid Glass Droplet) */
+/* Floating Dropdown Context Menu (Pixel-Crisp Native DPI Rendering) */
 .doc-menu-dropdown {
   position: fixed;
   z-index: 1500;
-  min-width: 148px;
-  background: var(--glass-popover-bg);
-  backdrop-filter: var(--glass-popover-blur);
-  -webkit-backdrop-filter: var(--glass-popover-blur);
-  border: 1px solid var(--glass-popover-border);
-  border-radius: 14px;
+  min-width: 152px;
+  background: var(--surface-popover-solid, #ffffff);
+  border: 1px solid var(--border-color, rgba(24, 24, 27, 0.10));
+  border-radius: 12px;
   padding: 5px;
-  box-shadow: var(--glass-popover-shadow);
-  transform-origin: top right;
-  animation: menuFadeIn 340ms cubic-bezier(0.20, 1.24, 0.32, 1) both;
-  will-change: transform, opacity;
+  box-shadow:
+    0 12px 30px -8px rgba(15, 23, 42, 0.16),
+    0 2px 6px rgba(15, 23, 42, 0.06);
+  animation: menuFadeIn 115ms cubic-bezier(0.2, 0, 0, 1);
   user-select: none;
   box-sizing: border-box;
 }
 
 .doc-menu-dropdown.is-flip-up {
-  transform-origin: bottom right;
   animation-name: menuFadeInUp;
 }
 
 @keyframes menuFadeIn {
-  0% { opacity: 0; transform: translateY(-8px) scale(0.82, 0.74); }
-  58% { opacity: 1; transform: translateY(1.5px) scale(1.022, 1.014); }
-  100% { opacity: 1; transform: translateY(0) scale(1, 1); }
+  0% { opacity: 0; transform: translateY(-4px); }
+  100% { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes menuFadeInUp {
-  0% { opacity: 0; transform: translateY(8px) scale(0.82, 0.74); }
-  58% { opacity: 1; transform: translateY(-1.5px) scale(1.022, 1.014); }
-  100% { opacity: 1; transform: translateY(0) scale(1, 1); }
+  0% { opacity: 0; transform: translateY(4px); }
+  100% { opacity: 1; transform: translateY(0); }
 }
 
 .menu-item {
@@ -1010,22 +1005,24 @@ html.dark .rename-input:focus {
 }
 
 html.dark .doc-menu-dropdown {
-  background: var(--glass-popover-bg);
-  border-color: var(--glass-popover-border);
-  box-shadow: var(--glass-popover-shadow);
+  background: var(--surface-popover-solid, #2B2B28);
+  border-color: var(--border-strong, rgba(255, 255, 255, 0.14));
+  box-shadow:
+    0 14px 36px -6px rgba(0, 0, 0, 0.56),
+    0 2px 8px rgba(0, 0, 0, 0.32);
 }
 
 html.dark .menu-item {
-  color: #cbd5e1;
+  color: var(--text-main, #DFE1E5);
 }
 
 html.dark .menu-item:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--surface-hover, rgba(255, 255, 255, 0.08));
   color: #ffffff;
 }
 
 html.dark .menu-divider {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--border-subtle, rgba(255, 255, 255, 0.08));
 }
 
 /* ── iOS 26 inset grouped-list rows (mobile only, ≤960px) ──

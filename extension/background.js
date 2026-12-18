@@ -774,8 +774,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.type === 'PING') {
-    sendResponse({ status: 'PONG', version: '1.3.0' });
+    const manifestVersion = (chrome.runtime.getManifest && chrome.runtime.getManifest()?.version) || '1.3.0';
+    sendResponse({ status: 'PONG', version: manifestVersion, hasEmbeddedApp: true });
     return;
+  }
+
+  if (message.type === 'OPEN_EXTENSION_EDITOR') {
+    openOrFocusExtensionEditorTab({
+      notifyImport: false,
+      createNew: Boolean(message.createNew),
+    })
+      .then((result) => sendResponse({ success: true, ...result }))
+      .catch((err) => sendResponse({ success: false, error: err && err.message ? err.message : '无法打开完整工作台' }));
+    return true;
   }
 
   // 1. Get current active config (auto-migrating stale built-in URLs/selectors)
@@ -1217,9 +1228,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
-  // 7. Save extracted article and redirect to NiceMD editor
+  // 7. Save extracted article and open full-size EasyMD workspace (embedded extension app first)
   if (message.type === 'EXTRACTED_ARTICLE_IMPORT') {
-    const { title, markdown, html, sourceUrl } = message.payload;
+    const { title, markdown, html, sourceUrl, target } = message.payload || {};
     chrome.storage.local.set({
       pending_import_article: {
         title,
@@ -1229,19 +1240,29 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         timestamp: Date.now()
       }
     }, async () => {
-      const tab = await findNiceMDTab();
-      if (tab) {
-        chrome.tabs.update(tab.id, { active: true });
-        chrome.windows.update(tab.windowId, { focused: true });
-        chrome.tabs.sendMessage(tab.id, { type: 'IMPORT_NOTIFICATION' }, (res) => {
-          if (chrome.runtime.lastError) {
-            // tab might not be listening yet, ignore
+      try {
+        if (target === 'web') {
+          const tab = await findNiceMDTab();
+          if (tab) {
+            chrome.tabs.update(tab.id, { active: true });
+            chrome.windows.update(tab.windowId, { focused: true });
+            chrome.tabs.sendMessage(tab.id, { type: 'IMPORT_NOTIFICATION' }, () => {
+              if (chrome.runtime.lastError) {
+                // tab might not be listening yet, ignore
+              }
+            });
+          } else {
+            chrome.tabs.create({ url: 'https://easymd.xiaofucode.com/' });
           }
-        });
-      } else {
-        chrome.tabs.create({ url: 'https://easymd.xiaofucode.com/' });
+          sendResponse({ success: true, mode: 'web' });
+          return;
+        }
+
+        const result = await openOrFocusExtensionEditorTab({ notifyImport: true });
+        sendResponse({ success: true, ...result });
+      } catch (err) {
+        sendResponse({ success: false, error: err && err.message ? err.message : '打开编辑器失败' });
       }
-      sendResponse({ success: true });
     });
     return true; // async response
   }
@@ -1286,6 +1307,64 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true; // async response
   }
 });
+
+async function hasEmbeddedExtensionApp() {
+  try {
+    const appUrl = chrome.runtime.getURL('app/index.html');
+    const resp = await fetch(appUrl);
+    return resp.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function openOrFocusExtensionEditorTab({ notifyImport = false, createNew = false } = {}) {
+  const appBaseUrl = chrome.runtime.getURL('app/index.html');
+  const embeddedAvailable = await hasEmbeddedExtensionApp();
+
+  if (embeddedAvailable) {
+    const tabs = await chrome.tabs.query({});
+    const existingTab = tabs.find((t) => typeof t.url === 'string' && t.url.startsWith(appBaseUrl));
+    if (existingTab && existingTab.id) {
+      await chrome.tabs.update(existingTab.id, { active: true });
+      if (existingTab.windowId) {
+        await chrome.windows.update(existingTab.windowId, { focused: true });
+      }
+      if (notifyImport) {
+        chrome.tabs.sendMessage(existingTab.id, { type: 'IMPORT_NOTIFICATION' }, () => {
+          if (chrome.runtime.lastError) {
+            // Embedded workspace also checks pending import on focus/visibility
+          }
+        });
+      }
+      return { mode: 'extension', tabId: existingTab.id, reused: true };
+    }
+
+    const targetUrl = createNew ? `${appBaseUrl}?source=extension&new=1` : `${appBaseUrl}?source=extension`;
+    const created = await chrome.tabs.create({ url: targetUrl });
+    return { mode: 'extension', tabId: created ? created.id : null, reused: false };
+  }
+
+  // Fallback when running unpacked extension without built embedded app/
+  const webTab = await findNiceMDTab();
+  if (webTab && webTab.id) {
+    await chrome.tabs.update(webTab.id, { active: true });
+    if (webTab.windowId) {
+      await chrome.windows.update(webTab.windowId, { focused: true });
+    }
+    if (notifyImport) {
+      chrome.tabs.sendMessage(webTab.id, { type: 'IMPORT_NOTIFICATION' }, () => {
+        if (chrome.runtime.lastError) {
+          // ignore
+        }
+      });
+    }
+    return { mode: 'web', tabId: webTab.id, reused: true };
+  }
+
+  const created = await chrome.tabs.create({ url: 'https://easymd.xiaofucode.com/' });
+  return { mode: 'web', tabId: created ? created.id : null, reused: false };
+}
 
 // Helper to query open EasyMD editor tabs (prefers https://easymd.xiaofucode.com/)
 async function findNiceMDTab() {

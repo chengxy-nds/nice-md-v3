@@ -73,6 +73,7 @@ function buildLatestManifest({ repo, tag, version, assetsMeta, publishedAt = new
     assets: sorted.map((item) => ({
       name: item.name,
       size: item.size,
+      ...(item.sha256 ? { sha256: item.sha256 } : {}),
       browser_download_url: `https://github.com/${repo}/releases/download/${tag}/${encodeURIComponent(item.name)}`,
     })),
   };
@@ -80,7 +81,7 @@ function buildLatestManifest({ repo, tag, version, assetsMeta, publishedAt = new
 
 function buildReleaseBody({ version, tag, sha }) {
   return [
-    `## EasyMD ${tag} 桌面客户端安装包（macOS & Windows）`,
+    `## EasyMD ${tag} 桌面客户端与浏览器插件（macOS / Windows / Chrome）`,
     '',
     `> 本次构建由 GitHub Actions 自动完成（提交：\`${sha || ''}\`）。`,
     '',
@@ -97,10 +98,15 @@ function buildReleaseBody({ version, tag, sha }) {
     `- **标准安装版（推荐）**：下载 \`EasyMD-${version}-win-x64-nsis.exe\`（可自选安装目录，自动创建桌面快捷方式）`,
     `- **免安装绿色版**：下载 \`EasyMD-${version}-win-x64-portable.exe\`（双击即用，无需安装）`,
     '',
+    '### 浏览器插件（Chrome / Edge）',
+    `- **完整扩展包**：下载 \`EasyMD-${version}-chrome-extension.zip\`（已内置完整 EasyMD 排版工作台）`,
+    '- 解压后打开浏览器 `chrome://extensions`（或 `edge://extensions`），开启右上角「开发者模式」，点击「加载已解压的扩展程序」选择解压目录即可。',
+    '- 默认小窗一键提取当前网页正文并预览/分发；点击「放大工作台」或「放大完整编辑」即可在浏览器内直接展开完整编辑器、主题配置与多平台一键同步。',
+    '',
     '### 内置完整能力',
     '- 可视化自定义样式编辑 & 全套暗色兼容素材库',
     '- 公众号 / 网页文章链接采集（自动提取封面、转存图床、支持保留原样排版）',
-    '- 43 个主流平台免浏览器插件一键分发草稿',
+    '- 43 个主流平台一键分发草稿（客户端免插件，浏览器插件同享）',
     '',
   ].join('\n');
 }
@@ -318,9 +324,10 @@ async function finalizeRelease({
   publish = true,
   macAssetsMeta = [],
   winAssetsMeta = [],
+  extAssetsMeta = [],
   fetchImpl = globalThis.fetch,
 }) {
-  const merged = [...macAssetsMeta, ...winAssetsMeta]
+  const merged = [...macAssetsMeta, ...winAssetsMeta, ...extAssetsMeta]
     .filter((item) => item && item.name && item.sha256)
     .sort((a, b) => a.name.localeCompare(b.name));
 
@@ -437,6 +444,7 @@ async function main() {
     const publish = process.env.PUBLISH_RELEASE !== 'false';
     const macAssetsMeta = parseMetaJson(process.env.MAC_ASSETS_META);
     const winAssetsMeta = parseMetaJson(process.env.WIN_ASSETS_META);
+    const extAssetsMeta = parseMetaJson(process.env.EXT_ASSETS_META);
     if (!releaseId || !tag || !version) {
       throw new Error('RELEASE_ID, RELEASE_TAG, and RELEASE_VERSION are required');
     }
@@ -451,6 +459,7 @@ async function main() {
       publish,
       macAssetsMeta,
       winAssetsMeta,
+      extAssetsMeta,
     });
     return;
   }

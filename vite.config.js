@@ -465,7 +465,7 @@ function createZhuqueDetectMiddleware() {
 
 // https://vite.dev/config/
 export default defineConfig({
-  base: process.env.ELECTRON_BUILD === '1' ? './' : '/',
+  base: (process.env.ELECTRON_BUILD === '1' || process.env.EXTENSION_BUILD === '1') ? './' : '/',
   define: {
     __APP_VERSION__: JSON.stringify(BUILD_METADATA.version),
     __APP_GITHUB_REPO__: JSON.stringify(BUILD_METADATA.repoSlug),

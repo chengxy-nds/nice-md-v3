@@ -13,6 +13,11 @@ const {
   buildMacSilentInstallScript,
   isPathWritable,
 } = require('./silent-updater.cjs');
+const {
+  buildUpdateDownloadCandidates,
+  openFastestDownloadResponse,
+  verifyFileSha256,
+} = require('./update-mirrors.cjs');
 
 const isDev = process.env.NODE_ENV === 'development' || !app.isPackaged;
 const isMac = process.platform === 'darwin';
@@ -577,6 +582,7 @@ app.whenReady().then(async () => {
   ipcMain.handle('nicemd-download-update', async (event, payload = {}) => {
     const rawUrl = typeof payload?.url === 'string' ? payload.url.trim() : '';
     const version = typeof payload?.version === 'string' ? payload.version.trim() : '';
+    const expectedSha256 = typeof payload?.sha256 === 'string' ? payload.sha256.trim() : '';
     const fileName = sanitizeInstallerFileName(payload?.fileName, rawUrl);
 
     let shared;
@@ -622,19 +628,13 @@ app.whenReady().then(async () => {
 
     let writeStream = null;
     try {
-      const res = await net.fetch(urlCheck.url.href, {
-        method: 'GET',
-        redirect: 'follow',
+      const candidates = buildUpdateDownloadCandidates(urlCheck.url.href);
+      const { response: res } = await openFastestDownloadResponse({
+        candidates,
+        fetchImpl: (target, init) => net.fetch(target, init),
+        validateUrl: (u) => shared.validateExternalFetchUrl(u),
         signal: controller.signal,
       });
-
-      const finalCheck = shared.validateExternalFetchUrl(res.url || urlCheck.url.href);
-      if (!finalCheck.ok) {
-        throw new Error(`已拦截不安全的重定向目标：${finalCheck.error}`);
-      }
-      if (!res.ok || !res.body) {
-        throw new Error(`安装包下载失败 (HTTP ${res.status})`);
-      }
 
       const totalBytes = Number(res.headers.get('content-length') || '0') || 0;
       let receivedBytes = 0;
@@ -689,6 +689,13 @@ app.whenReady().then(async () => {
         writeStream.end((err) => (err ? reject(err) : resolve()));
       });
       writeStream = null;
+
+      if (expectedSha256) {
+        const check = verifyFileSha256(partPath, expectedSha256);
+        if (!check.skipped && !check.verified) {
+          throw new Error('安装包完整性校验未通过（SHA-256 不匹配），请重试');
+        }
+      }
 
       if (fs.existsSync(finalPath)) {
         try {

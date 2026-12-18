@@ -574,8 +574,8 @@ html.dark .syntax-variant-tabs {
 }
 
 html.dark .syntax-variant-tab.is-active {
-  background: #2c2c2a;
-  color: #f5f4f0;
+  background: var(--surface-elevated, #2c2c2a);
+  color: var(--text-main, #f5f4f0);
 }
 
 .syntax-section-block {
@@ -652,9 +652,9 @@ html.dark .syntax-inline-copy-btn:hover {
 }
 
 html.dark .syntax-source-pre {
-  background: #181816;
-  border-color: rgba(255, 255, 255, 0.08);
-  color: #e7e5e0;
+  background: var(--surface-input, #181816);
+  border-color: var(--border-subtle, rgba(255, 255, 255, 0.08));
+  color: var(--text-main, #e7e5e0);
 }
 
 .syntax-preview-stage {
@@ -780,8 +780,8 @@ html.dark .syntax-preview-stage {
 }
 
 html.dark .syntax-drawer-footer {
-  background: #242422;
-  border-top-color: rgba(255, 255, 255, 0.08);
+  background: var(--surface-base, #242422);
+  border-top-color: var(--border-subtle, rgba(255, 255, 255, 0.08));
 }
 
 .syntax-btn-secondary,
@@ -816,13 +816,13 @@ html.dark .syntax-drawer-footer {
 }
 
 html.dark .syntax-btn-secondary {
-  background: #2a2a28;
-  border-color: rgba(255, 255, 255, 0.12);
-  color: #f5f4f0;
+  background: var(--surface-elevated, #2a2a28);
+  border-color: var(--border-color, rgba(255, 255, 255, 0.12));
+  color: var(--text-main, #f5f4f0);
 }
 
 html.dark .syntax-btn-secondary:hover {
-  background: #343431;
+  background: var(--surface-hover, #343431);
 }
 
 .syntax-btn-primary {
@@ -879,7 +879,7 @@ html.dark .syntax-btn-secondary:hover {
 
   html.dark .syntax-drawer-panel,
   html[data-color-mode="dark"] .syntax-drawer-panel {
-    background: #20201e;
+    background: var(--surface-canvas, #20201e);
   }
 
   .syntax-drawer-header {
@@ -890,8 +890,8 @@ html.dark .syntax-btn-secondary:hover {
 
   html.dark .syntax-drawer-header,
   html[data-color-mode="dark"] .syntax-drawer-header {
-    background: #242422;
-    border-bottom-color: rgba(255, 255, 255, 0.08);
+    background: var(--surface-base, #242422);
+    border-bottom-color: var(--border-subtle, rgba(255, 255, 255, 0.08));
   }
 
   .syntax-drawer-body {
@@ -906,9 +906,9 @@ html.dark .syntax-btn-secondary:hover {
 
   html.dark .syntax-source-pre,
   html[data-color-mode="dark"] .syntax-source-pre {
-    background: #181816;
-    border-color: rgba(255, 255, 255, 0.1);
-    color: #e7e5e0;
+    background: var(--surface-input, #181816);
+    border-color: var(--border-subtle, rgba(255, 255, 255, 0.1));
+    color: var(--text-main, #e7e5e0);
   }
 
   .syntax-preview-stage {
@@ -918,13 +918,13 @@ html.dark .syntax-btn-secondary:hover {
 
   html.dark .syntax-preview-stage,
   html[data-color-mode="dark"] .syntax-preview-stage {
-    background: #1c1c1a;
-    border-color: rgba(255, 255, 255, 0.1);
+    background: var(--surface-subtle, #1c1c1a);
+    border-color: var(--border-subtle, rgba(255, 255, 255, 0.1));
   }
 
   html.dark .syntax-preview-paper,
   html[data-color-mode="dark"] .syntax-preview-paper {
-    color: #e7e5e0;
+    color: var(--text-main, #e7e5e0);
   }
 
   .syntax-drawer-footer {
@@ -935,8 +935,8 @@ html.dark .syntax-btn-secondary:hover {
 
   html.dark .syntax-drawer-footer,
   html[data-color-mode="dark"] .syntax-drawer-footer {
-    background: #242422;
-    border-top-color: rgba(255, 255, 255, 0.08);
+    background: var(--surface-base, #242422);
+    border-top-color: var(--border-subtle, rgba(255, 255, 255, 0.08));
   }
 
   .syntax-btn-secondary,

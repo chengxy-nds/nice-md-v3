@@ -705,29 +705,20 @@ html.dark .floating-petal-dock.is-expanded .petal-node-btn:hover,
 html[data-color-mode="dark"] .floating-petal-dock.is-expanded .petal-node-btn:hover,
 html.dark .floating-petal-dock.is-expanded .petal-node-btn:focus-visible,
 html[data-color-mode="dark"] .floating-petal-dock.is-expanded .petal-node-btn:focus-visible {
-  background: linear-gradient(
-    152deg,
-    rgba(74, 87, 112, 0.96) 0%,
-    rgba(54, 64, 83, 0.92) 100%
-  );
-  border-color: rgba(45, 212, 191, 0.52);
-  color: #5eead4;
+  background: var(--surface-hover, rgba(74, 87, 112, 0.96));
+  border-color: var(--brand-primary-border, rgba(45, 212, 191, 0.52));
+  color: var(--brand-primary, #5eead4);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.26),
     0 14px 30px -6px rgba(0, 0, 0, 0.52),
-    0 0 0 3px rgba(45, 212, 191, 0.16);
+    0 0 0 3px var(--brand-primary-subtle, rgba(45, 212, 191, 0.16));
 }
 
 html.dark .floating-petal-dock .petal-center-btn,
 html[data-color-mode="dark"] .floating-petal-dock .petal-center-btn {
   border-color: rgba(255, 255, 255, 0.22);
-  background: linear-gradient(
-    152deg,
-    rgba(66, 78, 100, 0.94) 0%,
-    rgba(47, 55, 72, 0.88) 58%,
-    rgba(56, 66, 86, 0.92) 100%
-  );
-  color: #f1f5f9;
+  background: var(--surface-elevated, rgba(56, 66, 86, 0.92));
+  color: var(--text-main, #f1f5f9);
   box-shadow:
     inset 0 1.5px 0 rgba(255, 255, 255, 0.22),
     inset 0 -1px 2px rgba(0, 0, 0, 0.34),
@@ -737,32 +728,32 @@ html[data-color-mode="dark"] .floating-petal-dock .petal-center-btn {
 
 html.dark .floating-petal-dock.is-expanded .petal-center-btn,
 html[data-color-mode="dark"] .floating-petal-dock.is-expanded .petal-center-btn {
-  border-color: rgba(45, 212, 191, 0.48);
-  color: #5eead4;
+  border-color: var(--brand-primary-border, rgba(45, 212, 191, 0.48));
+  color: var(--brand-primary, #5eead4);
   box-shadow:
     inset 0 1.5px 0 rgba(255, 255, 255, 0.24),
     0 14px 34px -8px rgba(0, 0, 0, 0.52),
-    0 0 0 4px rgba(45, 212, 191, 0.14);
+    0 0 0 4px var(--brand-primary-subtle, rgba(45, 212, 191, 0.14));
 }
 
 html.dark .floating-petal-dock .petal-center-btn.is-active,
 html[data-color-mode="dark"] .floating-petal-dock .petal-center-btn.is-active {
-  background: #2c2c2a;
-  border-color: rgba(45, 212, 191, 0.56);
-  color: #5eead4;
+  background: var(--surface-active, #2c2c2a);
+  border-color: var(--brand-primary-border, rgba(45, 212, 191, 0.56));
+  color: var(--brand-primary, #5eead4);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.16),
     0 14px 30px -8px rgba(0, 0, 0, 0.50),
-    0 0 0 3px rgba(45, 212, 191, 0.18);
+    0 0 0 3px var(--brand-primary-subtle, rgba(45, 212, 191, 0.18));
 }
 
 html.dark .floating-petal-dock .petal-tip,
 html[data-color-mode="dark"] .floating-petal-dock .petal-tip,
 html.dark .floating-petal-dock .petal-center-tip,
 html[data-color-mode="dark"] .floating-petal-dock .petal-center-tip {
-  color: #f5f4f0;
-  background: #262624;
-  border-color: rgba(255, 255, 255, 0.14);
+  color: var(--text-main, #f5f4f0);
+  background: var(--surface-popover-solid, #262624);
+  border-color: var(--border-color, rgba(255, 255, 255, 0.14));
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.12),
     0 10px 24px -6px rgba(0, 0, 0, 0.46);

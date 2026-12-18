@@ -804,8 +804,8 @@ function getSwatch(theme) {
 
 html.dark .tc-studio,
 html[data-color-mode="dark"] .tc-studio {
-  background: #1c1c1a;
-  color: #eae8e2;
+  background: var(--surface-canvas, #1c1c1a);
+  color: var(--text-main, #eae8e2);
 }
 
 /* ============================================================================
@@ -826,8 +826,8 @@ html[data-color-mode="dark"] .tc-studio {
 
 html.dark .tc-topbar,
 html[data-color-mode="dark"] .tc-topbar {
-  background: #1c1c1a;
-  border-bottom-color: rgba(255, 255, 255, 0.075);
+  background: var(--surface-base, #1c1c1a);
+  border-bottom-color: var(--border-subtle, rgba(255, 255, 255, 0.075));
 }
 
 .tc-topbar-left {
@@ -1073,22 +1073,22 @@ html[data-color-mode="dark"] .tc-seg-btn.is-active {
 
 html.dark .tc-inspector-toggle,
 html[data-color-mode="dark"] .tc-inspector-toggle {
-  background: linear-gradient(160deg, #353532 0%, #2a2a27 100%);
-  border-color: rgba(255, 255, 255, 0.18);
-  color: #f2f0ea;
+  background: var(--surface-elevated, #2e2e2b);
+  border-color: var(--border-color, rgba(255, 255, 255, 0.18));
+  color: var(--text-main, #f2f0ea);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
     inset 0 -1px 0 rgba(0, 0, 0, 0.28),
     0 2px 8px -2px rgba(0, 0, 0, 0.40);
 }
 
 html.dark .tc-inspector-toggle:hover,
 html[data-color-mode="dark"] .tc-inspector-toggle:hover {
-  background: linear-gradient(160deg, #40403c 0%, #343430 100%);
+  background: var(--surface-hover, #383834);
   border-color: rgba(255, 255, 255, 0.30);
   color: #ffffff;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.20),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
     inset 0 -1px 0 rgba(0, 0, 0, 0.28),
     0 6px 16px -4px rgba(0, 0, 0, 0.44);
 }
@@ -1123,8 +1123,8 @@ html[data-color-mode="dark"] .tc-inspector-toggle:focus-visible {
 
 html.dark .tc-rail,
 html[data-color-mode="dark"] .tc-rail {
-  background: #1c1c1a;
-  border-right-color: rgba(255, 255, 255, 0.075);
+  background: var(--surface-base, #1c1c1a);
+  border-right-color: var(--border-subtle, rgba(255, 255, 255, 0.075));
 }
 
 .tc-rail-controls {
@@ -1168,14 +1168,14 @@ html[data-color-mode="dark"] .tc-rail-controls {
 
 html.dark .tc-search-box,
 html[data-color-mode="dark"] .tc-search-box {
-  background: #252522;
+  background: var(--surface-input, #252522);
   border-color: transparent;
 }
 
 html.dark .tc-search-box:focus-within,
 html[data-color-mode="dark"] .tc-search-box:focus-within {
-  background: #2b2b27;
-  border-color: rgba(255, 255, 255, 0.22);
+  background: var(--surface-input-focus, #2b2b27);
+  border-color: var(--brand-primary-border, rgba(255, 255, 255, 0.22));
 }
 
 .tc-search-icon {
@@ -1293,11 +1293,11 @@ html[data-color-mode="dark"] .tc-search-clear:hover {
 
 html.dark .tc-new-theme-btn,
 html[data-color-mode="dark"] .tc-new-theme-btn {
-  border-color: rgba(255, 255, 255, 0.20);
-  background: #32322f;
-  color: #e6e4de;
+  border-color: var(--border-color, rgba(255, 255, 255, 0.20));
+  background: var(--surface-elevated, #32322f);
+  color: var(--text-main, #e6e4de);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
     inset 0 -1px 0 rgba(0, 0, 0, 0.28),
     0 2px 8px -2px rgba(0, 0, 0, 0.40);
 }
@@ -1310,10 +1310,10 @@ html[data-color-mode="dark"] .tc-new-theme-btn::after {
 html.dark .tc-new-theme-btn:hover,
 html[data-color-mode="dark"] .tc-new-theme-btn:hover {
   border-color: rgba(255, 255, 255, 0.32);
-  background: #3e3e3a;
-  color: #f4f2ec;
+  background: var(--surface-hover, #3e3e3a);
+  color: var(--text-main, #f4f2ec);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.20),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
     inset 0 -1px 0 rgba(0, 0, 0, 0.28),
     0 6px 16px -4px rgba(0, 0, 0, 0.42);
 }
@@ -1475,8 +1475,8 @@ html[data-color-mode="dark"] .tc-item:hover {
 
 html.dark .tc-item.is-selected,
 html[data-color-mode="dark"] .tc-item.is-selected {
-  background: rgba(45, 212, 191, 0.11);
-  border-color: rgba(45, 212, 191, 0.26);
+  background: var(--brand-primary-subtle, rgba(45, 212, 191, 0.11));
+  border-color: var(--brand-primary-border, rgba(45, 212, 191, 0.26));
 }
 
 .tc-item-trigger {
@@ -1541,7 +1541,7 @@ html[data-color-mode="dark"] .tc-theme-name {
 
 html.dark .tc-item.is-selected .tc-theme-name,
 html[data-color-mode="dark"] .tc-item.is-selected .tc-theme-name {
-  color: #2dd4bf;
+  color: var(--brand-primary, #2dd4bf);
 }
 
 .tc-current-tag {
@@ -1557,7 +1557,7 @@ html[data-color-mode="dark"] .tc-item.is-selected .tc-theme-name {
 
 html.dark .tc-item.is-selected .tc-current-tag,
 html[data-color-mode="dark"] .tc-item.is-selected .tc-current-tag {
-  color: #2dd4bf;
+  color: var(--brand-primary, #2dd4bf);
 }
 
 .tc-item:hover .tc-current-tag,
@@ -1620,7 +1620,7 @@ html[data-color-mode="dark"] .tc-icon-btn:hover {
 
 html.dark .tc-icon-btn.is-confirm,
 html[data-color-mode="dark"] .tc-icon-btn.is-confirm {
-  color: #2dd4bf;
+  color: var(--brand-primary, #2dd4bf);
 }
 
 html.dark .tc-icon-btn.is-danger:hover,
@@ -1654,9 +1654,9 @@ html[data-color-mode="dark"] .tc-icon-btn.is-danger:hover {
 
 html.dark .tc-rename-input,
 html[data-color-mode="dark"] .tc-rename-input {
-  background: #181816;
-  border-color: rgba(45, 212, 191, 0.45);
-  color: #f5f4f0;
+  background: var(--surface-input, #181816);
+  border-color: var(--brand-primary-border, rgba(45, 212, 191, 0.45));
+  color: var(--text-main, #f5f4f0);
 }
 
 .tc-rename-actions {
@@ -1709,9 +1709,9 @@ html[data-color-mode="dark"] .tc-rename-input {
 
 html.dark .tc-empty-cta,
 html[data-color-mode="dark"] .tc-empty-cta {
-  background: #252522;
-  border-color: rgba(255, 255, 255, 0.14);
-  color: #eae8e2;
+  background: var(--surface-elevated, #252522);
+  border-color: var(--border-color, rgba(255, 255, 255, 0.14));
+  color: var(--text-main, #eae8e2);
 }
 
 /* ============================================================================
@@ -1729,7 +1729,7 @@ html[data-color-mode="dark"] .tc-empty-cta {
 
 html.dark .tc-canvas,
 html[data-color-mode="dark"] .tc-canvas {
-  background: #141413;
+  background: var(--surface-canvas, #141413);
 }
 
 .tc-fallback-note {
@@ -1805,9 +1805,9 @@ html[data-color-mode="dark"] .tc-canvas {
 
 html.dark .tc-preview-frame :deep(.preview-scroll-quick-btn),
 html[data-color-mode="dark"] .tc-preview-frame :deep(.preview-scroll-quick-btn) {
-  background: linear-gradient(160deg, #353532 0%, #2a2a27 100%);
-  border-color: rgba(255, 255, 255, 0.18);
-  color: #d6d3cb;
+  background: var(--surface-elevated, #2e2e2b);
+  border-color: var(--border-color, rgba(255, 255, 255, 0.18));
+  color: var(--text-secondary, #d6d3cb);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.14),
     0 3px 10px -2px rgba(0, 0, 0, 0.44);
@@ -1815,7 +1815,7 @@ html[data-color-mode="dark"] .tc-preview-frame :deep(.preview-scroll-quick-btn) 
 
 html.dark .tc-preview-frame :deep(.preview-scroll-quick-btn:hover),
 html[data-color-mode="dark"] .tc-preview-frame :deep(.preview-scroll-quick-btn:hover) {
-  background: linear-gradient(160deg, #40403c 0%, #343430 100%);
+  background: var(--surface-hover, #383834);
   border-color: rgba(255, 255, 255, 0.30);
   color: #ffffff;
 }
@@ -1833,8 +1833,8 @@ html[data-color-mode="dark"] .tc-preview-frame :deep(.preview-scroll-quick-btn:h
 
 html.dark .tc-preview-frame,
 html[data-color-mode="dark"] .tc-preview-frame {
-  background: #1f1f1d;
-  border-color: rgba(255, 255, 255, 0.09);
+  background: var(--surface-subtle, #1f1f1d);
+  border-color: var(--border-subtle, rgba(255, 255, 255, 0.09));
   box-shadow:
     0 18px 42px -16px rgba(0, 0, 0, 0.55),
     0 0 0 1px rgba(0, 0, 0, 0.25);
@@ -1862,8 +1862,8 @@ html[data-color-mode="dark"] .tc-preview-frame.is-mobile {
 
 html.dark .tc-inspector,
 html[data-color-mode="dark"] .tc-inspector {
-  background: #1c1c1a;
-  border-left-color: rgba(255, 255, 255, 0.075);
+  background: var(--surface-base, #1c1c1a);
+  border-left-color: var(--border-subtle, rgba(255, 255, 255, 0.075));
 }
 
 /* Seamlessly align embedded customizer surfaces */
@@ -1878,13 +1878,13 @@ html[data-color-mode="dark"] .tc-inspector {
 
 html.dark .tc-inspector :deep(.theme-customizer-panel.is-embedded),
 html[data-color-mode="dark"] .tc-inspector :deep(.theme-customizer-panel.is-embedded) {
-  background: #1c1c1a;
+  background: var(--surface-base, #1c1c1a);
 }
 
 html.dark .tc-inspector :deep(.customizer-footer),
 html[data-color-mode="dark"] .tc-inspector :deep(.customizer-footer) {
-  background: #1c1c1a;
-  border-top-color: rgba(255, 255, 255, 0.075);
+  background: var(--surface-base, #1c1c1a);
+  border-top-color: var(--border-subtle, rgba(255, 255, 255, 0.075));
 }
 
 /* ============================================================================
@@ -1918,8 +1918,8 @@ html[data-color-mode="dark"] .tc-inspector :deep(.customizer-footer) {
 
 html.dark .tc-modal-card,
 html[data-color-mode="dark"] .tc-modal-card {
-  background: #222220;
-  border-color: rgba(255, 255, 255, 0.11);
+  background: var(--surface-modal-solid, #222220);
+  border-color: var(--border-color, rgba(255, 255, 255, 0.11));
   box-shadow: 0 28px 60px -16px rgba(0, 0, 0, 0.65);
 }
 
@@ -1995,14 +1995,14 @@ html[data-color-mode="dark"] .tc-field-label {
 
 html.dark .tc-text-input,
 html[data-color-mode="dark"] .tc-text-input {
-  background: #181816;
-  border-color: rgba(255, 255, 255, 0.16);
-  color: #f5f4f0;
+  background: var(--surface-input, #181816);
+  border-color: var(--border-color, rgba(255, 255, 255, 0.16));
+  color: var(--text-main, #f5f4f0);
 }
 
 html.dark .tc-text-input:focus,
 html[data-color-mode="dark"] .tc-text-input:focus {
-  border-color: #2dd4bf;
+  border-color: var(--brand-primary, #2dd4bf);
 }
 
 .tc-field-error {
@@ -2063,13 +2063,13 @@ html[data-color-mode="dark"] .tc-btn-cancel:hover {
 
 html.dark .tc-btn-submit,
 html[data-color-mode="dark"] .tc-btn-submit {
-  background: #eae8e2;
-  color: #141413;
+  background: var(--btn-primary-bg, #eae8e2);
+  color: var(--btn-primary-text, #141413);
 }
 
 html.dark .tc-btn-submit:hover,
 html[data-color-mode="dark"] .tc-btn-submit:hover {
-  background: #f5f4f0;
+  background: var(--btn-primary-hover, #f5f4f0);
 }
 
 /* ============================================================================

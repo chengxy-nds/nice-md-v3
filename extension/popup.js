@@ -164,33 +164,13 @@ document.addEventListener('DOMContentLoaded', () => {
     if (tone === 'success') extractStatus.classList.add('is-success');
   }
 
-  async function openEasyMdEditor() {
-    const tabs = await chrome.tabs.query({});
-    const prodTab = tabs.find((t) => {
-      try {
-        return new URL(t.url).hostname === 'easymd.xiaofucode.com';
-      } catch {
-        return false;
+  function openEasyMdEditor(createNew = false) {
+    chrome.runtime.sendMessage({ type: 'OPEN_EXTENSION_EDITOR', createNew }, (response) => {
+      if (chrome.runtime.lastError || !response || !response.success) {
+        chrome.tabs.create({ url: EASYMD_EDITOR_URL });
       }
+      window.close();
     });
-    const fallbackLocalTab = !prodTab
-      ? tabs.find((t) => {
-          try {
-            const h = new URL(t.url).hostname;
-            return h === 'localhost' || h === '127.0.0.1';
-          } catch {
-            return false;
-          }
-        })
-      : null;
-
-    const targetTab = prodTab || fallbackLocalTab;
-    if (targetTab) {
-      chrome.tabs.update(targetTab.id, { active: true });
-      chrome.windows.update(targetTab.windowId, { focused: true });
-    } else {
-      chrome.tabs.create({ url: EASYMD_EDITOR_URL });
-    }
   }
 
   async function loadActiveTabInfo() {
@@ -566,7 +546,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   btnNewArticle.addEventListener('click', () => {
-    chrome.tabs.create({ url: EASYMD_EDITOR_URL });
+    openEasyMdEditor(true);
   });
 
   // Extract current page
@@ -670,7 +650,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setExtractHint('自动识别网页正文并转为 Markdown，支持即时预览与多平台分发。');
   });
 
-  // Import to https://easymd.xiaofucode.com/
+  // Expand extracted article into embedded full-size EasyMD workspace
   btnImportEditor.addEventListener('click', () => {
     const title = extTitle.value.trim();
     if (!title) {
@@ -681,7 +661,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const markdown = `# ${title}\n\n${extContent.value}`;
     btnImportEditor.disabled = true;
-    btnImportEditor.textContent = '正在导入…';
+    btnImportEditor.textContent = '正在展开…';
 
     chrome.runtime.sendMessage({
       type: 'EXTRACTED_ARTICLE_IMPORT',
@@ -689,14 +669,15 @@ document.addEventListener('DOMContentLoaded', () => {
         title,
         markdown,
         html: cachedHtml,
-        sourceUrl: cachedSourceUrl
+        sourceUrl: cachedSourceUrl,
+        target: 'extension'
       }
     }, (response) => {
       btnImportEditor.disabled = false;
-      btnImportEditor.textContent = '导入 EasyMD';
+      btnImportEditor.textContent = '放大完整编辑';
 
       if (chrome.runtime.lastError || !response || !response.success) {
-        showToast('导入失败，请稍后重试');
+        showToast('展开失败，请稍后重试');
       } else {
         cachedHtml = '';
         cachedSourceUrl = '';
@@ -705,8 +686,8 @@ document.addEventListener('DOMContentLoaded', () => {
         extPreview.innerHTML = '';
         extractorEditView.classList.add('hidden');
         extractorTriggerView.classList.remove('hidden');
-        setExtractHint('已导入至 EasyMD 编辑器', 'success');
-        showToast('已导入 EasyMD 编辑器');
+        setExtractHint('已展开至完整 EasyMD 工作台', 'success');
+        window.close();
       }
     });
   });

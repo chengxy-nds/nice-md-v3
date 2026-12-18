@@ -1065,8 +1065,8 @@ onUnmounted(() => {
 
   html.dark .cropper-modal-container,
   html[data-color-mode="dark"] .cropper-modal-container {
-    background: #20201e !important;
-    color: #F5F4F0;
+    background: var(--surface-modal-solid, #20201e) !important;
+    color: var(--text-main, #F5F4F0);
   }
 
   .cropper-header {
@@ -1079,7 +1079,7 @@ onUnmounted(() => {
 
   html.dark .cropper-header,
   html[data-color-mode="dark"] .cropper-header {
-    background: #242422 !important;
+    background: var(--surface-base, #242422) !important;
     border-bottom-color: rgba(255, 255, 255, 0.08) !important;
   }
 
@@ -1139,9 +1139,9 @@ onUnmounted(() => {
 
   html.dark .btn-close,
   html[data-color-mode="dark"] .btn-close {
-    background: #2c2c2a;
-    border-color: rgba(255, 255, 255, 0.12);
-    color: #E7E5E0;
+    background: var(--surface-elevated, #2c2c2a);
+    border-color: var(--border-color, rgba(255, 255, 255, 0.12));
+    color: var(--text-main, #E7E5E0);
   }
 
   .cropper-toolbar {
@@ -1155,7 +1155,7 @@ onUnmounted(() => {
 
   html.dark .cropper-toolbar,
   html[data-color-mode="dark"] .cropper-toolbar {
-    background: #242422 !important;
+    background: var(--surface-base, #242422) !important;
     border-bottom-color: rgba(255, 255, 255, 0.08) !important;
   }
 
@@ -1210,7 +1210,7 @@ onUnmounted(() => {
 
   html.dark .ratio-pill-btn.is-active,
   html[data-color-mode="dark"] .ratio-pill-btn.is-active {
-    background: #2c2c2a !important;
+    background: var(--surface-active, #2c2c2a) !important;
     color: var(--brand-primary) !important;
     box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
   }
@@ -1249,9 +1249,9 @@ onUnmounted(() => {
 
   html.dark .btn-transform,
   html[data-color-mode="dark"] .btn-transform {
-    background: #2a2a28 !important;
-    border-color: rgba(255, 255, 255, 0.12) !important;
-    color: #E7E5E0 !important;
+    background: var(--surface-elevated, #2a2a28) !important;
+    border-color: var(--border-color, rgba(255, 255, 255, 0.12)) !important;
+    color: var(--text-main, #E7E5E0) !important;
   }
 
   html.dark .btn-transform.is-active,
@@ -1266,7 +1266,7 @@ onUnmounted(() => {
   .cropper-stage {
     min-height: clamp(120px, 26vh, 200px);
     padding: 14px;
-    background: radial-gradient(circle at 50% 42%, #242422 0%, #161614 100%) !important;
+    background: radial-gradient(circle at 50% 42%, var(--surface-base, #242422) 0%, var(--surface-canvas, #161614) 100%) !important;
   }
 
   .stage-preview-canvas {
@@ -1314,7 +1314,7 @@ onUnmounted(() => {
 
   html.dark .cropper-footer,
   html[data-color-mode="dark"] .cropper-footer {
-    background: #242422 !important;
+    background: var(--surface-base, #242422) !important;
     border-top-color: rgba(255, 255, 255, 0.08) !important;
   }
 
@@ -1373,9 +1373,9 @@ onUnmounted(() => {
 
   html.dark .btn-footer-secondary,
   html[data-color-mode="dark"] .btn-footer-secondary {
-    background: #2c2c2a !important;
-    border-color: rgba(255, 255, 255, 0.14) !important;
-    color: #F5F4F0 !important;
+    background: var(--surface-elevated, #2c2c2a) !important;
+    border-color: var(--border-color, rgba(255, 255, 255, 0.14)) !important;
+    color: var(--text-main, #F5F4F0) !important;
   }
 
   .btn-footer-primary {
@@ -1445,8 +1445,8 @@ onUnmounted(() => {
 /* B. 弹窗过渡改走 style.css 的共享 nx-modal-lg。 */
 
 html.dark .cropper-modal-container {
-  background: #20201e;
-  border-color: rgba(255, 255, 255, 0.14);
+  background: var(--surface-modal-solid, #20201e);
+  border-color: var(--border-color, rgba(255, 255, 255, 0.14));
   box-shadow:
     0 28px 64px -16px rgba(0, 0, 0, 0.6),
     inset 0 1px 0 rgba(255, 255, 255, 0.12);
@@ -1455,8 +1455,8 @@ html.dark .cropper-modal-container {
 html.dark .cropper-header,
 html.dark .cropper-toolbar,
 html.dark .cropper-footer {
-  background: #242422;
-  border-color: rgba(255, 255, 255, 0.08);
+  background: var(--surface-base, #242422);
+  border-color: var(--border-subtle, rgba(255, 255, 255, 0.08));
   box-shadow: none;
 }
 

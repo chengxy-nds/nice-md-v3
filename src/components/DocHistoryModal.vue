@@ -857,8 +857,8 @@ html[data-color-mode="dark"] .btn-close-modal:hover {
 
 html.dark .history-sidebar,
 html[data-color-mode="dark"] .history-sidebar {
-  background: #1c1c1a;
-  border-right-color: rgba(255, 255, 255, 0.08);
+  background: var(--surface-canvas, #1c1c1a);
+  border-right-color: var(--border-subtle, rgba(255, 255, 255, 0.08));
 }
 
 .sidebar-top {
@@ -906,8 +906,8 @@ html[data-color-mode="dark"] .search-input {
 
 html.dark .search-input:focus,
 html[data-color-mode="dark"] .search-input:focus {
-  border-color: rgba(45, 212, 191, 0.55);
-  background: rgba(255, 255, 255, 0.09);
+  border-color: var(--brand-primary-border, rgba(45, 212, 191, 0.55));
+  background: var(--surface-input-focus, rgba(255, 255, 255, 0.09));
 }
 
 /* Manual snapshot inline create */
@@ -919,8 +919,8 @@ html[data-color-mode="dark"] .search-input:focus {
 
 html.dark .manual-create-card,
 html[data-color-mode="dark"] .manual-create-card {
-  background: rgba(45, 212, 191, 0.08);
-  border-bottom-color: rgba(45, 212, 191, 0.16);
+  background: var(--brand-primary-subtle, rgba(45, 212, 191, 0.08));
+  border-bottom-color: var(--brand-primary-border, rgba(45, 212, 191, 0.16));
 }
 
 .manual-input-row {
@@ -944,9 +944,9 @@ html[data-color-mode="dark"] .manual-create-card {
 
 html.dark .manual-name-input,
 html[data-color-mode="dark"] .manual-name-input {
-  background: #181816;
-  border-color: rgba(45, 212, 191, 0.45);
-  color: #f5f4f0;
+  background: var(--surface-input, #181816);
+  border-color: var(--brand-primary-border, rgba(45, 212, 191, 0.45));
+  color: var(--text-main, #f5f4f0);
 }
 
 .btn-manual-confirm {
@@ -1072,7 +1072,7 @@ html[data-color-mode="dark"] .timeline-card.is-active {
 
 html.dark .node-dot.is-manual,
 html[data-color-mode="dark"] .node-dot.is-manual {
-  background: #2dd4bf;
+  background: var(--brand-primary, #2dd4bf);
 }
 
 .timeline-card.is-active .node-dot {
@@ -1081,7 +1081,7 @@ html[data-color-mode="dark"] .node-dot.is-manual {
 
 html.dark .timeline-card.is-active .node-dot,
 html[data-color-mode="dark"] .timeline-card.is-active .node-dot {
-  background: #2dd4bf;
+  background: var(--brand-primary, #2dd4bf);
 }
 
 .node-line {
@@ -1144,7 +1144,7 @@ html[data-color-mode="dark"] .node-line {
 
 html.dark .badge-manual,
 html[data-color-mode="dark"] .badge-manual {
-  color: #2dd4bf;
+  color: var(--brand-primary, #2dd4bf);
 }
 
 .card-meta-row {

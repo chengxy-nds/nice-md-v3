@@ -8,6 +8,7 @@ export interface GithubAsset {
   browser_download_url: string;
   size?: number;
   content_type?: string;
+  sha256?: string;
 }
 
 export interface GithubRelease {
@@ -159,6 +160,7 @@ export function selectInstallerAssets(
     const name = String(a?.name || '').toLowerCase();
     return Boolean(a?.browser_download_url) &&
       (name.endsWith('.dmg') || name.endsWith('.exe') || name.endsWith('.zip')) &&
+      !name.includes('extension') &&
       !name.endsWith('.blockmap');
   });
 
@@ -175,7 +177,7 @@ export function selectInstallerAssets(
   if (normalizedPlatform === 'darwin') {
     const macAssets = downloadable.filter((a) => {
       const n = a.name.toLowerCase();
-      return n.includes('mac') || n.endsWith('.dmg') || n.endsWith('.zip');
+      return !n.includes('extension') && (n.includes('mac') || n.endsWith('.dmg') || n.endsWith('.zip'));
     });
     const archTag = normalizedArch === 'arm64' ? 'arm64' : 'x64';
     primary =
@@ -209,8 +211,9 @@ export function extractReleaseNotesSummary(body?: string, maxLines = 8): string 
   const skipSectionHeaders = [
     /^###\s+macOS 安装包/,
     /^###\s+Windows 安装包/,
+    /^###\s+浏览器插件/,
     /^###\s+内置完整能力/,
-    /^##\s+EasyMD\s+v[\d.]+\s+桌面客户端安装包/,
+    /^##\s+EasyMD\s+v[\d.]+\s+桌面客户端/,
     /^>\s*本次构建由\s*GitHub Actions/,
   ];
 
@@ -379,6 +382,7 @@ export function formatAssetDisplayLabel(asset: GithubAsset): string {
   if (name.endsWith('-portable.exe')) return `Windows 便携版 (.exe)${suffix}`;
   if (name.endsWith('.exe')) return `Windows (.exe)${suffix}`;
   if (name.endsWith('.zip')) {
+    if (name.includes('extension')) return `Chrome / Edge 浏览器插件 (.zip)${suffix}`;
     if (name.includes('arm64')) return `macOS Apple Silicon (.zip)${suffix}`;
     if (name.includes('x64')) return `macOS Intel (.zip)${suffix}`;
     return `macOS 压缩包 (.zip)${suffix}`;
@@ -417,6 +421,7 @@ export function parseLatestManifestJson(raw: unknown, repoSlug: string): GithubR
           name: a.name,
           browser_download_url: a.browser_download_url,
           size: typeof a.size === 'number' ? a.size : undefined,
+          ...(typeof a.sha256 === 'string' && a.sha256.trim() ? { sha256: a.sha256.trim() } : {}),
         }))
     : [];
   return {
@@ -552,21 +557,27 @@ export async function checkGithubReleaseUpdate(options: {
     }
   }
 
-  // Tier 1: Rate-limit-free GitHub Releases CDN manifest (`latest.json` uploaded by CI)
-  try {
-    const manifestRes = await fetchFn(
-      `https://github.com/${repoSlug}/releases/latest/download/latest.json`,
-      { headers: { Accept: 'application/json' } }
-    );
-    if (manifestRes.ok) {
-      const json = await manifestRes.json().catch(() => null);
-      const manifestRelease = parseLatestManifestJson(json, repoSlug);
-      if (manifestRelease) {
-        return buildSuccessUpdateResult(manifestRelease, repoSlug, currentVersion, platform, arch);
+  // Tier 1: Rate-limit-free GitHub Releases CDN manifest (`latest.json` uploaded by CI) + VPN-free domestic mirrors
+  const manifestUrls = [
+    `https://github.com/${repoSlug}/releases/latest/download/latest.json`,
+    `https://gh-proxy.com/https://github.com/${repoSlug}/releases/latest/download/latest.json`,
+    `https://ghfast.top/https://github.com/${repoSlug}/releases/latest/download/latest.json`,
+  ];
+  for (const manifestUrl of manifestUrls) {
+    try {
+      const manifestRes = await fetchFn(manifestUrl, {
+        headers: { Accept: 'application/json' },
+      });
+      if (manifestRes.ok) {
+        const json = await manifestRes.json().catch(() => null);
+        const manifestRelease = parseLatestManifestJson(json, repoSlug);
+        if (manifestRelease) {
+          return buildSuccessUpdateResult(manifestRelease, repoSlug, currentVersion, platform, arch);
+        }
       }
+    } catch {
+      // Try next mirror / fall through to Tier 2
     }
-  } catch {
-    // Fall through to Tier 2 / Tier 3
   }
 
   // Tier 2: Rate-limit-free public GitHub Releases Atom feed (bypasses 60/hr REST API 403 limit)

@@ -253,7 +253,7 @@ onBeforeUnmount(() => {
 .boot-loader-overlay.is-dark,
 html.dark .boot-loader-overlay,
 html[data-color-mode='dark'] .boot-loader-overlay {
-  --bl-bg: #20201e;
+  --bl-bg: var(--surface-canvas, #20201e);
   --bl-grid: rgba(255, 255, 255, 0.032);
   --bl-aura-cyan: rgba(244, 243, 239, 0.045);
   --bl-aura-slate: rgba(180, 83, 9, 0.045);

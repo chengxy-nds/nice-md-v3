@@ -927,10 +927,10 @@ html.dark .nav-glider {
   color: var(--text-main, #18181B);
 }
 html.dark .nav-rail-btn {
-  color: #B2AFA7;
+  color: var(--text-secondary, #B2AFA7);
 }
 html.dark .nav-rail-btn:hover {
-  color: #ECEAE4;
+  color: var(--text-main, #ECEAE4);
 }
 /* 水滴按压微形变回弹 */
 .nav-rail-btn:active {
@@ -944,11 +944,11 @@ html.dark .nav-rail-btn:hover {
     0 1px 3px rgba(24, 24, 27, 0.06);
 }
 html.dark .nav-rail-btn.is-active {
-  color: #ECEAE4;
-  background: #31312E;
+  color: var(--text-main, #ECEAE4);
+  background: var(--surface-active, #31312E);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    0 0 0 1px rgba(255, 255, 255, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 0 0 1px var(--border-color, rgba(255, 255, 255, 0.14)),
     0 2px 8px -1px rgba(0, 0, 0, 0.36);
 }
 

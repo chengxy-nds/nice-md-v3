@@ -2323,8 +2323,8 @@ html.dark .sync-trigger-btn.is-syncing .sync-icon {
 }
 
 html.dark .sync-dropdown-menu {
-  background: #262624;
-  border-color: rgba(255, 255, 255, 0.12);
+  background: var(--surface-popover-solid, #262624);
+  border-color: var(--border-color, rgba(255, 255, 255, 0.12));
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
 }
 
@@ -2523,11 +2523,11 @@ html.dark .search-row {
 }
 
 html.dark .sidebar-search-create-btn {
-  border-color: rgba(255, 255, 255, 0.20);
-  background: #32322F;
-  color: #E6E4DE;
+  border-color: var(--border-color, rgba(255, 255, 255, 0.20));
+  background: var(--surface-elevated, #32322F);
+  color: var(--text-main, #E6E4DE);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
     inset 0 -1px 0 rgba(0, 0, 0, 0.28),
     0 2px 8px -2px rgba(0, 0, 0, 0.40);
 }
@@ -2538,10 +2538,10 @@ html.dark .sidebar-search-create-btn::after {
 
 html.dark .sidebar-search-create-btn:hover {
   border-color: rgba(255, 255, 255, 0.32);
-  background: #3E3E3A;
-  color: #F4F2EC;
+  background: var(--surface-hover, #3E3E3A);
+  color: var(--text-main, #F4F2EC);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.20),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
     inset 0 -1px 0 rgba(0, 0, 0, 0.28),
     0 6px 16px -4px rgba(0, 0, 0, 0.42);
 }
@@ -2572,24 +2572,24 @@ html.dark .sidebar-search-create-btn:hover {
 }
 
 html.dark .search {
-  background: #181816;
-  border-color: rgba(255, 255, 255, 0.13);
+  background: var(--surface-input, #181816);
+  border-color: var(--border-color, rgba(255, 255, 255, 0.13));
   box-shadow:
     inset 0 1.5px 3px rgba(0, 0, 0, 0.30),
     inset 0 -1px 0 rgba(255, 255, 255, 0.05);
 }
 
 html.dark .search:hover {
-  background: #1D1D1B;
+  background: var(--surface-input-focus, #1D1D1B);
   border-color: rgba(255, 255, 255, 0.20);
 }
 
 html.dark .search:focus-within {
-  background: #1C1C1A;
-  border-color: rgba(235, 233, 227, 0.38);
+  background: var(--surface-input-focus, #1C1C1A);
+  border-color: var(--brand-primary-border, rgba(235, 233, 227, 0.38));
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 0 0 3px rgba(235, 233, 227, 0.14),
+    0 0 0 3px var(--brand-primary-subtle, rgba(235, 233, 227, 0.14)),
     0 4px 14px -4px rgba(0, 0, 0, 0.42);
 }
 
@@ -2713,7 +2713,7 @@ html.dark .search-clear-btn:hover {
 }
 
 html.dark .create-group-row {
-  background: #181816;
+  background: var(--surface-input, #181816);
 }
 
 .create-icon {
@@ -3017,7 +3017,7 @@ html.dark .folder-row.is-drop-after::before {
 
 html.dark .folder-row.is-drop-before::after,
 html.dark .folder-row.is-drop-after::after {
-  background: #181817;
+  background: var(--surface-canvas, #181817);
   border-color: var(--brand-primary, #F4F3EF);
 }
 
@@ -3101,8 +3101,8 @@ html.dark .folder-row:hover .folder-name {
 }
 
 html.dark .group-rename-input {
-  background: #1C1C1B;
-  color: #F5F4F0;
+  background: var(--surface-input, #1C1C1B);
+  color: var(--text-main, #F5F4F0);
 }
 
 /* 常态下按计数角标宽度自适应，hover 时操作按钮右对齐浮现并由 .folder-name padding-right 防碰撞 */

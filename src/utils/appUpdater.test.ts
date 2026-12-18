@@ -41,11 +41,12 @@ test('selectInstallerAssets picks exact OS and architecture installer first', ()
     { name: 'EasyMD-1.0.2-mac-arm64.zip', browser_download_url: 'https://example.com/mac-arm64.zip', size: 88_000_000 },
     { name: 'EasyMD-1.0.2-win-x64-nsis.exe', browser_download_url: 'https://example.com/win-nsis.exe', size: 78_000_000 },
     { name: 'EasyMD-1.0.2-win-x64-portable.exe', browser_download_url: 'https://example.com/win-portable.exe', size: 77_000_000 },
+    { name: 'EasyMD-1.0.2-chrome-extension.zip', browser_download_url: 'https://example.com/ext.zip', size: 5_000_000 },
   ];
 
   const macArm = selectInstallerAssets(assets, 'darwin', 'arm64');
   assert.equal(macArm.primary?.name, 'EasyMD-1.0.2-mac-arm64.dmg');
-  assert.ok(macArm.secondary.every((a) => !a.name.endsWith('.exe') && a.name !== 'SHA256SUMS.txt'));
+  assert.ok(macArm.secondary.every((a) => !a.name.endsWith('.exe') && !a.name.includes('extension') && a.name !== 'SHA256SUMS.txt'));
 
   const macIntel = selectInstallerAssets(assets, 'darwin', 'x64');
   assert.equal(macIntel.primary?.name, 'EasyMD-1.0.2-mac-x64.dmg');
@@ -121,6 +122,7 @@ test('checkGithubReleaseUpdate queries easymd.xiaofucode.com/api/latest-version 
               name: 'EasyMD-1.0.7-mac-arm64.dmg',
               browser_download_url: 'https://github.com/chengxy-nds/nice-md-v3/releases/download/v1.0.7/EasyMD-1.0.7-mac-arm64.dmg',
               size: 92_000_000,
+              sha256: 'a'.repeat(64),
             },
           ],
         }),
@@ -141,6 +143,7 @@ test('checkGithubReleaseUpdate queries easymd.xiaofucode.com/api/latest-version 
   assert.equal(result.status, 'update-available');
   assert.equal(result.latestVersion, '1.0.7');
   assert.equal(result.primaryAsset?.name, 'EasyMD-1.0.7-mac-arm64.dmg');
+  assert.equal(result.primaryAsset?.sha256, 'a'.repeat(64));
   assert.match(result.primaryAsset?.browser_download_url || '', /^https:\/\/github\.com\//);
   assert.equal(calledUrls.length, 1);
   assert.match(calledUrls[0], /^https:\/\/easymd\.xiaofucode\.com\/api\/latest-version/);

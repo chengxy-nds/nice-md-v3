@@ -472,9 +472,53 @@ function generateIcons(options = {}) {
   return { srcPngPath, icoPath, icnsPath };
 }
 
+function generateExtensionIcons(options = {}) {
+  const iconsDir = path.resolve(options.iconsDir || path.resolve(__dirname, '../extension/icons'));
+  const buildDir = path.resolve(options.buildDir || path.resolve(__dirname, '../build'));
+  const forceRender = Boolean(options.forceRender);
+  fs.mkdirSync(iconsDir, { recursive: true });
+
+  const srcPngPath = path.join(buildDir, 'icon.png');
+  let width;
+  let height;
+  let rgba;
+
+  if (!forceRender && fs.existsSync(srcPngPath)) {
+    ({ width, height, rgba } = decodePng(srcPngPath));
+  } else {
+    width = 1024;
+    height = 1024;
+    rgba = renderDefaultIconRgba(1024);
+  }
+
+  const sizes = [16, 32, 48, 128];
+  const outputs = {};
+  for (const size of sizes) {
+    const scaled = resizeRgba(rgba, width, height, size, size);
+    const pngBuf = encodePng(size, size, scaled);
+    const outPath = path.join(iconsDir, `icon${size}.png`);
+    fs.writeFileSync(outPath, pngBuf);
+    outputs[size] = outPath;
+  }
+
+  console.log(`[desktop-icons] Generated extension icons (16/32/48/128px) in ${iconsDir}`);
+  return outputs;
+}
+
 if (require.main === module) {
   const forceRender = process.argv.includes('--force-render');
   generateIcons({ forceRender });
+  if (process.argv.includes('--with-extension')) {
+    generateExtensionIcons({ forceRender });
+  }
 }
 
-module.exports = { generateIcons, renderDefaultIconRgba, encodePng, buildIco, buildIcns };
+module.exports = {
+  generateIcons,
+  generateExtensionIcons,
+  renderDefaultIconRgba,
+  resizeRgba,
+  encodePng,
+  buildIco,
+  buildIcns,
+};

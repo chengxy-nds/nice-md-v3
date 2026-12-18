@@ -2901,7 +2901,7 @@ html[data-color-mode="dark"] .storage-fields .input-with-icon.is-invalid select 
 
   html.dark .settings-card,
   html[data-color-mode="dark"] .settings-card {
-    background: #20201e !important;
+    background: var(--surface-modal-solid, #20201e) !important;
     color: var(--text-main);
   }
 
@@ -2916,7 +2916,7 @@ html[data-color-mode="dark"] .storage-fields .input-with-icon.is-invalid select 
 
   html.dark .settings-card .modal-header,
   html[data-color-mode="dark"] .settings-card .modal-header {
-    background: #242422 !important;
+    background: var(--surface-base, #242422) !important;
     border-bottom-color: rgba(255, 255, 255, 0.08);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
   }
@@ -2971,9 +2971,9 @@ html[data-color-mode="dark"] .storage-fields .input-with-icon.is-invalid select 
 
   html.dark .settings-card .btn-close,
   html[data-color-mode="dark"] .settings-card .btn-close {
-    background: #2c2c2a;
-    border-color: rgba(255, 255, 255, 0.12);
-    color: #e7e5e0;
+    background: var(--surface-elevated, #2c2c2a);
+    border-color: var(--border-color, rgba(255, 255, 255, 0.12));
+    color: var(--text-main, #e7e5e0);
     box-shadow:
       0 4px 12px rgba(0, 0, 0, 0.35),
       inset 0 1px 0 rgba(255, 255, 255, 0.12);
@@ -2998,7 +2998,7 @@ html[data-color-mode="dark"] .storage-fields .input-with-icon.is-invalid select 
 
   html.dark .settings-sidebar,
   html[data-color-mode="dark"] .settings-sidebar {
-    background: #1c1c1a !important;
+    background: var(--surface-canvas, #1c1c1a) !important;
     border-bottom-color: rgba(255, 255, 255, 0.08) !important;
   }
 
@@ -3232,7 +3232,7 @@ html[data-color-mode="dark"] .storage-fields .input-with-icon.is-invalid select 
 
   html.dark .settings-main-form,
   html[data-color-mode="dark"] .settings-main-form {
-    background: #20201e !important;
+    background: var(--surface-canvas, #20201e) !important;
   }
 
   /* 手机端通用设置：暖雪花石膏液态玻璃卡片 */
@@ -3284,7 +3284,7 @@ html[data-color-mode="dark"] .storage-fields .input-with-icon.is-invalid select 
   html[data-color-mode="dark"] .cloud-config-card,
   html[data-color-mode="dark"] .cloud-ops-box,
   html[data-color-mode="dark"] .cloud-security-box {
-    background: #2a2a28 !important;
+    background: var(--surface-base, #2a2a28) !important;
     border-color: rgba(255, 255, 255, 0.09) !important;
     box-shadow:
       0 10px 28px -10px rgba(0, 0, 0, 0.45),
@@ -4421,9 +4421,9 @@ html.dark .btn-quick-fill,
 html[data-color-mode="dark"] .btn-quick-fill,
 html.dark .credential-migrate-btn,
 html[data-color-mode="dark"] .credential-migrate-btn {
-  background: #2D2D2A;
-  border-color: rgba(255, 255, 255, 0.16);
-  color: #DCDAD4;
+  background: var(--surface-elevated, #2D2D2A);
+  border-color: var(--border-color, rgba(255, 255, 255, 0.16));
+  color: var(--text-main, #DCDAD4);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.12),
     0 3px 10px -6px rgba(0, 0, 0, 0.42),
@@ -4440,9 +4440,9 @@ html.dark .btn-quick-fill:hover,
 html[data-color-mode="dark"] .btn-quick-fill:hover,
 html.dark .credential-migrate-btn:hover:not(:disabled),
 html[data-color-mode="dark"] .credential-migrate-btn:hover:not(:disabled) {
-  background: #383834;
+  background: var(--surface-hover, #383834);
   border-color: rgba(255, 255, 255, 0.25);
-  color: #ECEAE4;
+  color: var(--text-main, #ECEAE4);
 }
 
 html.dark .settings-card .form-group input[type="text"],

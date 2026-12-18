@@ -576,6 +576,22 @@ html[data-color-mode="light"] {
   --bg-capsule: #F0EFEA;
   --bg-capsule-btn-hover: #FFFFFF;
 
+  /* Global Semantic Surface Ladder (Light) */
+  --surface-canvas: #FAF9F6;
+  --surface-base: #FFFFFF;
+  --surface-panel: #FFFFFF;
+  --surface-subtle: #F6F5F1;
+  --surface-elevated: #F4F3EF;
+  --surface-hover: #ECEAE4;
+  --surface-active: #E4E2DC;
+  --surface-input: #F7F6F2;
+  --surface-input-focus: #FFFFFF;
+  --surface-chrome-solid: #FAF9F6;
+  --surface-popover-solid: #FFFFFF;
+  --surface-modal-solid: #FFFFFF;
+  --switch-on-bg: #18181B;
+  --switch-on-thumb: #FFFFFF;
+
   /* Typography Ink Scale */
   --text-main: #18181B;
   --text-secondary: #3F3F46;
@@ -744,6 +760,22 @@ body.dark {
   --bg-capsule: #363632 !important;
   --bg-capsule-btn-hover: #40403C !important;
 
+  /* Global Semantic Surface Ladder (Warm Graphite Dark) */
+  --surface-canvas: #1C1C1A;
+  --surface-base: #242422;
+  --surface-panel: #262624;
+  --surface-subtle: #20201E;
+  --surface-elevated: #2C2C29;
+  --surface-hover: #353531;
+  --surface-active: #3D3D38;
+  --surface-input: #181816;
+  --surface-input-focus: #1E1E1C;
+  --surface-chrome-solid: #242422;
+  --surface-popover-solid: #2B2B28;
+  --surface-modal-solid: #222220;
+  --switch-on-bg: #14B8A6;
+  --switch-on-thumb: #FFFFFF;
+
   /* Typography — Matte Warm Parchment Ladder (Zero Pure-White Glare) */
   --text-main: #D9D7D0 !important;
   --text-secondary: #B4B1A9 !important;
@@ -862,6 +894,22 @@ html[data-color-mode="dark"][data-dark-style="idea"] {
   --bg-popover: #2B2D30 !important;
   --bg-capsule: #35373C !important;
   --bg-capsule-btn-hover: #3F4248 !important;
+
+  /* Global Semantic Surface Ladder (JetBrains IntelliJ IDEA New UI Dark) */
+  --surface-canvas: #1E1F22;
+  --surface-base: #2B2D30;
+  --surface-panel: #2B2D30;
+  --surface-subtle: #26282E;
+  --surface-elevated: #313338;
+  --surface-hover: #393B40;
+  --surface-active: #43454A;
+  --surface-input: #1E1F22;
+  --surface-input-focus: #23252A;
+  --surface-chrome-solid: #2B2D30;
+  --surface-popover-solid: #2B2D30;
+  --surface-modal-solid: #2B2D30;
+  --switch-on-bg: #3574F0;
+  --switch-on-thumb: #FFFFFF;
 
   /* Crisp Cool Neutral Typography */
   --text-main: #DFE1E5 !important;

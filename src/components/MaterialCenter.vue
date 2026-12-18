@@ -1344,28 +1344,28 @@ html[data-color-mode="dark"] .mc-header {
 
 html.dark .mc-search-box input,
 html[data-color-mode="dark"] .mc-search-box input {
-  background: #181816;
+  background: var(--surface-input, #181816);
   border-color: var(--border-color, rgba(255, 255, 255, 0.1));
   color: var(--text-main, #F5F4F0);
 }
 
 html.dark .mc-search-box input:focus,
 html[data-color-mode="dark"] .mc-search-box input:focus {
-  background: var(--bg-card, #2A2A28);
+  background: var(--surface-input-focus, #2A2A28);
   border-color: rgba(244, 243, 239, 0.42);
   box-shadow: 0 0 0 2px rgba(244, 243, 239, 0.08);
 }
 
 html.dark .mc-style-tab:not(.is-active):hover,
 html[data-color-mode="dark"] .mc-style-tab:not(.is-active):hover {
-  background: rgba(255, 255, 255, 0.09);
-  color: #ECEAE4;
+  background: var(--surface-hover, rgba(255, 255, 255, 0.09));
+  color: var(--text-main, #ECEAE4);
 }
 
 html.dark .mc-style-tab.is-active,
 html[data-color-mode="dark"] .mc-style-tab.is-active {
-  background: #E5E3DD;
-  color: #161614;
+  background: var(--btn-primary-bg, #E5E3DD);
+  color: var(--btn-primary-text, #161614);
 }
 
 html.dark .mc-reset-btn:hover,

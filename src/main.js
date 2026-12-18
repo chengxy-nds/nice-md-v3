@@ -10,6 +10,7 @@ import { injectThemeTypographyCss } from './utils/themeTypography'
 import { initGlobalTooltip } from './utils/globalTooltip'
 import { initAppearanceMode } from './utils/appearanceMode'
 import { initDesktopConfigBackup } from './utils/desktopConfigBackup'
+import { initEmbeddedExtensionBridge } from './utils/extensionBridge'
 
 // Recover gracefully if a dynamic chunk fails to preload after a dev/deploy reload
 window.addEventListener('vite:preloadError', (event) => {
@@ -22,6 +23,9 @@ window.addEventListener('vite:preloadError', (event) => {
 });
 
 async function bootstrapApp() {
+  // Connect directly to chrome.runtime when running as the expanded extension workspace
+  initEmbeddedExtensionBridge();
+
   // Restore persisted desktop settings from Electron userData before UI initializes
   await initDesktopConfigBackup();
   initAppearanceMode();

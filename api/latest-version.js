@@ -65,6 +65,7 @@ function normalizeManifestPayload(raw, repoSlug) {
           name: a.name,
           browser_download_url: a.browser_download_url,
           ...(typeof a.size === 'number' ? { size: a.size } : {}),
+          ...(typeof a.sha256 === 'string' && a.sha256.trim() ? { sha256: a.sha256.trim() } : {}),
         }))
     : [];
 

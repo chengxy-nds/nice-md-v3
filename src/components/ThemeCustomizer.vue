@@ -59,6 +59,7 @@ import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { tags } from '@lezer/highlight';
 import { keymap } from '@codemirror/view';
 import { indentWithTab } from '@codemirror/commands';
+import { createCssColorGutterExtension } from '../utils/cssColorGutter';
 
 const props = defineProps({
   modelValue: { type: Object, default: () => ({}) },
@@ -1783,7 +1784,7 @@ function buildCmThemeExtension(isDark) {
       backgroundColor: isDark ? 'rgba(255, 255, 255, 0.16) !important' : 'rgba(24, 24, 27, 0.12) !important'
     },
     '.cm-tooltip-autocomplete': {
-      backgroundColor: isDark ? '#1e1e1c !important' : '#ffffff !important',
+      backgroundColor: isDark ? 'var(--surface-popover-solid, #1e1e1c) !important' : '#ffffff !important',
       border: isDark ? '1px solid rgba(255,255,255,0.14) !important' : '1px solid rgba(24,24,27,0.12) !important',
       borderRadius: '8px !important',
       boxShadow: '0 8px 24px rgba(0,0,0,0.16) !important'
@@ -1828,6 +1829,7 @@ function initCodeMirror() {
     doc: rawCssText.value || '',
     extensions: [
       basicSetup,
+      createCssColorGutterExtension(),
       css(),
       EditorView.lineWrapping,
       cmThemeCompartment.of(buildCmThemeExtension(isDarkModeActive())),
@@ -2525,7 +2527,7 @@ defineExpose({ scrollToSection });
 
           <!-- Dedicated Body Customizer Section (页面画布) -->
           <div v-if="el.key === 'body'" class="style-controls">
-            <div class="style-field style-field-wide">
+            <div class="style-field">
               <span class="field-label">页面底色</span>
               <ThemeColorField
                 :modelValue="getStyle('body').backgroundColor || '#ffffff'"
@@ -2535,22 +2537,6 @@ defineExpose({ scrollToSection });
                 @update:modelValue="v => updateStyle('body', 'backgroundColor', v)"
               />
             </div>
-
-            <label class="style-field">
-              <span class="field-label">字体</span>
-              <select
-                :value="getStyle('body').fontFamily || '-apple-system, BlinkMacSystemFont, \'PingFang SC\', \'Hiragino Sans GB\', \'Microsoft YaHei\', sans-serif'"
-                @change="updateStyle('body', 'fontFamily', $event.target.value)"
-                class="style-select"
-              >
-                <option value="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif">山海经典</option>
-                <option value="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">现代黑体</option>
-                <option value="'PingFang SC', 'Microsoft YaHei', sans-serif">微软雅黑</option>
-                <option value="'Songti SC', 'SimSun', STSong, serif">典雅宋体</option>
-                <option value="'Kaiti SC', 'KaiTi', STKaiti, serif">温润楷体</option>
-                <option value="Georgia, 'Times New Roman', serif">优雅衬线</option>
-              </select>
-            </label>
 
             <div class="style-field">
               <ThemeUnitField
@@ -2565,6 +2551,22 @@ defineExpose({ scrollToSection });
                 @update:modelValue="v => updateStyle('body', 'padding', v)"
               />
             </div>
+
+            <label class="style-field style-field-wide">
+              <span class="field-label">字体</span>
+              <select
+                :value="getStyle('body').fontFamily || '-apple-system, BlinkMacSystemFont, \'PingFang SC\', \'Hiragino Sans GB\', \'Microsoft YaHei\', sans-serif'"
+                @change="updateStyle('body', 'fontFamily', $event.target.value)"
+                class="style-select"
+              >
+                <option value="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif">山海经典</option>
+                <option value="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">现代黑体</option>
+                <option value="'PingFang SC', 'Microsoft YaHei', sans-serif">微软雅黑</option>
+                <option value="'Songti SC', 'SimSun', STSong, serif">典雅宋体</option>
+                <option value="'Kaiti SC', 'KaiTi', STKaiti, serif">温润楷体</option>
+                <option value="Georgia, 'Times New Roman', serif">优雅衬线</option>
+              </select>
+            </label>
           </div>
 
           <!-- Dedicated Paragraph Customizer (正文段落) -->
@@ -2695,9 +2697,9 @@ defineExpose({ scrollToSection });
           >
           <!-- 1. Dedicated Code Block Customizer (只支持代码主题、Mac风格、字号、行高、字间距、字体族、行内代码配色) -->
           <template v-if="el.key === 'code' || el.key === 'pre'">
-            <!-- Code Theme Selector -->
-            <label class="style-field">
-                <span class="field-label">高亮主题</span>
+            <!-- Code Theme Selector (Full-width hero control so long theme names stay readable) -->
+            <label class="style-field style-field-wide">
+              <span class="field-label">高亮主题</span>
               <select
                 :value="localStyles.code?.codeThemeId || props.codeThemeId || 'mdnice-classic'"
                 @change="e => { updateStyle('code', 'codeThemeId', e.target.value); emit('update:codeThemeId', e.target.value); }"
@@ -2709,17 +2711,18 @@ defineExpose({ scrollToSection });
               </select>
             </label>
 
-            <!-- Mac Style Terminal Dots Toggle -->
-            <label class="style-field style-field-wide">
+            <!-- Mac Style Terminal Dots Toggle (Compact 1-column switch) -->
+            <label class="style-field">
               <span class="field-label">Mac 顶栏</span>
               <div class="mac-style-toggle-row">
                 <button
                   type="button"
                   class="mac-toggle-btn"
                   :class="{ 'is-active': localStyles.code?.macStyle !== false }"
+                  :aria-pressed="localStyles.code?.macStyle !== false"
                   @click="updateStyle('code', 'macStyle', !(localStyles.code?.macStyle !== false))"
                 >
-                  <span class="mac-dots-preview">
+                  <span class="mac-dots-preview" aria-hidden="true">
                     <span class="mac-dot red"></span>
                     <span class="mac-dot yellow"></span>
                     <span class="mac-dot green"></span>
@@ -2729,18 +2732,19 @@ defineExpose({ scrollToSection });
               </div>
             </label>
 
-            <!-- Language Badge Toggle -->
-            <label class="style-field style-field-wide">
+            <!-- Language Badge Toggle (Compact 1-column switch paired with Mac bar) -->
+            <label class="style-field">
               <span class="field-label">语言标签</span>
               <div class="mac-style-toggle-row">
                 <button
                   type="button"
                   class="mac-toggle-btn"
                   :class="{ 'is-active': localStyles.code?.showLang === true }"
+                  :aria-pressed="localStyles.code?.showLang === true"
                   @click="updateStyle('code', 'showLang', !(localStyles.code?.showLang === true))"
                 >
-                  <span style="font-size: 11px; font-weight: 700; background: #e2e8f0; color: #475569; padding: 1px 6px; border-radius: 3px; margin-right: 8px;">JS</span>
-                  <span>{{ (localStyles.code?.showLang === true) ? '显示语言标签' : '隐藏语言标签' }}</span>
+                  <span class="lang-badge-chip" aria-hidden="true">JS</span>
+                  <span>{{ (localStyles.code?.showLang === true) ? '显示' : '隐藏' }}</span>
                 </button>
               </div>
             </label>
@@ -2793,8 +2797,8 @@ defineExpose({ scrollToSection });
               </select>
             </label>
 
-            <!-- Code Font Family -->
-            <label class="style-field style-field-wide">
+            <!-- Code Font Family (Paired side-by-side with letterSpacing) -->
+            <label class="style-field">
               <span class="field-label">字体</span>
               <select
                 :value="getStyle('code').fontFamily || '&quot;SF Mono&quot;, Consolas, Monaco, monospace'"
@@ -3025,28 +3029,34 @@ defineExpose({ scrollToSection });
               />
             </div>
 
-            <!-- Text alignment (for headings or elements with textAlign) -->
-            <div class="style-field style-field-wide" v-if="getStyle(el.key).textAlign !== undefined || /^h[1-6]$/.test(el.key)">
+            <!-- Text alignment (compact 1-column icon segmented control matching paragraph alignment) -->
+            <div class="style-field" v-if="getStyle(el.key).textAlign !== undefined || /^h[1-6]$/.test(el.key)">
               <span class="field-label">对齐方式</span>
               <div class="segmented-align-group" role="group" :aria-label="`${sectionDisplayTitle(el)}对齐方式`">
                 <button
                   type="button"
-                  class="segmented-align-btn is-labeled"
+                  class="segmented-align-btn"
                   :class="{ 'is-active': (getStyle(el.key).textAlign || 'left') === 'left' }"
+                  title="左对齐"
+                  aria-label="左对齐"
                   @click="updateStyle(el.key, 'textAlign', 'left')"
-                >左对齐</button>
+                ><AlignLeft :size="13" /></button>
                 <button
                   type="button"
-                  class="segmented-align-btn is-labeled"
+                  class="segmented-align-btn"
                   :class="{ 'is-active': getStyle(el.key).textAlign === 'center' }"
+                  title="居中对齐"
+                  aria-label="居中对齐"
                   @click="updateStyle(el.key, 'textAlign', 'center')"
-                >居中</button>
+                ><AlignCenter :size="13" /></button>
                 <button
                   type="button"
-                  class="segmented-align-btn is-labeled"
+                  class="segmented-align-btn"
                   :class="{ 'is-active': getStyle(el.key).textAlign === 'right' }"
+                  title="右对齐"
+                  aria-label="右对齐"
                   @click="updateStyle(el.key, 'textAlign', 'right')"
-                >右对齐</button>
+                ><AlignRight :size="13" /></button>
               </div>
             </div>
 

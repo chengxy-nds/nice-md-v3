@@ -6,36 +6,7 @@
     <!-- 浏览器顶栏颜色跟应用外观走：浅色浅灰白 #F8FAFC，暗色深石板 #0F1117 -->
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F8FAFC" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0F1117" />
-    <script>
-      (function () {
-        try {
-          var raw = localStorage.getItem('easymd_appearance_mode_v1');
-          var mode = (raw === 'light' || raw === 'dark' || raw === 'system') ? raw : 'system';
-          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-          var effective = mode === 'dark' ? 'dark' : (mode === 'light' ? 'light' : (prefersDark ? 'dark' : 'light'));
-          var root = document.documentElement;
-          root.classList.toggle('dark', effective === 'dark');
-          root.setAttribute('data-color-mode', effective);
-          root.setAttribute('data-appearance-mode', mode);
-          root.style.colorScheme = effective;
-        } catch (e) {}
-        try {
-          window.addEventListener('error', function (ev) {
-            var target = ev && ev.target;
-            if (!target || (target.tagName !== 'SCRIPT' && target.tagName !== 'LINK')) return;
-            var isModule = target.type === 'module' || target.rel === 'modulepreload';
-            if (!isModule) return;
-            var key = 'easymd_entry_reload_at';
-            var last = Number(sessionStorage.getItem(key) || 0);
-            var now = Date.now();
-            if (!last || now - last > 30000) {
-              sessionStorage.setItem(key, String(now));
-              window.location.reload();
-            }
-          }, true);
-        } catch (e) {}
-      })();
-    </script>
+    <script src="./bootstrap-init.js"></script>
     <style>
       html, body {
         margin: 0;
@@ -46,8 +17,8 @@
       }
     </style>
     <title>EasyMD - 极简多平台分发编辑器</title>
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="alternate icon" type="image/png" href="/favicon.svg" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=2" />
+    <link rel="shortcut icon" href="./favicon.svg?v=2" />
     <!-- Google Fonts: Plus Jakarta Sans, Noto Sans SC & JetBrains Mono -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -57,22 +28,6 @@
   </head>
   <body>
     <div id="app"></div>
-    <!-- Run setImmediate polyfill as a synchronous classic script BEFORE the
-         ES module bundle is evaluated. If it runs after, bluebird (bundled in
-         mammoth) doesn't see setImmediate at init time and falls back to a
-         window.postMessage("setImmediate...") scheduler, which triggers
-         JSON.parse errors in the assistant extension's content script. -->
-    <script>
-      if (!window.setImmediate) {
-        window.setImmediate = function (fn) {
-          var args = Array.prototype.slice.call(arguments, 1);
-          return setTimeout(function () { fn.apply(null, args); }, 0);
-        };
-        window.clearImmediate = function (id) {
-          clearTimeout(id);
-        };
-      }
-    </script>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

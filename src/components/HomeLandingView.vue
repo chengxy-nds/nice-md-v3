@@ -871,23 +871,23 @@ onBeforeUnmount(() => {
 .landing-shell.is-dark,
 html.dark .landing-shell,
 html[data-color-mode='dark'] .landing-shell {
-  --ld-bg: #20201e;
-  --ld-surface: #282826;
-  --ld-surface-muted: #181816;
-  --ld-surface-code: #1b1b19;
-  --ld-border: rgba(255, 255, 255, 0.11);
+  --ld-bg: var(--surface-canvas, #20201e);
+  --ld-surface: var(--surface-base, #282826);
+  --ld-surface-muted: var(--surface-input, #181816);
+  --ld-surface-code: var(--surface-subtle, #1b1b19);
+  --ld-border: var(--border-color, rgba(255, 255, 255, 0.11));
   --ld-border-strong: rgba(255, 255, 255, 0.20);
-  --ld-ink: #dedcd6;
-  --ld-ink-secondary: #b5b2aa;
-  --ld-ink-muted: #8e8b83;
-  --ld-accent: #5eead4;
-  --ld-accent-soft: rgba(94, 234, 212, 0.12);
-  --ld-cta-bg: #e5e3dd;
-  --ld-cta-ink: #161614;
-  --ld-cta-hover: #f2f0ea;
+  --ld-ink: var(--text-main, #dedcd6);
+  --ld-ink-secondary: var(--text-secondary, #b5b2aa);
+  --ld-ink-muted: var(--text-muted, #8e8b83);
+  --ld-accent: var(--brand-primary, #5eead4);
+  --ld-accent-soft: var(--brand-primary-subtle, rgba(94, 234, 212, 0.12));
+  --ld-cta-bg: var(--btn-primary-bg, #e5e3dd);
+  --ld-cta-ink: var(--btn-primary-text, #161614);
+  --ld-cta-hover: var(--btn-primary-hover, #f2f0ea);
   --ld-grid-line: rgba(255, 255, 255, 0.04);
   --ld-shadow-card: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 20px 44px -20px rgba(0, 0, 0, 0.42);
-  --ld-nav-bg: rgba(32, 32, 30, 0.92);
+  --ld-nav-bg: var(--surface-chrome-solid, rgba(32, 32, 30, 0.92));
 }
 
 .landing-grid-backdrop {
@@ -1629,7 +1629,7 @@ html[data-color-mode='dark'] .landing-shell {
 
 .preview-sheet-code {
   border-radius: 8px;
-  background: #1b1b19;
+  background: var(--ld-surface-code, #1b1b19);
   color: #e7e5e0;
   padding: 10px 12px;
   font-family: 'JetBrains Mono', ui-monospace, monospace;

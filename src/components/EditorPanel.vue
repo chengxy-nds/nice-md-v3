@@ -4333,8 +4333,8 @@ html.dark .find-input:focus {
   }
   html.dark .find-bar,
   html[data-color-mode="dark"] .find-bar {
-    background: #262624;
-    border-color: rgba(255, 255, 255, 0.14);
+    background: var(--surface-popover-solid, #262624);
+    border-color: var(--border-color, rgba(255, 255, 255, 0.14));
     box-shadow: var(--ios-glass-shadow-dark);
   }
   html.dark .find-input:focus,
@@ -4422,9 +4422,9 @@ html.dark .find-input:focus {
 
 html.dark .scroll-quick-btn,
 html[data-color-mode="dark"] .scroll-quick-btn {
-  background: #2B2B28;
-  border-color: rgba(255, 255, 255, 0.16);
-  color: #C5C2BA;
+  background: var(--surface-elevated, #2B2B28);
+  border-color: var(--border-color, rgba(255, 255, 255, 0.16));
+  color: var(--text-secondary, #C5C2BA);
   opacity: 0.86;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.36);
 }
@@ -4432,8 +4432,8 @@ html[data-color-mode="dark"] .scroll-quick-btn {
 html.dark .scroll-quick-btn:hover,
 html[data-color-mode="dark"] .scroll-quick-btn:hover {
   opacity: 1;
-  background: #363632;
-  color: #F0EEE8;
+  background: var(--surface-hover, #363632);
+  color: var(--text-main, #F0EEE8);
   border-color: rgba(255, 255, 255, 0.28);
 }
 
@@ -5421,8 +5421,8 @@ html[data-color-mode="dark"] .scroll-quick-btn:hover {
 
 html.dark .float-format-bar,
 html[data-color-mode="dark"] .float-format-bar {
-  background: #262624;
-  border-color: rgba(255, 255, 255, 0.12);
+  background: var(--surface-popover-solid, #262624);
+  border-color: var(--border-color, rgba(255, 255, 255, 0.12));
   box-shadow: 0 12px 32px -4px rgba(0, 0, 0, 0.52), 0 2px 8px rgba(0, 0, 0, 0.32);
 }
 
@@ -5772,10 +5772,10 @@ html[data-color-mode="dark"] .float-format-bar .float-sep {
 /* Dark Mode for Teleported Floating Popovers */
 html.dark .float-popover-panel,
 html[data-color-mode="dark"] .float-popover-panel {
-  background: #262624;
-  border-color: rgba(255, 255, 255, 0.12);
+  background: var(--surface-popover-solid, #262624);
+  border-color: var(--border-color, rgba(255, 255, 255, 0.12));
   box-shadow: 0 18px 40px -6px rgba(0, 0, 0, 0.58), 0 4px 12px rgba(0, 0, 0, 0.32);
-  color: #f5f5f4;
+  color: var(--text-main, #f5f5f4);
 }
 
 html.dark .fp-section-title,

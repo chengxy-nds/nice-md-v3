@@ -425,7 +425,7 @@ html[data-color-mode="dark"] .theme-palette-chip {
 
 html.dark .theme-palette-chip.is-selected,
 html[data-color-mode="dark"] .theme-palette-chip.is-selected {
-  box-shadow: 0 0 0 2px #222220, 0 0 0 3.5px #f4f3ef;
+  box-shadow: 0 0 0 2px var(--surface-modal-solid, #222220), 0 0 0 3.5px var(--text-main, #f4f3ef);
 }
 
 .theme-palette-footer {
