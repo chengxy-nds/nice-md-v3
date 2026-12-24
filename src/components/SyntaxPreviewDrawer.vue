@@ -816,23 +816,27 @@ html.dark .syntax-drawer-footer {
 }
 
 html.dark .syntax-btn-secondary {
-  background: var(--surface-elevated, #2a2a28);
-  border-color: var(--border-color, rgba(255, 255, 255, 0.12));
-  color: var(--text-main, #f5f4f0);
+  background: var(--tile-bg);
+  border: none;
+  color: var(--tile-text);
+  box-shadow: var(--tile-shadow);
 }
 
 html.dark .syntax-btn-secondary:hover {
-  background: var(--surface-hover, #343431);
+  background: var(--tile-hover-bg);
 }
 
 .syntax-btn-primary {
-  border: 1px solid var(--brand-primary, #18181B);
-  background: var(--brand-primary, #18181B);
-  color: var(--brand-on-primary, #FAFAF9);
+  border: none;
+  border-radius: var(--btn-primary-radius, 10px);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  box-shadow: var(--btn-primary-shadow);
 }
 
 .syntax-btn-primary:hover {
-  opacity: 0.92;
+  background: var(--btn-primary-hover);
+  box-shadow: var(--btn-primary-hover-shadow);
 }
 
 /* Drawer Transition (Liquid Droplet Elastic Glide) */

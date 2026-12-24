@@ -2450,59 +2450,37 @@ html.dark .search-row {
 
 .sidebar-search-create-btn {
   position: relative;
-  overflow: hidden;
   width: 32px;
   height: 32px;
   flex: 0 0 32px;
-  border-radius: 999px;
-  border: 1px solid rgba(15, 23, 42, 0.09);
+  border-radius: 9px;
+  border: none;
   padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 247, 243, 0.92) 100%);
-  color: #334155;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    0 2px 6px -2px rgba(15, 23, 42, 0.08);
+  background: var(--tile-bg);
+  color: var(--tile-text);
+  box-shadow: var(--tile-shadow);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition:
-    background 220ms ease,
-    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 220ms ease,
-    color 200ms ease,
-    transform 280ms cubic-bezier(0.22, 1.35, 0.36, 1);
-}
-
-.sidebar-search-create-btn::after {
-  content: '';
-  position: absolute;
-  inset: -20%;
-  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.65) 50%, transparent 70%);
-  transform: translate3d(-120%, 0, 0) rotate(12deg);
-  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
-  pointer-events: none;
+    background 160ms ease,
+    box-shadow 160ms ease,
+    color 160ms ease,
+    transform 140ms ease;
 }
 
 .sidebar-search-create-icon {
   position: relative;
   z-index: 1;
-  transition: transform 320ms cubic-bezier(0.22, 1.38, 0.36, 1);
+  transition: transform 240ms cubic-bezier(0.22, 1.25, 0.36, 1);
 }
 
 .sidebar-search-create-btn:hover {
-  border-color: rgba(24, 24, 27, 0.22);
-  background: #FFFFFF;
-  color: #18181B;
-  transform: translateY(-1px) scale(1.06);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 4px 10px -2px rgba(24, 24, 27, 0.12);
-}
-
-.sidebar-search-create-btn:hover::after {
-  transform: translate3d(120%, 0, 0) rotate(12deg);
+  background: var(--tile-hover-bg);
+  color: var(--tile-text);
+  box-shadow: var(--tile-hover-shadow);
 }
 
 .sidebar-search-create-btn:hover .sidebar-search-create-icon {
@@ -2510,11 +2488,7 @@ html.dark .search-row {
 }
 
 .sidebar-search-create-btn:active {
-  transform: scale(0.90);
-}
-
-.sidebar-search-create-btn:active .sidebar-search-create-icon {
-  transform: rotate(180deg) scale(0.92);
+  transform: scale(0.95);
 }
 
 .sidebar-search-create-btn:focus-visible {
@@ -2522,28 +2496,18 @@ html.dark .search-row {
   outline-offset: 2px;
 }
 
-html.dark .sidebar-search-create-btn {
-  border-color: var(--border-color, rgba(255, 255, 255, 0.20));
-  background: var(--surface-elevated, #32322F);
-  color: var(--text-main, #E6E4DE);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.28),
-    0 2px 8px -2px rgba(0, 0, 0, 0.40);
+html.dark .sidebar-search-create-btn,
+html[data-color-mode="dark"] .sidebar-search-create-btn {
+  background: var(--tile-bg);
+  color: var(--tile-text);
+  box-shadow: var(--tile-shadow);
 }
 
-html.dark .sidebar-search-create-btn::after {
-  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.22) 50%, transparent 70%);
-}
-
-html.dark .sidebar-search-create-btn:hover {
-  border-color: rgba(255, 255, 255, 0.32);
-  background: var(--surface-hover, #3E3E3A);
-  color: var(--text-main, #F4F2EC);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.28),
-    0 6px 16px -4px rgba(0, 0, 0, 0.42);
+html.dark .sidebar-search-create-btn:hover,
+html[data-color-mode="dark"] .sidebar-search-create-btn:hover {
+  background: var(--tile-hover-bg);
+  color: #ffffff;
+  box-shadow: var(--tile-hover-shadow);
 }
 
 @media (max-width: 960px) {
@@ -3311,7 +3275,7 @@ html.dark .children {
   padding-left: 11px;
 }
 
-.root-doc-list.has-root-folders :deep(.file-row) {
+.root-doc-list.has-root-folders :deep(.file-row:not(.is-renaming)) {
   padding-left: 10px;
   border-radius: 8px;
 }
@@ -3772,7 +3736,7 @@ html.dark .trash-doc-item .meta {
     gap: 7px;
   }
 
-  .root-doc-list.has-root-folders :deep(.file-row) {
+  .root-doc-list.has-root-folders :deep(.file-row:not(.is-renaming)) {
     padding-left: 10px;
   }
 

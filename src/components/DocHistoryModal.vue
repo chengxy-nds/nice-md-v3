@@ -700,22 +700,24 @@ html[data-color-mode="dark"] .header-icon-box {
   white-space: nowrap;
 }
 
-/* View mode switcher tabs (Flat Neutral Liquid Glass) */
+/* View mode switcher tabs (Unified Matte Raised Tile) */
 .view-mode-tabs {
   display: flex;
   align-items: center;
   gap: 2px;
   padding: 3px;
-  background: rgba(15, 23, 42, 0.055);
-  border: 1px solid rgba(15, 23, 42, 0.07);
+  background: var(--tile-track-bg);
+  border: 1px solid var(--tile-track-border);
+  box-shadow: var(--tile-track-shadow);
   border-radius: 10px;
   flex: 0 0 auto;
 }
 
 html.dark .view-mode-tabs,
 html[data-color-mode="dark"] .view-mode-tabs {
-  background: rgba(255, 255, 255, 0.055);
-  border-color: rgba(255, 255, 255, 0.09);
+  background: var(--tile-track-bg);
+  border-color: var(--tile-track-border);
+  box-shadow: var(--tile-track-shadow);
 }
 
 .mode-tab-btn {
@@ -724,15 +726,15 @@ html[data-color-mode="dark"] .view-mode-tabs {
   align-items: center;
   gap: 5px;
   padding: 5px 11px;
-  border-radius: 7px;
-  border: 1px solid transparent;
+  border-radius: 7.5px;
+  border: none;
   background: transparent;
   color: var(--text-muted, #64748b);
   font-size: 12.5px;
   font-weight: 400;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+  transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
 }
 
 .mode-tab-btn:active {
@@ -744,24 +746,22 @@ html[data-color-mode="dark"] .view-mode-tabs {
 }
 
 .mode-tab-btn.active {
-  background: #ffffff;
-  border-color: rgba(15, 23, 42, 0.08);
-  color: #0f172a;
+  background: var(--tile-thumb-bg);
+  color: var(--tile-text);
   font-weight: 500;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+  box-shadow: var(--tile-thumb-shadow);
 }
 
 html.dark .mode-tab-btn:hover:not(.active),
 html[data-color-mode="dark"] .mode-tab-btn:hover:not(.active) {
-  color: #f1f5f9;
+  color: var(--text-main);
 }
 
 html.dark .mode-tab-btn.active,
 html[data-color-mode="dark"] .mode-tab-btn.active {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.14);
-  color: #f8fafc;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  background: var(--tile-thumb-bg);
+  color: var(--tile-text);
+  box-shadow: var(--tile-thumb-shadow);
 }
 
 .header-right {
@@ -777,34 +777,35 @@ html[data-color-mode="dark"] .mode-tab-btn.active {
   gap: 6px;
   height: 32px;
   padding: 0 12px;
-  border-radius: 8px;
-  border: 1px solid rgba(15, 23, 42, 0.12);
-  background: rgba(255, 255, 255, 0.85);
-  color: var(--text-main, #0f172a);
+  border-radius: 9px;
+  border: none;
+  background: var(--tile-bg);
+  color: var(--tile-text);
+  box-shadow: var(--tile-shadow);
   font-size: 12.5px;
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 150ms ease, border-color 150ms ease;
+  transition: background-color 150ms ease, box-shadow 150ms ease, color 150ms ease;
 }
 
 .btn-create-snap:hover {
-  background: #ffffff;
-  border-color: rgba(15, 23, 42, 0.22);
+  background: var(--tile-hover-bg);
+  box-shadow: var(--tile-hover-shadow);
 }
 
 html.dark .btn-create-snap,
 html[data-color-mode="dark"] .btn-create-snap {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.14);
-  color: #e2e8f0;
+  background: var(--tile-bg);
+  color: var(--tile-text);
+  box-shadow: var(--tile-shadow);
 }
 
 html.dark .btn-create-snap:hover,
 html[data-color-mode="dark"] .btn-create-snap:hover {
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 255, 255, 0.24);
+  background: var(--tile-hover-bg);
   color: #ffffff;
+  box-shadow: var(--tile-hover-shadow);
 }
 
 .btn-close-modal {
@@ -952,10 +953,11 @@ html[data-color-mode="dark"] .manual-name-input {
 .btn-manual-confirm {
   width: 28px;
   height: 28px;
-  background: #18181b;
-  color: #ffffff;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
   border: none;
-  border-radius: 6px;
+  border-radius: 7px;
+  box-shadow: var(--btn-primary-shadow);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -964,8 +966,9 @@ html[data-color-mode="dark"] .manual-name-input {
 
 html.dark .btn-manual-confirm,
 html[data-color-mode="dark"] .btn-manual-confirm {
-  background: #f1f5f9;
-  color: #0f172a;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  box-shadow: var(--btn-primary-shadow);
 }
 
 .btn-manual-cancel {
@@ -1370,31 +1373,32 @@ html[data-color-mode="dark"] .stat-metric.stat-unchanged {
   font-size: 12px;
   font-weight: 500;
   border-radius: 8px;
-  border: 1px solid rgba(15, 23, 42, 0.12);
-  background: rgba(255, 255, 255, 0.9);
-  color: var(--text-main, #334155);
+  border: none;
+  background: var(--tile-bg);
+  color: var(--tile-text);
+  box-shadow: var(--tile-shadow);
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 150ms ease, border-color 150ms ease;
+  transition: background-color 150ms ease, box-shadow 150ms ease, color 150ms ease;
 }
 
 .btn-copy-history:hover {
-  background: #ffffff;
-  border-color: rgba(15, 23, 42, 0.22);
+  background: var(--tile-hover-bg);
+  box-shadow: var(--tile-hover-shadow);
 }
 
 html.dark .btn-copy-history,
 html[data-color-mode="dark"] .btn-copy-history {
-  background: rgba(255, 255, 255, 0.07);
-  border-color: rgba(255, 255, 255, 0.13);
-  color: #e2e8f0;
+  background: var(--tile-bg);
+  color: var(--tile-text);
+  box-shadow: var(--tile-shadow);
 }
 
 html.dark .btn-copy-history:hover,
 html[data-color-mode="dark"] .btn-copy-history:hover {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.22);
+  background: var(--tile-hover-bg);
   color: #ffffff;
+  box-shadow: var(--tile-hover-shadow);
 }
 
 .btn-restore-version {
@@ -1405,29 +1409,32 @@ html[data-color-mode="dark"] .btn-copy-history:hover {
   padding: 0 13px;
   font-size: 12px;
   font-weight: 600;
-  border-radius: 8px;
-  border: 1px solid rgba(15, 23, 42, 0.9);
-  background: #18181b;
-  color: #ffffff;
+  border-radius: 9px;
+  border: none;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  box-shadow: var(--btn-primary-shadow);
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 150ms ease;
+  transition: background-color 150ms ease, box-shadow 150ms ease;
 }
 
 .btn-restore-version:hover {
-  background: #27272a;
+  background: var(--btn-primary-hover);
+  box-shadow: var(--btn-primary-hover-shadow);
 }
 
 html.dark .btn-restore-version,
 html[data-color-mode="dark"] .btn-restore-version {
-  background: #f1f5f9;
-  border-color: rgba(255, 255, 255, 0.9);
-  color: #0f172a;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  box-shadow: var(--btn-primary-shadow);
 }
 
 html.dark .btn-restore-version:hover,
 html[data-color-mode="dark"] .btn-restore-version:hover {
-  background: #ffffff;
+  background: var(--btn-primary-hover);
+  box-shadow: var(--btn-primary-hover-shadow);
 }
 
 /* ── Split Diff View ── */

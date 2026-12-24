@@ -8,6 +8,8 @@ import {
   CircleCheck,
   Sparkles,
   Palette,
+  SwatchBook,
+  Pencil,
   Send
 } from '@lucide/vue';
 import {
@@ -21,7 +23,7 @@ import { soundEngine } from '../utils/synthAudio';
 import ThemeCustomizer from './ThemeCustomizer.vue';
 import ArticlePreview from './ArticlePreview.vue';
 import { fireConfetti } from '../utils/celebrate';
-import { themes } from '../utils/themePresets';
+import { themes, groupThemesByCategory } from '../utils/themePresets';
 import { resolveEffectivePreviewStyles, resolveEffectiveCustomCss } from '../utils/previewStyles';
 import { logger } from '../utils/logger.js';
 
@@ -66,9 +68,17 @@ const props = defineProps({
     type: Object,
     default: () => ({})
   },
+  imageOverrides: {
+    type: Object,
+    default: () => ({})
+  },
   themePanelVisible: {
     type: Boolean,
     default: false
+  },
+  themes: {
+    type: Array,
+    default: () => themes
   }
 });
 
@@ -80,11 +90,24 @@ const emit = defineEmits([
   'toggleEditor',
   'open-launchpad',
   'update:customStyles',
+  'update:imageOverrides',
   'save-theme',
   'save-custom-theme',
   'rename-custom-theme',
-  'update:themePanelVisible'
+  'update:themePanelVisible',
+  'change-theme',
+  'open-customizer'
 ]);
+
+const isMarkdownEmpty = computed(() => !String(props.markdown || '').trim());
+const availableThemes = computed(() => (Array.isArray(props.themes) && props.themes.length ? props.themes : themes));
+const groupedRightThemes = computed(() => groupThemesByCategory(availableThemes.value));
+const activeThemeObj = computed(() =>
+  availableThemes.value.find(t => t.id === props.themeId) || availableThemes.value[0]
+);
+const activeThemeDotColor = computed(() =>
+  activeThemeObj.value?.styles?.['--accent-color'] || '#64748B'
+);
 
 let lastCustomStylesJson = '';
 const activeCustomStyles = ref({});
@@ -117,6 +140,7 @@ function handleSaveCustomStyles(val) {
 
 const themeCustomizerRef = ref(null);
 const activeInspectKey = ref('');
+const selectedImageTarget = ref(null);
 const hasOpenedThemePanel = ref(Boolean(props.themePanelVisible && props.previewVisible));
 let themePanelWarmTimer = 0;
 
@@ -138,9 +162,24 @@ onMounted(() => {
   }
 });
 
-async function handleElementClick(sectionName) {
+async function handleElementClick(payload) {
   if (!String(props.markdown || '').trim()) return;
-  const targetKey = (sectionName === 'pre' || sectionName === 'code') ? 'code' : ((sectionName === 'th' || sectionName === 'td' || sectionName === 'thead' || sectionName === 'tbody' || sectionName === 'tr' || sectionName === 'tables') ? 'table' : sectionName);
+  const isObj = payload && typeof payload === 'object';
+  const sectionName = isObj ? payload.key : payload;
+  if (!sectionName) return;
+  const targetKey = (sectionName === 'pre' || sectionName === 'code')
+    ? 'code'
+    : ((sectionName === 'th' || sectionName === 'td' || sectionName === 'thead' || sectionName === 'tbody' || sectionName === 'tr' || sectionName === 'tables') ? 'table' : sectionName);
+
+  if (targetKey === 'img' && isObj && Number.isInteger(payload.instanceIndex) && payload.instanceIndex >= 0) {
+    selectedImageTarget.value = {
+      index: payload.instanceIndex,
+      label: payload.label || ''
+    };
+  } else if (targetKey !== 'img') {
+    selectedImageTarget.value = null;
+  }
+
   activeInspectKey.value = targetKey;
   if (!props.themePanelVisible) {
     emit('update:themePanelVisible', true);
@@ -221,6 +260,7 @@ function handleRightBarMouseLeave() {
 watch(() => props.themePanelVisible, async (visible) => {
   if (!visible) {
     activeInspectKey.value = '';
+    selectedImageTarget.value = null;
     document.querySelectorAll('.preview-active-target').forEach(el => el.classList.remove('preview-active-target'));
     syncRightBarActiveGlider();
   } else {
@@ -262,17 +302,20 @@ function estimateExpandedMainWidth() {
   return Math.max(280, Math.round(targetColW - 52 - themeW));
 }
 
-watch(() => props.previewVisible, (visible) => {
+watch([() => props.docId, () => props.previewVisible], ([docId, visible], [prevDocId, prevVisible]) => {
+  if (visible === prevVisible) return;
+
   if (rightGliderRef.value) rightGliderRef.value.classList.remove('is-visible');
   clearTimeout(rightStretchTimer);
   rightGliderSuppressed = true;
   clearTimeout(rightGliderSuppressTimer);
   rightGliderSuppressTimer = setTimeout(() => { rightGliderSuppressed = false; }, 460);
 
+  const isDocSwitch = docId !== prevDocId;
   const isDesktop = typeof window !== 'undefined' && window.innerWidth > 960;
   const prefersReduced = typeof window !== 'undefined'
     && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  if (!isDesktop || prefersReduced) {
+  if (isDocSwitch || !isDesktop || prefersReduced) {
     cancelPreviewMotion();
     previewMotion.value = 'idle';
     previewFreezeWidth.value = 0;
@@ -373,7 +416,8 @@ const handleCopyWeChat = async () => {
     targetCodeTheme,
     effectiveCustomCss,
     effectiveStyles,
-    previewDom
+    previewDom,
+    { imageOverrides: props.imageOverrides }
   );
   if (success) {
     showToast('已复制微信公众号排版');
@@ -572,9 +616,152 @@ const toggleCopyMenu = () => {
     closeCopyMenu();
     return;
   }
+  closeThemeMenu();
   activeCopyAnchorRef.value = null;
   openCopyMenu({ pinned: true });
 };
+
+/* ── Right Sidebar Theme Switcher Popout ── */
+const showThemeMenu = ref(false);
+const themeTriggerRef = ref(null);
+const themePopoutRef = ref(null);
+const themePopoutStyle = ref({
+  top: '-9999px',
+  right: '62px',
+  visibility: 'hidden'
+});
+
+function handleThemeOutsideMouseDown(e) {
+  if (!showThemeMenu.value) return;
+  if (themePopoutRef.value?.contains(e.target) || themeTriggerRef.value?.contains(e.target)) return;
+  closeThemeMenu();
+}
+
+function handleThemeKeyDown(e) {
+  if (e.key === 'Escape' && showThemeMenu.value) {
+    if (editingThemeId.value) {
+      e.preventDefault();
+      e.stopPropagation();
+      cancelThemeRename();
+      return;
+    }
+    closeThemeMenu();
+  }
+}
+
+function handleThemeViewportScroll(e) {
+  if (!showThemeMenu.value) return;
+  if (themePopoutRef.value?.contains(e.target)) return;
+  closeThemeMenu();
+}
+
+function attachThemeMenuListeners() {
+  window.addEventListener('mousedown', handleThemeOutsideMouseDown, true);
+  window.addEventListener('keydown', handleThemeKeyDown);
+  window.addEventListener('scroll', handleThemeViewportScroll, true);
+  window.addEventListener('resize', closeThemeMenu);
+}
+
+function detachThemeMenuListeners() {
+  window.removeEventListener('mousedown', handleThemeOutsideMouseDown, true);
+  window.removeEventListener('keydown', handleThemeKeyDown);
+  window.removeEventListener('scroll', handleThemeViewportScroll, true);
+  window.removeEventListener('resize', closeThemeMenu);
+}
+
+async function updateThemePopoutPosition() {
+  await nextTick();
+  const anchorEl = themeTriggerRef.value;
+  if (!showThemeMenu.value || !anchorEl || !themePopoutRef.value) return;
+
+  const anchorRect = anchorEl.getBoundingClientRect();
+  const panelHeight = themePopoutRef.value.offsetHeight || themePopoutRef.value.getBoundingClientRect().height || 320;
+  const maxTop = Math.max(POPOUT_VIEWPORT_PADDING, window.innerHeight - panelHeight - POPOUT_VIEWPORT_PADDING);
+  const preferredBottomAlignedTop = anchorRect.bottom - panelHeight;
+  const top = Math.min(Math.max(preferredBottomAlignedTop, POPOUT_VIEWPORT_PADDING), maxTop);
+
+  const railRect = rightBarRef.value?.getBoundingClientRect();
+  const railLeft = railRect ? railRect.left : anchorRect.left;
+  const rightPx = Math.max(POPOUT_VIEWPORT_PADDING, Math.round(window.innerWidth - railLeft + 10));
+
+  themePopoutStyle.value = {
+    top: `${Math.round(top)}px`,
+    right: `${rightPx}px`,
+    visibility: 'visible'
+  };
+}
+
+function openThemeMenu() {
+  closeCopyMenu();
+  if (!showThemeMenu.value) {
+    showThemeMenu.value = true;
+    themePopoutStyle.value = { top: '-9999px', right: '62px', visibility: 'hidden' };
+    attachThemeMenuListeners();
+    updateThemePopoutPosition();
+  }
+}
+
+const editingThemeId = ref(null);
+const editingThemeNameDraft = ref('');
+const themeRenameInputRef = ref(null);
+
+function setThemeRenameInputRef(el) {
+  if (el) themeRenameInputRef.value = el;
+}
+
+function startThemeRename(theme) {
+  if (!theme || theme.builtIn) return;
+  editingThemeId.value = theme.id;
+  editingThemeNameDraft.value = theme.name || '';
+  nextTick(() => {
+    const input = themeRenameInputRef.value;
+    if (input && typeof input.focus === 'function') {
+      input.focus();
+      input.select();
+    }
+  });
+}
+
+function cancelThemeRename() {
+  editingThemeId.value = null;
+  editingThemeNameDraft.value = '';
+  themeRenameInputRef.value = null;
+}
+
+function commitThemeRename(theme) {
+  if (!theme || editingThemeId.value !== theme.id) return;
+  const trimmed = editingThemeNameDraft.value.trim();
+  cancelThemeRename();
+  if (!trimmed || trimmed === theme.name) return;
+  emit('rename-custom-theme', { themeId: theme.id, name: trimmed });
+}
+
+function closeThemeMenu() {
+  cancelThemeRename();
+  if (showThemeMenu.value) {
+    showThemeMenu.value = false;
+    detachThemeMenuListeners();
+  }
+}
+
+function toggleThemeMenu() {
+  if (showThemeMenu.value) {
+    closeThemeMenu();
+  } else {
+    openThemeMenu();
+  }
+}
+
+function handleSelectTheme(themeId) {
+  if (editingThemeId.value) return;
+  emit('change-theme', themeId);
+  closeThemeMenu();
+}
+
+function handleCreateThemeFromPopout() {
+  closeThemeMenu();
+  emit('open-customizer');
+}
 
 /* 顶部工具栏的“复制”按钮（手机预览模式）在 App.vue 里，菜单状态仍归这里管：
    把顶部按钮作为锚点打开 / 关闭菜单，弹出层位置按它来算。 */
@@ -583,6 +770,7 @@ const toggleCopyMenuFrom = (anchorEl) => {
     closeCopyMenu();
     return;
   }
+  closeThemeMenu();
   activeCopyAnchorRef.value = anchorEl || null;
   openCopyMenu({ pinned: true });
 };
@@ -595,11 +783,9 @@ const handleSelectCopyAction = (actionFn) => {
 };
 
 const handlePaletteButtonClick = () => {
-  if (!props.previewVisible) {
-    emit('togglePreview');
-    emit('update:themePanelVisible', true);
-    return;
-  }
+  if (isMarkdownEmpty.value) return;
+  closeThemeMenu();
+  closeCopyMenu();
   emit('update:themePanelVisible', !props.themePanelVisible);
 };
 
@@ -616,6 +802,7 @@ onUnmounted(() => {
   clearTimeout(rightGliderSuppressTimer);
   cancelPreviewMotion();
   detachCopyMenuListeners();
+  detachThemeMenuListeners();
 });
 </script>
 
@@ -646,6 +833,7 @@ onUnmounted(() => {
           :themeId="props.themeId"
           :codeThemeId="props.codeThemeId"
           :customStyles="activeCustomStyles"
+          :imageOverrides="props.imageOverrides"
           :isWeChatMode="isWeChatMode"
           :editorVisible="props.editorVisible"
           :scrollPercentage="props.scrollPercentage"
@@ -668,13 +856,16 @@ onUnmounted(() => {
           <ThemeCustomizer
             ref="themeCustomizerRef"
             :modelValue="activeCustomStyles"
+            :imageOverrides="props.imageOverrides"
+            :selectedImageTarget="selectedImageTarget"
             :themeId="props.themeId"
             :codeThemeId="props.codeThemeId"
             :activeInspectKey="activeInspectKey"
             :open="themePanelVisible && previewVisible"
             @update:modelValue="handleLiveStyleUpdate"
+            @update:imageOverrides="val => emit('update:imageOverrides', val)"
             @update:codeThemeId="val => emit('update:codeThemeId', val)"
-            @section-focus="key => { activeInspectKey = key || ''; }"
+            @section-focus="key => { activeInspectKey = key || ''; if (key && key !== 'img') selectedImageTarget = null; }"
             @save-custom-styles="handleSaveCustomStyles"
             @save-theme="v => emit('save-theme', v)"
             @save-custom-theme="v => emit('save-custom-theme', v)"
@@ -767,15 +958,53 @@ onUnmounted(() => {
       </div>
 
       <div class="bar-bottom">
+        <div
+          ref="themeTriggerRef"
+          class="slider-trigger-container"
+          data-no-tooltip="true"
+        >
+          <button
+            type="button"
+            class="bar-action-btn right-theme-switcher-btn right-nav-target"
+            :class="{ 'is-active': showThemeMenu }"
+            :aria-expanded="showThemeMenu"
+            aria-haspopup="listbox"
+            aria-label="切换排版主题"
+            data-no-tooltip="true"
+            @mouseenter="handleRightBarHover"
+            @focus="handleRightBarHover"
+            @click.stop="toggleThemeMenu"
+          >
+            <span class="right-btn-icon ic-swatch">
+              <SwatchBook size="18" stroke-width="1.7" />
+              <span
+                class="right-theme-accent-dot"
+                :style="{ backgroundColor: activeThemeDotColor }"
+                aria-hidden="true"
+              ></span>
+            </span>
+            <span class="bar-btn-label">主题</span>
+            <div v-show="!showThemeMenu" class="right-tooltip" role="tooltip">
+              <span class="right-tooltip-label">主题</span>
+              <span class="right-tooltip-shortcut">{{ activeThemeObj?.name || '原始 · 无风格' }}</span>
+            </div>
+          </button>
+        </div>
+
         <button
           ref="rightPaletteBtnRef"
           type="button"
           class="bar-action-btn right-nav-target"
-          :class="{ 'is-active': themePanelVisible && previewVisible }"
-          :aria-pressed="themePanelVisible && previewVisible"
+          :class="{
+            'is-active': themePanelVisible && previewVisible && !isMarkdownEmpty,
+            'is-disabled': isMarkdownEmpty
+          }"
+          :disabled="isMarkdownEmpty"
+          :aria-pressed="themePanelVisible && previewVisible && !isMarkdownEmpty"
+          :aria-disabled="isMarkdownEmpty"
           data-no-tooltip="true"
-          @mouseenter="handleRightBarHover"
-          @focus="handleRightBarHover"
+          @mouseenter="!isMarkdownEmpty && handleRightBarHover($event)"
+          @focus="!isMarkdownEmpty && handleRightBarHover($event)"
           @click="handlePaletteButtonClick"
           aria-label="自定义主题"
         >
@@ -784,11 +1013,135 @@ onUnmounted(() => {
           </span>
           <span class="bar-btn-label">自定义</span>
           <div class="right-tooltip" role="tooltip">
-            <span class="right-tooltip-label">自定义主题</span>
+            <span class="right-tooltip-label">{{ isMarkdownEmpty ? '输入内容后可自定义主题' : '自定义主题' }}</span>
           </div>
         </button>
       </div>
     </aside>
+
+    <Teleport to="body">
+      <Transition name="liquid-pop-right">
+        <div
+          v-if="showThemeMenu"
+          ref="themePopoutRef"
+          class="theme-popout-panel"
+          :style="themePopoutStyle"
+          role="listbox"
+          aria-label="选择排版主题"
+        >
+          <div class="theme-popout-section-row">
+            <span class="theme-popout-section-label">内置主题</span>
+            <span class="theme-popout-section-count">{{ groupedRightThemes.builtIn.length }}</span>
+          </div>
+          <div class="theme-popout-list">
+            <button
+              v-for="t in groupedRightThemes.builtIn"
+              :key="t.id"
+              type="button"
+              role="option"
+              :aria-selected="t.id === themeId"
+              class="popout-item theme-popout-option"
+              :class="{ 'is-active': t.id === themeId }"
+              @click="handleSelectTheme(t.id)"
+            >
+              <span
+                class="right-theme-mini-swatch"
+                :class="{ 'is-dark-swatch': t.dark }"
+                :style="{ backgroundColor: t.styles?.['--bg-preview'] || t.styles?.['--bg-editor'] || '#FFFFFF' }"
+                aria-hidden="true"
+              >
+                <span class="right-swatch-accent" :style="{ backgroundColor: t.styles?.['--accent-color'] || '#64748B' }"></span>
+                <span class="right-swatch-line" :style="{ backgroundColor: t.styles?.['--text-main'] || '#1F2328' }"></span>
+              </span>
+              <span class="theme-popout-option-name">{{ t.name }}</span>
+              <Check v-if="t.id === themeId" size="13.5" class="theme-popout-check" />
+            </button>
+
+            <div class="popout-divider"></div>
+
+            <div class="theme-popout-section-row">
+              <span class="theme-popout-section-label">我的主题</span>
+              <span class="theme-popout-section-count">{{ groupedRightThemes.custom.length }}</span>
+            </div>
+            <template v-if="groupedRightThemes.custom.length > 0">
+              <div
+                v-for="t in groupedRightThemes.custom"
+                :key="t.id"
+                class="theme-popout-custom-row"
+                :class="{ 'is-active': t.id === themeId, 'is-editing': editingThemeId === t.id }"
+              >
+                <div v-if="editingThemeId === t.id" class="theme-popout-rename-wrap">
+                  <span
+                    class="right-theme-mini-swatch"
+                    :class="{ 'is-dark-swatch': t.dark }"
+                    :style="{ backgroundColor: t.styles?.['--bg-preview'] || t.styles?.['--bg-editor'] || '#FFFFFF' }"
+                    aria-hidden="true"
+                  >
+                    <span class="right-swatch-accent" :style="{ backgroundColor: t.styles?.['--accent-color'] || '#64748B' }"></span>
+                    <span class="right-swatch-line" :style="{ backgroundColor: t.styles?.['--text-main'] || '#1F2328' }"></span>
+                  </span>
+                  <input
+                    :ref="setThemeRenameInputRef"
+                    v-model="editingThemeNameDraft"
+                    type="text"
+                    class="theme-popout-rename-input"
+                    maxlength="40"
+                    placeholder="主题名称"
+                    aria-label="自定义主题名称"
+                    @click.stop
+                    @keydown.enter.prevent="commitThemeRename(t)"
+                    @keydown.esc.stop.prevent="cancelThemeRename"
+                    @blur="commitThemeRename(t)"
+                  />
+                </div>
+                <template v-else>
+                  <button
+                    type="button"
+                    role="option"
+                    :aria-selected="t.id === themeId"
+                    class="popout-item theme-popout-option theme-popout-custom-btn"
+                    :class="{ 'is-active': t.id === themeId }"
+                    @click="handleSelectTheme(t.id)"
+                  >
+                    <span
+                      class="right-theme-mini-swatch"
+                      :class="{ 'is-dark-swatch': t.dark }"
+                      :style="{ backgroundColor: t.styles?.['--bg-preview'] || t.styles?.['--bg-editor'] || '#FFFFFF' }"
+                      aria-hidden="true"
+                    >
+                      <span class="right-swatch-accent" :style="{ backgroundColor: t.styles?.['--accent-color'] || '#64748B' }"></span>
+                      <span class="right-swatch-line" :style="{ backgroundColor: t.styles?.['--text-main'] || '#1F2328' }"></span>
+                    </span>
+                    <span class="theme-popout-option-name">{{ t.name }}</span>
+                  </button>
+                  <span class="theme-popout-custom-tail">
+                    <Check v-if="t.id === themeId" size="13.5" class="theme-popout-check" />
+                    <button
+                      type="button"
+                      class="theme-popout-rename-btn"
+                      aria-label="重命名主题"
+                      title="重命名"
+                      @click.stop="startThemeRename(t)"
+                    >
+                      <Pencil size="12" :stroke-width="1.85" />
+                    </button>
+                  </span>
+                </template>
+              </div>
+            </template>
+            <div v-else class="theme-popout-empty">
+              <span class="theme-popout-empty-text">暂无自定义主题</span>
+              <button
+                type="button"
+                class="theme-popout-create-btn"
+                :disabled="isMarkdownEmpty"
+                @click="handleCreateThemeFromPopout"
+              >去创建</button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
 
     <Teleport to="body">
       <Transition name="liquid-pop-right">
@@ -1144,11 +1497,6 @@ html.dark .preview-right-bar::before {
   .preview-right-bar {
     display: none;
   }
-
-  /* iOS：手机阅读边距 16px（桌面保持 24px）。只改面板留白，不动文章排版。 */
-  .markdown-body {
-    padding: 0 16px;
-  }
 }
 
 /* ── 触屏：液体滑块是 hover/focus 驱动，触屏上点之前不会动，只会
@@ -1296,6 +1644,36 @@ html.dark .bar-action-btn.is-active {
     inset 0 1px 0 rgba(255, 255, 255, 0.14),
     0 0 0 1px var(--border-strong, rgba(255, 255, 255, 0.14)),
     0 2px 8px -1px rgba(0, 0, 0, 0.36);
+}
+
+.bar-action-btn.is-disabled,
+.bar-action-btn:disabled {
+  opacity: 0.36;
+  cursor: not-allowed;
+}
+
+.bar-action-btn.is-disabled:active,
+.bar-action-btn:disabled:active {
+  transform: none;
+}
+
+.right-theme-switcher-btn .ic-swatch {
+  position: relative;
+}
+
+.right-theme-accent-dot {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  box-shadow: 0 0 0 1.5px var(--bg-app, #F8F7F4);
+  pointer-events: none;
+}
+
+html.dark .right-theme-accent-dot {
+  box-shadow: 0 0 0 1.5px var(--surface-base, #20201E);
 }
 
 /* ── 右侧图标微动效 (Icon Micro-motions) ── */
@@ -1562,6 +1940,256 @@ html.dark .popout-item:hover {
   margin: 4px;
 }
 
+.theme-popout-panel {
+  position: fixed;
+  background: var(--glass-popover-bg);
+  backdrop-filter: var(--glass-popover-blur);
+  -webkit-backdrop-filter: var(--glass-popover-blur);
+  border: 1px solid var(--glass-popover-border);
+  border-radius: 14px;
+  box-shadow: var(--glass-popover-shadow);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  width: 212px;
+  max-height: min(440px, calc(100vh - 24px));
+  z-index: 620;
+  font-family: var(--font-sans);
+  box-sizing: border-box;
+}
+
+.theme-popout-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 1px;
+}
+
+.theme-popout-section-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 7px 3px;
+}
+
+.theme-popout-section-label {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--text-muted, #71717a);
+  letter-spacing: 0.3px;
+}
+
+.theme-popout-section-count {
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-subtle, #a1a1aa);
+}
+
+.theme-popout-option {
+  padding: 6px 8px;
+  border-radius: 8px;
+  gap: 8px;
+}
+
+.theme-popout-option.is-active {
+  background: rgba(24, 24, 27, 0.075);
+  color: var(--text-main, #18181b);
+  font-weight: 500;
+}
+
+html.dark .theme-popout-option.is-active {
+  background: rgba(255, 255, 255, 0.11);
+  color: #f4f4f5;
+}
+
+.right-theme-mini-swatch {
+  width: 17px;
+  height: 17px;
+  border-radius: 4.5px;
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2.5px;
+  padding: 0 3.5px;
+  box-sizing: border-box;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  flex-shrink: 0;
+}
+
+.right-theme-mini-swatch.is-dark-swatch {
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.right-swatch-accent {
+  width: 7px;
+  height: 2px;
+  border-radius: 999px;
+}
+
+.right-swatch-line {
+  width: 9px;
+  height: 1.5px;
+  border-radius: 999px;
+  opacity: 0.65;
+}
+
+.theme-popout-option-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.theme-popout-check {
+  flex-shrink: 0;
+  color: var(--text-main, #18181b);
+  opacity: 0.85;
+}
+
+html.dark .theme-popout-check {
+  color: #f4f4f5;
+}
+
+.theme-popout-custom-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+}
+
+.theme-popout-custom-btn {
+  width: 100%;
+  padding-right: 28px;
+}
+
+.theme-popout-custom-row:hover .theme-popout-custom-btn:not(.is-active) {
+  background: var(--bg-hover, rgba(24, 24, 27, 0.05));
+}
+
+.theme-popout-custom-tail {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.theme-popout-rename-btn {
+  position: absolute;
+  inset: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted, #71717a);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  padding: 0;
+  transition: opacity 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+
+.theme-popout-custom-row:hover .theme-popout-rename-btn,
+.theme-popout-custom-row:focus-within .theme-popout-rename-btn {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.theme-popout-custom-row:hover .theme-popout-check,
+.theme-popout-custom-row:focus-within .theme-popout-check {
+  opacity: 0;
+}
+
+.theme-popout-rename-btn:hover {
+  background: rgba(24, 24, 27, 0.08);
+  color: var(--text-main, #18181b);
+}
+
+html.dark .theme-popout-rename-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #f4f4f5;
+}
+
+.theme-popout-rename-wrap {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(24, 24, 27, 0.055);
+  box-shadow: inset 0 0 0 1px rgba(24, 24, 27, 0.18);
+  box-sizing: border-box;
+}
+
+html.dark .theme-popout-rename-wrap {
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24);
+}
+
+.theme-popout-rename-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-main, #18181b);
+  font-family: inherit;
+  font-size: 12.5px;
+  line-height: 1.4;
+  padding: 1px 0;
+  outline: none;
+}
+
+html.dark .theme-popout-rename-input {
+  color: #f4f4f5;
+}
+
+.theme-popout-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+}
+
+.theme-popout-empty-text {
+  font-size: 11.5px;
+  color: var(--text-subtle, #94a3b8);
+}
+
+.theme-popout-create-btn {
+  border: none;
+  border-radius: 7px;
+  padding: 3px 9px;
+  font-size: 11.5px;
+  font-weight: 500;
+  background: var(--tile-bg);
+  color: var(--tile-text);
+  box-shadow: var(--tile-shadow);
+  cursor: pointer;
+  transition: background 0.14s ease, opacity 0.14s ease;
+}
+
+.theme-popout-create-btn:hover:not(:disabled) {
+  background: var(--tile-hover-bg);
+}
+
+.theme-popout-create-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
 /* Card Deck 3D Layered Notifications matching Screenshot */
 .toast-deck-container {
   position: fixed;
@@ -1633,602 +2261,5 @@ html.dark .toast-deck-card {
 .toast-deck-leave-to {
   opacity: 0 !important;
   transform: translateY(12px) scale(0.92) !important;
-}
-.preview-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-  padding: 0;
-  background-color: var(--bg-editor);
-  color: var(--text-main);
-  transition: background-color 0.3s ease, color 0.3s ease;
-}
-
-.preview-body::-webkit-scrollbar {
-  display: none;
-}
-/* Standard Markdown Styles */
-.preview-body:not(.is-wechat-wrapper) {
-  display: block;
-  padding: 0;
-  background-color: var(--bg-editor);
-  background-image: none;
-}
-
-.markdown-body {
-  width: 100%;
-  max-width: 100%;
-  color: var(--ct-body-color, var(--text-main));
-  background: transparent;
-  line-height: 1.8;
-  font-size: var(--ct-body-size, 16px);
-  padding: 0px 24px;
-  border-radius: 0;
-  border: none;
-  box-shadow: none;
-  word-break: break-word;
-  overflow-wrap: break-word;
-}
-
-.markdown-body :deep(h1) {
-  color: var(--ct-h1-color, var(--text-main));
-  font-size: var(--ct-h1-size, 1.9em);
-  font-weight: var(--ct-h1-weight, 800);
-  margin-top: 0.4em;
-  margin-bottom: 0.8em;
-  padding-bottom: 0.3em;
-  border-bottom: 1px solid var(--border-color);
-  letter-spacing: -0.4px;
-}
-
-.markdown-body :deep(h2) {
-  color: var(--ct-h2-color, var(--text-main));
-  font-size: var(--ct-h2-size, 1.5em);
-  font-weight: var(--ct-h2-weight, 700);
-  margin-top: 1.4em;
-  margin-bottom: 0.7em;
-  padding-bottom: 0.2em;
-  letter-spacing: -0.3px;
-}
-
-.markdown-body :deep(h3) {
-  color: var(--ct-h3-color, var(--text-main));
-  font-size: var(--ct-h3-size, 1.2em);
-  font-weight: var(--ct-h3-weight, 700);
-  margin-top: 1.2em;
-  margin-bottom: 0.6em;
-}
-
-.markdown-body :deep(p) {
-  color: var(--ct-p-color, var(--text-main));
-  font-size: var(--ct-p-size, 16px);
-  line-height: var(--ct-p-lineheight, 1.9);
-  margin-top: 0;
-  margin-bottom: var(--ct-p-margin-bottom, 16px);
-  padding-top: 8px;
-  padding-bottom: 8px;
-}
-
-.markdown-body :deep(blockquote) {
-  padding: 14px 22px;
-  margin: 0 0 1.3em 0;
-  border-left: 4px solid var(--ct-bq-border, var(--accent-color));
-  background: var(--ct-bq-bg, var(--accent-bg));
-  border-radius: 0 8px 8px 0;
-}
-
-.markdown-body :deep(blockquote p) {
-  color: var(--ct-bq-text, var(--text-muted));
-  margin-bottom: 0;
-}
-
-.markdown-body :deep(ul), .markdown-body :deep(ol) {
-  padding-left: 24px;
-  margin-bottom: 1.2em;
-}
-
-.markdown-body :deep(li) {
-  margin-bottom: 0.5em;
-}
-
-.markdown-body :deep(:not(pre) > code) {
-  font-family: "SF Mono", Consolas, Monaco, monospace;
-  font-size: var(--ct-code-size, 0.88em);
-  background: var(--ct-code-bg, var(--code-bg));
-  color: var(--ct-code-color, var(--code-text));
-  padding: 2px 7px;
-  border-radius: 5px;
-}
-
-.markdown-body :deep(pre) {
-  position: relative;
-  background-color: var(--ct-pre-bg, var(--hljs-bg, #282c34));
-  color: var(--hljs-text, #abb2bf);
-  padding: 16px 16px 16px 16px;
-  border-radius: 8px;
-  box-shadow: rgba(0, 0, 0, 0.2) 0px 6px 18px;
-  text-align: left;
-  overflow-x: auto !important;
-  -ms-overflow-style: none !important;
-  scrollbar-width: none !important;
-  margin-bottom: 1.2em;
-}
-
-.markdown-body :deep(pre::-webkit-scrollbar) {
-  display: none !important;
-  width: 0 !important;
-  height: 0 !important;
-}
-
-.markdown-body :deep(pre)::after {
-  content: attr(data-lang);
-  position: absolute;
-  top: 7px;
-  right: 16px;
-  color: var(--hljs-mac-text, #5c6370);
-  font-family: var(--font-heading), sans-serif;
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.markdown-body :deep(pre code) {
-  font-family: Consolas, Monaco, "Andale Mono", "Ubuntu Mono", monospace !important;
-  background: transparent;
-  color: inherit;
-  padding: 0;
-  border-radius: 0;
-  font-size: 13px !important;
-  display: -webkit-box !important;
-  min-width: 100%;
-  white-space: pre;
-}
-
-.markdown-body :deep(table:not([data-material="true"]):not([data-material="true"] *)) {
-  border-collapse: collapse;
-  width: 100%;
-  margin-bottom: 1.2em;
-}
-
-.markdown-body :deep(th:not([data-material="true"]):not([data-material="true"] *)),
-.markdown-body :deep(td:not([data-material="true"]):not([data-material="true"] *)) {
-  border: 1px solid var(--border-color);
-  padding: 8px 12px;
-}
-
-.markdown-body :deep(th:not([data-material="true"]):not([data-material="true"] *)) {
-  background: var(--accent-bg);
-}
-
-.markdown-body :deep(strong:not([data-material="true"]):not([data-material="true"] *)),
-.markdown-body :deep(b:not([data-material="true"]):not([data-material="true"] *)) {
-  color: var(--ct-strong-color, var(--accent-color));
-  font-weight: var(--ct-strong-weight, 700);
-  background: transparent;
-  border: none;
-}
-
-.markdown-body :deep(img:not([data-material="true"]):not([data-material="true"] *)) {
-  max-width: 100%;
-  border-radius: var(--ct-img-radius, 8px);
-  margin: 16px 0;
-}
-
-/* WeChat Simulated Phone Frame */
-.preview-body.is-wechat-wrapper {
-  background: rgba(0, 0, 0, 0.04);
-  padding: 1.875rem 1.25rem;
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  overflow-y: auto;
-  min-height: 100%;
-}
-
-/* 窄屏：wrapper 左右各 20px padding + 50px 右侧栏，375px 框必溢出；padding 缩到 8px。 */
-@media (max-width: 480px) {
-  .preview-body.is-wechat-wrapper {
-    padding: 12px 8px;
-  }
-}
-
-.wechat-phone-frame {
-  display: flex;
-  flex-direction: column;
-  width: 23.5rem;
-  max-width: 100%;
-  height: 46.5rem;
-  min-height: 44rem;
-  flex-shrink: 0;
-  background: #ffffff;
-  border-radius: 2.5rem;
-  border: 0.625rem solid #1c1c1e;
-  box-shadow: 0 1.25rem 2.5rem rgba(0, 0, 0, 0.18), 0 0 0 1px rgba(0, 0, 0, 0.08);
-  font-family: -apple-system-font, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC", "Hiragino Sans GB", sans-serif;
-  color: #3f3f3f;
-  position: relative;
-  box-sizing: border-box;
-  overflow: hidden;
-  margin: auto 0;
-}
-
-.phone-screen-scroll {
-  flex: 1;
-  overflow-y: auto;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-  display: flex;
-  flex-direction: column;
-}
-
-.phone-screen-scroll::-webkit-scrollbar {
-  display: none;
-}
-
-.phone-dynamic-island {
-  width: 5rem;
-  height: 1.125rem;
-  background: #000000;
-  border-radius: 0.75rem;
-  position: absolute;
-  top: 0.375rem;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 10;
-  pointer-events: none;
-}
-
-.phone-status-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.625rem 1.5rem 0.25rem 1.5rem;
-  background: #ffffff;
-  font-size: 0.75rem;
-  font-weight: 600;
-  border-bottom: 1px solid #f2f2f2;
-}
-
-.phone-home-indicator {
-  width: 7.5rem;
-  height: 0.25rem;
-  background: #000000;
-  border-radius: 0.125rem;
-  margin: 0.625rem auto 0.375rem auto;
-  flex-shrink: 0;
-  opacity: 0.25;
-}
-
-.phone-article-header {
-  padding: 20px 20px 10px 20px;
-  background: #ffffff;
-  width: 100%;
-  max-width: 100%;
-  box-sizing: border-box;
-  overflow: hidden;
-}
-
-.phone-title {
-  font-size: 20px;
-  font-weight: 700;
-  line-height: 1.4;
-  margin-bottom: 10px;
-  color: #000;
-  width: 100%;
-  max-width: 100%;
-  box-sizing: border-box;
-  word-break: break-all;
-  overflow-wrap: anywhere;
-  word-wrap: break-word;
-  white-space: normal;
-}
-
-.phone-meta {
-  display: flex;
-  gap: 8px;
-  font-size: 12px;
-  color: #8c8c8c;
-}
-
-.phone-author {
-  color: #576b95;
-  font-weight: 600;
-}
-
-.phone-account {
-  color: #576b95;
-}
-
-.wechat-body {
-  padding: 10px 20px 20px 20px;
-  color: var(--ct-body-color, #3f3f3f);
-  font-size: 15px;
-  line-height: 1.75;
-  letter-spacing: 0.05em;
-  background: var(--ct-body-bg, #ffffff);
-  text-align: justify;
-}
-
-.wechat-body :deep(h1) {
-  color: var(--ct-h1-color, #000);
-  font-size: var(--ct-h1-size, 22px);
-  font-weight: var(--ct-h1-weight, bold);
-  margin-top: 30px;
-  margin-bottom: 20px;
-  text-align: center;
-  padding-bottom: 8px;
-}
-
-.wechat-body :deep(h2) {
-  color: var(--ct-h2-color, #000);
-  font-size: var(--ct-h2-size, 18px);
-  font-weight: var(--ct-h2-weight, bold);
-  margin-top: 26px;
-  margin-bottom: 16px;
-  padding-left: 10px;
-}
-
-.wechat-body :deep(h3) {
-  color: var(--ct-h3-color, #000);
-  font-size: var(--ct-h3-size, 16px);
-  font-weight: var(--ct-h3-weight, bold);
-  margin-top: 22px;
-  margin-bottom: 12px;
-}
-
-.wechat-body :deep(h4:not([data-material="true"])), .wechat-body :deep([data-heading="h4"]:not([data-material="true"])) {
-  color: var(--ct-h4-color, inherit);
-  font-size: var(--ct-h4-size, 15px);
-  font-weight: var(--ct-h4-weight, bold);
-  margin-top: 18px;
-  margin-bottom: 8px;
-}
-
-.wechat-body :deep(h5:not([data-material="true"])), .wechat-body :deep([data-heading="h5"]:not([data-material="true"])) {
-  color: var(--ct-h5-color, inherit);
-  font-size: var(--ct-h5-size, 14px);
-  font-weight: var(--ct-h5-weight, bold);
-  margin-top: 14px;
-  margin-bottom: 6px;
-}
-
-.wechat-body :deep(h6:not([data-material="true"])), .wechat-body :deep([data-heading="h6"]:not([data-material="true"])) {
-  color: var(--ct-h6-color, inherit);
-  font-size: var(--ct-h6-size, 13px);
-  font-weight: var(--ct-h6-weight, bold);
-  margin-top: 14px;
-  margin-bottom: 6px;
-}
-
-.wechat-body :deep(p) {
-  color: var(--ct-p-color, #3f3f3f);
-  font-size: var(--ct-p-size, 15px);
-  line-height: var(--ct-p-lineheight, 1.75);
-  margin-bottom: 1.5em;
-}
-
-.wechat-body :deep(blockquote) {
-  padding: 12px 18px;
-  margin: 0 0 1.5em 0;
-  border-left: 4px solid var(--ct-bq-border, #576b95);
-  background: var(--ct-bq-bg, transparent);
-  border-radius: 4px;
-  font-size: 14px;
-}
-
-.wechat-body :deep(blockquote p) {
-  margin-bottom: 0;
-  color: var(--ct-bq-text, #7f7f7f);
-}
-
-.wechat-body :deep(strong),
-.wechat-body :deep(b) {
-  color: var(--ct-strong-color, inherit);
-  font-weight: var(--ct-strong-weight, 700);
-}
-
-.wechat-body :deep(img) {
-  max-width: 100%;
-  height: auto;
-  display: block;
-  margin: 16px auto;
-  border-radius: var(--ct-img-radius, 8px);
-  box-shadow: 0 4px 12px rgba(0,0,0,0.06);
-}
-
-.wechat-body :deep(section[data-role="image-container"]) {
-  margin: 20px 0;
-  text-align: center;
-}
-
-.wechat-body :deep(ul), .wechat-body :deep(ol) {
-  padding-left: 20px;
-  margin-bottom: 1.5em;
-}
-
-.wechat-body :deep(li) {
-  margin-bottom: 0.5em;
-}
-
-/* Preserve original WeChat layout containers extracted with "保留原样排版" */
-.wechat-body :deep([data-wechat-preserved="true"]) {
-  box-sizing: border-box;
-  max-width: 100%;
-  overflow-wrap: break-word;
-}
-
-.wechat-body :deep([data-wechat-preserved="true"] p) {
-  margin: 0;
-  color: inherit;
-  font-size: inherit;
-  line-height: inherit;
-}
-
-.wechat-body :deep([data-wechat-preserved="true"] h1),
-.wechat-body :deep([data-wechat-preserved="true"] h2),
-.wechat-body :deep([data-wechat-preserved="true"] h3),
-.wechat-body :deep([data-wechat-preserved="true"] h4) {
-  margin: 0;
-  padding: 0;
-  text-align: inherit;
-  color: inherit;
-  font-size: inherit;
-  font-weight: inherit;
-}
-
-.wechat-body :deep([data-wechat-preserved="true"] blockquote) {
-  margin: 0;
-  padding: 0;
-  border: none;
-  background: transparent;
-  border-radius: 0;
-  font-size: inherit;
-}
-
-.wechat-body :deep([data-wechat-preserved="true"] img) {
-  max-width: 100%;
-  height: auto;
-  margin: 0;
-  border-radius: 0;
-  box-shadow: none;
-  display: inline-block;
-  vertical-align: bottom;
-}
-
-.wechat-body :deep([data-wechat-preserved="true"] ul),
-.wechat-body :deep([data-wechat-preserved="true"] ol) {
-  padding-left: 1.25em;
-  margin: 0;
-}
-
-.wechat-body :deep([data-wechat-preserved="true"] li) {
-  margin-bottom: 0;
-}
-
-.wechat-body :deep(code) {
-  font-family: monospace;
-  font-size: var(--ct-code-size, 13px);
-  background: var(--ct-code-bg, #f5f6fa);
-  color: var(--ct-code-color, #ff502c);
-  padding: 2px 6px;
-  border-radius: 3px;
-}
-
-.wechat-body :deep(pre) {
-  background: var(--ct-pre-bg, #282c34);
-  padding: 8px 14px 14px 14px;
-  /* border-radius: 0 0 5px 5px; */
-  /* box-shadow: rgba(0, 0, 0, 0.55) 0px 2px 10px; */
-  text-align: left;
-  overflow-x: auto !important;
-  margin: 0;
-  white-space: pre !important;
-  word-break: normal !important;
-  word-wrap: normal !important;
-}
-
-.wechat-body :deep(pre code) {
-  background: transparent;
-  color: #abb2bf;
-  padding: 0;
-  border-radius: 0;
-  font-size: 13px;
-  display: -webkit-box !important;
-  min-width: 100%;
-  white-space: pre !important;
-  word-break: normal !important;
-  word-wrap: normal !important;
-}
-
-.phone-article-footer {
-  padding: 20px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 12px;
-  color: #8c8c8c;
-  border-top: 1px solid #f2f2f2;
-  background: #ffffff;
-}
-
-.read-more {
-  color: #576b95;
-}
-
-.math-block {
-  text-align: center;
-  margin: 1.2em 0;
-  overflow-x: auto;
-}
-.math-inline {
-  display: inline-block;
-  vertical-align: middle;
-  margin: 0 2px;
-  white-space: nowrap;
-}
-.markdown-body :deep(.katex) {
-  display: inline-block;
-  vertical-align: middle;
-  color: var(--accent-color, #2775b6);
-}
-.markdown-body :deep(.katex-display) {
-  display: block;
-  margin: 1.2em 0;
-  text-align: center;
-}
-.markdown-body :deep(.math-inline-img),
-.wechat-body :deep(.math-inline-img) {
-  display: inline-block !important;
-  vertical-align: middle !important;
-  margin: 0 4px !important;
-  box-shadow: none !important;
-  border-radius: 0 !important;
-}
-.markdown-body :deep(.math-block-img),
-.wechat-body :deep(.math-block-img) {
-  display: block !important;
-  margin: 16px auto !important;
-  box-shadow: none !important;
-  border-radius: 0 !important;
-}
-.mermaid {
-  display: flex;
-  justify-content: center;
-  margin: 1.5em 0;
-  width: 100%;
-}
-
-.offscreen-pane {
-  position: absolute !important;
-  left: -9999px !important;
-  top: -9999px !important;
-  visibility: hidden !important;
-  opacity: 0 !important;
-  pointer-events: none !important;
-  height: 0 !important;
-  overflow: hidden !important;
-}
-
-/* ── ultra-thin blended code-block scrollbar ── */
-.markdown-body :deep(pre)::-webkit-scrollbar,
-.wechat-body :deep(pre)::-webkit-scrollbar {
-  height: 4px;
-}
-.markdown-body :deep(pre)::-webkit-scrollbar-track,
-.wechat-body :deep(pre)::-webkit-scrollbar-track {
-  background: transparent;
-}
-.markdown-body :deep(pre)::-webkit-scrollbar-thumb,
-.wechat-body :deep(pre)::-webkit-scrollbar-thumb {
-  background: rgba(255,255,255,0.06);
-  border-radius: 2px;
-}
-.markdown-body :deep(pre):hover::-webkit-scrollbar-thumb,
-.wechat-body :deep(pre):hover::-webkit-scrollbar-thumb {
-  background: rgba(255,255,255,0.15);
 }
 </style>

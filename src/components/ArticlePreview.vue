@@ -31,7 +31,9 @@ import { normalizeBackgroundTemplateId } from '../utils/materialTemplates';
 import { logger } from '../utils/logger.js';
 import {
   createLruCache,
+  hashStringPair,
   rewriteCachedMermaidSvgIds,
+  previewHtmlNeedsPostProcess,
   hasLikelyLatexMath
 } from '../utils/previewCache';
 import {
@@ -82,6 +84,10 @@ const props = defineProps({
     default: 'mdnice-classic'
   },
   customStyles: {
+    type: Object,
+    default: () => ({})
+  },
+  imageOverrides: {
     type: Object,
     default: () => ({})
   },
@@ -650,6 +656,20 @@ function clearHoverInspect() {
   hoverInspectBox.value = null;
 }
 
+function extractContentImageInfo(imgEl) {
+  if (!imgEl || !imgEl.getAttribute) return null;
+  const attrIdx = imgEl.getAttribute('data-easymd-img-index');
+  let index = attrIdx !== null && attrIdx !== '' ? Number.parseInt(attrIdx, 10) : NaN;
+  if (!Number.isInteger(index) || index < 0) {
+    const candidates = queryInspectCandidates('img');
+    const found = candidates.indexOf(imgEl);
+    if (found >= 0) index = found;
+  }
+  if (!Number.isInteger(index) || index < 0) return null;
+  const label = (imgEl.getAttribute('alt') || '').trim();
+  return { index, label };
+}
+
 function rebindSelectedInspectElIfNeeded() {
   if (!props.inspectorActive) return;
   const key = selectedInspectKey.value || props.activeInspectKey;
@@ -660,11 +680,19 @@ function rebindSelectedInspectElIfNeeded() {
   if (selectedInspectEl.value && selectedInspectEl.value.isConnected && markdownBodyRef.value?.contains(selectedInspectEl.value)) {
     return;
   }
+  if (key === 'img') {
+    const stamped = markdownBodyRef.value?.querySelector(`img[data-easymd-img-index="${selectedInspectMatchIndex.value}"]`);
+    if (stamped) {
+      selectedInspectEl.value = stamped;
+      selectedInspectLabel.value = `图片 #${selectedInspectMatchIndex.value + 1}`;
+      return;
+    }
+  }
   const candidates = queryInspectCandidates(key);
   if (candidates.length > 0) {
     const idx = Math.min(Math.max(0, selectedInspectMatchIndex.value), candidates.length - 1);
     selectedInspectEl.value = candidates[idx];
-    selectedInspectLabel.value = getPreviewInspectLabel(key);
+    selectedInspectLabel.value = key === 'img' ? `图片 #${idx + 1}` : getPreviewInspectLabel(key);
   } else {
     selectedInspectEl.value = null;
   }
@@ -699,7 +727,8 @@ function handlePreviewMouseMove(e) {
       if (hoveredInspectEl.value !== match.el) {
         hoveredInspectEl.value = match.el;
         hoveredInspectKey.value = match.key;
-        hoveredInspectLabel.value = match.label;
+        const imgInfo = match.key === 'img' ? extractContentImageInfo(match.el) : null;
+        hoveredInspectLabel.value = imgInfo ? `图片 #${imgInfo.index + 1}` : match.label;
         scheduleInspectOverlaySync();
       }
       return;
@@ -1206,7 +1235,8 @@ watch([() => props.docId, () => props.markdown], ([newDocId, newVal]) => {
       markdown: nextText,
       themeId: props.themeId,
       codeThemeId: effectiveCodeThemeId.value,
-      customStyles: activeCustomStyles.value
+      customStyles: activeCustomStyles.value,
+      imageOverrides: props.imageOverrides
     });
     if (isWarm) {
       debouncedMarkdown.value = nextText;
@@ -1239,7 +1269,8 @@ const wechatStyledHtml = computed(() => {
     markdown: md,
     themeId: props.themeId,
     codeThemeId: effectiveCodeThemeId.value,
-    customStyles: activeCustomStyles.value
+    customStyles: activeCustomStyles.value,
+    imageOverrides: props.imageOverrides
   });
 });
 
@@ -1249,10 +1280,11 @@ const renderedPreviewHtml = computed(() => {
   const html = wechatStyledHtml.value;
   if (!html) return '';
   if (!shouldAdaptDarkPreview.value) return html;
-  const cached = darkAdaptedPreviewCache.get(html);
+  const cacheKey = hashStringPair(html);
+  const cached = darkAdaptedPreviewCache.get(cacheKey);
   if (cached !== undefined) return cached;
   const adapted = adaptInlineHtmlStylesForDarkPreview(html);
-  darkAdaptedPreviewCache.set(html, adapted);
+  darkAdaptedPreviewCache.set(cacheKey, adapted);
   return adapted;
 });
 
@@ -1299,6 +1331,15 @@ let renderRunSeq = 0;
 
 const renderMathAndCharts = async () => {
   const seq = ++renderRunSeq;
+  const html = renderedPreviewHtml.value || '';
+  const { mayHaveMermaid, mayHaveMath } = previewHtmlNeedsPostProcess(html);
+  if (!mayHaveMermaid && !mayHaveMath) {
+    if (props.isWeChatMode) {
+      scheduleMobileScreenMetricSync();
+    }
+    return;
+  }
+
   await nextTick();
   // Yield past the immediate paint frame so offsetWidth/KaTeX/Mermaid don't force layout thrash before tab glider paints.
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -1306,49 +1347,53 @@ const renderMathAndCharts = async () => {
 
   // 1. Hydrate cached Mermaid SVGs immediately in the first paint frame before any async work
   const uncachedNodes = [];
-  try {
-    const mermaidNodes = previewContainerRef.value.querySelectorAll('.mermaid');
-    if (mermaidNodes.length > 0) {
-      mermaidNodes.forEach((node) => {
-        if (!node || !node.isConnected) return;
-        if (node.offsetWidth === 0 && node.offsetHeight === 0 && node.offsetParent === null) {
-          return;
-        }
-        const originalCode = node.getAttribute('data-original-code');
-        const decodedCode = decodeMermaidCode(originalCode, node.textContent || '');
-        const trimmedCode = decodedCode.trim();
-        if (!trimmedCode) return;
+  if (mayHaveMermaid) {
+    try {
+      const mermaidNodes = previewContainerRef.value.querySelectorAll('.mermaid');
+      if (mermaidNodes.length > 0) {
+        mermaidNodes.forEach((node) => {
+          if (!node || !node.isConnected) return;
+          if (node.offsetWidth === 0 && node.offsetHeight === 0 && node.offsetParent === null) {
+            return;
+          }
+          const originalCode = node.getAttribute('data-original-code');
+          const decodedCode = decodeMermaidCode(originalCode, node.textContent || '');
+          const trimmedCode = decodedCode.trim();
+          if (!trimmedCode) return;
 
-        const cachedSvg = mermaidSvgCache.get(trimmedCode);
-        if (cachedSvg) {
-          node.innerHTML = rewriteCachedMermaidSvgIds(cachedSvg, `${++mermaidCacheHitSeq}`);
-          node.setAttribute('data-processed', 'true');
+          const cachedSvg = mermaidSvgCache.get(trimmedCode);
+          if (cachedSvg) {
+            node.innerHTML = rewriteCachedMermaidSvgIds(cachedSvg, `${++mermaidCacheHitSeq}`);
+            node.setAttribute('data-processed', 'true');
+            node.removeAttribute('data-mermaid-error');
+            return;
+          }
+
+          node.textContent = decodedCode;
+          node.removeAttribute('data-processed');
           node.removeAttribute('data-mermaid-error');
-          return;
-        }
-
-        node.textContent = decodedCode;
-        node.removeAttribute('data-processed');
-        node.removeAttribute('data-mermaid-error');
-        uncachedNodes.push({ node, code: trimmedCode });
-      });
+          uncachedNodes.push({ node, code: trimmedCode });
+        });
+      }
+    } catch (err) {
+      logger.warn('[ArticlePreview] Mermaid cache hydration error:', err);
     }
-  } catch (err) {
-    logger.warn('[ArticlePreview] Mermaid cache hydration error:', err);
   }
 
   // 2. Render KaTeX Math when [data-latex] wrappers or LaTeX delimiters are present
-  try {
-    const container = previewContainerRef.value;
-    const hasMathWrapper = Boolean(container.querySelector('.math-inline, .math-block'));
-    const text = container.textContent || '';
-    if (hasMathWrapper || hasLikelyLatexMath(text)) {
-      const { katexLib: katexMod, katexAutoRender: autoRenderFn } = await loadKatexSuite();
-      if (seq !== renderRunSeq || !previewContainerRef.value) return;
-      renderMathElementsWithKatex(previewContainerRef.value, katexMod, autoRenderFn);
+  if (mayHaveMath) {
+    try {
+      const container = previewContainerRef.value;
+      const hasMathWrapper = Boolean(container.querySelector('.math-inline, .math-block'));
+      const text = hasMathWrapper ? '' : (container.textContent || '');
+      if (hasMathWrapper || hasLikelyLatexMath(text)) {
+        const { katexLib: katexMod, katexAutoRender: autoRenderFn } = await loadKatexSuite();
+        if (seq !== renderRunSeq || !previewContainerRef.value) return;
+        renderMathElementsWithKatex(previewContainerRef.value, katexMod, autoRenderFn);
+      }
+    } catch (err) {
+      logger.warn('[ArticlePreview] KaTeX render error:', err);
     }
-  } catch (err) {
-    logger.warn('[ArticlePreview] KaTeX render error:', err);
   }
 
   // 3. Render remaining uncached Mermaid diagrams individually (supports all Mermaid 11 diagram types cleanly)
@@ -1369,14 +1414,31 @@ const renderMathAndCharts = async () => {
   }
 };
 
-watch([renderedPreviewHtml, () => props.themeId, () => props.customStyles, () => props.docTitle], () => {
-  renderMathAndCharts();
+function syncPreviewOverlaysAndMetrics() {
   nextTick(() => {
-    rebindSelectedInspectElIfNeeded();
-    scheduleInspectOverlaySync();
-    scheduleMobileScreenMetricSync();
+    if (props.inspectorActive) {
+      rebindSelectedInspectElIfNeeded();
+      scheduleInspectOverlaySync();
+    }
+    if (props.isWeChatMode) {
+      scheduleMobileScreenMetricSync();
+    }
   });
-}, { immediate: true, deep: true });
+}
+
+watch(renderedPreviewHtml, () => {
+  renderMathAndCharts();
+  syncPreviewOverlaysAndMetrics();
+}, { immediate: true });
+
+watch([() => props.themeId, () => props.docTitle], () => {
+  syncPreviewOverlaysAndMetrics();
+});
+
+watch(() => props.customStyles, () => {
+  if (!props.inspectorActive && !props.isWeChatMode) return;
+  syncPreviewOverlaysAndMetrics();
+}, { deep: true });
 
 watch(() => props.isWeChatMode, () => {
   nextTick(() => {
@@ -1439,12 +1501,14 @@ watch(() => props.activeInspectKey, (nextKey) => {
     scheduleInspectOverlaySync();
     return;
   }
-  if (selectedInspectKey.value !== nextKey || !selectedInspectEl.value?.isConnected) {
+  if (selectedInspectKey.value !== nextKey) {
     selectedInspectKey.value = nextKey;
     selectedInspectLabel.value = getPreviewInspectLabel(nextKey);
     const candidates = queryInspectCandidates(nextKey);
     selectedInspectMatchIndex.value = 0;
     selectedInspectEl.value = candidates[0] || null;
+  } else if (!selectedInspectEl.value?.isConnected) {
+    rebindSelectedInspectElIfNeeded();
   }
   scheduleInspectOverlaySync();
 });
@@ -1709,12 +1773,14 @@ function handlePreviewElementClick(e) {
     if (match && match.el) {
       const candidates = queryInspectCandidates(match.key);
       const foundIdx = candidates.indexOf(match.el);
-      selectedInspectMatchIndex.value = foundIdx >= 0 ? foundIdx : 0;
+      const imgInfo = match.key === 'img' ? extractContentImageInfo(match.el) : null;
+      const resolvedIdx = imgInfo ? imgInfo.index : (foundIdx >= 0 ? foundIdx : 0);
+      selectedInspectMatchIndex.value = resolvedIdx;
       selectedInspectEl.value = match.el;
       selectedInspectKey.value = match.key;
-      selectedInspectLabel.value = match.label;
+      selectedInspectLabel.value = imgInfo ? `图片 #${imgInfo.index + 1}` : match.label;
       scheduleInspectOverlaySync();
-      emit('element-click', match.key);
+      emit('element-click', imgInfo ? { key: 'img', instanceIndex: imgInfo.index, label: imgInfo.label } : match.key);
     } else {
       selectedInspectMatchIndex.value = 0;
       selectedInspectEl.value = null;
@@ -1761,6 +1827,18 @@ function handlePreviewElementClick(e) {
     const sel = `${tag}, ${extraSelector}`;
     const matchedEl = target.closest(sel);
     if (matchedEl) {
+      if (section === 'img') {
+        const imgInfo = extractContentImageInfo(matchedEl);
+        if (imgInfo) {
+          selectedInspectMatchIndex.value = imgInfo.index;
+          selectedInspectKey.value = 'img';
+          selectedInspectEl.value = matchedEl;
+          selectedInspectLabel.value = `图片 #${imgInfo.index + 1}`;
+        }
+        setActivePreviewTarget(matchedEl);
+        emit('element-click', imgInfo ? { key: 'img', instanceIndex: imgInfo.index, label: imgInfo.label } : 'img');
+        return;
+      }
       setActivePreviewTarget(matchedEl);
       if (hasAppliedMaterial(section)) {
         emit('element-click', section);
@@ -2379,7 +2457,7 @@ function handlePopupClose() {
   transition: background-color 0.38s ease, color 0.3s ease;
 }
 
-.preview-body::-webkit-scrollbar {
+.preview-body:not(.is-preview-only)::-webkit-scrollbar {
   display: none;
   width: 0;
   height: 0;
@@ -2424,6 +2502,8 @@ html[data-color-mode="dark"] .preview-body:not(.is-wechat-wrapper) .preview-cont
 .preview-body.is-preview-only:not(.is-wechat-wrapper) {
   padding: 10px 14px 48px;
   background-color: var(--bg-preview-canvas, #F8FAFC);
+  scrollbar-width: auto;
+  scrollbar-color: auto;
 }
 
 .preview-body.is-inspector-active:not(.is-wechat-wrapper):not(.is-preview-only) {
@@ -2909,8 +2989,8 @@ html[data-color-mode="dark"] .preview-content-frame.wechat-phone-frame {
 
 html.dark .phone-dynamic-island,
 html[data-color-mode="dark"] .phone-dynamic-island {
-  background: #141518;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  background: var(--surface-input, #141518);
+  box-shadow: inset 0 0 0 1px var(--border-subtle, rgba(255, 255, 255, 0.08));
 }
 
 .phone-status-bar {
@@ -3019,8 +3099,8 @@ html[data-color-mode="dark"] .phone-article-header {
 
 html.dark .desktop-empty-badge {
   background: rgba(255, 255, 255, 0.05);
-  border-color: rgba(255, 255, 255, 0.08);
-  color: #94a3b8;
+  border-color: var(--border-subtle, rgba(255, 255, 255, 0.08));
+  color: var(--text-muted, #94a3b8);
 }
 
 .desktop-empty-title,
@@ -3033,7 +3113,7 @@ html.dark .desktop-empty-badge {
 
 html.dark .desktop-empty-title,
 html.dark .phone-empty-title {
-  color: #cbd5e1;
+  color: var(--text-main, #cbd5e1);
 }
 
 .desktop-empty-sub,
@@ -3089,7 +3169,7 @@ html.dark .phone-empty-title {
 
 html.dark .phone-title,
 html[data-color-mode="dark"] .phone-title {
-  color: #f1f5f9 !important;
+  color: var(--preview-ink-strong, var(--text-main, #f1f5f9)) !important;
 }
 
 .phone-meta {
@@ -3104,7 +3184,7 @@ html[data-color-mode="dark"] .phone-title {
 
 html.dark .phone-meta,
 html[data-color-mode="dark"] .phone-meta {
-  color: #8b95a5 !important;
+  color: var(--text-muted, #8b95a5) !important;
 }
 
 .phone-author {
@@ -3145,13 +3225,13 @@ html[data-color-mode="dark"] .phone-author {
 html.dark .phone-screen-metric,
 html[data-color-mode="dark"] .phone-screen-metric {
   background: rgba(255, 255, 255, 0.06) !important;
-  border-color: rgba(255, 255, 255, 0.1) !important;
-  color: #cbd5e1 !important;
+  border-color: var(--border-subtle, rgba(255, 255, 255, 0.1)) !important;
+  color: var(--text-secondary, #cbd5e1) !important;
 }
 
 html.dark .phone-screen-metric-icon,
 html[data-color-mode="dark"] .phone-screen-metric-icon {
-  color: #94a3b8 !important;
+  color: var(--text-muted, #94a3b8) !important;
 }
 
 .phone-article-footer {
@@ -3647,18 +3727,18 @@ html.dark .preview-width-val {
 }
 
 html.dark .preview-scroll-quick-btn {
-  background: #2B2B28;
-  border-color: rgba(255, 255, 255, 0.16);
-  color: #C5C2BA;
-  opacity: 0.86;
+  background: var(--surface-panel, #2B2B28);
+  border-color: var(--border-color, rgba(255, 255, 255, 0.16));
+  color: var(--text-secondary, #C5C2BA);
+  opacity: 0.88;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.36);
 }
 
 html.dark .preview-scroll-quick-btn:hover {
   opacity: 1;
-  background: #363632;
-  color: #F0EEE8;
-  border-color: rgba(255, 255, 255, 0.28);
+  background: var(--surface-hover, #363632);
+  color: var(--text-main, #F0EEE8);
+  border-color: var(--border-strong, rgba(255, 255, 255, 0.28));
 }
 
 @media (max-width: 640px) {

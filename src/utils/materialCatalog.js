@@ -213,140 +213,80 @@ export const materials = [
     category: 'headings',
     tag: '手账便签',
     styleCategory: 'fresh',
-    title: '暖杏三点手账便签标题',
-    description: '极简细框白卡 + 暖杏三点装饰 + 柔和侧影',
-    tags: ['手账便签', '圆角卡片', '暖杏', '波点', '节日祝福', '清新'],
+    title: '暖杏波点手账便签卡',
+    description: '细墨圆角白卡 + 暖杏三点印记 + 暖杏立体侧影',
+    tags: ['手账', '便签', '暖杏', '波点'],
     html: renderTpl('h-dots-apricot-box', '把日常写成值得收藏的笔记', 1)
   },
   {
     id: 'h-135-bubble-01',
     category: 'headings',
     tag: '气泡序号',
-    styleCategory: 'business',
-    title: '钴蓝双环气泡序号标题',
-    description: '外浅内深双环圆形序号，搭配沉稳商务主标',
-    tags: ['气泡序号', '序号标题', '蓝色'],
-    html: renderTpl('h-135-bubble-01', '用结构化思维做关键取舍', 1)
+    styleCategory: 'fresh',
+    title: '气泡圆圈序号标题',
+    description: '实心钴蓝圆圈数字 01, 02 + 清晰加粗标题',
+    tags: ['气泡', '圆圈', '序号', '钴蓝'],
+    html: renderTpl('h-135-bubble-01', '建立清晰的视觉阅读节奏', 1)
   },
   {
     id: 'h-135-yellow-3d',
     category: 'headings',
-    tag: '暖黄浮雕',
+    tag: '精选推荐',
     styleCategory: 'fresh',
-    title: '暖黄浮雕色块标题',
-    description: '柔和暖黄浮雕块 + 琥珀竖条引导，醒目克制',
-    tags: ['明黄', '立体风', '浮雕'],
-    html: renderTpl('h-135-yellow-3d', '如何搭好一篇深度长文的骨架', 1)
+    title: '经典立体暖金浮雕',
+    description: '奶油暖金底卡 + 琥珀细框与立体侧影 + 左侧竖条标饰',
+    tags: ['暖金', '立体', '浮雕', '推荐'],
+    html: renderTpl('h-135-yellow-3d', '核心增长路径与执行要点', 1)
   },
   {
     id: 'h-135-3d-mint-num',
     category: 'headings',
     tag: '薄荷绿立体',
     styleCategory: 'fresh',
-    title: '薄荷绿立体序号标题',
-    description: '薄荷绿立体序号方块 + 沉稳森林绿标题',
-    tags: ['薄荷绿', '序号', '立体'],
-    html: renderTpl('h-135-3d-mint-num', '突破认知瓶颈的三个阶段', 2)
+    title: '薄荷绿立体序号',
+    description: '松绿圆角方块 + 侧阴影 01, 02 序号块',
+    tags: ['薄荷绿', '立体', '序号'],
+    html: renderTpl('h-135-3d-mint-num', '把复杂思路拆解成三步', 1)
   },
   {
     id: 'h-135-morandi-block',
     category: 'headings',
     tag: '莫兰迪',
     styleCategory: 'minimal',
-    title: '莫兰迪双色拼接标题',
-    description: '低饱和灰绿色块拼接，沉静耐看，适合文化随笔',
-    tags: ['莫兰迪', '高级感', '拼接'],
-    html: renderTpl('h-135-morandi-block', '发现日常里的秩序感', 1)
+    title: '莫兰迪双色拼接',
+    description: '深苔绿标签块 + 温润米石主标块 + 极细外框收边',
+    tags: ['莫兰迪', '双色', '极简'],
+    html: renderTpl('h-135-morandi-block', '克制是最高级的设计语言', 1)
   },
   {
     id: 'h-135-guofeng-cloud',
     category: 'headings',
     tag: '国风',
     styleCategory: 'guofeng',
-    title: '国风古韵朱砂横线标题',
-    description: '朱砂上下双线 + 宣纸底纹 + 经典宋体居中排布',
-    tags: ['国风', '朱红', '宋体'],
-    html: renderTpl('h-135-guofeng-cloud', '闲情记趣 · 岁时节气', 1)
+    title: '国风古韵红木印章',
+    description: '浓郁中国风红木上下边框 + ❖ 符号',
+    tags: ['国风', '古韵', '红木', '印章'],
+    html: renderTpl('h-135-guofeng-cloud', '山川风物与人文记事', 1)
   },
   {
     id: 'h-bar-emerald',
     category: 'headings',
     tag: '极简',
-    styleCategory: 'fresh',
-    title: '极简翡翠绿包边标题',
-    description: '柔和绿底与左侧色条修饰，清新简洁',
-    tags: ['包边标题', '绿色', '极简'],
-    html: renderTpl('h-bar-emerald', '构建持续交付标准流程', 1)
+    styleCategory: 'minimal',
+    title: '极简翡翠绿包边',
+    description: '柔绿浅底 + 3px 深翠左饰条 + 细微框边',
+    tags: ['极简', '翡翠绿', '包边'],
+    html: renderTpl('h-bar-emerald', '关键执行细节与清单', 1)
   },
   {
     id: 'h-135-tech-cyber',
     category: 'headings',
     tag: '科技感',
     styleCategory: 'tech',
-    title: '黑金极客棱角标题',
-    description: '深曜石底板 + 琥珀金边 + 几何矢量图标',
-    tags: ['黑金', '科技感', '数码'],
-    html: renderTpl('h-135-tech-cyber', '工程落地的核心取舍', 1)
-  },
-  {
-    id: 'h-editorial-roman',
-    category: 'headings',
-    tag: '杂志社论',
-    styleCategory: 'minimal',
-    title: '大刊社论·半透罗马序号大标题',
-    description: '超大淡雅衬线序号 + 加粗主标 + 纯黑下划线',
-    tags: ['大刊', '社论', '罗马序号', '叠压', '极简'],
-    html: renderTpl('h-editorial-roman', '在信息过载时代重塑深度阅读', 1)
-  },
-  {
-    id: 'h-orange-big-num',
-    category: 'headings',
-    tag: '橙色序号',
-    styleCategory: 'fresh',
-    title: '橙色大号序号标题',
-    description: '上方大号橙色序号 + 渐变装饰线，下方独立换行加粗标题',
-    tags: ['橙色', '大号数字', '序号', '醒目', '上下结构'],
-    html: renderTpl('h-orange-big-num', '把 Switch 游戏移植到苹果设备上', 1)
-  },
-  {
-    id: 'h-oriental-seal',
-    category: 'headings',
-    tag: '国风水墨',
-    styleCategory: 'guofeng',
-    title: '国风朱砂·印章雅宋标题',
-    description: '朱砂方印章次 + 雅致宋体字标 + 细线底托',
-    tags: ['国风', '水墨', '印章', '宋体', '文学'],
-    html: renderTpl('h-oriental-seal', '水墨流转 · 文气自华', 1)
-  },
-  {
-    id: 'h-cyber-terminal',
-    category: 'headings',
-    tag: '极客终端',
-    styleCategory: 'tech',
-    title: '极客终端·命令行章节标题',
-    description: '深色终端底板 + 清晰等宽编号 + 矢量光标',
-    tags: ['极客', '终端', '代码', '赛博', '命令行'],
-    html: renderTpl('h-cyber-terminal', '高并发链路与架构基建', 1)
-  },
-  {
-    id: 'h-handdrawn-pin',
-    category: 'headings',
-    tag: '手账便签',
-    styleCategory: 'fresh',
-    title: '手账便签·矢量图钉标题',
-    description: '柔和鹅黄纸条 + 矢量图钉图标 + 温暖边框',
-    tags: ['手账', '便签', '图钉', '手绘', '活泼'],
-    html: renderTpl('h-handdrawn-pin', '今日灵感清单与实操笔记', 1)
-  },
-  {
-    id: 'h-pill-duotone',
-    category: 'headings',
-    tag: '现代双色',
-    styleCategory: 'business',
-    title: '现代双色·编号胶囊标题',
-    description: '钴蓝步骤序号 + 浅蓝底托，清晰明了',
-    tags: ['双色', '胶囊', '药丸', '现代', '清爽'],
-    html: renderTpl('h-pill-duotone', '系统环境初始化与脚手架搭建', 1)
+    title: '赛博黑金科技感',
+    description: '深炭黑底 + 鎏金左饰条 + 几何琥珀双折标',
+    tags: ['科技感', '黑金', '赛博'],
+    html: renderTpl('h-135-tech-cyber', '下一代分布式系统架构', 1)
   },
   {
     id: 'h-micro-badge-indigo',
@@ -354,8 +294,8 @@ export const materials = [
     tag: '小标题精选',
     styleCategory: 'business',
     title: '极简青黛序号微标牌',
-    description: '轻量小标题标牌，自带 01/02 精致序号标签',
-    tags: ['小标题', '微标牌', '青黛', '序号', '商务'],
+    description: '轻量级小标题标牌，深靛序号徽章配纤细底线',
+    tags: ['小标题', '青黛', '序号', '微标牌'],
     html: renderTpl('h-micro-badge-indigo', '核心实现方案', 1)
   },
   {
@@ -364,9 +304,69 @@ export const materials = [
     tag: '小清新',
     styleCategory: 'fresh',
     title: '清新草木小标题',
-    description: '矢量绿叶修饰的清新细线小标题',
-    tags: ['小标题', '小清新', '绿叶', '草木'],
-    html: renderTpl('h-micro-leaf', '关键设计原则', 1)
+    description: '细线植物嫩叶 SVG 修饰的清新小标题',
+    tags: ['清新', '草木', '小标题'],
+    html: renderTpl('h-micro-leaf', '草木四时之序', 1)
+  },
+  {
+    id: 'h-oriental-seal',
+    category: 'headings',
+    tag: '国风水墨',
+    styleCategory: 'guofeng',
+    title: '国风朱砂·双印章雅宋标题',
+    description: '古典朱砂印章 + 雅宋衬线字体 + 红线收口 + ❖ 吉祥符',
+    tags: ['国风', '水墨', '朱砂', '印章', '雅宋'],
+    html: renderTpl('h-oriental-seal', '水墨流转 · 文气自华', 1)
+  },
+  {
+    id: 'h-cyber-terminal',
+    category: 'headings',
+    tag: '赛博极客',
+    styleCategory: 'tech',
+    title: '极客赛博·终端命令标题',
+    description: '深炭终端底色 + 冰青光标 + 命令行提示符 ❯_ [SEC_01]',
+    tags: ['极客', '赛博', '终端', '命令'],
+    html: renderTpl('h-cyber-terminal', '工程落地的核心取舍', 1)
+  },
+  {
+    id: 'h-editorial-roman',
+    category: 'headings',
+    tag: '杂志社论',
+    styleCategory: 'minimal',
+    title: '大刊社论·半透罗马序号大标题',
+    description: '底置超大淡雅罗马序号 + 加粗主标 + 极简纯黑下划线',
+    tags: ['杂志', '社论', '罗马序号', '大标题'],
+    html: renderTpl('h-editorial-roman', '在信息过载时代重塑深度阅读', 1)
+  },
+  {
+    id: 'h-handdrawn-pin',
+    category: 'headings',
+    tag: '手账便签',
+    styleCategory: 'fresh',
+    title: '手账手绘·图钉便签标题',
+    description: '温润奶油便签条 + 细线图钉图标 + 暖琥珀左饰边',
+    tags: ['手账', '手绘', '图钉', '便签'],
+    html: renderTpl('h-handdrawn-pin', '今日灵感清单与实操笔记', 1)
+  },
+  {
+    id: 'h-pill-duotone',
+    category: 'headings',
+    tag: '现代双色',
+    styleCategory: 'business',
+    title: '现代双色·阶梯标牌标题',
+    description: '深靛步骤方标 + 素灰细框扩展条，利落干练',
+    tags: ['现代双色', '阶梯', '标牌', '步骤'],
+    html: renderTpl('h-pill-duotone', '系统环境初始化与搭建', 1)
+  },
+  {
+    id: 'h-orange-big-num',
+    category: 'headings',
+    tag: '橙色序号',
+    styleCategory: 'fresh',
+    title: '橙色大号序号标题',
+    description: '上方超大橙色序号 01 + 渐变装饰线，下方独立换行加粗标题，上下结构层次清晰，复制到公众号样式不乱',
+    tags: ['橙色', '大号数字', '序号', '醒目', '上下结构'],
+    html: renderTpl('h-orange-big-num', '把 Switch 游戏移植到苹果设备上', 1)
   },
 
   // ── 引用/金句素材 ──

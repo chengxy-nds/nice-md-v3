@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createLruCache,
+  hashStringPair,
   buildPreviewRenderKey,
   rewriteCachedMermaidSvgIds,
+  previewHtmlNeedsPostProcess,
   hasLikelyLatexMath
 } from './previewCache.ts';
 
@@ -21,23 +23,32 @@ test('createLruCache evicts least-recently-used entry when over capacity', () =>
   assert.equal(cache.size(), 1);
 });
 
-test('buildPreviewRenderKey differentiates themes, code themes, styles, and markdown', () => {
+test('hashStringPair is deterministic and sensitive to single-character edits', () => {
+  const a = hashStringPair('# Hello world');
+  const b = hashStringPair('# Hello world');
+  const c = hashStringPair('# Hello world!');
+  assert.equal(a, b);
+  assert.notEqual(a, c);
+});
+
+test('buildPreviewRenderKey differentiates themes, code themes, styles, and markdown while staying compact', () => {
+  const longMarkdown = '# Heading\n\n'.repeat(2000);
   const base = buildPreviewRenderKey({
-    markdown: '# Hello',
+    markdown: longMarkdown,
     themeId: 'raw-markdown',
     codeThemeId: 'mdnice-classic',
     customCss: '',
     customStylesJson: '{}'
   });
   const diffTheme = buildPreviewRenderKey({
-    markdown: '# Hello',
+    markdown: longMarkdown,
     themeId: 'classic-indigo',
     codeThemeId: 'mdnice-classic',
     customCss: '',
     customStylesJson: '{}'
   });
   const diffMd = buildPreviewRenderKey({
-    markdown: '# Hello!',
+    markdown: `${longMarkdown}!`,
     themeId: 'raw-markdown',
     codeThemeId: 'mdnice-classic',
     customCss: '',
@@ -45,6 +56,7 @@ test('buildPreviewRenderKey differentiates themes, code themes, styles, and mark
   });
   assert.notEqual(base, diffTheme);
   assert.notEqual(base, diffMd);
+  assert.ok(base.length < 160);
 });
 
 test('rewriteCachedMermaidSvgIds rewrites root svg id and internal style/url references', () => {
@@ -54,6 +66,14 @@ test('rewriteCachedMermaidSvgIds rewrites root svg id and internal style/url ref
   assert.ok(rewritten.includes('#mermaid-cached-42{'));
   assert.ok(rewritten.includes('url(#mermaid-cached-42_arrow)'));
   assert.equal(rewritten.includes('mermaid-123'), false);
+});
+
+test('previewHtmlNeedsPostProcess skips plain HTML and flags mermaid or math markers', () => {
+  assert.deepEqual(previewHtmlNeedsPostProcess(''), { mayHaveMermaid: false, mayHaveMath: false });
+  assert.deepEqual(previewHtmlNeedsPostProcess('<p>Plain paragraph</p>'), { mayHaveMermaid: false, mayHaveMath: false });
+  assert.deepEqual(previewHtmlNeedsPostProcess('<div class="mermaid">graph TD</div>'), { mayHaveMermaid: true, mayHaveMath: false });
+  assert.deepEqual(previewHtmlNeedsPostProcess('<span class="math-inline">x^2</span>'), { mayHaveMermaid: false, mayHaveMath: true });
+  assert.deepEqual(previewHtmlNeedsPostProcess('<p>Inline $a+b$</p>'), { mayHaveMermaid: false, mayHaveMath: true });
 });
 
 test('hasLikelyLatexMath matches paired math delimiters and ignores currency', () => {

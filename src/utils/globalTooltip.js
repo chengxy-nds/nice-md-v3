@@ -7,6 +7,7 @@
 let tooltipEl = null;
 let arrowEl = null;
 let textEl = null;
+let metaEl = null;
 let currentTarget = null;
 let showTimer = null;
 let hideTimer = null;
@@ -21,10 +22,15 @@ function ensureTooltipElements() {
   textEl = document.createElement('span');
   textEl.className = 'nice-tooltip-content';
 
+  metaEl = document.createElement('span');
+  metaEl.className = 'nice-tooltip-meta';
+  metaEl.style.display = 'none';
+
   arrowEl = document.createElement('div');
   arrowEl.className = 'nice-tooltip-arrow';
 
   tooltipEl.appendChild(textEl);
+  tooltipEl.appendChild(metaEl);
   tooltipEl.appendChild(arrowEl);
   document.body.appendChild(tooltipEl);
 }
@@ -186,6 +192,17 @@ function showTooltip(el) {
   ensureTooltipElements();
   textEl.textContent = text.trim();
 
+  const meta = (el.getAttribute('data-tooltip-meta') || '').trim();
+  if (meta) {
+    metaEl.textContent = meta;
+    metaEl.style.display = 'block';
+    tooltipEl.classList.add('has-meta');
+  } else {
+    metaEl.textContent = '';
+    metaEl.style.display = 'none';
+    tooltipEl.classList.remove('has-meta');
+  }
+
   tooltipEl.style.display = 'block';
   tooltipEl.style.opacity = '0';
   tooltipEl.style.transform = 'scale(0.96)';
@@ -245,12 +262,13 @@ export function initGlobalTooltip() {
     clearTimeout(hideTimer);
     currentTarget = target;
 
-    // Fast response delay (100ms)
+    const customDelay = Number(target.getAttribute('data-tooltip-delay'));
+    const delay = Number.isFinite(customDelay) && customDelay >= 0 ? customDelay : 100;
     showTimer = setTimeout(() => {
       if (currentTarget === target && !isTooltipDisabledViewport()) {
         showTooltip(target);
       }
-    }, 100);
+    }, delay);
   }, { passive: true });
 
   document.addEventListener('mouseout', (e) => {

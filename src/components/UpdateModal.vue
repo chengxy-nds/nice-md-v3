@@ -733,22 +733,21 @@ html.dark .update-progress-track {
   gap: 7px;
   height: 38px;
   padding: 0 16px;
-  border: 1px solid rgba(5, 150, 105, 0.3);
-  border-radius: 10px;
-  background: linear-gradient(180deg, #10b981 0%, #059669 100%);
-  color: #ffffff;
+  border: none;
+  border-radius: var(--btn-primary-radius, 10px);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
   font-size: 13.5px;
-  font-weight: 500;
+  font-weight: 600;
   font-family: inherit;
   cursor: pointer;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    0 2px 6px rgba(5, 150, 105, 0.22);
-  transition: filter 0.14s ease, transform 0.12s ease;
+  box-shadow: var(--btn-primary-shadow);
+  transition: background-color 0.14s ease, box-shadow 0.14s ease, transform 0.12s ease;
 }
 
 .update-primary-btn:hover {
-  filter: brightness(1.04);
+  background: var(--btn-primary-hover);
+  box-shadow: var(--btn-primary-hover-shadow);
 }
 
 .update-primary-btn:active {

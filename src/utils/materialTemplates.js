@@ -851,14 +851,14 @@ export const quoteTemplates = [
     description: '对称双引号图标与柔和虚线卡片，单行多行皆工整',
     tag: '双引号金句',
     styleCategory: 'business',
-    previewHtml: `<blockquote style="margin: 0; padding: 10px 12px; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; color: #334155; font-size: 12px; line-height: 1.6;"><div style="display: flex; align-items: flex-start;"><span style="display: inline-block; flex-shrink: 0; margin-top: 3px; margin-right: 7px; line-height: 0;"><svg width="13" height="10" viewBox="0 0 24 18" fill="none" style="display: block;"><path d="M9.5 1.5C5.2 2.4 2.5 5.6 2.5 10.2V16.5H9.5V9.8H6.1C6.2 7.2 7.6 5.3 10.2 4.3L9.5 1.5ZM20.5 1.5C16.2 2.4 13.5 5.6 13.5 10.2V16.5H20.5V9.8H17.1C17.2 7.2 18.6 5.3 21.2 4.3L20.5 1.5Z" fill="#2563eb"/></svg></span><span style="flex: 1; min-width: 0;">能力增长并不是斜率不变的直线，而是呈现指数级上升的复利曲线。</span><span style="display: inline-block; flex-shrink: 0; align-self: flex-end; margin-bottom: 3px; margin-left: 7px; line-height: 0;"><svg width="13" height="10" viewBox="0 0 24 18" fill="none" style="display: block;"><path d="M14.5 16.5C18.8 15.6 21.5 12.4 21.5 7.8V1.5H14.5V8.2H17.9C17.8 10.8 16.4 12.7 13.8 13.7L14.5 16.5ZM3.5 16.5C7.8 15.6 10.5 12.4 10.5 7.8V1.5H3.5V8.2H6.9C6.8 10.8 5.4 12.7 2.8 13.7L3.5 16.5Z" fill="#60a5fa"/></svg></span></div></blockquote>`,
-    render: (content) => `<blockquote style="margin: 20px 0; padding: 16px 20px; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 12px; color: #334155; font-size: 15px; line-height: 1.75; word-break: break-word; box-sizing: border-box;" data-material="true">
+    previewHtml: `<div style="margin: 0; padding: 10px 12px; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; color: #334155; font-size: 12px; line-height: 1.6;"><div style="display: flex; align-items: flex-start;"><span style="display: inline-block; flex-shrink: 0; margin-top: 3px; margin-right: 7px; line-height: 0;"><svg width="13" height="10" viewBox="0 0 24 18" fill="none" style="display: block;"><path d="M9.5 1.5C5.2 2.4 2.5 5.6 2.5 10.2V16.5H9.5V9.8H6.1C6.2 7.2 7.6 5.3 10.2 4.3L9.5 1.5ZM20.5 1.5C16.2 2.4 13.5 5.6 13.5 10.2V16.5H20.5V9.8H17.1C17.2 7.2 18.6 5.3 21.2 4.3L20.5 1.5Z" fill="#2563eb"/></svg></span><span style="flex: 1; min-width: 0;">能力增长并不是斜率不变的直线，而是呈现指数级上升的复利曲线。</span><span style="display: inline-block; flex-shrink: 0; align-self: flex-end; margin-bottom: 3px; margin-left: 7px; line-height: 0;"><svg width="13" height="10" viewBox="0 0 24 18" fill="none" style="display: block;"><path d="M14.5 16.5C18.8 15.6 21.5 12.4 21.5 7.8V1.5H14.5V8.2H17.9C17.8 10.8 16.4 12.7 13.8 13.7L14.5 16.5ZM3.5 16.5C7.8 15.6 10.5 12.4 10.5 7.8V1.5H3.5V8.2H6.9C6.8 10.8 5.4 12.7 2.8 13.7L3.5 16.5Z" fill="#60a5fa"/></svg></span></div></div>`,
+    render: (content) => `<section style="margin: 20px 0; padding: 16px 20px; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 12px; color: #334155; font-size: 15px; line-height: 1.75; word-break: break-word; box-sizing: border-box;" data-material="true">
   <section style="display: flex; align-items: flex-start; box-sizing: border-box;">
     <span style="display: inline-block; flex-shrink: 0; margin-top: 5px; margin-right: 10px; line-height: 0;"><svg width="18" height="14" viewBox="0 0 24 18" fill="none" style="display: block;"><path d="M9.5 1.5C5.2 2.4 2.5 5.6 2.5 10.2V16.5H9.5V9.8H6.1C6.2 7.2 7.6 5.3 10.2 4.3L9.5 1.5ZM20.5 1.5C16.2 2.4 13.5 5.6 13.5 10.2V16.5H20.5V9.8H17.1C17.2 7.2 18.6 5.3 21.2 4.3L20.5 1.5Z" fill="#2563eb"/></svg></span>
     <section style="flex: 1; min-width: 0; color: #334155; font-size: 15px; line-height: 1.75; word-break: break-word;">${content}</section>
     <span style="display: inline-block; flex-shrink: 0; align-self: flex-end; margin-bottom: 5px; margin-left: 10px; line-height: 0;"><svg width="18" height="14" viewBox="0 0 24 18" fill="none" style="display: block;"><path d="M14.5 16.5C18.8 15.6 21.5 12.4 21.5 7.8V1.5H14.5V8.2H17.9C17.8 10.8 16.4 12.7 13.8 13.7L14.5 16.5ZM3.5 16.5C7.8 15.6 10.5 12.4 10.5 7.8V1.5H3.5V8.2H6.9C6.8 10.8 5.4 12.7 2.8 13.7L3.5 16.5Z" fill="#60a5fa"/></svg></span>
   </section>
-</blockquote>`
+</section>`
   },
   {
     id: 'q-135-speech-bubble',
@@ -883,12 +883,12 @@ export const quoteTemplates = [
     tag: '便签风',
     styleCategory: 'fresh',
     previewHtml: `<div style="background: #fdfbf2; border: 1px solid #e8dfc5; border-radius: 6px; overflow: hidden; color: #451a03; font-size: 12px; line-height: 1.6;"><div style="display: flex; justify-content: space-between; align-items: flex-start;"><div style="padding: 9px 10px 9px 12px; flex: 1;">生活原本沉闷，但跑起来就有风。</div><svg width="18" height="18" viewBox="0 0 22 22" style="display: block; flex-shrink: 0;"><polygon points="0,0 22,22 0,22" fill="rgba(180, 140, 74, 0.34)"/><polygon points="0,0 22,0 22,22" fill="rgba(180, 140, 74, 0.14)"/></svg></div></div>`,
-    render: (content) => `<blockquote style="margin: 22px 0; padding: 0; background: #fdfbf2; border: 1px solid #e8dfc5; border-radius: 8px; overflow: hidden; box-sizing: border-box;" data-material="true">
+    render: (content) => `<section style="margin: 22px 0; padding: 0; background: #fdfbf2; border: 1px solid #e8dfc5; border-radius: 8px; overflow: hidden; box-sizing: border-box;" data-material="true">
   <section style="display: flex; align-items: flex-start; justify-content: space-between;">
     <section style="flex: 1; min-width: 0; padding: 16px 14px 16px 20px; color: #451a03; font-size: 14.5px; line-height: 1.8; word-break: break-word;">${content}</section>
     <svg width="22" height="22" viewBox="0 0 22 22" style="display: block; flex-shrink: 0;"><polygon points="0,0 22,22 0,22" fill="rgba(180, 140, 74, 0.36)"/><polygon points="0,0 22,0 22,22" fill="rgba(180, 140, 74, 0.14)"/></svg>
   </section>
-</blockquote>`
+</section>`
   },
   {
     id: 'q-gradient-bar',
@@ -897,12 +897,12 @@ export const quoteTemplates = [
     tag: '推荐',
     styleCategory: 'business',
     previewHtml: `<div style="display: flex; align-items: stretch; background: #f8fafc; border-radius: 0 6px 6px 0; padding: 9px 12px 9px 0;"><div style="width: 3.5px; border-radius: 2px; background-color: #2563eb; background-image: linear-gradient(180deg, #2563eb 0%, #4f46e5 100%); flex-shrink: 0; margin-right: 10px;"></div><div style="color: #334155; font-size: 12px; line-height: 1.6;">真正的高手，都在用复利思维做长期决策。</div></div>`,
-    render: (content) => `<blockquote style="margin: 22px 0; padding: 0; background: #f8fafc; border-radius: 0 8px 8px 0; box-sizing: border-box;" data-material="true">
+    render: (content) => `<section style="margin: 22px 0; padding: 0; background: #f8fafc; border-radius: 0 8px 8px 0; box-sizing: border-box;" data-material="true">
   <section style="display: flex; align-items: stretch; box-sizing: border-box;">
     <section style="width: 4px; flex-shrink: 0; border-radius: 2px; background-color: #2563eb; background-image: linear-gradient(180deg, #2563eb 0%, #4f46e5 100%);"></section>
     <section style="flex: 1; min-width: 0; padding: 14px 18px; color: #334155; font-size: 14.5px; line-height: 1.8; word-break: break-word;">${content}</section>
   </section>
-</blockquote>`
+</section>`
   },
   {
     id: 'q-dark-slate',
@@ -911,10 +911,10 @@ export const quoteTemplates = [
     tag: '高级感',
     styleCategory: 'tech',
     previewHtml: `<div style="background: #111827; border: 1px solid #334155; border-radius: 6px; padding: 10px 12px; color: #f1f5f9; font-size: 12px; line-height: 1.6;"><div style="width: 24px; height: 2px; background: #d97706; margin-bottom: 6px;"></div><div>不要为了设计而设计，在交付与可维护之间寻找平衡。</div></div>`,
-    render: (content) => `<blockquote style="margin: 22px 0; padding: 18px 22px; background: #111827; border: 1px solid #334155; border-radius: 8px; color: #f1f5f9; font-size: 14.5px; line-height: 1.8; word-break: break-word; box-sizing: border-box;" data-material="true">
+    render: (content) => `<section style="margin: 22px 0; padding: 18px 22px; background: #111827; border: 1px solid #334155; border-radius: 8px; color: #f1f5f9; font-size: 14.5px; line-height: 1.8; word-break: break-word; box-sizing: border-box;" data-material="true">
   <section style="width: 28px; height: 2px; background: #d97706; margin-bottom: 10px;"></section>
   <section style="color: #f1f5f9; font-size: 14.5px; line-height: 1.8; word-break: break-word;">${content}</section>
-</blockquote>`
+</section>`
   },
   {
     id: 'q-terminal-log',
@@ -955,7 +955,7 @@ export const quoteTemplates = [
     description: '左上角优雅大双引号 + 墨黑左饰线 + 社论排印留白',
     tag: '大刊金句',
     styleCategory: 'minimal',
-    previewHtml: `<blockquote style="margin: 0; padding: 10px 14px; background: #f8fafc; border-left: 3px solid #0f172a; border-radius: 0 6px 6px 0;"><div style="line-height: 1; margin-bottom: 3px;"><svg width="22" height="16" viewBox="0 0 24 18" fill="none" style="display: block;"><path d="M9.5 1.5C5.2 2.4 2.5 5.6 2.5 10.2V16.5H9.5V9.8H6.1C6.2 7.2 7.6 5.3 10.2 4.3L9.5 1.5ZM20.5 1.5C16.2 2.4 13.5 5.6 13.5 10.2V16.5H20.5V9.8H17.1C17.2 7.2 18.6 5.3 21.2 4.3L20.5 1.5Z" fill="#cbd5e1"/></svg></div><p style="margin: 0; font-size: 11.5px; font-weight: 600; line-height: 1.6; color: #1e293b;">真正优秀的设计不是把所有东西堆砌完整，而是直到没有多余的东西可以拿走。</p></blockquote>`,
+    previewHtml: `<div style="margin: 0; padding: 10px 14px; background: #f8fafc; border-left: 3px solid #0f172a; border-radius: 0 6px 6px 0;"><div style="line-height: 1; margin-bottom: 3px;"><svg width="22" height="16" viewBox="0 0 24 18" fill="none" style="display: block;"><path d="M9.5 1.5C5.2 2.4 2.5 5.6 2.5 10.2V16.5H9.5V9.8H6.1C6.2 7.2 7.6 5.3 10.2 4.3L9.5 1.5ZM20.5 1.5C16.2 2.4 13.5 5.6 13.5 10.2V16.5H20.5V9.8H17.1C17.2 7.2 18.6 5.3 21.2 4.3L20.5 1.5Z" fill="#cbd5e1"/></svg></div><p style="margin: 0; font-size: 11.5px; font-weight: 600; line-height: 1.6; color: #1e293b;">真正优秀的设计不是把所有东西堆砌完整，而是直到没有多余的东西可以拿走。</p></div>`,
     render: (content) => `<section style="margin: 26px 0; padding: 18px 24px 20px; background: #f8fafc; border-left: 3.5px solid #0f172a; border-radius: 0 8px 8px 0; box-sizing: border-box;" data-material="true">
   <section style="line-height: 1; margin-bottom: 6px;">
     <svg width="28" height="20" viewBox="0 0 24 18" fill="none" style="display: block;"><path d="M9.5 1.5C5.2 2.4 2.5 5.6 2.5 10.2V16.5H9.5V9.8H6.1C6.2 7.2 7.6 5.3 10.2 4.3L9.5 1.5ZM20.5 1.5C16.2 2.4 13.5 5.6 13.5 10.2V16.5H20.5V9.8H17.1C17.2 7.2 18.6 5.3 21.2 4.3L20.5 1.5Z" fill="#cbd5e1"/></svg>

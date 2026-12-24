@@ -1,13 +1,20 @@
 <script setup>
 import { computed, ref, onBeforeUnmount } from 'vue';
 import { MoveHorizontal } from '@lucide/vue';
-import { splitCssUnitValue, composeCssUnitValue } from '../utils/themeInspectorHelpers';
+import {
+  splitCssUnitValue,
+  composeCssUnitValue,
+  resolvePresetCssValue,
+  isPresetCssMatch,
+  cycleCssUnitValue
+} from '../utils/themeInspectorHelpers';
 
 const props = defineProps({
   label: { type: String, required: true },
   modelValue: { type: String, default: '' },
   defaultUnit: { type: String, default: 'px' },
   displayUnit: { type: String, default: '' },
+  units: { type: Array, default: () => [] },
   placeholder: { type: String, default: '' },
   presets: { type: Array, default: () => [] },
   step: { type: Number, default: 1 },
@@ -27,13 +34,22 @@ const suffixText = computed(() => {
   return props.displayUnit || '';
 });
 
+const canCycleUnits = computed(() =>
+  Array.isArray(props.units) && props.units.length > 1 && Boolean(suffixText.value)
+);
+
 function isPresetActive(presetVal) {
-  const numStr = String(presetVal);
-  return parsed.value.num === numStr;
+  return isPresetCssMatch(props.modelValue || props.placeholder, presetVal, props.defaultUnit);
 }
 
 function selectPreset(presetVal) {
-  const next = composeCssUnitValue(String(presetVal), props.defaultUnit, props.modelValue || props.placeholder);
+  const next = resolvePresetCssValue(presetVal, props.defaultUnit);
+  emit('update:modelValue', next);
+}
+
+function cycleUnit() {
+  if (!canCycleUnits.value) return;
+  const next = cycleCssUnitValue(props.modelValue, props.units, props.defaultUnit, props.placeholder);
   emit('update:modelValue', next);
 }
 
@@ -44,6 +60,21 @@ function handleInput(e) {
     return;
   }
   const next = composeCssUnitValue(raw, props.defaultUnit, props.modelValue || props.placeholder);
+  emit('update:modelValue', next);
+}
+
+function handleKeyDown(e) {
+  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+  const startNum = Number.parseFloat(parsed.value.num);
+  if (!Number.isFinite(startNum)) return;
+  e.preventDefault();
+  const mult = e.shiftKey ? 5 : 1;
+  const dir = e.key === 'ArrowUp' ? 1 : -1;
+  const clamped = Math.max(props.min, Math.min(props.max, startNum + dir * props.step * mult));
+  const formatted = props.precision > 0
+    ? Number(clamped.toFixed(props.precision)).toString()
+    : String(Math.round(clamped));
+  const next = composeCssUnitValue(formatted, props.defaultUnit, props.modelValue || props.placeholder);
   emit('update:modelValue', next);
 }
 
@@ -138,8 +169,16 @@ onBeforeUnmount(() => {
         :aria-label="label"
         class="theme-unit-input"
         @input="handleInput"
+        @keydown="handleKeyDown"
       />
-      <span v-if="suffixText" class="theme-unit-suffix">{{ suffixText }}</span>
+      <button
+        v-if="canCycleUnits"
+        type="button"
+        class="theme-unit-suffix theme-unit-suffix-btn"
+        title="点击切换单位"
+        @click="cycleUnit"
+      >{{ suffixText }}</button>
+      <span v-else-if="suffixText" class="theme-unit-suffix">{{ suffixText }}</span>
     </div>
   </div>
 </template>
@@ -264,6 +303,22 @@ onBeforeUnmount(() => {
   user-select: none;
 }
 
+.theme-unit-suffix-btn {
+  border: none;
+  background: transparent;
+  padding: 2px 4px;
+  margin-right: -3px;
+  border-radius: 4px;
+  cursor: pointer;
+  line-height: 1.1;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.theme-unit-suffix-btn:hover {
+  background: rgba(24, 24, 27, 0.06);
+  color: #18181b;
+}
+
 html.dark .theme-unit-label,
 html[data-color-mode="dark"] .theme-unit-label {
   color: #a1a1aa;
@@ -321,6 +376,12 @@ html[data-color-mode="dark"] .theme-unit-input {
 html.dark .theme-unit-suffix,
 html[data-color-mode="dark"] .theme-unit-suffix {
   color: #71717a;
+}
+
+html.dark .theme-unit-suffix-btn:hover,
+html[data-color-mode="dark"] .theme-unit-suffix-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f4f4f5;
 }
 
 @media (max-width: 640px) {

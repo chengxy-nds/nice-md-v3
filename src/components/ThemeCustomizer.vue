@@ -25,7 +25,9 @@ import {
   normalizeInspectorTargetKey,
   resolveGroupForElement,
   selectElementsForGroup,
-  getElementDisplayName
+  getElementDisplayName,
+  toggleAccordionSection,
+  openAccordionSection
 } from '../utils/themeInspectorGroups';
 import {
   CSS_ANCHOR_DEFS,
@@ -51,7 +53,24 @@ import {
 import MaterialPopup from './MaterialPopup.vue';
 import ThemeColorField from './ThemeColorField.vue';
 import ThemeUnitField from './ThemeUnitField.vue';
+import ThemeComboField from './ThemeComboField.vue';
 import { codeThemes } from '../utils/codeThemes';
+
+const IMG_SHADOW_OPTIONS = [
+  { label: '无', value: 'none' },
+  { label: '浅阴影', value: '0 4px 12px rgba(0,0,0,0.08)' },
+  { label: '卡片', value: '0 8px 24px rgba(0,0,0,0.15)' },
+  { label: '悬浮', value: '0 12px 32px rgba(0,0,0,0.22)' },
+  { label: '细描边', value: '0 0 0 1px rgba(0,0,0,0.08)' }
+];
+
+const IMG_BORDER_OPTIONS = [
+  { label: '无', value: 'none' },
+  { label: '细灰 1px', value: '1px solid #e1e4e8' },
+  { label: '主题色 2px', value: '2px solid var(--accent-color, #2775b6)' },
+  { label: '白框 4px', value: '4px solid #ffffff' },
+  { label: '虚线 2px', value: '2px dashed #cccccc' }
+];
 import { EditorView, basicSetup } from 'codemirror';
 import { css } from '@codemirror/lang-css';
 import { Compartment } from '@codemirror/state';
@@ -60,9 +79,18 @@ import { tags } from '@lezer/highlight';
 import { keymap } from '@codemirror/view';
 import { indentWithTab } from '@codemirror/commands';
 import { createCssColorGutterExtension } from '../utils/cssColorGutter';
+import {
+  countDocImageOverrides,
+  hasImageOverride,
+  mergeImageStyle,
+  removeSingleImageOverride,
+  setSingleImageStyleProp
+} from '../utils/imageOverrides';
 
 const props = defineProps({
   modelValue: { type: Object, default: () => ({}) },
+  imageOverrides: { type: Object, default: () => ({}) },
+  selectedImageTarget: { type: Object, default: null },
   themeId: { type: String, default: 'raw-markdown' },
   themeName: { type: String, default: '' },
   codeThemeId: { type: String, default: 'atom-one-dark' },
@@ -73,6 +101,7 @@ const props = defineProps({
 
 const emit = defineEmits([
   'update:modelValue',
+  'update:imageOverrides',
   'update:codeThemeId',
   'update:open',
   'save-custom-styles',
@@ -189,14 +218,8 @@ function isSectionExpanded(key) {
 }
 
 function toggleSection(key) {
-  const next = new Set(expandedSections.value);
-  const opening = !next.has(key);
-  if (opening) {
-    next.add(key);
-  } else {
-    next.delete(key);
-  }
-  expandedSections.value = next;
+  const opening = !expandedSections.value.has(key);
+  expandedSections.value = toggleAccordionSection(expandedSections.value, key);
   if (opening) {
     emit('section-focus', key);
   }
@@ -205,7 +228,7 @@ function toggleSection(key) {
 function selectInspectorGroup(groupId) {
   activeGroup.value = groupId;
   const defaults = DEFAULT_EXPANDED_BY_GROUP[groupId] || [];
-  expandedSections.value = new Set(defaults);
+  expandedSections.value = openAccordionSection(defaults[0] || '');
   const focusKey = groupId === 'widgets' ? 'global-widgets' : (defaults[0] || '');
   if (focusKey) {
     emit('section-focus', focusKey);
@@ -274,7 +297,12 @@ function getSectionSummary(key) {
     return getStyle('code').color || '';
   }
   if (key === 'img') {
-    return `${s.borderRadius || '8px'} · ${s.maxWidth || '100%'}`;
+    if (isEditingSingleImage.value) {
+      return `图 #${selectedImageIndex.value + 1} · ${activeImgStyle.value.maxWidth}`;
+    }
+    const baseSummary = `${s.borderRadius || '8px'} · ${s.maxWidth || '100%'}`;
+    const count = totalImageOverridesCount.value;
+    return count > 0 ? `${baseSummary} · ${count}处单独` : baseSummary;
   }
   return s.fontSize || s.color || '';
 }
@@ -524,7 +552,7 @@ function getMaterialTemplateName(id) {
 }
 
 function hasPrefixOption(id) {
-  return ['h-cyan-signpost-top', 'h-135-part01-leaf', 'h-135-part02-peach', 'h-135-part03-purple', 'h-135-morandi-block', 'h-pill-duotone', 'h-yellow-shadow-cube'].includes(id);
+  return Boolean(allMaterialTemplatesMap[id]?.hasCustomPrefix);
 }
 
 function hasTableTitleOption(id) {
@@ -900,6 +928,7 @@ watch(
     }
     if (!isOpen) {
       footerMenuOpen.value = false;
+      materialModalOpen.value = false;
       return;
     }
     syncCustomThemeName(themeId);
@@ -1026,6 +1055,97 @@ function updateStyle(category, prop, value) {
   syncFormToCssText(true);
   emitUpdate();
   scheduleHistoryRecord();
+}
+
+// ── Per-Image Independent Styling & "Apply to All" ──
+const appliedAllImgFeedback = ref(false);
+let appliedAllImgTimer = null;
+const localImageOverrides = ref({});
+
+watch(
+  () => props.imageOverrides,
+  (val) => {
+    localImageOverrides.value = val && typeof val === 'object' ? { ...val } : {};
+  },
+  { immediate: true, deep: true }
+);
+
+const selectedImageIndex = computed(() => {
+  const idx = props.selectedImageTarget?.index;
+  return Number.isInteger(idx) && idx >= 0 ? idx : null;
+});
+
+const isEditingSingleImage = computed(() => selectedImageIndex.value !== null);
+
+const currentImageOverride = computed(() => {
+  if (selectedImageIndex.value === null) return null;
+  return localImageOverrides.value?.[String(selectedImageIndex.value)] || null;
+});
+
+const currentImageHasOverride = computed(() =>
+  selectedImageIndex.value !== null && hasImageOverride(localImageOverrides.value, selectedImageIndex.value)
+);
+
+const totalImageOverridesCount = computed(() =>
+  countDocImageOverrides(localImageOverrides.value)
+);
+
+const activeImgStyle = computed(() => {
+  const base = getStyle('img');
+  return isEditingSingleImage.value
+    ? mergeImageStyle(base, currentImageOverride.value)
+    : mergeImageStyle(base, null);
+});
+
+function updateImageControl(prop, value) {
+  if (isEditingSingleImage.value) {
+    const next = setSingleImageStyleProp(
+      localImageOverrides.value,
+      selectedImageIndex.value,
+      prop,
+      value,
+      getStyle('img')
+    );
+    localImageOverrides.value = next;
+    emit('update:imageOverrides', next);
+    return;
+  }
+  updateStyle('img', prop, value);
+}
+
+function applyCurrentImageToAll() {
+  const target = activeImgStyle.value;
+  if (!localStyles.value) localStyles.value = {};
+  localStyles.value.img = {
+    ...(localStyles.value.img || {}),
+    margin: target.margin,
+    borderRadius: target.borderRadius,
+    maxWidth: target.maxWidth,
+    boxShadow: target.boxShadow,
+    border: target.border
+  };
+  syncFormToCssText(true);
+  emitUpdate();
+  scheduleHistoryRecord();
+  localImageOverrides.value = {};
+  emit('update:imageOverrides', {});
+  appliedAllImgFeedback.value = true;
+  if (appliedAllImgTimer) clearTimeout(appliedAllImgTimer);
+  appliedAllImgTimer = setTimeout(() => {
+    appliedAllImgFeedback.value = false;
+  }, 1800);
+}
+
+function resetCurrentImageToGlobal() {
+  if (selectedImageIndex.value === null) return;
+  const next = removeSingleImageOverride(localImageOverrides.value, selectedImageIndex.value);
+  localImageOverrides.value = next;
+  emit('update:imageOverrides', next);
+}
+
+function clearAllImageOverrides() {
+  localImageOverrides.value = {};
+  emit('update:imageOverrides', {});
 }
 
 const INLINE_CODE_STYLE_KEYS = ['color', 'backgroundColor', 'borderRadius'];
@@ -1341,6 +1461,16 @@ function mergeIncrementalCss(existingCss, styles) {
       color: S.code.color,
       backgroundColor: S.code.backgroundColor,
       borderRadius: S.code.borderRadius
+    });
+  }
+
+  if (S.img) {
+    updateRuleBlock('img', {
+      borderRadius: S.img.borderRadius,
+      margin: S.img.margin,
+      maxWidth: S.img.maxWidth,
+      boxShadow: S.img.boxShadow,
+      border: S.img.border
     });
   }
 
@@ -2011,9 +2141,7 @@ function scrollToSection(key) {
   activeTab.value = 'form';
   const targetGroup = resolveGroupForElement(targetKey, activeGroup.value);
   activeGroup.value = targetGroup;
-  const nextExpanded = new Set(expandedSections.value);
-  nextExpanded.add(targetKey);
-  expandedSections.value = nextExpanded;
+  expandedSections.value = openAccordionSection(targetKey);
 
   const doScroll = () => {
     if (!customizerBodyRef.value) return false;
@@ -2595,7 +2723,7 @@ defineExpose({ scrollToSection });
             </div>
 
             <div class="style-field">
-              <span class="field-label">对齐方式</span>
+              <span class="field-label">对齐</span>
               <div class="segmented-align-group" role="group" aria-label="段落对齐方式">
                 <button
                   type="button"
@@ -2777,37 +2905,37 @@ defineExpose({ scrollToSection });
             </div>
 
             <!-- Code Line Height -->
-            <label class="style-field">
-              <span class="field-label">行高</span>
-              <select
-                :value="getStyle('code').lineHeight || '1.6'"
-                @change="updateStyle('code', 'lineHeight', $event.target.value)"
-                class="style-select"
-              >
-                <option value="1.4">1.4 (紧凑)</option>
-                <option value="1.6">1.6 (标准推荐)</option>
-                <option value="1.8">1.8 (宽松)</option>
-                <option value="2.0">2.0</option>
-                <option value="24px">24px</option>
-                <option value="26px">26px</option>
-                <option value="28px">28px</option>
-              </select>
-            </label>
+            <div class="style-field">
+              <ThemeUnitField
+                label="行高"
+                :modelValue="getStyle('code').lineHeight || '1.6'"
+                defaultUnit=""
+                displayUnit="倍"
+                placeholder="1.6"
+                :presets="[1.4, 1.6, 1.8]"
+                :min="1.0"
+                :max="3.0"
+                :step="0.1"
+                :precision="1"
+                @update:modelValue="v => updateStyle('code', 'lineHeight', v)"
+              />
+            </div>
 
             <!-- Code Letter Spacing -->
-            <label class="style-field">
-              <span class="field-label">字距</span>
-              <select
-                :value="getStyle('code').letterSpacing || '0px'"
-                @change="updateStyle('code', 'letterSpacing', $event.target.value)"
-                class="style-select"
-              >
-                <option value="0px">0px (标准)</option>
-                <option value="0.5px">0.5px (微宽)</option>
-                <option value="1px">1.0px (宽松)</option>
-                <option value="1.5px">1.5px</option>
-              </select>
-            </label>
+            <div class="style-field">
+              <ThemeUnitField
+                label="字距"
+                :modelValue="getStyle('code').letterSpacing || '0px'"
+                defaultUnit="px"
+                placeholder="0px"
+                :presets="[0, 0.5, 1]"
+                :min="-1"
+                :max="6"
+                :step="0.5"
+                :precision="1"
+                @update:modelValue="v => updateStyle('code', 'letterSpacing', v)"
+              />
+            </div>
 
             <!-- Code Font Family (Paired side-by-side with letterSpacing) -->
             <label class="style-field">
@@ -2940,7 +3068,7 @@ defineExpose({ scrollToSection });
           <template v-else>
             <!-- Color (文字色 / 标题色) -->
             <div class="style-field" v-if="getStyle(el.key).color !== undefined || /^h[1-6]$/.test(el.key)">
-              <span class="field-label">{{ /^h[1-6]$/.test(el.key) ? '标题颜色' : '文字色' }}</span>
+              <span class="field-label">{{ /^h[1-6]$/.test(el.key) ? '标题色' : '文字色' }}</span>
               <ThemeColorField
                 :modelValue="getStyle(el.key).color || '#2775b6'"
                 fallback="#2775b6"
@@ -2964,7 +3092,7 @@ defineExpose({ scrollToSection });
 
             <!-- Border color -->
             <div class="style-field" v-if="getStyle(el.key).borderLeftColor !== undefined || getStyle(el.key).borderColor !== undefined">
-              <span class="field-label">{{ el.key === 'hr' ? '线条颜色' : '边框色' }}</span>
+              <span class="field-label">{{ el.key === 'hr' ? '线条色' : '边框色' }}</span>
               <ThemeColorField
                 :modelValue="getStyle(el.key).borderLeftColor || getStyle(el.key).borderColor || '#d0d7de'"
                 fallback="#d0d7de"
@@ -2976,19 +3104,19 @@ defineExpose({ scrollToSection });
 
             <!-- Table Header / Accent Background -->
             <div class="style-field" v-if="getStyle(el.key).headerBg !== undefined">
-              <span class="field-label">表头背景色</span>
+              <span class="field-label">表头底色</span>
               <ThemeColorField
                 :modelValue="getStyle(el.key).headerBg || '#f8fafc'"
                 fallback="#f8fafc"
                 :swatches="themePaletteSwatches"
-                ariaLabel="表头背景色"
+                ariaLabel="表头底色"
                 @update:modelValue="v => updateStyle(el.key, 'headerBg', v)"
               />
             </div>
 
             <!-- Blockquote text color -->
             <div class="style-field" v-if="getStyle(el.key).textColor !== undefined">
-              <span class="field-label">引用文字色</span>
+              <span class="field-label">文字色</span>
               <ThemeColorField
                 :modelValue="getStyle(el.key).textColor || '#57606a'"
                 fallback="#57606a"
@@ -3043,7 +3171,7 @@ defineExpose({ scrollToSection });
 
             <!-- Text alignment (compact 1-column icon segmented control matching paragraph alignment) -->
             <div class="style-field" v-if="getStyle(el.key).textAlign !== undefined || /^h[1-6]$/.test(el.key)">
-              <span class="field-label">对齐方式</span>
+              <span class="field-label">对齐</span>
               <div class="segmented-align-group" role="group" :aria-label="`${sectionDisplayTitle(el)}对齐方式`">
                 <button
                   type="button"
@@ -3074,95 +3202,112 @@ defineExpose({ scrollToSection });
 
             <!-- Image controls (for img element) -->
             <template v-if="el.key === 'img'">
+              <!-- Single-Row Per-Image Target & Apply-to-All Bar -->
+              <div v-if="selectedImageIndex !== null" class="style-field style-field-wide img-scope-row">
+                <span class="img-scope-target">图片 #{{ selectedImageIndex + 1 }}</span>
+                <div class="img-scope-actions">
+                  <button
+                    v-if="currentImageHasOverride"
+                    type="button"
+                    class="img-scope-link-btn"
+                    title="取消此图单独样式，跟随统一设置"
+                    @click="resetCurrentImageToGlobal"
+                  >还原</button>
+                  <button
+                    type="button"
+                    class="img-scope-action-btn is-apply-all"
+                    :class="{ 'is-done': appliedAllImgFeedback }"
+                    @click="applyCurrentImageToAll"
+                  >{{ appliedAllImgFeedback ? '已应用' : '应用全部' }}</button>
+                </div>
+              </div>
+              <div v-else-if="totalImageOverridesCount > 0" class="style-field style-field-wide img-scope-row">
+                <span class="img-scope-note-text">{{ totalImageOverridesCount }} 张单独设置</span>
+                <button
+                  type="button"
+                  class="img-scope-action-btn"
+                  @click="clearAllImageOverrides"
+                >统一全部</button>
+              </div>
+
               <!-- Image alignment -->
               <div class="style-field style-field-wide">
-                <span class="field-label">对齐方式</span>
-                <div class="segmented-align-group" role="group" aria-label="图片对齐方式">
+                <span class="field-label">对齐</span>
+                <div class="segmented-align-group" role="group" aria-label="图片对齐">
                   <button
                     type="button"
                     class="segmented-align-btn is-labeled"
-                    :class="{ 'is-active': getStyle('img').margin === '0 auto 0 0' }"
-                    @click="updateStyle('img', 'margin', '0 auto 0 0')"
-                  >左对齐</button>
+                    :class="{ 'is-active': activeImgStyle.margin === '0 auto 0 0' }"
+                    @click="updateImageControl('margin', '0 auto 0 0')"
+                  >居左</button>
                   <button
                     type="button"
                     class="segmented-align-btn is-labeled"
-                    :class="{ 'is-active': (getStyle('img').margin || '0 auto') === '0 auto' }"
-                    @click="updateStyle('img', 'margin', '0 auto')"
+                    :class="{ 'is-active': activeImgStyle.margin === '0 auto' }"
+                    @click="updateImageControl('margin', '0 auto')"
                   >居中</button>
                   <button
                     type="button"
                     class="segmented-align-btn is-labeled"
-                    :class="{ 'is-active': getStyle('img').margin === '0 0 0 auto' }"
-                    @click="updateStyle('img', 'margin', '0 0 0 auto')"
-                  >右对齐</button>
+                    :class="{ 'is-active': activeImgStyle.margin === '0 0 0 auto' }"
+                    @click="updateImageControl('margin', '0 0 0 auto')"
+                  >居右</button>
                 </div>
               </div>
 
-              <!-- Image border radius -->
-              <label class="style-field">
-                <span class="field-label">圆角</span>
-                <select
-                  :value="getStyle('img').borderRadius || '8px'"
-                  @change="updateStyle('img', 'borderRadius', $event.target.value)"
-                  class="style-select"
-                >
-                  <option value="0px">直角 (0px)</option>
-                  <option value="4px">小圆角 (4px)</option>
-                  <option value="8px">标准圆角 (8px)</option>
-                  <option value="12px">大圆角 (12px)</option>
-                  <option value="16px">特大圆角 (16px)</option>
-                  <option value="50%">圆形 (50%)</option>
-                </select>
-              </label>
+              <!-- Image border radius (free input + presets + px/% toggle) -->
+              <div class="style-field">
+                <ThemeUnitField
+                  label="圆角"
+                  :modelValue="activeImgStyle.borderRadius || '0px'"
+                  defaultUnit="px"
+                  :units="['px', '%']"
+                  placeholder="0px"
+                  :presets="[0, 8, 16]"
+                  :min="0"
+                  :max="100"
+                  :step="1"
+                  @update:modelValue="v => updateImageControl('borderRadius', v || '0px')"
+                />
+              </div>
 
-              <!-- Image max width -->
-              <label class="style-field">
-                <span class="field-label">最大宽度</span>
-                <select
-                  :value="getStyle('img').maxWidth || '100%'"
-                  @change="updateStyle('img', 'maxWidth', $event.target.value)"
-                  class="style-select"
-                >
-                  <option value="100%">100% (全宽)</option>
-                  <option value="90%">90% (居中缩进)</option>
-                  <option value="80%">80% (标准缩进)</option>
-                  <option value="70%">70% (70% 宽)</option>
-                  <option value="50%">50% (半宽)</option>
-                </select>
-              </label>
+              <!-- Image max width (free input + presets + %/px toggle) -->
+              <div class="style-field">
+                <ThemeUnitField
+                  label="宽度"
+                  :modelValue="activeImgStyle.maxWidth || '100%'"
+                  defaultUnit="%"
+                  :units="['%', 'px']"
+                  placeholder="100%"
+                  :presets="[50, 80, 100]"
+                  :min="10"
+                  :max="1200"
+                  :step="5"
+                  @update:modelValue="v => updateImageControl('maxWidth', v || '100%')"
+                />
+              </div>
 
-              <!-- Image box shadow -->
-              <label class="style-field">
-                <span class="field-label">悬浮阴影</span>
-                <select
-                  :value="getStyle('img').boxShadow || 'none'"
-                  @change="updateStyle('img', 'boxShadow', $event.target.value)"
-                  class="style-select"
-                >
-                  <option value="none">无阴影</option>
-                  <option value="0 4px 12px rgba(0,0,0,0.08)">柔和浅阴影</option>
-                  <option value="0 8px 24px rgba(0,0,0,0.15)">立体卡片阴影</option>
-                  <option value="0 12px 32px rgba(0,0,0,0.22)">悬浮高光阴影</option>
-                  <option value="0 0 0 1px rgba(0,0,0,0.08)">细线边框阴影</option>
-                </select>
-              </label>
+              <!-- Image box shadow (free CSS input + presets) -->
+              <div class="style-field">
+                <ThemeComboField
+                  label="阴影"
+                  :modelValue="activeImgStyle.boxShadow || 'none'"
+                  :options="IMG_SHADOW_OPTIONS"
+                  placeholder="0 6px 20px rgba(0,0,0,.12)"
+                  @update:modelValue="v => updateImageControl('boxShadow', v || 'none')"
+                />
+              </div>
 
-              <!-- Image border -->
-              <label class="style-field">
-                <span class="field-label">相框边框</span>
-                <select
-                  :value="getStyle('img').border || 'none'"
-                  @change="updateStyle('img', 'border', $event.target.value)"
-                  class="style-select"
-                >
-                  <option value="none">无边框</option>
-                  <option value="1px solid #e1e4e8">细灰框 (1px)</option>
-                  <option value="2px solid var(--accent-color, #2775b6)">主题调性框 (2px)</option>
-                  <option value="4px solid #ffffff">拍立得白框 (4px)</option>
-                  <option value="2px dashed #cccccc">复古虚线框 (2px)</option>
-                </select>
-              </label>
+              <!-- Image border (free CSS input + presets) -->
+              <div class="style-field">
+                <ThemeComboField
+                  label="边框"
+                  :modelValue="activeImgStyle.border || 'none'"
+                  :options="IMG_BORDER_OPTIONS"
+                  placeholder="1px solid #e1e4e8"
+                  @update:modelValue="v => updateImageControl('border', v || 'none')"
+                />
+              </div>
             </template>
 
             <!-- Generic custom properties -->

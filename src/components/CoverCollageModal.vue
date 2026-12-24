@@ -1920,42 +1920,42 @@ html[data-color-mode="dark"] .header-badge {
 .btn-footer-action {
   height: 36px;
   padding: 0 16px;
-  border-radius: 999px;
+  border-radius: 10px;
   font-size: 13px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   cursor: pointer;
-  transition: all 0.16s ease;
+  transition: background-color 0.16s ease, box-shadow 0.16s ease, color 0.16s ease, transform 0.14s ease;
 }
 
 .btn-footer-action.is-secondary {
-  border: 1px solid rgba(255, 255, 255, 0.9);
-  background: rgba(255, 255, 255, 0.78);
-  box-shadow:
-    0 2px 6px rgba(15, 23, 42, 0.05),
-    0 0 0 1px rgba(15, 23, 42, 0.05),
-    inset 0 1px 0 rgba(255, 255, 255, 0.98);
-  color: var(--text-main, #0F172A);
+  border: none;
+  background: var(--tile-bg);
+  box-shadow: var(--tile-shadow);
+  color: var(--tile-text);
 }
 
 .btn-footer-action.is-secondary:hover {
-  background: rgba(255, 255, 255, 0.96);
-  border-color: var(--brand-primary-border, rgba(24, 24, 27, 0.22));
+  background: var(--tile-hover-bg);
+  box-shadow: var(--tile-hover-shadow);
 }
 
 .btn-footer-action.is-primary {
-  border: 1px solid transparent;
-  background: var(--btn-primary-bg, #18181B);
-  color: var(--btn-primary-text, #FAFAF9);
-  box-shadow: var(--btn-primary-shadow, 0 2px 6px rgba(24, 24, 27, 0.18));
+  border: none;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  box-shadow: var(--btn-primary-shadow);
 }
 
 .btn-footer-action.is-primary:hover {
-  background: var(--btn-primary-hover-bg, #27272A);
-  transform: translateY(-1px);
-  box-shadow: var(--btn-primary-hover-shadow, 0 6px 16px rgba(24, 24, 27, 0.24));
+  background: var(--btn-primary-hover);
+  box-shadow: var(--btn-primary-hover-shadow);
+}
+
+.btn-footer-action:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .btn-footer-action:disabled {

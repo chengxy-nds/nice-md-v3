@@ -2332,6 +2332,7 @@ html.dark .btn-toolbar-dropdown:hover {
 }
 
 .toolbar-doc-theme-container {
+  display: none;
   margin-right: 2px;
 }
 
@@ -2391,14 +2392,7 @@ html.dark .workspace-toolbar .btn-icon.code-theme-icon-btn.is-active {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  margin-left: 6px;
-  padding-left: 8px;
-  border-left: 1px solid rgba(15, 23, 42, 0.08);
   flex-shrink: 0;
-}
-
-html.dark .workspace-toolbar .pane-toggle-group {
-  border-left-color: rgba(255, 255, 255, 0.10);
 }
 
 .workspace-toolbar .btn-icon.pane-toggle-btn {
@@ -2445,6 +2439,19 @@ html.dark .workspace-toolbar .btn-icon.pane-toggle-btn.is-active {
   background: var(--surface-active, #363632);
   border-color: var(--border-strong, rgba(255, 255, 255, 0.22));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.workspace-toolbar .btn-icon.pane-toggle-btn:disabled,
+.workspace-toolbar .btn-icon.pane-toggle-btn.is-disabled {
+  opacity: 0.36;
+  cursor: not-allowed;
+  pointer-events: auto;
+}
+
+.workspace-toolbar .btn-icon.pane-toggle-btn:disabled:hover,
+.workspace-toolbar .btn-icon.pane-toggle-btn.is-disabled:hover {
+  background: transparent;
+  border-color: transparent;
 }
 
 html.dark .workspace-toolbar .btn-icon.pane-toggle-btn.is-active:hover {
@@ -2773,7 +2780,9 @@ html.dark .workspace-column.editor-column {
   grid-template-columns: calc(50% - 12rem) calc(50% + 12rem);
 }
 
-.workspace-grid.is-theme-panel-snapping .workspace-columns {
+.workspace-grid.is-theme-panel-snapping .workspace-columns,
+.workspace-grid.is-theme-panel-snapping .workspace-column.editor-column,
+.workspace-grid.is-theme-panel-snapping .preview-main-content {
   transition: none !important;
 }
 

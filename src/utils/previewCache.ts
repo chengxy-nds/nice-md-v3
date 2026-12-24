@@ -53,13 +53,32 @@ export interface PreviewRenderKeyInput {
   customStylesJson?: string;
 }
 
+/**
+ * Compact length + dual 32-bit FNV-1a hash so LRU cache keys stay small (~60 bytes)
+ * instead of retaining full concatenated markdown + CSS strings per entry.
+ */
+export function hashStringPair(value: string): string {
+  const s = value || '';
+  const len = s.length;
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < len; i++) {
+    const ch = s.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= ch + ((h2 << 5) ^ (h2 >>> 2));
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  return `${len.toString(36)}:${(h1 >>> 0).toString(36)}:${(h2 >>> 0).toString(36)}`;
+}
+
 export function buildPreviewRenderKey(input: PreviewRenderKeyInput): string {
   return [
     input.themeId || 'raw-markdown',
     input.codeThemeId || 'mdnice-classic',
-    input.customCss || '',
-    input.customStylesJson || '{}',
-    input.markdown || ''
+    hashStringPair(input.customCss || ''),
+    hashStringPair(input.customStylesJson || '{}'),
+    hashStringPair(input.markdown || '')
   ].join('\u0000');
 }
 
@@ -72,6 +91,23 @@ export function rewriteCachedMermaidSvgIds(svgHtml: string, uniqueSuffix: string
   if (originalId === nextId) return svgHtml;
   const escaped = originalId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return svgHtml.replace(new RegExp(escaped, 'g'), nextId);
+}
+
+export function previewHtmlNeedsPostProcess(html: string): {
+  mayHaveMermaid: boolean;
+  mayHaveMath: boolean;
+} {
+  if (!html) {
+    return { mayHaveMermaid: false, mayHaveMath: false };
+  }
+  const mayHaveMermaid = html.includes('mermaid');
+  const mayHaveMath =
+    html.includes('math-inline') ||
+    html.includes('math-block') ||
+    html.includes('$') ||
+    html.includes('\\(') ||
+    html.includes('\\[');
+  return { mayHaveMermaid, mayHaveMath };
 }
 
 export function hasLikelyLatexMath(text: string): boolean {

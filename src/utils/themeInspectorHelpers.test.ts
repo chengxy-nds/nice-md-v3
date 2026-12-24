@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 import {
   splitCssUnitValue,
   composeCssUnitValue,
+  resolvePresetCssValue,
+  isPresetCssMatch,
+  cycleCssUnitValue,
+  matchComboOptionLabel,
   normalizeHexColor,
   extractThemePaletteSwatches,
   resolveThemeAccentDotColor,
@@ -24,6 +28,34 @@ test('composeCssUnitValue preserves existing unit without double-appending px', 
   assert.equal(composeCssUnitValue('1.85倍', '', '1.75'), '1.85');
   assert.equal(composeCssUnitValue('0.08', 'px', '0.05em'), '0.08em');
   assert.equal(composeCssUnitValue('10px 18px', 'px', '5px'), '10px 18px');
+});
+
+test('resolvePresetCssValue & isPresetCssMatch handle mixed px and % presets cleanly', () => {
+  assert.equal(resolvePresetCssValue(8, 'px'), '8px');
+  assert.equal(resolvePresetCssValue('50%', 'px'), '50%');
+  assert.equal(resolvePresetCssValue(80, '%'), '80%');
+  assert.equal(isPresetCssMatch('8px', 8, 'px'), true);
+  assert.equal(isPresetCssMatch('8%', 8, 'px'), false);
+  assert.equal(isPresetCssMatch('50%', '50%', 'px'), true);
+  assert.equal(isPresetCssMatch('50px', '50%', 'px'), false);
+});
+
+test('cycleCssUnitValue toggles numeric CSS units cleanly', () => {
+  assert.equal(cycleCssUnitValue('16px', ['px', '%'], 'px'), '16%');
+  assert.equal(cycleCssUnitValue('50%', ['px', '%'], 'px'), '50px');
+  assert.equal(cycleCssUnitValue('100%', ['%', 'px'], '%'), '100px');
+  assert.equal(cycleCssUnitValue('8px 12px', ['px', '%'], 'px'), '8px 12px');
+});
+
+test('matchComboOptionLabel resolves preset labels and falls back to custom CSS', () => {
+  const opts = [
+    { label: '无', value: 'none' },
+    { label: '浅阴影', value: '0 4px 12px rgba(0,0,0,0.08)' }
+  ];
+  assert.equal(matchComboOptionLabel('none', opts), '无');
+  assert.equal(matchComboOptionLabel('', opts), '无');
+  assert.equal(matchComboOptionLabel('0 4px 12px rgba(0,0,0,0.08)', opts), '浅阴影');
+  assert.equal(matchComboOptionLabel('0 10px 28px rgba(0,0,0,0.2)', opts), '0 10px 28px rgba(0,0,0,0.2)');
 });
 
 test('normalizeHexColor converts short hex and rgb strings to 6-digit uppercase hex', () => {

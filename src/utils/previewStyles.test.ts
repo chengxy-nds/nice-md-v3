@@ -12,12 +12,12 @@ test('untouched raw-markdown document resolves to empty styles and empty customC
 test('raw-markdown preserves clicked preview material templates and customizer edits', () => {
   const rawTheme = { id: 'raw-markdown' };
   const docStyles = {
-    h1: { materialTemplateId: 'h-cyan-signpost-top', color: '#00a9b8' },
+    h1: { materialTemplateId: 'h-atelier-monocle-double', color: '#00a9b8' },
     p: { fontSize: '17px', color: '#334155' },
     customCss: 'h1 { color: #00a9b8; }'
   };
   const merged = resolveEffectivePreviewStyles(docStyles, rawTheme);
-  assert.equal(merged.h1.materialTemplateId, 'h-cyan-signpost-top');
+  assert.equal(merged.h1.materialTemplateId, 'h-atelier-monocle-double');
   assert.equal(merged.h1.color, '#00a9b8');
   assert.equal(merged.p.fontSize, '17px');
   assert.equal(resolveEffectiveCustomCss(merged, rawTheme), 'h1 { color: #00a9b8; }');

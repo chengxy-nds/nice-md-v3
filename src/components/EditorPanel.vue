@@ -6200,26 +6200,25 @@ html[data-color-mode="dark"] .url-import-alert {
   width: 100%;
   background: var(--btn-primary-bg);
   color: var(--btn-primary-text);
-  border: 1px solid var(--btn-primary-border);
+  border: none;
   padding: 9px 14px;
-  border-radius: var(--btn-primary-radius, 9999px);
+  border-radius: var(--btn-primary-radius, 10px);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   box-shadow: var(--btn-primary-shadow);
-  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background-color 0.16s ease, box-shadow 0.16s ease, transform 0.14s ease;
   font-family: inherit;
 }
 
 .url-import-popover .btn-submit-url:hover:not(:disabled) {
   background: var(--btn-primary-hover);
-  transform: translateY(-1px);
   box-shadow: var(--btn-primary-hover-shadow);
 }
 
 .url-import-popover .btn-submit-url:active:not(:disabled) {
   background: var(--btn-primary-active);
-  transform: translateY(0);
+  transform: scale(0.985);
 }
 
 .url-import-popover .btn-submit-url:disabled {

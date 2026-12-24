@@ -280,6 +280,65 @@ function extractInlineBgColor(styleAttr: string): RgbaColor | null {
   return parseCssColor(raw);
 }
 
+function adaptGradientStopColorForDarkPreview(token: string): string {
+  const parsed = parseCssColor(token);
+  if (!parsed || parsed.a < 0.02) return token;
+
+  const lum = relativeLuminance(parsed);
+  const chroma = rgbChroma(parsed.r, parsed.g, parsed.b);
+  const { h, s } = rgbToHsl(parsed.r, parsed.g, parsed.b);
+
+  // 1. Bright pastel highlighter or white/off-white gradient stop (e.g. rgba(254, 240, 138, 0.78), #fffdf7)
+  //    Keep subtle white grid lines (a < 0.28) untouched.
+  if (lum >= 0.62 && parsed.a >= 0.32) {
+    if (chroma < 0.08 || s < 0.14) {
+      const alpha = clamp(Number((parsed.a * 0.14).toFixed(2)), 0.06, 0.14);
+      return `rgba(255, 255, 255, ${alpha})`;
+    }
+    const tint = hslToRgb(h, clamp(s * 0.85, 0.45, 0.78), 0.50);
+    const alpha = clamp(Number(Math.min(parsed.a * 0.48, 0.34).toFixed(2)), 0.22, 0.34);
+    return `rgba(${tint.r}, ${tint.g}, ${tint.b}, ${alpha})`;
+  }
+
+  // 2. Dark translucent texture dots / stripes (e.g. cotton-weave rgba(53,89,73,0.14), prussian-grid rgba(0,71,171,0.16), gallery-ledger rgba(143,71,91,0.06))
+  //    Lift luminance so subtle textures stay visible on dark paper instead of disappearing.
+  if (lum < 0.26 && parsed.a > 0 && parsed.a <= 0.45) {
+    if (chroma < 0.08 || s < 0.14) {
+      const alpha = clamp(Number((parsed.a * 1.65).toFixed(2)), 0.14, 0.26);
+      return `rgba(226, 232, 240, ${alpha})`;
+    }
+    const lifted = hslToRgb(h, clamp(s * 0.82, 0.32, 0.72), 0.68);
+    const alpha = clamp(Number((parsed.a * 1.65).toFixed(2)), 0.16, 0.32);
+    return `rgba(${lifted.r}, ${lifted.g}, ${lifted.b}, ${alpha})`;
+  }
+
+  return token;
+}
+
+/**
+ * Adapt CSS gradient values (`background-image` or `background` with `gradient(...)`)
+ * so pastel highlighters remain readable under light text and subtle dark textures remain visible on dark surfaces.
+ */
+export function adaptBackgroundImageForDarkPreview(value: string): string {
+  if (!value || !/gradient\(/i.test(value)) return value;
+  return value.replace(COLOR_TOKEN_REGEX, (token) => adaptGradientStopColorForDarkPreview(token));
+}
+
+function adaptBoxShadowForDarkPreview(value: string): string {
+  if (!value || value === 'none') return value;
+  return value.replace(COLOR_TOKEN_REGEX, (token) => {
+    const parsed = parseCssColor(token);
+    if (!parsed || parsed.a < 0.75) return token;
+    const lum = relativeLuminance(parsed);
+    const chroma = rgbChroma(parsed.r, parsed.g, parsed.b);
+    // Solid dark hard-offset shadows (#000 / #111 / #18181b / #0f172a) vanish on dark cards -> subtle crisp rim
+    if (lum < 0.08 && chroma < 0.14) {
+      return 'rgba(255, 255, 255, 0.18)';
+    }
+    return token;
+  });
+}
+
 function adaptStyleDeclarations(
   declBlock: string,
   options: { isRoot?: boolean; isBlockquote?: boolean; isDivider?: boolean; preserveDarkInk?: boolean } = {}
@@ -301,10 +360,18 @@ function adaptStyleDeclarations(
 
       if (prop === 'color') {
         nextVal = options.preserveDarkInk ? cleanVal : adaptTextColorForDarkPreview(cleanVal);
+      } else if (prop === 'background-image') {
+        nextVal = /gradient\(/i.test(cleanVal)
+          ? adaptBackgroundImageForDarkPreview(cleanVal)
+          : cleanVal;
+      } else if (prop === 'background' && /gradient\(/i.test(cleanVal)) {
+        nextVal = adaptBackgroundImageForDarkPreview(cleanVal);
       } else if (prop === 'background-color' || (prop === 'background' && !/url\(|gradient\(/i.test(cleanVal))) {
         nextVal = options.isDivider
           ? adaptBorderColorForDarkPreview(cleanVal, true)
           : adaptSurfaceBgForDarkPreview(cleanVal, Boolean(options.isRoot));
+      } else if (prop === 'box-shadow' || prop === '-webkit-box-shadow') {
+        nextVal = adaptBoxShadowForDarkPreview(cleanVal);
       } else if (
         prop === 'border-color' ||
         prop === 'border-top-color' ||
@@ -330,7 +397,7 @@ function adaptStyleDeclarations(
 }
 
 /**
- * Adapt decorative inline SVGs (not Mermaid diagrams) so dark neutral strokes/fills
+ * Adapt decorative inline SVGs (not Mermaid diagrams) so dark neutral/slate strokes/fills
  * remain visible on dark backgrounds without touching SVGs that contain vivid light badges.
  */
 function adaptDecorativeSvgForDarkPreview(svgBlock: string): string {
@@ -347,7 +414,7 @@ function adaptDecorativeSvgForDarkPreview(svgBlock: string): string {
     if (!parsed || parsed.a < 0.08) return full;
     const lum = relativeLuminance(parsed);
     const chroma = rgbChroma(parsed.r, parsed.g, parsed.b);
-    if (lum < 0.20 && chroma < 0.14) {
+    if (lum < 0.24 && chroma < 0.22) {
       return `${attr}=${quote}${adaptTextColorForDarkPreview(val)}${quote}`;
     }
     return full;

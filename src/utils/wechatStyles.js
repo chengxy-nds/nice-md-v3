@@ -39,6 +39,11 @@ import {
 import { CONTAINER_CONFIGS } from './markdownExtensions';
 import { buildWeChatMathImageUrl } from './mathAndMermaid';
 import { normalizeUnderlineStyleForWeChat } from './wechatUnderline';
+import {
+  normalizeDocImageOverrides,
+  applySingleImageOverrideToStyleString,
+  resolveCaptionAlignForMargin
+} from './imageOverrides';
 import { logger } from './logger.js';
 
 function isMaterialEl(el) {
@@ -405,8 +410,14 @@ export function compileToWeChatHtml(htmlContent, themeId = 'raw-markdown', codeT
       if (renderedHtml) {
         const tempContainer = doc.createElement('div');
         tempContainer.innerHTML = renderedHtml;
-        const replacement = tempContainer.firstElementChild;
+        let replacement = tempContainer.firstElementChild;
         if (replacement) {
+          if (replacement.tagName === 'BLOCKQUOTE') {
+            const sec = doc.createElement('section');
+            Array.from(replacement.attributes).forEach(attr => sec.setAttribute(attr.name, attr.value));
+            sec.innerHTML = replacement.innerHTML;
+            replacement = sec;
+          }
           replacement.setAttribute('data-tag', 'blockquote');
           replacement.setAttribute('data-material', 'true');
           el.parentNode.replaceChild(replacement, el);
@@ -2660,6 +2671,39 @@ export function compileToWeChatHtml(htmlContent, themeId = 'raw-markdown', codeT
 
   // Apply custom CSS source rules (e.g. #nice code, xiaofu code, h1) written in Theme Customizer
   applyCustomCssRules(root, customCss);
+
+  // Stamp sequential content-image indices and apply per-image style overrides
+  const docImageOverrides = normalizeDocImageOverrides(options?.imageOverrides || customStyles?.imageOverrides);
+  let contentImgIndex = 0;
+  root.querySelectorAll('img').forEach(img => {
+    if (isMaterialEl(img)) return;
+    if (
+      img.classList.contains('math-inline-img') ||
+      img.classList.contains('math-block-img') ||
+      img.getAttribute('data-katex') === 'inline' ||
+      img.getAttribute('data-katex') === 'block'
+    ) {
+      return;
+    }
+    const idx = contentImgIndex++;
+    if (!options?.isExport) {
+      img.setAttribute('data-easymd-img-index', String(idx));
+    }
+    const override = docImageOverrides[String(idx)];
+    if (override) {
+      const nextStyle = applySingleImageOverrideToStyleString(img.getAttribute('style') || '', override);
+      img.setAttribute('style', cleanCss(nextStyle));
+      const captionAlign = resolveCaptionAlignForMargin(override.margin);
+      if (captionAlign) {
+        const container = img.closest('[data-role="image-container"]');
+        const caption = container?.querySelector('.img-caption');
+        if (caption) {
+          const capStyle = (caption.getAttribute('style') || '').replace(/text-align\s*:\s*[^;]+;?/gi, '');
+          caption.setAttribute('style', cleanCss(`${capStyle}; text-align: ${captionAlign} !important;`));
+        }
+      }
+    }
+  });
 
   // Convert inline non-standard tags (mark, del, kbd, sub, sup, code, u, ins) & li p to <span> for WeChat
   convertNonStandardInlineTagsToSpans(root, options, customStyles);

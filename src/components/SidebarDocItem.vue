@@ -63,35 +63,7 @@ function formatDocTimeFull(ts) {
   }
 }
 
-function formatDocTimeCompact(ts) {
-  if (!ts) return '';
-  const date = new Date(ts);
-  const now = new Date();
-
-  const isToday = date.toDateString() === now.toDateString();
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
-  const isYesterday = date.toDateString() === yesterday.toDateString();
-
-  const pad = (n) => String(n).padStart(2, '0');
-  const hours = pad(date.getHours());
-  const minutes = pad(date.getMinutes());
-  const month = pad(date.getMonth() + 1);
-  const day = pad(date.getDate());
-
-  if (isToday) {
-    return `${hours}:${minutes}`;
-  } else if (isYesterday) {
-    return '昨天';
-  } else if (date.getFullYear() === now.getFullYear()) {
-    return `${month}/${day}`;
-  } else {
-    return `${String(date.getFullYear()).slice(-2)}/${month}/${day}`;
-  }
-}
-
 const docTimestamp = computed(() => props.doc.updatedAt || props.doc.createdAt || Date.now());
-const docTimeCompact = computed(() => formatDocTimeCompact(docTimestamp.value));
 const docTimeFull = computed(() => formatDocTimeFull(docTimestamp.value));
 
 const isPinned = computed(() =>
@@ -387,10 +359,15 @@ onUnmounted(() => {
       'selected': isActive,
       'is-renaming': isRenaming,
       'is-menu-open': isMenuOpen,
+      'has-snippet': Boolean(searchSnippet && !isRenaming),
       'is-drag-source': isDraggingSelf,
       'is-drop-before': isDragOver && dragPosition === 'before',
       'is-drop-after': isDragOver && dragPosition === 'after'
     }"
+    :data-tooltip="isRenaming ? null : (doc.title || '未命名文档')"
+    :data-tooltip-meta="isRenaming ? null : docTimeFull"
+    data-tooltip-delay="380"
+    data-placement="right"
     :draggable="!isRenaming"
     @click="$emit('select', props.doc.id)"
     @contextmenu="openContextMenu"
@@ -409,20 +386,7 @@ onUnmounted(() => {
           v-if="!isRenaming"
           class="file-name"
           @dblclick.stop="startRename"
-          :data-tooltip="doc.title || '未命名文档'"
-          data-tooltip-truncated="true"
-          data-placement="top"
         >
-          <button
-            v-if="isPinned"
-            type="button"
-            class="pin-badge-btn"
-            title="取消置顶"
-            aria-label="取消置顶"
-            @click.stop="$emit('toggle-pin', doc)"
-          >
-            <Pin size="12" stroke-width="2.1" class="pin-badge" />
-          </button>
           <span class="title-text"><span v-for="(part, i) in titleParts" :key="i" :class="{ 'search-match': part.isMatch }">{{ part.text }}</span></span>
         </div>
 
@@ -436,11 +400,6 @@ onUnmounted(() => {
           @keyup.escape="cancelRename"
           @click.stop
         />
-
-        <!-- Meta Row (Hidden by default to give title full width; fades in on hover/selected) -->
-        <div v-if="!isRenaming" class="meta" :title="docTimeFull">
-          {{ docTimeCompact }}
-        </div>
       </div>
 
       <!-- Content Search Match Snippet -->
@@ -449,17 +408,29 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <!-- More button (···) -->
-    <button
-      ref="moreBtnRef"
-      class="more"
-      :class="{ 'is-active': isMenuOpen }"
-      aria-label="文档更多操作"
-      @click.stop="toggleMenu"
-    >
-      <!-- P1-3/P1-4: “···”按钮 16px，按钮本身 28px（见 .more 样式）。 -->
-      <MoreHorizontal size="16" />
-    </button>
+    <!-- Right-tail slot: shows pin indicator when pinned, seamlessly swaps to three-dots menu on hover -->
+    <div v-if="!isRenaming" class="file-tail-slot" :class="{ 'is-pinned': isPinned }">
+      <span
+        v-if="isPinned"
+        class="pin-tail-indicator"
+        aria-label="已置顶"
+      >
+        <Pin size="13" stroke-width="2.1" class="pin-badge" />
+      </span>
+
+      <button
+        ref="moreBtnRef"
+        type="button"
+        class="more"
+        :class="{ 'is-active': isMenuOpen }"
+        aria-label="文档更多操作"
+        data-no-tooltip
+        @click.stop="toggleMenu"
+      >
+        <!-- P1-3/P1-4: “···”按钮 16px，按钮本身 24px（见 .more 样式）。 -->
+        <MoreHorizontal size="16" />
+      </button>
+    </div>
 
     <!-- Floating Context Dropdown Menu (teleported lazily only when open) -->
     <Teleport v-if="isMenuOpen" to="body">
@@ -507,8 +478,8 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 0;
-  padding: 4.5px 9px;
-  min-height: 30px;
+  padding: 0 9px;
+  min-height: 32px;
   margin: 1px 0;
   border-radius: 8px;
   border: 1px solid transparent;
@@ -519,6 +490,10 @@ onUnmounted(() => {
   background: transparent;
   user-select: none;
   box-sizing: border-box;
+}
+
+.file-row.has-snippet {
+  padding: 5px 9px;
 }
 
 .file-row:hover {
@@ -655,7 +630,7 @@ html.dark .file-row.is-drop-after::after {
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--sidebar-text, #4B5563);
-  line-height: 1.35;
+  line-height: 1.28;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -694,29 +669,41 @@ html.dark .file-row.selected .file-name {
   color: #E5E3DD;
 }
 
-.pin-badge-btn {
+.file-tail-slot {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 16px;
-  height: 16px;
-  padding: 0;
-  border: none;
-  border-radius: 4px;
-  background: transparent;
-  color: #f05123;
-  cursor: pointer;
+  width: 0;
+  height: 24px;
+  margin-left: 0;
   flex-shrink: 0;
-  transition: background 120ms ease, color 120ms ease, transform 120ms ease;
+  overflow: hidden;
+  transition:
+    width 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    margin-left 160ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.pin-badge-btn:hover {
-  background: rgba(240, 81, 35, 0.12);
-  color: #dc3e14;
+.file-tail-slot.is-pinned,
+.file-row:hover .file-tail-slot,
+.file-row:focus-within .file-tail-slot,
+.file-row.is-menu-open .file-tail-slot {
+  width: 24px;
+  margin-left: 4px;
+  overflow: visible;
 }
 
-.pin-badge-btn:active {
-  transform: scale(0.9);
+.pin-tail-indicator {
+  position: absolute;
+  inset: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #f05123;
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: none;
+  transition: opacity 130ms ease, transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .pin-badge {
@@ -725,64 +712,30 @@ html.dark .file-row.selected .file-name {
   fill: rgba(240, 81, 35, 0.16);
 }
 
-html.dark .pin-badge-btn {
+html.dark .pin-tail-indicator {
   color: #ff6b3d;
-}
-
-html.dark .pin-badge-btn:hover {
-  background: rgba(255, 107, 61, 0.16);
-  color: #ff825c;
 }
 
 html.dark .pin-badge {
   fill: rgba(255, 107, 61, 0.2);
 }
 
-.meta {
-  flex: 0 0 auto;
-  max-width: 0;
-  margin-left: 0;
+/* Hover / focus / open-menu swaps the pinned icon cleanly into the three-dots button */
+.file-row:hover .pin-tail-indicator,
+.file-row:focus-within .pin-tail-indicator,
+.file-row.is-menu-open .pin-tail-indicator {
   opacity: 0;
-  overflow: hidden;
-  pointer-events: none;
-  color: #94A3B8;
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  line-height: 1.25;
-  text-align: right;
-  transition:
-    opacity 140ms ease,
-    max-width 160ms cubic-bezier(0.16, 1, 0.3, 1),
-    margin-left 160ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.file-row.selected .meta {
-  max-width: 60px;
-  margin-left: 6px;
-  opacity: 1;
-  pointer-events: auto;
-  color: #64748B;
-}
-
-html.dark .meta {
-  color: #78736B;
-}
-
-html.dark .file-row.selected .meta {
-  color: #A8A298;
+  transform: scale(0.78);
 }
 
 .more {
-  /* 默认收起宽度，让标题完整占满整行；悬停/焦点/菜单打开时在时间右侧平滑展开 */
-  position: static;
-  transform: none;
-  width: 0;
+  position: absolute;
+  inset: 0;
+  width: 24px;
   height: 24px;
-  margin-left: 0;
   padding: 0;
   opacity: 0;
-  overflow: hidden;
+  transform: scale(0.84);
   pointer-events: none;
   color: #475569;
   border: none;
@@ -794,29 +747,18 @@ html.dark .file-row.selected .meta {
   justify-content: center;
   flex-shrink: 0;
   transition:
-    opacity 140ms ease,
-    width 160ms cubic-bezier(0.16, 1, 0.3, 1),
-    margin-left 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 130ms ease,
+    transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
     background 140ms ease,
     color 140ms ease;
-}
-
-.file-row:hover .meta,
-.file-row:focus-within .meta,
-.file-row.is-menu-open .meta {
-  max-width: 60px;
-  margin-left: 6px;
-  opacity: 1;
-  pointer-events: auto;
 }
 
 .file-row:hover .more,
 .file-row:focus-within .more,
 .file-row.is-menu-open .more,
 .more.is-active {
-  width: 24px;
-  margin-left: 2px;
   opacity: 1;
+  transform: scale(1);
   pointer-events: auto;
 }
 
@@ -824,30 +766,42 @@ html.dark .more {
   color: #94a3b8;
 }
 
-/* 触屏及手机窄屏无 hover：“···”常驻，未选中行保持隐藏时间给标题最大宽度，选中行展示精简时间 */
+html.dark .more:hover,
+html.dark .more.is-active {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f4f3ef;
+}
+
+/* 触屏及手机窄屏无 hover：置顶图标与“···”并排常驻在文档尾部 */
 @media (hover: none), (max-width: 960px) {
-  .more {
-    width: 30px;
-    height: 30px;
+  .file-tail-slot,
+  .file-tail-slot.is-pinned,
+  .file-row:hover .file-tail-slot {
+    width: auto;
+    height: auto;
     margin-left: 4px;
     margin-right: -4px;
-    opacity: 1;
-    pointer-events: auto;
+    gap: 2px;
+    overflow: visible;
   }
 
-  .file-row:hover .meta,
-  .file-row:focus-within .meta,
-  .file-row.is-menu-open .meta {
-    max-width: 0;
-    margin-left: 0;
-    opacity: 0;
-    pointer-events: none;
+  .pin-tail-indicator,
+  .file-row:hover .pin-tail-indicator,
+  .file-row:focus-within .pin-tail-indicator,
+  .file-row.is-menu-open .pin-tail-indicator {
+    position: static;
+    width: 18px;
+    height: 18px;
+    opacity: 1;
+    transform: none;
   }
 
-  .file-row.selected .meta {
-    max-width: 60px;
-    margin-left: 6px;
+  .more {
+    position: static;
+    width: 30px;
+    height: 30px;
     opacity: 1;
+    transform: none;
     pointer-events: auto;
   }
 }
@@ -872,15 +826,26 @@ html.dark .more {
   margin-top: 2px;
 }
 
-.file-row.is-renaming {
-  padding: 1px;
+.file-row.is-renaming,
+.file-row.is-renaming:hover,
+.file-row.selected.is-renaming,
+.file-row.selected.is-renaming:hover,
+html.dark .file-row.selected.is-renaming,
+html.dark .file-row.selected.is-renaming:hover,
+html.dark[data-dark-style="idea"] .file-row.selected.is-renaming,
+html.dark[data-dark-style="idea"] .file-row.selected.is-renaming:hover {
+  padding: 0 !important;
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
 }
 
+.file-row.is-renaming .file-tail-slot,
 .file-row.is-renaming .more {
   display: none;
 }
 
-/* Inline rename input */
+/* Inline rename input fills the full document row with zero outer gap */
 .rename-input {
   position: relative;
   z-index: 2;
@@ -894,7 +859,7 @@ html.dark .more {
   line-height: 30px;
   padding: 0 9px;
   border: 1px solid #CBD5E1;
-  border-radius: 7px;
+  border-radius: 8px;
   background: #fff;
   color: #0F172A;
   outline: none;
@@ -1035,15 +1000,18 @@ html.dark .menu-divider {
    stays CapCut cyan #00C8D7). Click/drag behavior untouched. */
 @media (max-width: 960px) {
   .file-row {
-    min-height: 44px;
-    padding: 9px 14px;
+    min-height: 40px;
+    padding: 0 14px;
     margin: 2px 0;
-    border-radius: 16px;
+    border-radius: 14px;
     border-bottom: none;
     transition:
       background 220ms var(--ios-ease-standard),
       box-shadow 220ms var(--ios-ease-standard),
       transform 260ms var(--ios-ease-droplet);
+  }
+  .file-row.has-snippet {
+    padding: 8px 14px;
   }
   .file-row:active {
     transform: scale(0.975);
@@ -1061,9 +1029,6 @@ html.dark .menu-divider {
   .file-row.selected .file-name {
     color: #18181B;
     font-weight: 500;
-  }
-  .file-row .meta {
-    color: #71717A;
   }
   .file-row .more {
     color: #71717A;
@@ -1089,8 +1054,6 @@ html.dark .menu-divider {
   html[data-color-mode="dark"] .file-row.selected .file-name {
     color: #F5F4F0;
   }
-  html.dark .file-row .meta,
-  html[data-color-mode="dark"] .file-row .meta,
   html.dark .file-row .more,
   html[data-color-mode="dark"] .file-row .more {
     color: #9C9890;
@@ -1182,24 +1145,20 @@ html.dark .menu-divider {
 
 @media (max-width: 960px) {
   .file-row.is-renaming {
-    padding: 3px;
+    padding: 0 !important;
   }
 
   .rename-input {
-    height: 36px;
-    line-height: 34px;
-    padding: 0 11px;
-    border-radius: 13px;
+    height: 40px;
+    line-height: 38px;
+    padding: 0 14px;
+    border-radius: 14px;
   }
 }
 
 @media (max-width: 768px) {
   .file-name {
     font-size: 11.5px;
-  }
-
-  .meta {
-    font-size: 10.5px;
   }
 }
 </style>

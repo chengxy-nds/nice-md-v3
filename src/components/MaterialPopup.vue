@@ -146,7 +146,7 @@ onMounted(() => {
     darkModeObserver = new MutationObserver(syncDarkModeState);
     darkModeObserver.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ['class', 'data-color-mode'],
+      attributeFilter: ['class', 'data-color-mode', 'data-dark-style'],
     });
   }
   window.addEventListener(APPEARANCE_MODE_UPDATED_EVENT, syncDarkModeState);
@@ -200,12 +200,11 @@ function getRenderHtml(item) {
     const rendered = item.render({});
     if (rendered) return rendered;
   }
-  if (['callout', 'callouts', 'ul', 'ol', 'li', 'table', 'tables'].includes(props.elementKey) && item.previewHtml) {
+  if (['blockquote', 'quotes', 'callout', 'callouts', 'ul', 'ol', 'li', 'table', 'tables'].includes(props.elementKey) && item.previewHtml) {
     return item.previewHtml;
   }
   if (typeof item.render === 'function') {
-    const sampleText = item.name || '捕捉秋碎片 珍藏限定小浪漫';
-    const rendered = item.render(sampleText, 1, { prefix: props.currentPrefix || 'PART' });
+    const rendered = item.render(item.name || '示例标题', 1, { prefix: props.currentPrefix || undefined });
     if (rendered) return rendered;
   }
   return item.previewHtml || '';
@@ -225,11 +224,8 @@ function handlePrefixChange(e) {
 }
 
 function hasPrefixOption(id) {
-  return [
-    'h-cyan-signpost-top', 'h-135-part01-leaf', 'h-135-part02-peach', 'h-135-part03-purple',
-    'h-135-morandi-block', 'h-pill-duotone', 'h-yellow-shadow-cube',
-    'h-atelier-monocle-double', 'h-atelier-folio-index', 'h-atelier-prussian-beam', 'h-atelier-obsidian-plate'
-  ].includes(id);
+  const matched = rawList.value.find(t => t.id === id);
+  return Boolean(matched?.hasCustomPrefix);
 }
 </script>
 
@@ -561,19 +557,25 @@ html[data-color-mode="dark"] .material-popup-backdrop {
   align-items: center;
   gap: 0.25rem;
   height: 32px;
-  padding: 0 0.5rem;
-  background: #F4F4F5;
-  border: 1px solid transparent;
-  border-radius: 6px;
+  padding: 0 0.6rem;
+  background: var(--tile-bg);
+  border: none;
+  border-radius: 8px;
+  box-shadow: var(--tile-shadow);
   cursor: pointer;
-  transition: all 0.15s ease;
-  color: #71717A;
+  transition: background-color 0.16s ease, box-shadow 0.16s ease, color 0.16s ease, transform 0.12s ease;
+  color: var(--tile-text, var(--text-main));
 }
 
 .color-filter-btn:hover,
 .color-filter-btn.is-active {
-  background: #E4E4E7;
-  color: #18181B;
+  background: var(--tile-hover-bg);
+  box-shadow: var(--tile-hover-shadow);
+  color: var(--text-main);
+}
+
+.color-filter-btn:active {
+  transform: scale(0.95);
 }
 
 .color-wheel-icon {
@@ -819,32 +821,33 @@ html[data-color-mode="dark"] .material-popup-backdrop {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 24px;
-  padding: 0 9px;
+  height: 26px;
+  padding: 0 10px;
   font-size: 0.6875rem;
-  font-weight: 600;
-  color: #FFFFFF;
-  background: #0F172A;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 4px;
+  font-weight: 500;
+  color: var(--btn-primary-text);
+  background: var(--btn-primary-bg);
+  border: none;
+  border-radius: 8px;
   cursor: pointer;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
-  transition: all 0.15s ease;
+  box-shadow: var(--btn-primary-shadow);
+  transition: background-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
   white-space: nowrap;
   user-select: none;
   line-height: 1;
 }
 
 .stream-apply-btn:hover {
-  background: #1E293B;
-  border-color: #1E293B;
-  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.22);
-  transform: translateY(-1px);
+  background: var(--btn-primary-hover);
+  box-shadow: var(--btn-primary-hover-shadow);
+}
+
+.stream-apply-btn:active {
+  transform: scale(0.95);
 }
 
 .stream-material-row.is-selected .stream-apply-btn {
-  background: #0F172A;
-  border-color: #0F172A;
+  background: var(--btn-primary-bg);
 }
 
 @media (max-width: 640px), (hover: none) {
@@ -878,12 +881,12 @@ html[data-color-mode="dark"] .material-popup-backdrop {
   font-size: 0.8125rem;
 }
 
-/* ── Dark Mode ── */
+/* ── Dark Mode (Warm Graphite + IDEA Dark) ── */
 html.dark .material-right-drawer,
 html[data-color-mode="dark"] .material-right-drawer {
   background: var(--bg-app, #20201E);
   border-left-color: var(--border-color, rgba(255, 255, 255, 0.1));
-  box-shadow: -12px 0 36px rgba(0, 0, 0, 0.42);
+  box-shadow: -12px 0 36px rgba(0, 0, 0, 0.44);
 }
 
 html.dark .drawer-header,
@@ -899,13 +902,29 @@ html[data-color-mode="dark"] .drawer-active-tab-title {
 
 html.dark .drawer-active-tab-title::after,
 html[data-color-mode="dark"] .drawer-active-tab-title::after {
-  background: var(--text-main, #F5F4F0);
+  background: var(--brand-primary, var(--text-main, #F5F4F0));
+}
+
+html.dark .drawer-close-btn,
+html[data-color-mode="dark"] .drawer-close-btn {
+  color: var(--text-muted, #A8A298);
+}
+
+html.dark .drawer-close-btn:hover,
+html[data-color-mode="dark"] .drawer-close-btn:hover {
+  background: var(--surface-hover, rgba(255, 255, 255, 0.08));
+  color: var(--text-main, #F5F4F0);
 }
 
 html.dark .drawer-search-bar,
 html[data-color-mode="dark"] .drawer-search-bar {
   background: transparent;
   border-bottom-color: var(--border-subtle, rgba(255, 255, 255, 0.08));
+}
+
+html.dark .search-icon,
+html[data-color-mode="dark"] .search-icon {
+  color: var(--text-muted, #9A9892);
 }
 
 html.dark .search-input,
@@ -917,23 +936,48 @@ html[data-color-mode="dark"] .search-input {
 
 html.dark .search-input:focus,
 html[data-color-mode="dark"] .search-input:focus {
-  background: var(--bg-card, #2A2A28);
-  border-color: rgba(244, 243, 239, 0.42);
+  background: var(--surface-input-focus, var(--bg-card, #2A2A28));
+  border-color: var(--brand-primary, rgba(244, 243, 239, 0.42));
+}
+
+html.dark .drawer-prefix-bar,
+html[data-color-mode="dark"] .drawer-prefix-bar {
+  background: var(--surface-base, #242422);
+  border-bottom-color: var(--border-subtle, rgba(255, 255, 255, 0.08));
+}
+
+html.dark .prefix-label,
+html[data-color-mode="dark"] .prefix-label {
+  color: var(--text-secondary, #B2AFA7);
+}
+
+html.dark .prefix-input,
+html[data-color-mode="dark"] .prefix-input {
+  background: var(--surface-input, #181816);
+  border-color: var(--border-color, rgba(255, 255, 255, 0.12));
+  color: var(--text-main, #F5F4F0);
+}
+
+html.dark .prefix-input:focus,
+html[data-color-mode="dark"] .prefix-input:focus {
+  background: var(--surface-input-focus, var(--bg-card, #2A2A28));
+  border-color: var(--brand-primary, rgba(244, 243, 239, 0.42));
 }
 
 html.dark .color-filter-btn,
 html[data-color-mode="dark"] .color-filter-btn {
-  background: var(--bg-card, #2A2A28);
-  border-color: var(--border-color, rgba(255, 255, 255, 0.1));
-  color: var(--text-muted, #A8A298);
+  background: var(--tile-bg);
+  color: var(--tile-text, var(--text-main));
+  box-shadow: var(--tile-shadow);
 }
 
 html.dark .color-filter-btn:hover,
 html[data-color-mode="dark"] .color-filter-btn:hover,
 html.dark .color-filter-btn.is-active,
 html[data-color-mode="dark"] .color-filter-btn.is-active {
-  background: var(--bg-capsule-btn-hover, #363633);
+  background: var(--tile-hover-bg);
   color: #FFFFFF;
+  box-shadow: var(--tile-hover-shadow);
 }
 
 html.dark .color-filter-dropdown,
@@ -950,14 +994,14 @@ html[data-color-mode="dark"] .color-filter-opt {
 
 html.dark .color-filter-opt:hover,
 html[data-color-mode="dark"] .color-filter-opt:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: #FFFFFF;
+  background: var(--surface-hover, rgba(255, 255, 255, 0.08));
+  color: var(--text-main, #FFFFFF);
 }
 
 html.dark .color-filter-opt.is-selected,
 html[data-color-mode="dark"] .color-filter-opt.is-selected {
-  background: rgba(244, 243, 239, 0.14);
-  color: #F5F4F0;
+  background: var(--brand-primary-subtle, rgba(244, 243, 239, 0.14));
+  color: var(--text-main, #F5F4F0);
 }
 
 html.dark .drawer-materials-stream,
@@ -967,7 +1011,7 @@ html[data-color-mode="dark"] .drawer-materials-stream {
 
 html.dark .stream-material-row,
 html[data-color-mode="dark"] .stream-material-row {
-  background: var(--surface-subtle, #191919);
+  background: var(--bg-preview, #191919);
   color: var(--text-main, #E7E5E0);
   border-color: var(--border-subtle, rgba(255, 255, 255, 0.1));
 }
@@ -975,20 +1019,21 @@ html[data-color-mode="dark"] .stream-material-row {
 html.dark .stream-material-row:hover,
 html[data-color-mode="dark"] .stream-material-row:hover {
   background: var(--surface-base, #262624);
-  border-color: var(--border-color, rgba(255, 255, 255, 0.2));
+  border-color: var(--border-strong, rgba(255, 255, 255, 0.2));
+  box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.45);
 }
 
 html.dark .stream-material-row.is-selected,
 html[data-color-mode="dark"] .stream-material-row.is-selected {
   background: var(--surface-elevated, #282826);
   border-color: var(--brand-primary, #F4F3EF);
-  box-shadow: 0 0 0 2px var(--brand-primary-subtle, rgba(244, 243, 239, 0.18));
+  box-shadow: 0 0 0 1px var(--brand-primary, #F4F3EF);
 }
 
 html.dark .row-selected-pill,
 html[data-color-mode="dark"] .row-selected-pill {
-  background: #F4F3EF;
-  color: #141413;
+  background: var(--btn-primary-bg, #F4F3EF);
+  color: var(--btn-primary-text, #141413);
 }
 
 html.dark .stream-material-canvas,
@@ -996,20 +1041,27 @@ html[data-color-mode="dark"] .stream-material-canvas {
   background: transparent;
   border: none;
   box-shadow: none;
-  color: #E7E5E0;
+  color: var(--text-main, #E7E5E0);
 }
 
 html.dark .stream-apply-btn,
-html[data-color-mode="dark"] .stream-apply-btn {
-  background: #F4F3EF;
-  color: #141413;
-  border-color: #F4F3EF;
+html[data-color-mode="dark"] .stream-apply-btn,
+html.dark .stream-material-row.is-selected .stream-apply-btn,
+html[data-color-mode="dark"] .stream-material-row.is-selected .stream-apply-btn {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  box-shadow: var(--btn-primary-shadow);
 }
 
 html.dark .stream-apply-btn:hover,
 html[data-color-mode="dark"] .stream-apply-btn:hover {
-  background: #FFFFFF;
-  border-color: #FFFFFF;
-  color: #141413;
+  background: var(--btn-primary-hover);
+  box-shadow: var(--btn-primary-hover-shadow);
+  color: var(--btn-primary-text);
+}
+
+html.dark .drawer-empty-state,
+html[data-color-mode="dark"] .drawer-empty-state {
+  color: var(--text-muted, #A1A1AA);
 }
 </style>

@@ -105,3 +105,24 @@ export function selectElementsForGroup(visibleElements = [], groupId = 'base') {
 export function getElementDisplayName(key, fallbackLabel = '') {
   return ELEMENT_DISPLAY_NAMES[key] || fallbackLabel || key;
 }
+
+/**
+ * Strict accordion toggle: opening a section closes all others;
+ * clicking an already-expanded section collapses it.
+ */
+export function toggleAccordionSection(currentExpanded, key) {
+  const isAlreadyOpen = currentExpanded instanceof Set
+    ? currentExpanded.has(key)
+    : Array.isArray(currentExpanded) && currentExpanded.includes(key);
+  if (isAlreadyOpen) {
+    return new Set();
+  }
+  return key ? new Set([key]) : new Set();
+}
+
+/**
+ * Strict accordion open: always keeps only the single target section expanded.
+ */
+export function openAccordionSection(key) {
+  return key ? new Set([key]) : new Set();
+}

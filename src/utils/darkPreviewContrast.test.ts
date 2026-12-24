@@ -104,3 +104,23 @@ test('adaptInlineHtmlStylesForDarkPreview adapts dark neutral SVG icons while ke
   const adaptedSignpost = adaptInlineHtmlStylesForDarkPreview(signpostSvg);
   assert.ok(adaptedSignpost.includes('fill="#0f172a"'), 'Dark text on vivid #6ee7b7 SVG shape must stay dark');
 });
+
+test('adaptInlineHtmlStylesForDarkPreview adapts highlighter gradients, dark background textures, and slate SVG dividers', () => {
+  const underlineHtml = '<span style="background-image: linear-gradient(180deg, transparent 58%, rgba(254, 240, 138, 0.78) 58%);" data-material="true">重点句</span>';
+  const adaptedUnderline = adaptInlineHtmlStylesForDarkPreview(underlineHtml);
+  assert.ok(!adaptedUnderline.includes('rgba(254, 240, 138, 0.78)'), 'Bright yellow highlighter should tone down for dark mode');
+
+  const textureHtml = '<section id="nice" style="background-color: #f4f1ea; background-image: radial-gradient(rgba(53, 89, 73, 0.14) 1px, transparent 1px);"></section>';
+  const adaptedTexture = adaptInlineHtmlStylesForDarkPreview(textureHtml);
+  assert.ok(adaptedTexture.includes('background-color: transparent'), 'Root paper background should become transparent');
+  assert.ok(!adaptedTexture.includes('rgba(53, 89, 73, 0.14)'), 'Dark subtle texture dots should lift for dark canvas visibility');
+
+  const blueprintHeading = '<section style="background-color: #1e3a5f; background-image: linear-gradient(rgba(255, 255, 255, 0.11) 1px, transparent 1px);"><span style="color: #ffffff;">标题</span></section>';
+  const adaptedBlueprint = adaptInlineHtmlStylesForDarkPreview(blueprintHeading);
+  assert.ok(adaptedBlueprint.includes('rgba(255, 255, 255, 0.11)'), 'Subtle white blueprint gridlines should stay intact');
+
+  const scissorsSvg = '<svg width="16" height="16"><circle cx="6" cy="6" r="2.5" stroke="#64748b" stroke-width="1.8"/></svg>';
+  const adaptedScissors = adaptInlineHtmlStylesForDarkPreview(scissorsSvg);
+  assert.ok(!adaptedScissors.includes('stroke="#64748b"'), 'Dark slate SVG stroke (#64748b) should lift for dark canvas visibility');
+});
+

@@ -98,15 +98,28 @@ const shadowId = `easymd-paper-${uid}`;
 
 html.dark .easymd-brand-logo-container,
 html[data-color-mode="dark"] .easymd-brand-logo-container {
-  --logo-bg-start: #2E2E2B;
-  --logo-bg-end: #1F1F1D;
-  --logo-rim-stroke: rgba(255, 255, 255, 0.14);
-  --logo-paper-fill: #3A3A36;
-  --logo-paper-stroke: rgba(255, 255, 255, 0.11);
-  --logo-fold-fill: #52514A;
-  --logo-m-stroke: #EAE8E2;
-  --logo-rule-stroke: #7A776F;
-  --logo-cursor-fill: #E08B3E;
+  --logo-bg-start: #4A4944;
+  --logo-bg-end: #373632;
+  --logo-rim-stroke: rgba(255, 255, 255, 0.24);
+  --logo-paper-fill: #F5F3EE;
+  --logo-paper-stroke: rgba(255, 255, 255, 0.4);
+  --logo-fold-fill: #D5D1C7;
+  --logo-m-stroke: #1A1A18;
+  --logo-rule-stroke: #C6C2B8;
+  --logo-cursor-fill: #D97706;
+}
+
+html.dark[data-dark-style="idea"] .easymd-brand-logo-container,
+html[data-color-mode="dark"][data-dark-style="idea"] .easymd-brand-logo-container {
+  --logo-bg-start: #494E59;
+  --logo-bg-end: #363A43;
+  --logo-rim-stroke: rgba(255, 255, 255, 0.24);
+  --logo-paper-fill: #F5F7FA;
+  --logo-paper-stroke: rgba(255, 255, 255, 0.4);
+  --logo-fold-fill: #D3D8E0;
+  --logo-m-stroke: #1E1F22;
+  --logo-rule-stroke: #C5CBD6;
+  --logo-cursor-fill: #D97706;
 }
 
 .logo-rim {

@@ -6,7 +6,9 @@ import {
   normalizeInspectorTargetKey,
   resolveGroupForElement,
   selectElementsForGroup,
-  getElementDisplayName
+  getElementDisplayName,
+  toggleAccordionSection,
+  openAccordionSection
 } from './themeInspectorGroups';
 
 test('normalizeInspectorTargetKey maps code and table aliases cleanly', () => {
@@ -54,4 +56,19 @@ test('getElementDisplayName returns crisp human labels without syntax noise', ()
   assert.equal(INSPECTOR_GROUPS.length, 5);
   assert.deepEqual(DEFAULT_EXPANDED_BY_GROUP.base, ['body']);
   assert.deepEqual(DEFAULT_EXPANDED_BY_GROUP.headings, ['h1']);
+});
+
+test('toggleAccordionSection enforces strict mutual exclusion when expanding and collapses on re-click', () => {
+  const s1 = toggleAccordionSection(new Set(['ul']), 'ol');
+  assert.deepEqual([...s1], ['ol']);
+
+  const s2 = toggleAccordionSection(s1, 'ol');
+  assert.deepEqual([...s2], []);
+
+  const s3 = toggleAccordionSection(new Set(['blockquote', 'ul']), 'img');
+  assert.deepEqual([...s3], ['img']);
+
+  const s4 = openAccordionSection('table');
+  assert.deepEqual([...s4], ['table']);
+  assert.deepEqual([...openAccordionSection('')], []);
 });

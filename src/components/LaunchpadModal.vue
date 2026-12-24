@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   ExternalLink, 
   Copy,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -51,6 +52,7 @@ import {
   resolveLiquidButtonStatus,
   formatLaunchButtonLabel,
 } from '../utils/launchProgress';
+import { runPublishHealthCheck } from '../utils/publishHealthCheck';
 import LiquidPublishButton from './LiquidPublishButton.vue';
 
 const props = defineProps({
@@ -79,6 +81,10 @@ const props = defineProps({
     default: 'mdnice-classic'
   },
   customStyles: {
+    type: Object,
+    default: () => ({})
+  },
+  imageOverrides: {
     type: Object,
     default: () => ({})
   }
@@ -2332,7 +2338,7 @@ const handleLaunch = async () => {
     // 企鹅号(om)、搜狐号(sohu)等严格富文本编辑器会破坏微信 <section style="display:inline-table; width:34px"> 装饰标题导致竖排重叠，必须使用干净语义化 HTML
     const SEMANTIC_HTML_PLATFORMS = new Set(['om', 'sohu']);
     const targetHtml = (plat.format === 'html' && !SEMANTIC_HTML_PLATFORMS.has(plat.id))
-      ? compileToWeChatHtml(props.html, props.themeId, targetCodeTheme, effectiveCustomCss, effectiveStyles, null, { isExport: true })
+      ? compileToWeChatHtml(props.html, props.themeId, targetCodeTheme, effectiveCustomCss, effectiveStyles, null, { isExport: true, imageOverrides: props.imageOverrides })
       : stripOssProcessFromHtml(props.html || '');
 
     // Dynamic Image Conversion Steps if images exist
@@ -2388,7 +2394,7 @@ const handleLaunch = async () => {
     const effectiveStyles = resolveEffectivePreviewStyles(props.customStyles, activeThemeObj);
     const effectiveCustomCss = resolveEffectiveCustomCss(effectiveStyles, activeThemeObj);
     const targetCodeTheme = effectiveStyles?.code?.codeThemeId || props.codeThemeId;
-    const finalHtml = compileToWeChatHtml(props.html, props.themeId, targetCodeTheme, effectiveCustomCss, effectiveStyles, null, { isExport: true });
+    const finalHtml = compileToWeChatHtml(props.html, props.themeId, targetCodeTheme, effectiveCustomCss, effectiveStyles, null, { isExport: true, imageOverrides: props.imageOverrides });
     const htmlBlob = new Blob([finalHtml], { type: 'text/html' });
     const textBlob = new Blob([props.markdown], { type: 'text/plain' });
     const item = new ClipboardItem({
@@ -2432,7 +2438,7 @@ const copyPlatformContent = async (platform) => {
       const targetCodeTheme = effectiveStyles?.code?.codeThemeId || props.codeThemeId;
       const SEMANTIC_HTML_PLATFORMS = new Set(['om', 'sohu']);
       const finalHtml = !SEMANTIC_HTML_PLATFORMS.has(platform.id)
-        ? compileToWeChatHtml(props.html, props.themeId, targetCodeTheme, effectiveCustomCss, effectiveStyles, null, { isExport: true })
+        ? compileToWeChatHtml(props.html, props.themeId, targetCodeTheme, effectiveCustomCss, effectiveStyles, null, { isExport: true, imageOverrides: props.imageOverrides })
         : stripOssProcessFromHtml(props.html || '');
       const htmlBlob = new Blob([finalHtml], { type: 'text/html' });
       const textBlob = new Blob([props.markdown], { type: 'text/plain' });
@@ -2651,6 +2657,54 @@ onUnmounted(() => {
   window.removeEventListener('focus', handleWindowFocus);
   document.removeEventListener('visibilitychange', handleVisibilityChange);
 });
+
+const healthCheckExpanded = ref(false);
+
+const healthReport = computed(() => {
+  if (!props.isOpen) {
+    return {
+      status: 'pass',
+      errorCount: 0,
+      warnCount: 0,
+      infoCount: 0,
+      totalCount: 0,
+      summary: '全部通过',
+      items: [],
+    };
+  }
+  return runPublishHealthCheck({
+    title: getPublishTitle(),
+    markdown: props.markdown || '',
+    html: props.html || '',
+    coverImage: coverImage.value || '',
+  });
+});
+
+watch(
+  () => props.isOpen,
+  (open) => {
+    if (open) {
+      healthCheckExpanded.value = healthReport.value.errorCount > 0;
+    }
+  }
+);
+
+const toggleHealthCheck = () => {
+  if (healthReport.value.totalCount === 0) return;
+  healthCheckExpanded.value = !healthCheckExpanded.value;
+};
+
+const getHealthSeverityLabel = (severity) => {
+  if (severity === 'error') return '需处理';
+  if (severity === 'warn') return '建议';
+  return '提示';
+};
+
+const handleHealthCheckAction = (item) => {
+  if (item?.action === 'select-cover') {
+    triggerCoverUpload();
+  }
+};
 </script>
 
 <template>
@@ -2730,6 +2784,65 @@ onUnmounted(() => {
             </div>
           </div>
         </div>
+
+        <!-- Pre-Publish Health Check Strip -->
+        <section
+          class="health-check-strip"
+          :class="[`is-${healthReport.status}`, { 'is-expanded': healthCheckExpanded && healthReport.totalCount > 0 }]"
+          aria-label="发布前体检"
+        >
+          <button
+            v-if="healthReport.totalCount > 0"
+            type="button"
+            class="health-check-header"
+            :aria-expanded="healthCheckExpanded"
+            @click="toggleHealthCheck"
+          >
+            <span class="health-check-title-wrap">
+              <ShieldCheck :size="14" class="health-check-icon" aria-hidden="true" />
+              <span class="health-check-title">发布前体检</span>
+            </span>
+            <span class="health-check-right">
+              <span class="health-check-summary" :class="`is-${healthReport.status}`">
+                {{ healthReport.summary }}
+              </span>
+              <ChevronDown
+                :size="14"
+                class="health-check-chevron"
+                :class="{ 'is-open': healthCheckExpanded }"
+                aria-hidden="true"
+              />
+            </span>
+          </button>
+
+          <div v-else class="health-check-header is-static">
+            <span class="health-check-title-wrap">
+              <ShieldCheck :size="14" class="health-check-icon" aria-hidden="true" />
+              <span class="health-check-title">发布前体检</span>
+            </span>
+            <span class="health-check-summary is-pass">全部通过</span>
+          </div>
+
+          <ul v-if="healthCheckExpanded && healthReport.totalCount > 0" class="health-check-list">
+            <li v-for="item in healthReport.items" :key="item.id" class="health-check-row">
+              <span class="health-check-severity" :class="`is-${item.severity}`">
+                {{ getHealthSeverityLabel(item.severity) }}
+              </span>
+              <div class="health-check-copy">
+                <div class="health-check-item-title">{{ item.title }}</div>
+                <div class="health-check-item-detail">{{ item.detail }}</div>
+              </div>
+              <button
+                v-if="item.action"
+                type="button"
+                class="health-check-action-btn"
+                @click="handleHealthCheckAction(item)"
+              >
+                {{ item.actionLabel || '处理' }}
+              </button>
+            </li>
+          </ul>
+        </section>
 
         <!-- Section 1: 分发渠道 -->
         <section class="drawer-section drawer-channels-section">

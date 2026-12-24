@@ -16,8 +16,10 @@ import { applyGroupDeletion } from './utils/folderDelete';
 import {
   normalizePaneVisibility,
   computeNextPaneVisibility,
+  isMarkdownContentEmpty,
   resolvePaneVisibilityForDocument,
-  resolvePaneVisibilityOnContentChange
+  resolvePaneVisibilityOnContentChange,
+  resolvePaneVisibilityForThemePanel
 } from './utils/paneLayout';
 import { getDesktopTitleBarConfig, resolveDesktopPlatform } from './utils/desktopTitlebar';
 import EditorPanel from './components/EditorPanel.vue';
@@ -40,7 +42,8 @@ import {
   clearZhuqueHistory
 } from './utils/zhuqueDetect';
 import { compileToWeChatHtml, cleanEmptyListItems, stripOssProcessFromMarkdown } from './utils/wechatStyles';
-import { getCompiledMarkdownHtml, getCompiledWeChatPreviewHtml } from './utils/previewCompiler';
+import { loadDocImageOverrides, saveDocImageOverrides, normalizeDocImageOverrides } from './utils/imageOverrides';
+import { getCompiledMarkdownHtml, getCompiledWeChatPreviewHtml, hasCompiledWeChatPreviewHtml } from './utils/previewCompiler';
 import { writeTextToClipboard } from './utils/clipboard';
 import { EDITOR_SETTINGS_UPDATED_EVENT, loadSyncScrollPreference } from './utils/editorPreferences';
 import { ensureMarkdownExtensions, stripYamlFrontMatter } from './utils/markdownExtensions';
@@ -212,6 +215,7 @@ function handleApplyBackground(mat) {
 const documents = ref([]);
 const groups = ref([]);
 const activeDocId = ref(null);
+const activeDocImageOverrides = ref({});
 const openTabIds = ref([]);
 const tabsScrollRef = ref(null);
 const sidebarVisible = ref(true);
@@ -631,12 +635,17 @@ watch(markdownContent, (newContent) => {
     editorVisible: editorVisible.value,
     previewVisible: previewVisible.value,
     autoHiddenForEmpty: previewAutoHiddenForEmpty.value,
-    userPreviewPreference: userPreviewPreference.value
+    userPreviewPreference: userPreviewPreference.value,
+    themePanelVisible: showThemePanel.value
   });
+  if (reveal.closeThemePanel && showThemePanel.value) {
+    preThemePanelPaneState.value = null;
+    showThemePanel.value = false;
+  }
   if (reveal.changed) {
     applyPaneVisibility(
       { editorVisible: reveal.editorVisible, previewVisible: reveal.previewVisible },
-      { persistPreviewPreference: false, autoHiddenForEmpty: reveal.autoHiddenForEmpty }
+      { persistPreviewPreference: false, persistEditorPreference: false, autoHiddenForEmpty: reveal.autoHiddenForEmpty }
     );
   }
   if (!activeDocument.value || !newContent) return;
@@ -669,12 +678,21 @@ watch([activeDocId, activeDocMap], ([newId, docMap]) => {
 
 let saveActiveDocTimer = null;
 watch(activeDocId, (newId) => {
+  activeDocImageOverrides.value = newId ? loadDocImageOverrides(newId) : {};
   if (saveActiveDocTimer) clearTimeout(saveActiveDocTimer);
   saveActiveDocTimer = setTimeout(() => {
     saveActiveDocTimer = null;
     saveActiveDocId(newId || '');
   }, 60);
-}, { immediate: false });
+}, { immediate: true });
+
+function handleUpdateDocImageOverrides(nextOverrides) {
+  const normalized = normalizeDocImageOverrides(nextOverrides);
+  activeDocImageOverrides.value = normalized;
+  if (activeDocId.value) {
+    saveDocImageOverrides(activeDocId.value, normalized);
+  }
+}
 
 // Take snapshot before switching doc & clear transient inline rename
 let deferredSnapshotHandle = null;
@@ -715,16 +733,27 @@ function cancelIdlePrewarm() {
 
 function scheduleNeighborTabPrewarm() {
   cancelIdlePrewarm();
-  const run = () => {
+  const activeId = activeDocId.value;
+  const candidateTabIds = openTabIds.value.filter(id => id !== activeId).slice(0, 4);
+  if (candidateTabIds.length === 0) return;
+  let cursor = 0;
+
+  const scheduleNext = () => {
+    if (cursor >= candidateTabIds.length) return;
+    if (typeof window.requestIdleCallback === 'function') {
+      idlePrewarmHandle = { type: 'idle', id: window.requestIdleCallback(runOne, { timeout: 1200 }) };
+    } else {
+      idlePrewarmHandle = { type: 'timeout', id: setTimeout(runOne, 180) };
+    }
+  };
+
+  const runOne = () => {
     idlePrewarmHandle = null;
-    const activeId = activeDocId.value;
-    const tabs = openTabIds.value.filter(id => id !== activeId);
-    if (tabs.length === 0) return;
+    if (activeDocId.value !== activeId) return;
     const docMap = activeDocMap.value;
     const fallbackCodeThemeId = currentCodeTheme.value || 'mdnice-classic';
-    let warmed = 0;
-    for (const tabId of tabs) {
-      if (warmed >= 4) break;
+    while (cursor < candidateTabIds.length) {
+      const tabId = candidateTabIds[cursor++];
       const doc = docMap.get(tabId);
       if (!doc || !doc.content) continue;
       const docThemeId = (doc.themeId && doc.themeId !== 'default') ? doc.themeId : 'raw-markdown';
@@ -732,20 +761,21 @@ function scheduleNeighborTabPrewarm() {
         ? (getThemeSavedStyles(docThemeId) || null)
         : (doc.customStyles || null);
       const docCodeThemeId = docCustomStyles?.code?.codeThemeId || doc.codeThemeId || fallbackCodeThemeId;
-      getCompiledWeChatPreviewHtml({
+      const compileInput = {
         markdown: doc.content,
         themeId: docThemeId,
         codeThemeId: docCodeThemeId,
         customStyles: docCustomStyles
-      });
-      warmed++;
+      };
+      if (hasCompiledWeChatPreviewHtml(compileInput)) continue;
+      getCompiledWeChatPreviewHtml(compileInput);
+      // Warm at most one uncached neighbor tab per idle slice to keep switching responsive.
+      scheduleNext();
+      return;
     }
   };
-  if (typeof window.requestIdleCallback === 'function') {
-    idlePrewarmHandle = { type: 'idle', id: window.requestIdleCallback(run, { timeout: 1200 }) };
-  } else {
-    idlePrewarmHandle = { type: 'timeout', id: setTimeout(run, 180) };
-  }
+
+  scheduleNext();
 }
 
 watch(activeDocId, (newId, oldId) => {
@@ -754,7 +784,7 @@ watch(activeDocId, (newId, oldId) => {
   }
   if (newId !== oldId) {
     scrollPercentage.value = 0;
-    flushLocalSaveNow();
+    scheduleDeferredLocalSaveFlush();
     const nextDoc = activeDocMap.value.get(newId) || documents.value.find(d => d.id === newId);
     docLocalSavedAt.value = nextDoc?.updatedAt || nextDoc?.createdAt || null;
     if (docCloudSyncState.value !== 'syncing') {
@@ -764,12 +794,23 @@ watch(activeDocId, (newId, oldId) => {
     if (nextDoc) {
       const resolvedPane = resolvePaneVisibilityForDocument({
         content: nextDoc.content || '',
-        currentEditorVisible: editorVisible.value,
-        userPreviewPreference: userPreviewPreference.value
+        currentEditorVisible: showThemePanel.value ? false : editorVisible.value,
+        userPreviewPreference: showThemePanel.value ? true : userPreviewPreference.value
       });
+      const willChangePaneLayout =
+        (resolvedPane.closeThemePanel && showThemePanel.value) ||
+        editorVisible.value !== resolvedPane.editorVisible ||
+        previewVisible.value !== resolvedPane.previewVisible;
+      if (willChangePaneLayout) {
+        triggerLayoutSnap();
+      }
+      if (resolvedPane.closeThemePanel && showThemePanel.value) {
+        preThemePanelPaneState.value = null;
+        showThemePanel.value = false;
+      }
       applyPaneVisibility(
         { editorVisible: resolvedPane.editorVisible, previewVisible: resolvedPane.previewVisible },
-        { persistPreviewPreference: false, autoHiddenForEmpty: resolvedPane.autoHiddenForEmpty }
+        { persistPreviewPreference: false, persistEditorPreference: false, autoHiddenForEmpty: resolvedPane.autoHiddenForEmpty }
       );
       if (resolvedPane.autoHiddenForEmpty && mobileActiveView.value === 'preview') {
         mobileActiveView.value = 'editor';
@@ -1102,7 +1143,7 @@ async function handleFillSample() {
 function handleHomeOpenCustomizer() {
   currentView.value = 'editor';
   nextTick(() => {
-    showThemePanel.value = true;
+    setThemePanelVisible(true);
   });
 }
 
@@ -2394,13 +2435,7 @@ const groupedDocThemes = computed(() => groupThemesByCategory(allThemes.value));
 
 function openCustomizerFromDocTheme() {
   showDocThemeMenu.value = false;
-  if (!previewVisible.value) {
-    applyPaneVisibility(
-      { editorVisible: editorVisible.value, previewVisible: true },
-      { persistPreviewPreference: true, autoHiddenForEmpty: false }
-    );
-  }
-  showThemePanel.value = true;
+  setThemePanelVisible(true);
 }
 
 const activeCodeThemeObj = computed(() =>
@@ -2794,7 +2829,15 @@ function getStyledHtml() {
   const rawHtml = parseMarkdownWithDocToc(markdownContent.value);
   const cleaned = cleanEmptyListItems(rawHtml);
   const effectiveCodeTheme = customStyles.value?.code?.codeThemeId || currentCodeTheme.value || 'mdnice-classic';
-  return compileToWeChatHtml(cleaned, currentTheme.value, effectiveCodeTheme, customStyles.value?.customCss || '', customStyles.value);
+  return compileToWeChatHtml(
+    cleaned,
+    currentTheme.value,
+    effectiveCodeTheme,
+    customStyles.value?.customCss || '',
+    customStyles.value,
+    null,
+    { isExport: true, imageOverrides: activeDocImageOverrides.value }
+  );
 }
 
 function exportMD() {
@@ -3685,7 +3728,7 @@ const isThemePanelSnapping = ref(false);
 let themePanelSnapRaf1 = 0;
 let themePanelSnapRaf2 = 0;
 
-watch(showThemePanel, () => {
+function triggerLayoutSnap() {
   if (typeof window === 'undefined') return;
   cancelAnimationFrame(themePanelSnapRaf1);
   cancelAnimationFrame(themePanelSnapRaf2);
@@ -3697,6 +3740,10 @@ watch(showThemePanel, () => {
       themePanelSnapRaf2 = 0;
     });
   });
+}
+
+watch(showThemePanel, () => {
+  triggerLayoutSnap();
 }, { flush: 'sync' });
 
 watch([isSettingsOpen, isUpdateModalOpen, isLaunchpadOpen], (states) => {
@@ -4070,11 +4117,19 @@ const editorVisible = ref(initialPaneState.editorVisible);
 localStorage.setItem('nicemd_editor_visible', editorVisible.value.toString());
 localStorage.setItem('nicemd_preview_visible', userPreviewPreference.value.toString());
 
-const applyPaneVisibility = (next, { persistPreviewPreference = true, autoHiddenForEmpty = false } = {}) => {
+const isCurrentDocEmpty = computed(() => isMarkdownContentEmpty(markdownContent.value));
+const preThemePanelPaneState = ref(null);
+
+const applyPaneVisibility = (
+  next,
+  { persistPreviewPreference = true, persistEditorPreference = true, autoHiddenForEmpty = false } = {}
+) => {
   editorVisible.value = next.editorVisible;
   previewVisible.value = next.previewVisible;
   previewAutoHiddenForEmpty.value = autoHiddenForEmpty;
-  localStorage.setItem('nicemd_editor_visible', next.editorVisible.toString());
+  if (persistEditorPreference) {
+    localStorage.setItem('nicemd_editor_visible', next.editorVisible.toString());
+  }
   if (persistPreviewPreference) {
     userPreviewPreference.value = next.previewVisible;
     localStorage.setItem('nicemd_preview_visible', next.previewVisible.toString());
@@ -4082,24 +4137,67 @@ const applyPaneVisibility = (next, { persistPreviewPreference = true, autoHidden
   if (!next.editorVisible && focusMode.value) {
     focusMode.value = false;
   }
+  if (!next.previewVisible && showThemePanel.value) {
+    preThemePanelPaneState.value = null;
+    showThemePanel.value = false;
+  }
+};
+
+const setThemePanelVisible = (nextVisible) => {
+  const opening = Boolean(nextVisible);
+  const resolved = resolvePaneVisibilityForThemePanel({
+    opening,
+    currentEditorVisible: editorVisible.value,
+    currentPreviewVisible: previewVisible.value,
+    savedPaneState: preThemePanelPaneState.value,
+    isEmpty: isCurrentDocEmpty.value
+  });
+
+  if (opening && !resolved.allowOpen) {
+    showThemePanel.value = false;
+    preThemePanelPaneState.value = null;
+    applyPaneVisibility(
+      { editorVisible: true, previewVisible: false },
+      { persistPreviewPreference: false, persistEditorPreference: false, autoHiddenForEmpty: true }
+    );
+    triggerAppToast('请先输入内容后再自定义主题');
+    return;
+  }
+
+  preThemePanelPaneState.value = resolved.savedPaneState;
+  showThemePanel.value = resolved.allowOpen;
+  applyPaneVisibility(
+    { editorVisible: resolved.editorVisible, previewVisible: resolved.previewVisible },
+    { persistPreviewPreference: false, persistEditorPreference: false, autoHiddenForEmpty: false }
+  );
 };
 
 const togglePreview = () => {
+  if (isCurrentDocEmpty.value) return;
   soundEngine.playClick();
+  if (showThemePanel.value) {
+    preThemePanelPaneState.value = null;
+  }
   applyPaneVisibility(
     computeNextPaneVisibility(
       { editorVisible: editorVisible.value, previewVisible: previewVisible.value },
-      'preview'
+      'preview',
+      { isEmpty: isCurrentDocEmpty.value }
     ),
     { persistPreviewPreference: true, autoHiddenForEmpty: false }
   );
 };
 
 const toggleEditor = () => {
+  if (isCurrentDocEmpty.value) return;
   soundEngine.playClick();
+  if (showThemePanel.value) {
+    preThemePanelPaneState.value = null;
+  }
   const next = computeNextPaneVisibility(
     { editorVisible: editorVisible.value, previewVisible: previewVisible.value },
-    'editor'
+    'editor',
+    { isEmpty: isCurrentDocEmpty.value }
   );
   applyPaneVisibility(next, {
     persistPreviewPreference: next.previewVisible !== previewVisible.value,
@@ -4656,6 +4754,20 @@ function flushLocalSaveNow(force = false) {
   saveDocuments(documents.value);
   docLocalSaveState.value = 'saved';
   docLocalSavedAt.value = Date.now();
+}
+
+function scheduleDeferredLocalSaveFlush() {
+  const hasPending = Boolean(docSaveTimer) || docLocalSaveState.value === 'saving';
+  if (!hasPending) return;
+  if (docSaveTimer) {
+    clearTimeout(docSaveTimer);
+  }
+  docSaveTimer = setTimeout(() => {
+    docSaveTimer = null;
+    saveDocuments(documents.value);
+    docLocalSaveState.value = 'saved';
+    docLocalSavedAt.value = Date.now();
+  }, 0);
 }
 
 async function handleManualSaveAndBackup() {
@@ -5714,9 +5826,10 @@ watch(customStyles, () => {
                 <button
                   type="button"
                   class="btn-icon pane-toggle-btn pane-toggle-editor"
-                  :class="{ 'is-active': editorVisible }"
+                  :class="{ 'is-active': editorVisible, 'is-disabled': isCurrentDocEmpty }"
+                  :disabled="isCurrentDocEmpty"
                   :aria-pressed="editorVisible"
-                  :title="editorVisible ? '隐藏编辑区' : '显示编辑区'"
+                  :title="isCurrentDocEmpty ? '输入内容后可切换布局' : (editorVisible ? '隐藏编辑区' : '显示编辑区')"
                   :aria-label="editorVisible ? '隐藏编辑区' : '显示编辑区'"
                   @click="toggleEditor"
                 >
@@ -5733,9 +5846,10 @@ watch(customStyles, () => {
                 <button
                   type="button"
                   class="btn-icon pane-toggle-btn pane-toggle-preview"
-                  :class="{ 'is-active': previewVisible }"
+                  :class="{ 'is-active': previewVisible, 'is-disabled': isCurrentDocEmpty }"
+                  :disabled="isCurrentDocEmpty"
                   :aria-pressed="previewVisible"
-                  :title="previewVisible ? '隐藏预览区' : '显示预览区'"
+                  :title="isCurrentDocEmpty ? '空文档暂不可预览' : (previewVisible ? '隐藏预览区' : '显示预览区')"
                   :aria-label="previewVisible ? '隐藏预览区' : '显示预览区'"
                   @click="togglePreview"
                 >
@@ -5758,7 +5872,7 @@ watch(customStyles, () => {
               <button type="button" class="btn-icon preview-top-action preview-copy" ref="mobileCopyBtnRef" @click.stop="togglePreviewCopyMenu" title="复制" aria-label="复制排版内容" aria-haspopup="menu">
                 <Copy size="18" stroke-width="1.7" />
               </button>
-              <button type="button" class="btn-icon preview-top-action preview-theme" :class="{ 'is-active': showThemePanel }" @click="showThemePanel = !showThemePanel" title="自定义主题" aria-label="自定义主题" :aria-pressed="showThemePanel">
+              <button type="button" class="btn-icon preview-top-action preview-theme" :class="{ 'is-active': showThemePanel }" :disabled="isCurrentDocEmpty" @click="setThemePanelVisible(!showThemePanel)" :title="isCurrentDocEmpty ? '输入内容后可自定义主题' : '自定义主题'" aria-label="自定义主题" :aria-pressed="showThemePanel">
                 <Palette size="18" stroke-width="1.7" />
               </button>
             </div>
@@ -5831,17 +5945,22 @@ watch(customStyles, () => {
                 :markdown="markdownContent"
                 :docTitle="activeDocument?.title ?? '未命名文档'"
                 :themeId="currentTheme"
+                :themes="allThemes"
                 :scrollPercentage="scrollPercentage"
                 :activePane="activeScrollPane"
                 :previewVisible="previewVisible"
                 :editorVisible="editorVisible"
                 :customStyles="customStyles"
+                :imageOverrides="activeDocImageOverrides"
                 :themePanelVisible="showThemePanel"
                 @update:customStyles="customStyles = $event"
+                @update:imageOverrides="handleUpdateDocImageOverrides"
                 @save-theme="handleSaveTheme"
                 @save-custom-theme="handleSaveCustomTheme"
                 @rename-custom-theme="handleRenameCustomTheme"
-                @update:themePanelVisible="showThemePanel = $event"
+                @update:themePanelVisible="setThemePanelVisible($event)"
+                @change-theme="changeTheme"
+                @open-customizer="openCustomizerFromDocTheme"
                 :codeThemeId="currentCodeTheme"
                 @update:codeThemeId="handleCodeThemeChangeFromPreview"
                 @scroll="handleScroll"
@@ -5879,6 +5998,7 @@ watch(customStyles, () => {
       :themeId="currentTheme"
       :codeThemeId="currentCodeTheme"
       :customStyles="customStyles"
+      :imageOverrides="activeDocImageOverrides"
       @close="closeLaunchpad"
     />
 

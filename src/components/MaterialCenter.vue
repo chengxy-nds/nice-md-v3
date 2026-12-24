@@ -127,7 +127,7 @@ onMounted(() => {
     darkModeObserver = new MutationObserver(syncDarkModeState);
     darkModeObserver.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ['class', 'data-color-mode'],
+      attributeFilter: ['class', 'data-color-mode', 'data-dark-style'],
     });
   }
   if (typeof window !== 'undefined') {
@@ -690,10 +690,10 @@ function handleApplyBackground(mat) {
 .mc-style-tab {
   display: inline-flex;
   align-items: center;
-  height: 1.8125rem;
+  height: 1.875rem;
   padding: 0 0.75rem;
-  border-radius: 5px;
-  border: 1px solid transparent;
+  border-radius: 8px;
+  border: none;
   background: transparent;
   color: var(--text-muted, #64748B);
   font-size: 0.78125rem;
@@ -701,17 +701,22 @@ function handleApplyBackground(mat) {
   cursor: pointer;
   white-space: nowrap;
   user-select: none;
-  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+  transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease;
+}
+
+.mc-style-tab:active {
+  transform: scale(0.96);
 }
 
 .mc-style-tab:hover {
   color: var(--text-main, #0F172A);
-  background: var(--sidebar-hover, rgba(15, 23, 42, 0.04));
+  background: var(--sidebar-hover, rgba(24, 24, 27, 0.045));
 }
 
 .mc-style-tab.is-active {
-  background: var(--text-main, #0F172A);
-  color: #FFFFFF;
+  background: var(--tile-bg);
+  color: var(--tile-text, var(--text-main));
+  box-shadow: var(--tile-shadow);
   font-weight: 500;
 }
 
@@ -766,21 +771,26 @@ function handleApplyBackground(mat) {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  background: transparent;
-  border: 1px solid var(--border-strong, rgba(15, 23, 42, 0.14));
-  color: var(--text-secondary, #334155);
+  background: var(--tile-bg);
+  border: none;
+  color: var(--tile-text, var(--text-main));
+  box-shadow: var(--tile-shadow);
   font-size: 0.72rem;
   font-weight: 500;
-  padding: 0.2rem 0.55rem;
-  border-radius: 4px;
+  padding: 0.25rem 0.65rem;
+  border-radius: 8px;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
 }
 
 .mc-reset-btn:hover {
-  background: var(--text-main, #0F172A);
-  color: #FFFFFF;
-  border-color: var(--text-main, #0F172A);
+  background: var(--tile-hover-bg);
+  box-shadow: var(--tile-hover-shadow);
+  color: var(--text-main);
+}
+
+.mc-reset-btn:active {
+  transform: scale(0.95);
 }
 
 /* ── 展品网格 ── */
@@ -1187,38 +1197,44 @@ function handleApplyBackground(mat) {
   align-items: center;
   justify-content: center;
   gap: 0.375rem;
-  min-height: 2.125rem;
-  padding: 0 0.875rem;
-  border-radius: 6px;
+  min-height: 2.25rem;
+  padding: 0 1rem;
+  border-radius: 10px;
+  border: none;
   font-family: inherit;
-  font-size: 0.78125rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease;
+}
+
+.mc-modal-primary:active,
+.mc-modal-secondary:active {
+  transform: scale(0.97);
 }
 
 .mc-modal-secondary {
-  background: var(--bg-card, #FFFFFF);
-  border: 1px solid var(--border-strong, rgba(15, 23, 42, 0.14));
-  color: var(--text-secondary, #334155);
+  background: var(--tile-bg);
+  color: var(--tile-text, var(--text-main));
+  box-shadow: var(--tile-shadow);
 }
 
 .mc-modal-secondary:hover,
 .mc-modal-secondary.is-copied {
-  background: var(--bg-capsule, #F1F5F9);
-  border-color: var(--border-strong, rgba(15, 23, 42, 0.22));
-  color: var(--text-main, #0F172A);
+  background: var(--tile-hover-bg);
+  box-shadow: var(--tile-hover-shadow);
+  color: var(--text-main);
 }
 
 .mc-modal-primary {
-  border: 1px solid var(--text-main, #0F172A);
-  background: var(--text-main, #0F172A);
-  color: #FFFFFF;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  box-shadow: var(--btn-primary-shadow);
 }
 
 .mc-modal-primary:hover {
-  background: #1E293B;
-  border-color: #1E293B;
+  background: var(--btn-primary-hover);
+  box-shadow: var(--btn-primary-hover-shadow);
 }
 
 .mc-empty {
@@ -1252,20 +1268,26 @@ function handleApplyBackground(mat) {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.4rem 0.9rem;
-  border-radius: 5px;
-  border: 1px solid var(--border-strong, rgba(15, 23, 42, 0.14));
-  background: var(--bg-card, #FFFFFF);
-  color: var(--text-main, #0F172A);
+  padding: 0.45rem 0.95rem;
+  border-radius: 9px;
+  border: none;
+  background: var(--tile-bg);
+  color: var(--tile-text, var(--text-main));
+  box-shadow: var(--tile-shadow);
   font-size: 0.75rem;
   font-weight: 500;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
 }
 
 .mc-empty-reset-btn:hover {
-  background: var(--text-main, #0F172A);
-  color: #FFFFFF;
+  background: var(--tile-hover-bg);
+  box-shadow: var(--tile-hover-shadow);
+  color: var(--text-main);
+}
+
+.mc-empty-reset-btn:active {
+  transform: scale(0.96);
 }
 
 @media (max-width: 1080px) {
@@ -1329,7 +1351,7 @@ function handleApplyBackground(mat) {
   }
 }
 
-/* ── Dark Mode：同步全局暖石墨炭黑主题令牌 ── */
+/* ── Dark Mode：同步全局暖石墨 / IDEA Dark 语义令牌 ── */
 html.dark .mc-root,
 html[data-color-mode="dark"] .mc-root {
   background: var(--bg-app, #20201E);
@@ -1347,24 +1369,33 @@ html[data-color-mode="dark"] .mc-search-box input {
   background: var(--surface-input, #181816);
   border-color: var(--border-color, rgba(255, 255, 255, 0.1));
   color: var(--text-main, #F5F4F0);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
 }
 
 html.dark .mc-search-box input:focus,
 html[data-color-mode="dark"] .mc-search-box input:focus {
   background: var(--surface-input-focus, #2A2A28);
-  border-color: rgba(244, 243, 239, 0.42);
-  box-shadow: 0 0 0 2px rgba(244, 243, 239, 0.08);
+  border-color: var(--brand-primary, rgba(244, 243, 239, 0.42));
+  box-shadow: 0 0 0 2px var(--brand-primary-subtle, rgba(244, 243, 239, 0.10));
+}
+
+html.dark .mc-type-tab.is-active,
+html[data-color-mode="dark"] .mc-type-tab.is-active {
+  color: var(--text-main, #F5F4F0);
+  border-bottom-color: var(--brand-primary, var(--text-main, #F5F4F0));
 }
 
 html.dark .mc-style-tab:not(.is-active):hover,
 html[data-color-mode="dark"] .mc-style-tab:not(.is-active):hover {
   background: var(--surface-hover, rgba(255, 255, 255, 0.09));
+  border-color: var(--border-strong, rgba(255, 255, 255, 0.18));
   color: var(--text-main, #ECEAE4);
 }
 
 html.dark .mc-style-tab.is-active,
 html[data-color-mode="dark"] .mc-style-tab.is-active {
   background: var(--btn-primary-bg, #E5E3DD);
+  border-color: var(--btn-primary-bg, #E5E3DD);
   color: var(--btn-primary-text, #161614);
 }
 
@@ -1372,9 +1403,9 @@ html.dark .mc-reset-btn:hover,
 html[data-color-mode="dark"] .mc-reset-btn:hover,
 html.dark .mc-empty-reset-btn:hover,
 html[data-color-mode="dark"] .mc-empty-reset-btn:hover {
-  background: #F4F3EF;
-  border-color: #F4F3EF;
-  color: #141413;
+  background: var(--btn-primary-bg, #F4F3EF);
+  border-color: var(--btn-primary-bg, #F4F3EF);
+  color: var(--btn-primary-text, #141413);
 }
 
 html.dark .mc-card,
@@ -1389,20 +1420,27 @@ html[data-color-mode="dark"] .mc-card:hover {
   box-shadow: 0 16px 32px -12px rgba(0, 0, 0, 0.42);
 }
 
-/* 暗色模式下使用真实微信深色画布 (#191919) 预演手机端暗色效果 */
+/* 暗色模式下使用全局深色预览画布令牌，兼顾暖石墨与 IDEA Dark 暗色阅读体验 */
 html.dark .mc-card-preview,
 html[data-color-mode="dark"] .mc-card-preview,
 html.dark .mc-render-stage,
 html[data-color-mode="dark"] .mc-render-stage {
-  background: #191919;
-  color: #E7E5E0;
+  background: var(--bg-preview, #191919);
+  color: var(--text-main, #E7E5E0);
 }
 
 html.dark .mc-preview-trigger,
 html[data-color-mode="dark"] .mc-preview-trigger {
-  background: rgba(38, 38, 36, 0.92);
-  border-color: rgba(255, 255, 255, 0.14);
-  color: #F5F4F0;
+  background: var(--surface-elevated, rgba(38, 38, 36, 0.92));
+  border-color: var(--border-color, rgba(255, 255, 255, 0.14));
+  color: var(--text-main, #F5F4F0);
+}
+
+html.dark .mc-preview-trigger:hover,
+html[data-color-mode="dark"] .mc-preview-trigger:hover {
+  background: var(--surface-hover, rgba(54, 54, 51, 0.96));
+  border-color: var(--border-strong, rgba(255, 255, 255, 0.24));
+  color: var(--text-main, #FFFFFF);
 }
 
 html.dark .mc-card-footer,
@@ -1415,9 +1453,9 @@ html.dark .mc-card-action:hover,
 html[data-color-mode="dark"] .mc-card-action:hover,
 html.dark .mc-card-action.is-copied,
 html[data-color-mode="dark"] .mc-card-action.is-copied {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.14);
-  color: #F5F4F0;
+  background: var(--surface-hover, rgba(255, 255, 255, 0.08));
+  border-color: var(--border-strong, rgba(255, 255, 255, 0.14));
+  color: var(--text-main, #F5F4F0);
 }
 
 html.dark .mc-preview-modal,
@@ -1442,35 +1480,37 @@ html[data-color-mode="dark"] .mc-preview-modal-content {
 
 html.dark .mc-preview-modal-render,
 html[data-color-mode="dark"] .mc-preview-modal-render {
-  background: #191919;
-  color: #E7E5E0;
-  border-color: rgba(255, 255, 255, 0.1);
+  background: var(--bg-preview, #191919);
+  color: var(--text-main, #E7E5E0);
+  border-color: var(--border-subtle, rgba(255, 255, 255, 0.1));
 }
 
 html.dark .mc-modal-secondary,
 html[data-color-mode="dark"] .mc-modal-secondary {
-  background: var(--bg-card, #2A2A28);
-  border-color: var(--border-color, rgba(255, 255, 255, 0.14));
-  color: var(--text-secondary, #D6D3CD);
+  background: var(--tile-bg);
+  color: var(--tile-text, var(--text-main));
+  box-shadow: var(--tile-shadow);
 }
 
 html.dark .mc-modal-secondary:hover,
 html[data-color-mode="dark"] .mc-modal-secondary:hover {
-  background: var(--bg-capsule-btn-hover, #363633);
+  background: var(--tile-hover-bg);
+  box-shadow: var(--tile-hover-shadow);
   color: #FFFFFF;
 }
 
 html.dark .mc-modal-primary,
 html[data-color-mode="dark"] .mc-modal-primary {
-  background: #F4F3EF;
-  border-color: #F4F3EF;
-  color: #141413;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  box-shadow: var(--btn-primary-shadow);
 }
 
 html.dark .mc-modal-primary:hover,
 html[data-color-mode="dark"] .mc-modal-primary:hover {
-  background: #FFFFFF;
-  border-color: #FFFFFF;
+  background: var(--btn-primary-hover);
+  box-shadow: var(--btn-primary-hover-shadow);
+  color: var(--btn-primary-text);
 }
 
 /* ============================================================================
@@ -1520,29 +1560,19 @@ html[data-color-mode="dark"] .mc-modal-primary:hover {
     0 0 0 2px rgba(15, 23, 42, 0.065);
 }
 
-.mc-style-tab:not(.is-active),
-.mc-reset-btn,
-.mc-modal-secondary,
 .mc-preview-trigger {
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.90) 0%, rgba(243, 246, 251, 0.78) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.94);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 2px 7px -2px rgba(15, 23, 42, 0.08),
-    0 0 0 1px rgba(15, 23, 42, 0.06);
-  transition: background 160ms ease, border-color 160ms ease, box-shadow 160ms ease, color 160ms ease, opacity 160ms ease;
+  background: var(--tile-bg);
+  border: none;
+  border-radius: 7px;
+  color: var(--tile-text, var(--text-main));
+  box-shadow: var(--tile-shadow);
+  transition: background-color 160ms ease, box-shadow 160ms ease, color 160ms ease, opacity 160ms ease;
 }
 
-.mc-style-tab:not(.is-active):hover,
-.mc-modal-secondary:hover,
 .mc-preview-trigger:hover {
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.98) 0%, rgba(244, 247, 251, 0.92) 100%);
-  border-color: rgba(255, 255, 255, 1);
-  color: #0f172a;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 4px 12px -4px rgba(15, 23, 42, 0.11),
-    0 0 0 1px rgba(15, 23, 42, 0.085);
+  background: var(--tile-hover-bg);
+  color: var(--text-main);
+  box-shadow: var(--tile-hover-shadow);
 }
 
 .mc-card-action:hover,
@@ -1565,10 +1595,10 @@ html[data-color-mode="dark"] .mc-modal-primary:hover {
 
 html.dark .mc-card,
 html[data-color-mode="dark"] .mc-card {
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.075) 0%, rgba(255, 255, 255, 0.035) 100%);
-  border-color: rgba(255, 255, 255, 0.11);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.065) 0%, rgba(255, 255, 255, 0.03) 100%);
+  border-color: var(--border-color, rgba(255, 255, 255, 0.11));
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.11),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
     0 10px 24px -10px rgba(0, 0, 0, 0.48),
     0 0 0 1px rgba(0, 0, 0, 0.25);
 }
@@ -1576,50 +1606,41 @@ html[data-color-mode="dark"] .mc-card {
 html.dark .mc-card:hover,
 html[data-color-mode="dark"] .mc-card:hover {
   transform: none;
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.105) 0%, rgba(255, 255, 255, 0.05) 100%);
-  border-color: rgba(255, 255, 255, 0.17);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.095) 0%, rgba(255, 255, 255, 0.045) 100%);
+  border-color: var(--border-strong, rgba(255, 255, 255, 0.18));
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
     0 14px 32px -10px rgba(0, 0, 0, 0.58),
     0 0 0 1px rgba(0, 0, 0, 0.30);
 }
 
 html.dark .mc-card-footer,
 html[data-color-mode="dark"] .mc-card-footer {
-  background: rgba(255, 255, 255, 0.025);
-  border-top-color: rgba(255, 255, 255, 0.08);
+  background: var(--surface-base, rgba(255, 255, 255, 0.025));
+  border-top-color: var(--border-subtle, rgba(255, 255, 255, 0.08));
 }
 
-html.dark .mc-style-tab:not(.is-active),
-html[data-color-mode="dark"] .mc-style-tab:not(.is-active),
-html.dark .mc-reset-btn,
-html[data-color-mode="dark"] .mc-reset-btn,
-html.dark .mc-modal-secondary,
-html[data-color-mode="dark"] .mc-modal-secondary,
 html.dark .mc-preview-trigger,
 html[data-color-mode="dark"] .mc-preview-trigger {
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.04) 100%);
-  border-color: rgba(255, 255, 255, 0.12);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.10),
-    0 4px 12px -6px rgba(0, 0, 0, 0.42),
-    0 0 0 1px rgba(0, 0, 0, 0.22);
+  background: var(--tile-bg);
+  color: var(--tile-text, var(--text-main));
+  box-shadow: var(--tile-shadow);
 }
 
 html.dark .mc-card-action:hover,
 html[data-color-mode="dark"] .mc-card-action:hover,
 html.dark .mc-card-action.is-copied,
 html[data-color-mode="dark"] .mc-card-action.is-copied {
-  background: rgba(255, 255, 255, 0.11);
-  border-color: rgba(255, 255, 255, 0.16);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  background: var(--surface-hover, rgba(255, 255, 255, 0.11));
+  border-color: var(--border-strong, rgba(255, 255, 255, 0.16));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
 }
 
 html.dark .mc-preview-modal,
 html[data-color-mode="dark"] .mc-preview-modal {
-  border-color: rgba(255, 255, 255, 0.13);
+  border-color: var(--border-color, rgba(255, 255, 255, 0.13));
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
     0 28px 64px -18px rgba(0, 0, 0, 0.65);
 }
 </style>

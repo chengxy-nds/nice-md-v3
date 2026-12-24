@@ -60,6 +60,63 @@ export function composeCssUnitValue(
   return resolvedUnit ? `${numPart}${resolvedUnit}` : numPart;
 }
 
+export function resolvePresetCssValue(preset: string | number, defaultUnit = 'px'): string {
+  const str = String(preset ?? '').trim();
+  if (!str) return '';
+  const match = str.match(SIMPLE_UNIT_RE);
+  if (!match) return str;
+  const numPart = match[1];
+  const explicitUnit = match[2] ? match[2].toLowerCase() : '';
+  if (explicitUnit) return `${numPart}${explicitUnit}`;
+  return defaultUnit ? `${numPart}${defaultUnit}` : numPart;
+}
+
+export function isPresetCssMatch(
+  currentValue: unknown,
+  preset: string | number,
+  defaultUnit = 'px'
+): boolean {
+  const curr = splitCssUnitValue(currentValue, defaultUnit);
+  const target = splitCssUnitValue(resolvePresetCssValue(preset, defaultUnit), defaultUnit);
+  if (curr.isRaw || target.isRaw) {
+    return String(currentValue ?? '').trim() === String(preset ?? '').trim();
+  }
+  return curr.num === target.num && curr.unit === target.unit;
+}
+
+export function cycleCssUnitValue(
+  rawValue: unknown,
+  units: string[],
+  defaultUnit = 'px',
+  fallbackValue = ''
+): string {
+  if (!Array.isArray(units) || units.length < 2) {
+    return String(rawValue ?? fallbackValue ?? '').trim();
+  }
+  const parsed = splitCssUnitValue(rawValue || fallbackValue, defaultUnit);
+  if (parsed.isRaw || !parsed.num) {
+    return String(rawValue ?? fallbackValue ?? '').trim();
+  }
+  const idx = units.indexOf(parsed.unit);
+  const nextUnit = units[(idx + 1) % units.length];
+  return `${parsed.num}${nextUnit}`;
+}
+
+export interface ComboOptionItem {
+  label: string;
+  value: string;
+}
+
+export function matchComboOptionLabel(
+  value: unknown,
+  options: ComboOptionItem[],
+  emptyValue = 'none'
+): string {
+  const normalized = String(value ?? '').trim() || emptyValue;
+  const found = options.find((opt) => opt.value.trim() === normalized);
+  return found ? found.label : normalized;
+}
+
 export function normalizeHexColor(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();

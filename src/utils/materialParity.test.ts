@@ -70,7 +70,7 @@ test('materialCatalog and materialTemplates have 100% ID parity across all categ
   assert.equal(normalizeBackgroundTemplateId('clean'), 'none');
 });
 
-test('h-orange-big-num renders stacked top-bottom layout without inline-table or transparent text fill', () => {
+test('h-orange-big-num renders stacked top-bottom layout with orange accent bar', () => {
   const catItem = materials.find((m) => m.id === 'h-orange-big-num');
   const tplItem = headingTemplates.find((t) => t.id === 'h-orange-big-num');
 
@@ -82,18 +82,9 @@ test('h-orange-big-num renders stacked top-bottom layout without inline-table or
   assert.ok(rendered.includes('这是一个较长会自动换行的测试标题'));
 
   for (const html of [catItem!.html, rendered, tplItem!.previewHtml]) {
-    assert.ok(
-      !html.includes('inline-table'),
-      'stacked layout must not use side-by-side inline-table'
-    );
-    assert.ok(
-      !html.includes('-webkit-text-fill-color'),
-      'WeChat-safe HTML must not rely on -webkit-text-fill-color: transparent'
-    );
-    assert.ok(
-      html.includes('linear-gradient'),
-      'stacked layout should include gradient accent bar'
-    );
+    assert.ok(!html.includes('inline-table'), 'stacked layout must not use inline-table');
+    assert.ok(!html.includes('-webkit-text-fill-color'), 'must not rely on -webkit-text-fill-color');
+    assert.ok(html.includes('#FF5A1F'), 'should use original orange accent color');
   }
 });
 
@@ -112,6 +103,17 @@ test('q-135-big-quote uses balanced flex SVG quotes with symmetric padding inste
     assert.ok(html.includes('display: flex'), 'quote marks and content should align in a flex row');
     assert.ok(html.includes('<svg'), 'quote glyphs should use SVG instead of OS-dependent Georgia text');
     assert.ok(!html.includes('vertical-align: -8px'), 'must not use floating vertical-align: -8px spans');
+    assert.ok(!/<blockquote\b/i.test(html), 'must use <section> instead of <blockquote> for WeChat compatibility');
+  }
+
+  for (const tpl of quoteTemplates) {
+    const html = typeof tpl.render === 'function' ? tpl.render('示例引用') : '';
+    if (typeof html === 'string' && html) {
+      assert.ok(!/<blockquote\b/i.test(html), `quote template ${tpl.id} must not emit <blockquote>`);
+    }
+    if (typeof tpl.previewHtml === 'string' && tpl.previewHtml) {
+      assert.ok(!/<blockquote\b/i.test(tpl.previewHtml), `quote template ${tpl.id} previewHtml must not emit <blockquote>`);
+    }
   }
 });
 
