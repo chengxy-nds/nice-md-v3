@@ -24,7 +24,8 @@ import {
   RefreshCw,
   ArrowDownWideNarrow,
   ChevronsUpDown,
-  ChevronsDownUp
+  ChevronsDownUp,
+  HardDrive
 } from '@lucide/vue';
 import { showConfirm, showConfirmActions } from '../utils/confirmDialog';
 import { attachCompactDragGhost } from '../utils/dragGhost';
@@ -71,7 +72,9 @@ const props = defineProps({
   groups: { type: Array, required: true },
   activeDocId: { type: String, default: null },
   currentView: { type: String, default: 'editor' },
-  isBootSyncing: { type: Boolean, default: false }
+  isBootSyncing: { type: Boolean, default: false },
+  localFolderActive: { type: Boolean, default: false },
+  localFolderName: { type: String, default: '' }
 });
 
 const emit = defineEmits([
@@ -82,7 +85,7 @@ const emit = defineEmits([
   'open-templates', 'open-materials', 'open-doc-history', 'go-home',
   'duplicate-doc', 'toggle-pin', 'copy-doc-title',
   'cloud-sync-action', 'open-cloud-settings', 'swipe-close', 'close-drawer',
-  'width-change', 'resize-state', 'import-dropped-files'
+  'width-change', 'resize-state', 'import-dropped-files', 'open-local-folder'
 ]);
 
 // ── Search, Filter & Sort State ──
@@ -1017,6 +1020,9 @@ const MAX_SIDEBAR_WIDTH = 480;
 const sidebarContainerRef = ref(null);
 const customSidebarWidth = ref(null);
 const isResizing = ref(false);
+const resizeDragDir = ref(0); // -1 left, 0 idle, 1 right
+const resizeHitBound = ref(null); // 'min' | 'max' | null
+let resizeDirResetTimer = null;
 
 function loadSavedSidebarWidth() {
   try {
@@ -1038,21 +1044,41 @@ let cleanupResizeListeners = null;
 function startResizing(e) {
   if (window.innerWidth <= 960) return;
   isResizing.value = true;
+  resizeDragDir.value = 0;
+  resizeHitBound.value = null;
   emit('resize-state', true);
   const startX = e.clientX;
+  let lastX = startX;
   const initialWidth = customSidebarWidth.value || sidebarContainerRef.value?.offsetWidth || 280;
 
   const onMouseMove = (moveEvent) => {
     if (!isResizing.value) return;
+    const dx = moveEvent.clientX - lastX;
+    if (Math.abs(dx) >= 1) {
+      resizeDragDir.value = dx > 0 ? 1 : -1;
+      lastX = moveEvent.clientX;
+      if (resizeDirResetTimer) clearTimeout(resizeDirResetTimer);
+      resizeDirResetTimer = setTimeout(() => {
+        if (isResizing.value) resizeDragDir.value = 0;
+      }, 140);
+    }
     const delta = moveEvent.clientX - startX;
     const maxAllowed = Math.min(MAX_SIDEBAR_WIDTH, Math.round(window.innerWidth * 0.45));
-    const nextWidth = Math.round(Math.min(Math.max(initialWidth + delta, MIN_SIDEBAR_WIDTH), maxAllowed));
+    const rawNext = initialWidth + delta;
+    const nextWidth = Math.round(Math.min(Math.max(rawNext, MIN_SIDEBAR_WIDTH), maxAllowed));
+    resizeHitBound.value = rawNext <= MIN_SIDEBAR_WIDTH ? 'min' : rawNext >= maxAllowed ? 'max' : null;
     customSidebarWidth.value = nextWidth;
     emit('width-change', nextWidth);
   };
 
   const onMouseUp = () => {
     isResizing.value = false;
+    resizeDragDir.value = 0;
+    resizeHitBound.value = null;
+    if (resizeDirResetTimer) {
+      clearTimeout(resizeDirResetTimer);
+      resizeDirResetTimer = null;
+    }
     emit('resize-state', false);
     if (cleanupResizeListeners) {
       cleanupResizeListeners();
@@ -1103,9 +1129,30 @@ function resetSidebarWidth() {
     <!-- Split Resizer Handle -->
     <div
       class="sidebar-resizer"
+      :class="{
+        'is-dragging-left': resizeDragDir === -1,
+        'is-dragging-right': resizeDragDir === 1,
+        'is-at-bound': Boolean(resizeHitBound)
+      }"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="调整文档列表宽度"
+      data-no-tooltip
       @mousedown.prevent="startResizing"
       @dblclick="resetSidebarWidth"
-    ></div>
+    >
+      <span class="sidebar-resizer-grip" aria-hidden="true">
+        <svg class="sidebar-resizer-arrow is-left" width="6" height="8" viewBox="0 0 6 8" fill="none">
+          <path d="M4.5 1.25L1.75 4L4.5 6.75" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span class="sidebar-resizer-pill">
+          <span class="sidebar-resizer-bar"></span>
+        </span>
+        <svg class="sidebar-resizer-arrow is-right" width="6" height="8" viewBox="0 0 6 8" fill="none">
+          <path d="M1.5 1.25L4.25 4L1.5 6.75" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </span>
+    </div>
     <!-- Header Band 1 (42px): aligns with Brand Logo & Tab Bar -->
     <div class="toolbar">
       <div class="toolbar-meta">
@@ -1144,6 +1191,16 @@ function resetSidebarWidth() {
         </button>
         <button class="sidebar-toolbar-btn" @click="handleCreateGroupClick" title="新建文件夹" aria-label="新建文件夹">
           <FolderPlus size="14" stroke-width="1.85" />
+        </button>
+        <button
+          class="sidebar-toolbar-btn sidebar-local-folder-btn"
+          :class="{ 'is-local-connected': localFolderActive }"
+          @click="emit('open-local-folder')"
+          :title="localFolderActive ? `本地文件夹：${localFolderName || '已连接'}（点击切换）` : '打开本地文件夹'"
+          :aria-label="localFolderActive ? `切换本地文件夹（当前：${localFolderName || '已连接'}）` : '打开本地文件夹'"
+        >
+          <HardDrive size="13.5" stroke-width="1.85" />
+          <span v-if="localFolderActive" class="local-folder-dot" aria-hidden="true"></span>
         </button>
         <span class="toolbar-actions-sep" aria-hidden="true"></span>
         <button
@@ -1691,7 +1748,7 @@ function resetSidebarWidth() {
   border-right: 1px solid var(--border-color, rgba(24, 24, 27, 0.08));
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.72);
   padding: 0;
-  overflow: hidden;
+  overflow: visible;
   z-index: 4;
   box-sizing: border-box;
   transition: background 0.16s ease-out, border-color 0.16s ease-out;
@@ -1702,11 +1759,12 @@ function resetSidebarWidth() {
   user-select: none !important;
 }
 
+/* 骑在 border-right 1px 接缝正中央的拖拽热区 */
 .sidebar-resizer {
   position: absolute;
   top: 0;
-  right: 0;
-  width: 5px;
+  right: -8px;
+  width: 15px;
   height: 100%;
   cursor: col-resize;
   z-index: 50;
@@ -1718,18 +1776,244 @@ function resetSidebarWidth() {
   position: absolute;
   top: 0;
   bottom: 0;
-  right: 0;
-  width: 2px;
-  background: transparent;
-  transition: background 0.12s var(--ease-out);
+  left: 50%;
+  width: 1.5px;
+  z-index: 0;
+  transform: translateX(-50%) scaleX(0.66);
+  background: rgba(24, 24, 27, 0.22);
+  opacity: 0;
+  transition:
+    opacity 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.18s ease;
 }
 
-.sidebar-resizer:hover::after,
+.sidebar-resizer:hover::after {
+  opacity: 1;
+  transform: translateX(-50%) scaleX(1);
+}
+
 .sidebar-container.is-resizing .sidebar-resizer::after {
-  background: var(--brand-primary, #00C8D7);
+  opacity: 1;
+  width: 2px;
+  transform: translateX(-50%) scaleX(1);
+  background: rgba(24, 24, 27, 0.42);
+}
+
+.sidebar-container.is-resizing .sidebar-resizer.is-at-bound::after {
+  background: #d97706;
+}
+
+/* 骑在边框中线上的极简握把（双侧微箭头 + 居中细胶囊） */
+.sidebar-resizer-grip {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  pointer-events: none;
+  color: rgba(24, 24, 27, 0.56);
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    color 0.16s ease;
+}
+
+.sidebar-resizer-pill {
+  position: relative;
+  width: 8px;
+  height: 26px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-sidebar, #F5F3EE);
+  border: 1px solid rgba(24, 24, 27, 0.16);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  transition:
+    width 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    box-shadow 0.18s ease,
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sidebar-resizer-bar {
+  width: 2px;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(24, 24, 27, 0.34);
+  transition:
+    height 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.16s ease;
+}
+
+.sidebar-resizer-arrow {
+  opacity: 0;
+  color: rgba(24, 24, 27, 0.52);
+  transition:
+    opacity 0.18s ease,
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    color 0.16s ease;
+}
+
+.sidebar-resizer-arrow.is-left {
+  transform: translateX(3px);
+}
+
+.sidebar-resizer-arrow.is-right {
+  transform: translateX(-3px);
+}
+
+.sidebar-resizer:hover .sidebar-resizer-pill {
+  width: 10px;
+  height: 30px;
+  background: #ffffff;
+  border-color: rgba(24, 24, 27, 0.26);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.09);
+}
+
+.sidebar-resizer:hover .sidebar-resizer-bar {
+  height: 13px;
+  background: rgba(24, 24, 27, 0.62);
+}
+
+.sidebar-resizer:hover .sidebar-resizer-arrow {
+  opacity: 0.72;
+  transform: translateX(0);
+}
+
+.sidebar-container.is-resizing .sidebar-resizer-pill {
+  width: 10px;
+  height: 34px;
+  background: #ffffff;
+  border-color: rgba(24, 24, 27, 0.34);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.13);
+}
+
+.sidebar-container.is-resizing .sidebar-resizer-bar {
+  height: 16px;
+  background: rgba(24, 24, 27, 0.82);
+}
+
+.sidebar-container.is-resizing .sidebar-resizer-arrow {
+  opacity: 0.86;
+  transform: translateX(0);
+}
+
+.sidebar-container.is-resizing .sidebar-resizer.is-dragging-left .sidebar-resizer-grip {
+  transform: translate(calc(-50% - 1.5px), -50%);
+}
+
+.sidebar-container.is-resizing .sidebar-resizer.is-dragging-left .sidebar-resizer-arrow.is-left {
+  opacity: 1;
+  transform: translateX(-1.5px);
+  color: rgba(24, 24, 27, 0.92);
+}
+
+.sidebar-container.is-resizing .sidebar-resizer.is-dragging-left .sidebar-resizer-arrow.is-right {
+  opacity: 0.32;
+}
+
+.sidebar-container.is-resizing .sidebar-resizer.is-dragging-right .sidebar-resizer-grip {
+  transform: translate(calc(-50% + 1.5px), -50%);
+}
+
+.sidebar-container.is-resizing .sidebar-resizer.is-dragging-right .sidebar-resizer-arrow.is-right {
+  opacity: 1;
+  transform: translateX(1.5px);
+  color: rgba(24, 24, 27, 0.92);
+}
+
+.sidebar-container.is-resizing .sidebar-resizer.is-dragging-right .sidebar-resizer-arrow.is-left {
+  opacity: 0.32;
+}
+
+.sidebar-container.is-resizing .sidebar-resizer.is-at-bound .sidebar-resizer-pill {
+  border-color: rgba(217, 119, 6, 0.55);
+}
+
+.sidebar-container.is-resizing .sidebar-resizer.is-at-bound .sidebar-resizer-bar {
+  background: #d97706;
+}
+
+html.dark .sidebar-resizer::after {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+html.dark .sidebar-container.is-resizing .sidebar-resizer::after {
+  background: rgba(255, 255, 255, 0.42);
+}
+
+html.dark .sidebar-container.is-resizing .sidebar-resizer.is-at-bound::after {
+  background: #f59e0b;
+}
+
+html.dark .sidebar-resizer-pill {
+  background: var(--bg-sidebar, #1E1E1C);
+  border-color: rgba(255, 255, 255, 0.18);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.36);
+}
+
+html.dark .sidebar-resizer-bar {
+  background: rgba(244, 243, 239, 0.42);
+}
+
+html.dark .sidebar-resizer-arrow {
+  color: rgba(244, 243, 239, 0.58);
+}
+
+html.dark .sidebar-resizer:hover .sidebar-resizer-pill {
+  background: #2c2c29;
+  border-color: rgba(255, 255, 255, 0.32);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.46);
+}
+
+html.dark .sidebar-resizer:hover .sidebar-resizer-bar {
+  background: rgba(244, 243, 239, 0.78);
+}
+
+html.dark .sidebar-container.is-resizing .sidebar-resizer-pill {
+  background: #33332f;
+  border-color: rgba(255, 255, 255, 0.42);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+}
+
+html.dark .sidebar-container.is-resizing .sidebar-resizer-bar {
+  background: rgba(244, 243, 239, 0.92);
+}
+
+html.dark .sidebar-container.is-resizing .sidebar-resizer.is-dragging-left .sidebar-resizer-arrow.is-left,
+html.dark .sidebar-container.is-resizing .sidebar-resizer.is-dragging-right .sidebar-resizer-arrow.is-right {
+  color: #f4f3ef;
+}
+
+html.dark .sidebar-container.is-resizing .sidebar-resizer.is-at-bound .sidebar-resizer-pill {
+  border-color: rgba(245, 158, 11, 0.65);
+}
+
+html.dark .sidebar-container.is-resizing .sidebar-resizer.is-at-bound .sidebar-resizer-bar {
+  background: #f59e0b;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-resizer::after,
+  .sidebar-resizer-grip,
+  .sidebar-resizer-pill,
+  .sidebar-resizer-bar,
+  .sidebar-resizer-arrow {
+    transition: none !important;
+  }
 }
 
 @media (max-width: 960px) {
+  .sidebar-container {
+    overflow: hidden;
+  }
   .sidebar-resizer {
     display: none !important;
   }
@@ -2010,6 +2294,29 @@ html.dark .sidebar-section-title {
   gap: 2px;
   margin-left: auto;
   flex: 0 0 auto;
+}
+
+.sidebar-local-folder-btn {
+  position: relative;
+}
+
+.sidebar-local-folder-btn.is-local-connected {
+  color: var(--accent-color, #2563eb);
+}
+
+.local-folder-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: #10b981;
+  box-shadow: 0 0 0 1.5px var(--bg-sidebar, #F5F3EE);
+}
+
+html.dark .local-folder-dot {
+  box-shadow: 0 0 0 1.5px var(--bg-sidebar, #1E1E1C);
 }
 
 .toolbar-actions-sep {
@@ -2852,10 +3159,10 @@ html.dark .sidebar-external-drop-bar {
   position: relative;
   display: flex;
   align-items: center;
-  min-height: 31px;
+  min-height: 32px;
   padding: 0 7px;
   gap: 6px;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   color: #1e293b;
   border-radius: 8px;
   cursor: pointer;
@@ -3025,7 +3332,7 @@ html.dark .folder-lucide.gray {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--sidebar-text, #4B5563);
   transition: color 0.14s ease;
@@ -3237,13 +3544,13 @@ html.dark .children {
 }
 
 .folder-row.is-subfolder-row {
-  min-height: 31px;
+  min-height: 32px;
   padding: 0 7px;
   gap: 6px;
 }
 
 .folder-row.is-subfolder-row .folder-name {
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .children.is-subfolder-children {
@@ -3603,7 +3910,7 @@ html.dark .trash-doc-item.selected {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: inherit;
-  font-size: 13px;
+  font-size: 12.5px;
   line-height: 1.35;
   color: #1e293b;
 }
@@ -3729,22 +4036,6 @@ html.dark .trash-doc-item .meta {
 }
 
 @container docs-sidebar (max-width: 280px) {
-
-  .folder-row {
-    min-height: 38px;
-    padding-inline: 7px;
-    gap: 7px;
-  }
-
-  .root-doc-list.has-root-folders :deep(.file-row:not(.is-renaming)) {
-    padding-left: 10px;
-  }
-
-  .children {
-    margin-left: 13px;
-    padding-left: 7px;
-  }
-
   .trash {
     gap: 6px;
     padding: 7px 6px;

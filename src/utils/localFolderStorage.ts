@@ -44,8 +44,94 @@ export interface LocalFolderFileEntry {
   docId: string;
 }
 
-// In-memory handle for browser File System Access API sessions
+// In-memory handle & blob URL cache for browser File System Access API sessions
 let browserDirHandle: any = null;
+const localAssetBlobCache = new Map<string, string>();
+const IDB_NAME = 'easymd_local_folder_handles';
+const IDB_STORE = 'handles';
+const IDB_KEY = 'active_root';
+
+function openHandleDb(): Promise<IDBDatabase | null> {
+  if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function persistBrowserDirHandle(handle: any): Promise<void> {
+  const db = await openHandleDb();
+  if (!db) return;
+  try {
+    const tx = db.transaction(IDB_STORE, 'readwrite');
+    tx.objectStore(IDB_STORE).put(handle, IDB_KEY);
+  } catch {
+    // ignore IDB errors
+  }
+}
+
+async function clearPersistedBrowserDirHandle(): Promise<void> {
+  const db = await openHandleDb();
+  if (!db) return;
+  try {
+    const tx = db.transaction(IDB_STORE, 'readwrite');
+    tx.objectStore(IDB_STORE).delete(IDB_KEY);
+  } catch {
+    // ignore IDB errors
+  }
+}
+
+export async function restorePersistedLocalFolderHandle(): Promise<boolean> {
+  if (browserDirHandle) return true;
+  if (!isBrowserLocalFolderSupported()) return false;
+  const db = await openHandleDb();
+  if (!db) return false;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(IDB_STORE, 'readonly');
+      const req = tx.objectStore(IDB_STORE).get(IDB_KEY);
+      req.onsuccess = async () => {
+        const handle = req.result;
+        if (!handle) return resolve(false);
+        try {
+          if (typeof handle.queryPermission === 'function') {
+            const perm = await handle.queryPermission({ mode: 'readwrite' });
+            if (perm !== 'granted') return resolve(false);
+          }
+          browserDirHandle = handle;
+          resolve(true);
+        } catch {
+          resolve(false);
+        }
+      };
+      req.onerror = () => resolve(false);
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
+export function revokeAllLocalAssetUrls(): void {
+  for (const url of localAssetBlobCache.values()) {
+    try {
+      URL.revokeObjectURL(url);
+    } catch {
+      // ignore revoke errors
+    }
+  }
+  localAssetBlobCache.clear();
+}
 
 export function isDesktopLocalFolderSupported(): boolean {
   return typeof window !== 'undefined' && Boolean((window as any).electronAPI?.pickLocalFolder);
@@ -102,6 +188,8 @@ export function saveLocalFolderConfig(next: Partial<LocalFolderConfig>): LocalFo
 
 export function clearLocalFolderConfig(): LocalFolderConfig {
   browserDirHandle = null;
+  revokeAllLocalAssetUrls();
+  void clearPersistedBrowserDirHandle();
   return saveLocalFolderConfig({
     enabled: false,
     folderPath: '',
@@ -309,6 +397,8 @@ export async function pickLocalStorageFolder(): Promise<{
     try {
       const handle = await (window as any).showDirectoryPicker({ mode: 'readwrite' });
       browserDirHandle = handle;
+      revokeAllLocalAssetUrls();
+      void persistBrowserDirHandle(handle);
       const cfg = saveLocalFolderConfig({
         enabled: true,
         folderPath: handle.name || '本地文件夹',
@@ -473,3 +563,188 @@ export async function openConfiguredLocalFolder(): Promise<{ success: boolean; e
   }
   return { success: false, error: '仅桌面客户端支持直接打开系统文件夹' };
 }
+
+const MIME_EXT_MAP: Record<string, string> = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/jpg': 'jpg',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+  'image/svg+xml': 'svg',
+  'image/bmp': 'bmp',
+  'image/avif': 'avif',
+};
+
+/**
+ * Pure predicate: checks whether an image src is a local relative file path
+ * (e.g. `./assets/foo.png`, `assets/foo.png`, `../assets/foo.png`).
+ */
+export function isRelativeLocalImagePath(src: string): boolean {
+  const value = String(src || '').trim();
+  if (!value) return false;
+  if (/^(?:https?:|data:|blob:|mailto:|tel:|#|\/\/)/i.test(value)) return false;
+  if (value.startsWith('/')) return false;
+  return /^(?:\.{1,2}\/|[^:\s]+\/)/.test(value) || /\.(?:png|jpe?g|webp|gif|svg|bmp|avif)(?:[?#].*)?$/i.test(value);
+}
+
+/**
+ * Normalizes a relative asset path cleanly and blocks escaping above root.
+ */
+export function normalizeLocalAssetPath(rawPath: string): string {
+  const stripped = String(rawPath || '').trim().split(/[?#]/)[0].replace(/\\/g, '/');
+  const rawSegments = stripped.split('/');
+  const out: string[] = [];
+  for (const seg of rawSegments) {
+    if (!seg || seg === '.') continue;
+    if (seg === '..') {
+      if (out.length > 0) out.pop();
+      continue;
+    }
+    out.push(seg);
+  }
+  return out.join('/');
+}
+
+/**
+ * Pure planner: generates a collision-free relative `./assets/<name>.<ext>` path
+ * for a dropped or pasted image.
+ */
+export function buildLocalImageAssetPath(
+  docRelativeDir: string,
+  originalName: string,
+  mimeType = 'image/png',
+  existingNames: Set<string> = new Set()
+): { relativePath: string; markdownPath: string; fileName: string } {
+  const safeDir = normalizeLocalAssetPath(docRelativeDir);
+  const rawBase = String(originalName || '').replace(/\.[^.]+$/, '');
+  const extFromName = (String(originalName || '').match(/\.([a-zA-Z0-9]{2,5})$/) || [])[1]?.toLowerCase();
+  const ext = extFromName || MIME_EXT_MAP[String(mimeType || '').toLowerCase()] || 'png';
+  const cleanBase =
+    rawBase
+      .replace(/[<>:"/\\|?*\u0000-\u001f\s]+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 48) || `image-${Date.now().toString(36)}`;
+
+  let fileName = `${cleanBase}.${ext}`;
+  let suffix = 2;
+  const lowerExisting = new Set(Array.from(existingNames, (n) => n.toLowerCase()));
+  while (lowerExisting.has(fileName.toLowerCase())) {
+    fileName = `${cleanBase}-${suffix}.${ext}`;
+    suffix++;
+  }
+
+  const relativePath = safeDir ? `${safeDir}/assets/${fileName}` : `assets/${fileName}`;
+  return {
+    relativePath,
+    markdownPath: `./assets/${fileName}`,
+    fileName,
+  };
+}
+
+/**
+ * Writes a binary image file into the active local folder session.
+ */
+export async function writeLocalAssetFile(
+  relativePath: string,
+  blob: Blob
+): Promise<{ success: boolean; relativePath?: string; error?: string }> {
+  const normalized = normalizeLocalAssetPath(relativePath);
+  if (!normalized) return { success: false, error: '无效的资源路径' };
+
+  if (isDesktopLocalFolderSupported() && (window as any).electronAPI?.writeLocalBinaryFile) {
+    const cfg = getLocalFolderConfig();
+    if (!cfg.folderPath) return { success: false, error: '请先选择本地文件夹' };
+    try {
+      const arrayBuf = await blob.arrayBuffer();
+      const res = await (window as any).electronAPI.writeLocalBinaryFile({
+        folderPath: cfg.folderPath,
+        relativePath: normalized,
+        bytes: new Uint8Array(arrayBuf),
+      });
+      if (res?.success) return { success: true, relativePath: normalized };
+      return { success: false, error: res?.error || '写入本地图片失败' };
+    } catch (err: any) {
+      return { success: false, error: err?.message || '写入本地图片失败' };
+    }
+  }
+
+  if (browserDirHandle) {
+    try {
+      const parts = normalized.split('/').filter(Boolean);
+      const fileName = parts.pop();
+      if (!fileName) return { success: false, error: '无效文件名' };
+      let dir = browserDirHandle;
+      for (const segment of parts) {
+        dir = await dir.getDirectoryHandle(segment, { create: true });
+      }
+      const fileHandle = await dir.getFileHandle(fileName, { create: true });
+      const writable = await fileHandle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+
+      // Cache object URL immediately so preview renders without a second disk read.
+      const existingUrl = localAssetBlobCache.get(normalized);
+      if (existingUrl) {
+        try {
+          URL.revokeObjectURL(existingUrl);
+        } catch {
+          // ignore
+        }
+      }
+      if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+        localAssetBlobCache.set(normalized, URL.createObjectURL(blob));
+      }
+      return { success: true, relativePath: normalized };
+    } catch (err: any) {
+      return { success: false, error: err?.message || '写入本地图片失败' };
+    }
+  }
+
+  return { success: false, error: '当前未连接本地文件夹' };
+}
+
+/**
+ * Resolves a relative image path (e.g. `./assets/cover.png`) to a cached `blob:` URL
+ * inside the active browser local folder session.
+ */
+export async function resolveLocalAssetBlobUrl(
+  rawPath: string,
+  docRelativeDir = ''
+): Promise<string | null> {
+  if (!isRelativeLocalImagePath(rawPath)) return null;
+  const candidate = docRelativeDir
+    ? normalizeLocalAssetPath(`${docRelativeDir}/${rawPath}`)
+    : normalizeLocalAssetPath(rawPath);
+  const rootFallback = normalizeLocalAssetPath(rawPath);
+
+  if (localAssetBlobCache.has(candidate)) {
+    return localAssetBlobCache.get(candidate) || null;
+  }
+  if (localAssetBlobCache.has(rootFallback)) {
+    return localAssetBlobCache.get(rootFallback) || null;
+  }
+  if (!browserDirHandle) return null;
+
+  const tryRead = async (rel: string): Promise<string | null> => {
+    const parts = rel.split('/').filter(Boolean);
+    const fileName = parts.pop();
+    if (!fileName) return null;
+    try {
+      let dir = browserDirHandle;
+      for (const segment of parts) {
+        dir = await dir.getDirectoryHandle(segment);
+      }
+      const fileHandle = await dir.getFileHandle(fileName);
+      const file = await fileHandle.getFile();
+      const url = URL.createObjectURL(file);
+      localAssetBlobCache.set(rel, url);
+      return url;
+    } catch {
+      return null;
+    }
+  };
+
+  return (await tryRead(candidate)) || (candidate !== rootFallback ? await tryRead(rootFallback) : null);
+}
+

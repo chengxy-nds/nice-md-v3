@@ -2200,7 +2200,6 @@ defineExpose({ scrollToSection });
           class="header-theme-dot"
           aria-hidden="true"
         ></span>
-        <span class="header-theme-kicker">主题</span>
         <template v-if="isCustomTheme && isEditingThemeName">
           <input
             ref="themeNameInputRef"
@@ -2263,8 +2262,10 @@ defineExpose({ scrollToSection });
             class="compact-mode-btn"
             :class="{ 'is-active': activeTab === 'code' }"
             :aria-selected="activeTab === 'code'"
+            title="CSS 代码"
+            aria-label="CSS 代码"
             @click="activeTab = 'code'"
-          >&lt;/&gt; CSS</button>
+          >CSS</button>
         </div>
 
         <button

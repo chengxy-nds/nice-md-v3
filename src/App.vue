@@ -90,7 +90,11 @@ import { prependImportedRootDocument } from './utils/importedArticleDoc';
 import {
   getLocalFolderConfig,
   hasActiveLocalFolderSession,
-  syncWorkspaceToLocalFolder
+  syncWorkspaceToLocalFolder,
+  pickLocalStorageFolder,
+  loadWorkspaceFromLocalFolder,
+  restorePersistedLocalFolderHandle,
+  sanitizeFolderSegment
 } from './utils/localFolderStorage';
 import { applyFolderDrop, moveDocToGroup, reorderDocRelativeToTarget } from './utils/groupTreeOrder';
 import {
@@ -1712,6 +1716,62 @@ function scheduleLocalFolderAutoSync() {
       customThemes: loadCustomThemes()
     });
   }, 1500);
+}
+
+const localFolderConfigState = ref(getLocalFolderConfig());
+const localFolderActive = ref(hasActiveLocalFolderSession());
+const localFolderName = computed(() => localFolderConfigState.value?.folderName || '');
+
+const activeDocLocalDir = computed(() => {
+  const doc = activeDocument.value;
+  if (!doc || !doc.groupId) return '';
+  const groupMap = new Map(groups.value.map((g) => [g.id, g]));
+  const chain = [];
+  const visited = new Set();
+  let currId = doc.groupId;
+  while (currId && !visited.has(currId) && chain.length < 4) {
+    visited.add(currId);
+    const grp = groupMap.get(currId);
+    if (!grp) break;
+    chain.unshift(sanitizeFolderSegment(grp.name || '分组', '分组'));
+    currId = grp.parentId;
+  }
+  return chain.join('/');
+});
+
+async function handleOpenLocalFolder() {
+  soundEngine.playClick();
+  const picked = await pickLocalStorageFolder();
+  localFolderConfigState.value = picked.config;
+  if (picked.canceled) {
+    if (picked.error) triggerAppToast(picked.error);
+    return;
+  }
+  localFolderActive.value = hasActiveLocalFolderSession();
+  const loaded = await loadWorkspaceFromLocalFolder();
+  if (loaded.success) {
+    const incomingDocs = Array.isArray(loaded.docs) ? loaded.docs : [];
+    const incomingGroups = Array.isArray(loaded.groups) ? loaded.groups : [];
+    if (incomingDocs.length > 0 || incomingGroups.length > 0) {
+      isApplyingSync = true;
+      groups.value = incomingGroups;
+      documents.value = incomingDocs.map(normalizeDoc);
+      saveGroups(groups.value);
+      saveDocuments(documents.value);
+      if (documents.value.length > 0) {
+        const firstActive = documents.value.find((d) => !d.isDeleted) || documents.value[0];
+        handleSelectDoc(firstActive.id);
+      }
+      await nextTick();
+      isApplyingSync = false;
+      triggerAppToast(`已打开「${picked.config.folderName}」，共 ${incomingDocs.length} 篇文档`);
+    } else {
+      flushLocalFolderAutoSyncNow();
+      triggerAppToast(`已关联本地文件夹「${picked.config.folderName}」`);
+    }
+  } else {
+    triggerAppToast(loaded.error || '读取本地文件夹失败');
+  }
 }
 
 watch([documents, groups], () => {
@@ -4172,20 +4232,53 @@ const setThemePanelVisible = (nextVisible) => {
   );
 };
 
+const LIVE_WYSIWYG_STORAGE_KEY = 'easymd_live_wysiwyg_mode';
+const liveWysiwygMode = ref(localStorage.getItem(LIVE_WYSIWYG_STORAGE_KEY) === 'true');
+
+const toggleLiveWysiwyg = () => {
+  soundEngine.playClick();
+  const next = !liveWysiwygMode.value;
+  liveWysiwygMode.value = next;
+  try {
+    localStorage.setItem(LIVE_WYSIWYG_STORAGE_KEY, String(next));
+  } catch {
+    // ignore storage errors
+  }
+  if (showThemePanel.value) {
+    preThemePanelPaneState.value = null;
+  }
+  if (next) {
+    applyPaneVisibility(
+      { editorVisible: true, previewVisible: false },
+      { persistPreviewPreference: true, persistEditorPreference: true, autoHiddenForEmpty: false }
+    );
+    triggerAppToast('已进入单栏所见即所得');
+  } else if (!isCurrentDocEmpty.value) {
+    applyPaneVisibility(
+      { editorVisible: true, previewVisible: true },
+      { persistPreviewPreference: true, persistEditorPreference: true, autoHiddenForEmpty: false }
+    );
+  }
+};
+
 const togglePreview = () => {
   if (isCurrentDocEmpty.value) return;
   soundEngine.playClick();
   if (showThemePanel.value) {
     preThemePanelPaneState.value = null;
   }
-  applyPaneVisibility(
-    computeNextPaneVisibility(
-      { editorVisible: editorVisible.value, previewVisible: previewVisible.value },
-      'preview',
-      { isEmpty: isCurrentDocEmpty.value }
-    ),
-    { persistPreviewPreference: true, autoHiddenForEmpty: false }
+  const next = computeNextPaneVisibility(
+    { editorVisible: editorVisible.value, previewVisible: previewVisible.value },
+    'preview',
+    { isEmpty: isCurrentDocEmpty.value }
   );
+  if (next.previewVisible && liveWysiwygMode.value) {
+    liveWysiwygMode.value = false;
+    try {
+      localStorage.setItem(LIVE_WYSIWYG_STORAGE_KEY, 'false');
+    } catch {}
+  }
+  applyPaneVisibility(next, { persistPreviewPreference: true, autoHiddenForEmpty: false });
 };
 
 const toggleEditor = () => {
@@ -4483,6 +4576,12 @@ onMounted(async () => {
     // BEFORE any cloud-sync init reads the configs (step 5 below). Legacy
     // plaintext configs are unaffected if unlock finds nothing to decrypt.
     try { await unlockSecureCredentials(); } catch { /* legacy path still works */ }
+    void restorePersistedLocalFolderHandle().then((restored) => {
+      if (restored) {
+        localFolderConfigState.value = getLocalFolderConfig();
+        localFolderActive.value = hasActiveLocalFolderSession();
+      }
+    });
 
     // 0. Load custom themes from localStorage BEFORE restoring active document
     try {
@@ -5016,6 +5115,8 @@ watch(customStyles, () => {
                 :activeDocId="activeDocId"
                 :currentView="currentView"
                 :isBootSyncing="isBootCloudHydrating"
+                :localFolderActive="localFolderActive"
+                :localFolderName="localFolderName"
                 @width-change="(w) => { customSidebarSlotWidth = w; }"
                 @resize-state="(val) => { isSidebarResizing = val; }"
                 @select-doc="(id) => { handleSelectDoc(id); currentView = 'editor'; mobileSidebarOpen = false; }"
@@ -5043,6 +5144,7 @@ watch(customStyles, () => {
                 @cloud-sync-action="handleSidebarCloudSync"
                 @open-cloud-settings="openSettings('cloud')"
                 @import-dropped-files="handleImportDroppedFiles"
+                @open-local-folder="handleOpenLocalFolder"
               />
             </div>
           </div>
@@ -5863,6 +5965,28 @@ watch(customStyles, () => {
                     <line x1="10" y1="3.4" x2="10" y2="16.6" stroke="currentColor" stroke-width="1.4" />
                   </svg>
                 </button>
+                <button
+                  type="button"
+                  class="btn-icon pane-toggle-btn pane-toggle-live"
+                  :class="{ 'is-active': liveWysiwygMode }"
+                  :aria-pressed="liveWysiwygMode"
+                  :title="liveWysiwygMode ? '退出单栏所见即所得' : '单栏所见即所得（Typora 模式）'"
+                  :aria-label="liveWysiwygMode ? '退出单栏所见即所得' : '单栏所见即所得'"
+                  @click="toggleLiveWysiwyg"
+                >
+                  <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <rect x="2.3" y="3.4" width="15.4" height="13.2" rx="2.4" stroke="currentColor" stroke-width="1.5" />
+                    <rect
+                      x="5.6"
+                      y="6.4"
+                      width="8.8"
+                      height="7.2"
+                      rx="1.2"
+                      fill="currentColor"
+                      :fill-opacity="liveWysiwygMode ? 0.86 : 0.24"
+                    />
+                  </svg>
+                </button>
               </div>
 
               <!-- 手机预览模式顶部操作：发布 / 复制 / 自定义主题。只在 ≤960px 预览模式出现 -->
@@ -5891,6 +6015,8 @@ watch(customStyles, () => {
                 :syncScrollEnabled="syncScrollEnabled"
                 :previewVisible="previewVisible"
                 :isCloudSyncing="isSidebarSyncing"
+                :liveWysiwyg="liveWysiwygMode"
+                :localDocDir="activeDocLocalDir"
                 @import="handleImport"
                 @scroll="handleScroll"
                 @focusActive="handleFocusActive"
@@ -5953,6 +6079,7 @@ watch(customStyles, () => {
                 :customStyles="customStyles"
                 :imageOverrides="activeDocImageOverrides"
                 :themePanelVisible="showThemePanel"
+                :localDocDir="activeDocLocalDir"
                 @update:customStyles="customStyles = $event"
                 @update:imageOverrides="handleUpdateDocImageOverrides"
                 @save-theme="handleSaveTheme"

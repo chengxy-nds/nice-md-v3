@@ -97,6 +97,15 @@ import {
   migrateArticleImages
 } from '../utils/articleImageMigrator';
 import {
+  liveMarkdownCompartment,
+  getLiveMarkdownExtension
+} from '../utils/liveMarkdownExtension';
+import {
+  hasActiveLocalFolderSession,
+  buildLocalImageAssetPath,
+  writeLocalAssetFile
+} from '../utils/localFolderStorage';
+import {
   EditorView,
   lineNumbers as cmLineNumbers,
   highlightActiveLineGutter,
@@ -175,6 +184,14 @@ const props = defineProps({
   isCloudSyncing: {
     type: Boolean,
     default: false
+  },
+  liveWysiwyg: {
+    type: Boolean,
+    default: false
+  },
+  localDocDir: {
+    type: String,
+    default: ''
   }
 });
 
@@ -1742,7 +1759,20 @@ async function processImageInsertion(file) {
   if (!file || !file.type?.startsWith('image/')) return;
   const alt = file.name ? file.name.replace(/\.[^.]+$/, '') : 'image';
 
-  // 1. Auto-detect if OSS cloud storage is configured
+  // 1. If a local folder session is active (and no cloud OSS is explicitly enabled),
+  // archive the binary image to ./assets/<clean-name>.<ext> with a clean relative link.
+  if (hasActiveLocalFolderSession() && !isStorageEnabled()) {
+    const asset = buildLocalImageAssetPath(props.localDocDir || '', file.name || `${alt}.png`, file.type);
+    const saved = await writeLocalAssetFile(asset.relativePath, file);
+    if (saved.success) {
+      insertTextAtCursor(`![${alt}](${asset.markdownPath})`);
+      soundEngine.playClick();
+      emit('toast', `已归档至 ${asset.markdownPath}`);
+      return;
+    }
+  }
+
+  // 2. Auto-detect if OSS cloud storage is configured
   if (isStorageEnabled()) {
     const placeholder = `![⏳ 正在上传云端图片 (${alt})...](upload-${Date.now()}-${++imageUploadSeq})`;
     insertTextAtCursor(placeholder);
@@ -1761,7 +1791,7 @@ async function processImageInsertion(file) {
       emit('toast', `图床上传失败（${err.message}），已转为本地图片插入`);
     }
   } else {
-    // 2. OSS is not configured -> Convert to base64 data URL
+    // 3. No local folder & no OSS -> Convert to base64 data URL
     const dataUrl = await readFileAsDataURL(file);
     insertTextAtCursor(`![${alt}](${dataUrl})`);
     soundEngine.playClick();
@@ -2432,6 +2462,7 @@ function buildCmExtensions() {
     markdown(),
     EditorView.lineWrapping,
     zhuqueDecorationsField,
+    liveMarkdownCompartment.of(getLiveMarkdownExtension(props.liveWysiwyg)),
     customMarkdownTheme,
     EditorView.domEventHandlers({
       focus: () => {
@@ -2502,6 +2533,11 @@ function initCodeMirror() {
     parent: cmContainerRef.value
   });
 
+  if (cacheHit) {
+    cmView.dispatch({
+      effects: liveMarkdownCompartment.reconfigure(getLiveMarkdownExtension(Boolean(props.liveWysiwyg)))
+    });
+  }
   if (cacheHit && cached.scrollTop > 0 && cmView.scrollDOM) {
     requestAnimationFrame(() => {
       if (!cmView?.scrollDOM) return;
@@ -2538,6 +2574,13 @@ function initCodeMirror() {
     cmView.dispatch({ effects: setZhuqueDecorationsEffect.of(deco) });
   }
 }
+
+watch(() => props.liveWysiwyg, (enabled) => {
+  if (!cmView) return;
+  cmView.dispatch({
+    effects: liveMarkdownCompartment.reconfigure(getLiveMarkdownExtension(Boolean(enabled)))
+  });
+});
 
 watch(isSyntaxHighlightActive, (active) => {
   if (active) {
@@ -2582,6 +2625,9 @@ watch([() => props.docId, () => props.modelValue], ([newDocId, newVal]) => {
       const cacheHit = Boolean(cached && (cached.rawText !== undefined ? cached.rawText === val : cached.state.doc.toString() === val));
       if (cacheHit) {
         cmView.setState(cached.state);
+        cmView.dispatch({
+          effects: liveMarkdownCompartment.reconfigure(getLiveMarkdownExtension(Boolean(props.liveWysiwyg)))
+        });
         const targetScroll = cached.scrollTop || 0;
         requestAnimationFrame(() => {
           if (!cmView?.scrollDOM) return;

@@ -141,3 +141,35 @@ test('morandi-editorial built-in theme faithfully encodes 3-tier sage palette, t
   assert.ok(wechat.h1.includes('%236B8576'));
 });
 
+test('all 8 classic Typora themes are registered with correct dark flags and compile CSS + WeChat styles', () => {
+  const expected = {
+    'typora-github': false,
+    'typora-vue': false,
+    'typora-dark': true,
+    'typora-newsprint': false,
+    'typora-gothic': false,
+    'typora-pixyll': false,
+    'typora-whitey': false,
+    'typora-night': true
+  };
+
+  for (const [id, isDark] of Object.entries(expected)) {
+    assert.equal(isBuiltInTheme(id), true, `${id} should be built-in`);
+    const theme = themes.find(t => t.id === id);
+    assert.ok(theme, `${id} should exist in themes`);
+    assert.equal(Boolean(theme.dark), isDark, `${id} dark flag mismatch`);
+    const css = buildThemeTypoCss(theme);
+    assert.ok(css.includes(`[data-theme="${id}"]`), `${id} CSS should scope to data-theme`);
+    const wechat = buildWechatTypo(theme, {
+      primary: theme.styles['--accent-color'],
+      secondary: theme.styles['--accent-hover'],
+      accentBg: theme.styles['--accent-bg'],
+      border: theme.styles['--border-color'],
+      text: theme.styles['--text-main'],
+      muted: theme.styles['--text-muted'],
+      codeBg: theme.styles['--code-bg'],
+      codeText: theme.styles['--code-text']
+    });
+    assert.ok(wechat.h1 && wechat.p && wechat.blockquote, `${id} should build valid WeChat styles`);
+  }
+});

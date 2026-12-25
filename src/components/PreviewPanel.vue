@@ -79,6 +79,10 @@ const props = defineProps({
   themes: {
     type: Array,
     default: () => themes
+  },
+  localDocDir: {
+    type: String,
+    default: ''
   }
 });
 
@@ -836,6 +840,8 @@ onUnmounted(() => {
           :imageOverrides="props.imageOverrides"
           :isWeChatMode="isWeChatMode"
           :editorVisible="props.editorVisible"
+          :previewVisible="props.previewVisible"
+          :localDocDir="props.localDocDir"
           :scrollPercentage="props.scrollPercentage"
           :activePane="props.activePane"
           :inspectorActive="themePanelVisible && previewVisible"

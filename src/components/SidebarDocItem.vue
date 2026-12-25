@@ -415,7 +415,7 @@ onUnmounted(() => {
         class="pin-tail-indicator"
         aria-label="已置顶"
       >
-        <Pin size="13" stroke-width="2.1" class="pin-badge" />
+        <Pin size="11" stroke-width="1.85" class="pin-badge" />
       </span>
 
       <button
@@ -624,13 +624,13 @@ html.dark .file-row.is-drop-after::after {
 .file-name {
   flex: 1 1 auto;
   min-width: 0;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--sidebar-text, #4B5563);
-  line-height: 1.28;
+  line-height: 1.32;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -688,8 +688,8 @@ html.dark .file-row.selected .file-name {
 .file-row:hover .file-tail-slot,
 .file-row:focus-within .file-tail-slot,
 .file-row.is-menu-open .file-tail-slot {
-  width: 24px;
-  margin-left: 4px;
+  width: 22px;
+  margin-left: 2px;
   overflow: visible;
 }
 
@@ -699,25 +699,26 @@ html.dark .file-row.selected .file-name {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #f05123;
-  opacity: 1;
+  color: #d95f36;
+  opacity: 0.92;
   transform: scale(1);
   pointer-events: none;
-  transition: opacity 130ms ease, transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 85ms ease, transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .pin-badge {
   flex-shrink: 0;
   color: inherit;
-  fill: rgba(240, 81, 35, 0.16);
+  fill: rgba(217, 95, 54, 0.14);
+  transform: rotate(35deg);
 }
 
 html.dark .pin-tail-indicator {
-  color: #ff6b3d;
+  color: #ee825b;
 }
 
 html.dark .pin-badge {
-  fill: rgba(255, 107, 61, 0.2);
+  fill: rgba(238, 130, 91, 0.18);
 }
 
 /* Hover / focus / open-menu swaps the pinned icon cleanly into the three-dots button */
@@ -725,13 +726,13 @@ html.dark .pin-badge {
 .file-row:focus-within .pin-tail-indicator,
 .file-row.is-menu-open .pin-tail-indicator {
   opacity: 0;
-  transform: scale(0.78);
+  transform: scale(0.72);
 }
 
 .more {
   position: absolute;
   inset: 0;
-  width: 24px;
+  width: 22px;
   height: 24px;
   padding: 0;
   opacity: 0;
@@ -747,8 +748,8 @@ html.dark .pin-badge {
   justify-content: center;
   flex-shrink: 0;
   transition:
-    opacity 130ms ease,
-    transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 110ms ease,
+    transform 130ms cubic-bezier(0.16, 1, 0.3, 1),
     background 140ms ease,
     color 140ms ease;
 }
@@ -760,6 +761,7 @@ html.dark .pin-badge {
   opacity: 1;
   transform: scale(1);
   pointer-events: auto;
+  transition-delay: 35ms, 35ms, 0ms, 0ms;
 }
 
 html.dark .more {

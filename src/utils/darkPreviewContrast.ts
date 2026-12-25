@@ -175,8 +175,8 @@ export function adaptTextColorForDarkPreview(rawColor: string): string {
   if (!parsed || parsed.a < 0.08) return rawColor;
 
   const lum = relativeLuminance(parsed);
-  // Already sufficiently bright for dark canvas
-  if (lum >= 0.24) return rawColor;
+  // Already sufficiently bright for dark canvas (covers #e96900 L=0.274 so Typora Vue inline code lifts crisply)
+  if (lum >= 0.33) return rawColor;
 
   const { h, s } = rgbToHsl(parsed.r, parsed.g, parsed.b);
   const chroma = rgbChroma(parsed.r, parsed.g, parsed.b);
@@ -188,8 +188,8 @@ export function adaptTextColorForDarkPreview(rawColor: string): string {
     return parsed.a < 0.99 ? `rgba(176, 188, 206, ${parsed.a})` : '#B0BCCE';
   }
 
-  // Saturated dark brand hue (e.g. deep indigo, forest green, crimson, warm brown)
-  const targetLightness = lum < 0.08 ? 0.74 : 0.70;
+  // Saturated dark/mid brand hue (e.g. deep indigo, forest green, crimson, warm orange #e96900)
+  const targetLightness = lum < 0.08 ? 0.74 : lum < 0.22 ? 0.70 : 0.72;
   const targetSat = clamp(s * 0.92, 0.35, 0.78);
   const liftedHex = hslToHex(h, targetSat, targetLightness);
   if (parsed.a < 0.99) {
@@ -468,7 +468,9 @@ export function adaptInlineHtmlStylesForDarkPreview(html: string): string {
       return segment.replace(/<(\/?)([a-zA-Z][a-zA-Z0-9-]*)([^>]*)>/g, (fullTag, slash: string, tagName: string, attrs: string) => {
         const tag = tagName.toLowerCase();
         const isClosing = slash === '/';
-        const isSelfClosing = /\/\s*$/.test(attrs) || tag === 'hr' || tag === 'br' || tag === 'img' || tag === 'input';
+        const isSelfClosing =
+          /\/\s*$/.test(attrs) ||
+          /^(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/.test(tag);
 
         if (isClosing) {
           if (vividBadgeDepth > 0) vividBadgeDepth--;
@@ -502,12 +504,17 @@ export function adaptInlineHtmlStylesForDarkPreview(html: string): string {
           tag === 'hr' ||
           (/\bheight\s*:\s*(?:[0-3](?:\.\d+)?|4)px\b/i.test(originalStyle) && !/\bpadding\s*:/i.test(originalStyle));
 
-        const adaptedStyle = adaptStyleDeclarations(originalStyle, {
+        let adaptedStyle = adaptStyleDeclarations(originalStyle, {
           isRoot: isRootSection,
           isBlockquote,
           isDivider: isThinDivider,
           preserveDarkInk: inVividBadge,
         });
+
+        // Guard vivid bright <mark> highlights so they never inherit light dark-mode text when no color is specified
+        if (tag === 'mark' && entersVividBadge && !/(?:^|;)\s*color\s*:/i.test(adaptedStyle)) {
+          adaptedStyle = `${adaptedStyle.replace(/;?\s*$/, ';')} color: #18181b;`;
+        }
 
         if (adaptedStyle === originalStyle) return fullTag;
         const nextAttrs = attrs.replace(styleMatch[0], `style=${quote}${adaptedStyle}${quote}`);

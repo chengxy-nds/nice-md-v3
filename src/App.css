@@ -1310,17 +1310,36 @@ html.dark .tab-context-menu {
   color: #1e293b;
 }
 
-html.dark .tab-menu-item {
+html.dark .tab-menu-item,
+html[data-color-mode="dark"] .tab-menu-item {
   color: #e2e8f0;
 }
 
-html.dark .tab-menu-item:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.08);
+html.dark .tab-menu-item:hover:not(:disabled),
+html[data-color-mode="dark"] .tab-menu-item:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+  color: #f8fafc;
+}
+
+html.dark .tab-menu-item:hover:not(:disabled) .tab-menu-icon,
+html[data-color-mode="dark"] .tab-menu-item:hover:not(:disabled) .tab-menu-icon {
+  color: #e2e8f0;
 }
 
 .tab-menu-item.is-danger:hover:not(:disabled) {
   background: rgba(239, 68, 68, 0.08);
   color: #dc2626;
+}
+
+html.dark .tab-menu-item.is-danger:hover:not(:disabled),
+html[data-color-mode="dark"] .tab-menu-item.is-danger:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.16);
+  color: #fca5a5;
+}
+
+html.dark .tab-menu-item.is-danger:hover:not(:disabled) .tab-menu-icon,
+html[data-color-mode="dark"] .tab-menu-item.is-danger:hover:not(:disabled) .tab-menu-icon {
+  color: #fca5a5;
 }
 
 .tab-menu-item.is-disabled,
@@ -1402,33 +1421,48 @@ html.dark .empty-tabs-desc {
 }
 
 .btn-empty-new-tab {
-  margin-top: 8px;
+  margin-top: 10px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 36px;
-  padding: 0 18px;
-  border-radius: 9999px;
-  border: 1px solid var(--btn-primary-border);
-  background: var(--btn-primary-bg);
-  color: var(--btn-primary-text);
-  box-shadow: var(--btn-primary-shadow);
-  font-size: 13px;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(24, 24, 23, 0.14);
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--text-main, #18181B);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  font-size: 12.5px;
   font-weight: 500;
   font-family: var(--font-sans);
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
   animation: empty-fade-up 0.5s cubic-bezier(.22, 1, .36, 1) 0.34s both;
 }
 
 .btn-empty-new-tab:hover {
-  background: var(--btn-primary-hover);
-  box-shadow: var(--btn-primary-hover-shadow);
-  transform: translateY(-1px);
+  background: #F4F3EF;
+  border-color: rgba(24, 24, 23, 0.24);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
 }
 
 .btn-empty-new-tab:active {
-  transform: translateY(0);
+  background: #ECEAE4;
+}
+
+html.dark .btn-empty-new-tab,
+html[data-color-mode="dark"] .btn-empty-new-tab {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #E5E3DD;
+  box-shadow: none;
+}
+
+html.dark .btn-empty-new-tab:hover,
+html[data-color-mode="dark"] .btn-empty-new-tab:hover {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #FFFFFF;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -4453,11 +4487,11 @@ html[data-color-mode="dark"] .app-container.has-desktop-titlebar {
 
 .app-container.has-desktop-titlebar .workspace-grid,
 .app-container.has-desktop-titlebar .tc-studio {
-  border-top-left-radius: 12px;
+  border-top-left-radius: 0;
   border-top: 1px solid rgba(24, 24, 23, 0.075);
-  border-left: 1px solid rgba(24, 24, 23, 0.075);
+  border-left: none;
   background: var(--bg-editor, #ffffff);
-  box-shadow: -1px 0 0 rgba(255, 255, 255, 0.7);
+  box-shadow: none;
 }
 
 html.dark .app-container.has-desktop-titlebar .workspace-grid,
@@ -4465,18 +4499,13 @@ html[data-color-mode="dark"] .app-container.has-desktop-titlebar .workspace-grid
 html.dark .app-container.has-desktop-titlebar .tc-studio,
 html[data-color-mode="dark"] .app-container.has-desktop-titlebar .tc-studio {
   border-top-color: rgba(255, 255, 255, 0.085);
-  border-left-color: rgba(255, 255, 255, 0.085);
+  border-left: none;
   box-shadow: none;
 }
 
 .app-container.has-desktop-titlebar .workspace-tabs {
-  border-top-left-radius: 11px;
+  border-top-left-radius: 0;
   box-shadow: none;
-}
-
-/* Remove redundant vertical seam where sidebar meets the new rounded workspace edge */
-.app-container.has-desktop-titlebar .sidebar-container {
-  border-right-color: transparent;
 }
 
 /* ── Tencent Zhuque AI Detection Toolbar Trigger & Floating Card Anchor ── */

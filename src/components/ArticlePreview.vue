@@ -61,6 +61,11 @@ import {
   computeMobileScreenMetric,
   DEFAULT_MOBILE_VIEWPORT_HEIGHT
 } from '../utils/mobileScreenMetric';
+import {
+  hasActiveLocalFolderSession,
+  isRelativeLocalImagePath,
+  resolveLocalAssetBlobUrl
+} from '../utils/localFolderStorage';
 
 const props = defineProps({
   docId: {
@@ -122,6 +127,14 @@ const props = defineProps({
   showQuickScroll: {
     type: Boolean,
     default: false
+  },
+  previewVisible: {
+    type: Boolean,
+    default: true
+  },
+  localDocDir: {
+    type: String,
+    default: ''
   }
 });
 
@@ -250,6 +263,10 @@ function syncDarkModeState() {
   // modal closes so rapid theme toggles inside Settings stay 60fps.
   if (hasVisibleModalOverlay()) {
     pendingDarkModeSync = true;
+    darkModeSyncTimer = window.setTimeout(() => {
+      darkModeSyncTimer = 0;
+      flushPendingDarkModeSync();
+    }, 320);
     return;
   }
   pendingDarkModeSync = false;
@@ -1212,7 +1229,7 @@ let mdDebounceTimer = null;
 let docSwitchRaf = 0;
 let lastPreviewDocId = props.docId;
 
-watch([() => props.docId, () => props.markdown], ([newDocId, newVal]) => {
+watch([() => props.docId, () => props.markdown, () => props.previewVisible], ([newDocId, newVal, isVisible]) => {
   const nextText = newVal || '';
   const docSwitched = newDocId !== lastPreviewDocId;
   lastPreviewDocId = newDocId;
@@ -1224,6 +1241,11 @@ watch([() => props.docId, () => props.markdown], ([newDocId, newVal]) => {
   if (docSwitchRaf) {
     cancelAnimationFrame(docSwitchRaf);
     docSwitchRaf = 0;
+  }
+
+  // In single-pane live editing mode the preview pane is hidden: skip heavy markdown/WeChat compilation.
+  if (!isVisible) {
+    return;
   }
 
   if (debouncedMarkdown.value === nextText) {
@@ -1250,9 +1272,11 @@ watch([() => props.docId, () => props.markdown], ([newDocId, newVal]) => {
     return;
   }
 
+  // Adaptive debounce keeps typing instant on large files (>100KB).
+  const debounceMs = nextText.length > 100000 ? 260 : 60;
   mdDebounceTimer = setTimeout(() => {
     debouncedMarkdown.value = nextText;
-  }, 60);
+  }, debounceMs);
 }, { immediate: true });
 
 onBeforeUnmount(() => {
@@ -1426,13 +1450,37 @@ function syncPreviewOverlaysAndMetrics() {
   });
 }
 
+async function resolveLocalRelativeImages() {
+  if (!hasActiveLocalFolderSession()) return;
+  await nextTick();
+  const container = previewContainerRef.value;
+  if (!container) return;
+  const imgs = container.querySelectorAll('img[src]');
+  for (const img of imgs) {
+    const rawSrc = img.getAttribute('data-local-orig-src') || img.getAttribute('src') || '';
+    if (!isRelativeLocalImagePath(rawSrc)) continue;
+    const blobUrl = await resolveLocalAssetBlobUrl(rawSrc, props.localDocDir || '');
+    if (blobUrl && img.getAttribute('src') !== blobUrl) {
+      if (!img.getAttribute('data-local-orig-src')) {
+        img.setAttribute('data-local-orig-src', rawSrc);
+      }
+      img.setAttribute('src', blobUrl);
+    }
+  }
+}
+
 watch(renderedPreviewHtml, () => {
   renderMathAndCharts();
+  void resolveLocalRelativeImages();
   syncPreviewOverlaysAndMetrics();
 }, { immediate: true });
 
 watch([() => props.themeId, () => props.docTitle], () => {
   syncPreviewOverlaysAndMetrics();
+});
+
+watch(() => props.localDocDir, () => {
+  void resolveLocalRelativeImages();
 });
 
 watch(() => props.customStyles, () => {
