@@ -83,7 +83,7 @@ export function getCompiledWeChatPreviewHtml(input: PreviewWeChatCompileInput): 
     resolved.customCss,
     resolved.effectiveStyles,
     null,
-    { isPreview: true, imageOverrides: resolved.imageOverrides }
+    { isPreview: true, alreadyCleaned: true, imageOverrides: resolved.imageOverrides }
   );
   wechatHtmlCache.set(resolved.key, html);
   return html;

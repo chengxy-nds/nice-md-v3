@@ -66,6 +66,10 @@ import {
   isRelativeLocalImagePath,
   resolveLocalAssetBlobUrl
 } from '../utils/localFolderStorage';
+import {
+  computeAdaptivePreviewDebounceMs,
+  LARGE_DOC_PREVIEW_CONTENT_VISIBILITY_THRESHOLD
+} from '../utils/editorPerformance';
 
 const props = defineProps({
   docId: {
@@ -1272,8 +1276,8 @@ watch([() => props.docId, () => props.markdown, () => props.previewVisible], ([n
     return;
   }
 
-  // Adaptive debounce keeps typing instant on large files (>100KB).
-  const debounceMs = nextText.length > 100000 ? 260 : 60;
+  // Adaptive debounce keeps typing instant on medium & large documents.
+  const debounceMs = computeAdaptivePreviewDebounceMs(nextText.length);
   mdDebounceTimer = setTimeout(() => {
     debouncedMarkdown.value = nextText;
   }, debounceMs);
@@ -1283,6 +1287,10 @@ onBeforeUnmount(() => {
   if (mdDebounceTimer) clearTimeout(mdDebounceTimer);
   if (docSwitchRaf) cancelAnimationFrame(docSwitchRaf);
 });
+
+const isLargePreviewDoc = computed(
+  () => !props.isWeChatMode && (debouncedMarkdown.value?.length || 0) > LARGE_DOC_PREVIEW_CONTENT_VISIBILITY_THRESHOLD
+);
 
 const compiledHtml = computed(() => getCompiledMarkdownHtml(debouncedMarkdown.value));
 
@@ -2130,6 +2138,7 @@ function handlePopupClose() {
             v-if="renderedPreviewHtml"
             ref="markdownBodyRef"
             class="markdown-body wechat-body"
+            :class="{ 'is-large-doc': isLargePreviewDoc }"
             :style="markdownBodyStyles"
             v-html="renderedPreviewHtml"
           ></div>
@@ -2597,6 +2606,12 @@ html[data-color-mode="dark"] .preview-body.is-preview-only:not(.is-wechat-wrappe
   font-family: var(--ct-body-font, inherit);
   word-break: break-word;
   overflow-wrap: break-word;
+}
+
+/* Virtualize offscreen layout/paint for long documents in standard preview mode */
+.markdown-body.is-large-doc :deep(> section > :is(p, pre, blockquote, ul, ol, table, section)) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 48px;
 }
 
 .preview-body:not(.is-wechat-wrapper) .markdown-body {

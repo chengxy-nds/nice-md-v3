@@ -24,8 +24,7 @@ import {
   RefreshCw,
   ArrowDownWideNarrow,
   ChevronsUpDown,
-  ChevronsDownUp,
-  HardDrive
+  ChevronsDownUp
 } from '@lucide/vue';
 import { showConfirm, showConfirmActions } from '../utils/confirmDialog';
 import { attachCompactDragGhost } from '../utils/dragGhost';
@@ -72,9 +71,7 @@ const props = defineProps({
   groups: { type: Array, required: true },
   activeDocId: { type: String, default: null },
   currentView: { type: String, default: 'editor' },
-  isBootSyncing: { type: Boolean, default: false },
-  localFolderActive: { type: Boolean, default: false },
-  localFolderName: { type: String, default: '' }
+  isBootSyncing: { type: Boolean, default: false }
 });
 
 const emit = defineEmits([
@@ -85,7 +82,7 @@ const emit = defineEmits([
   'open-templates', 'open-materials', 'open-doc-history', 'go-home',
   'duplicate-doc', 'toggle-pin', 'copy-doc-title',
   'cloud-sync-action', 'open-cloud-settings', 'swipe-close', 'close-drawer',
-  'width-change', 'resize-state', 'import-dropped-files', 'open-local-folder'
+  'width-change', 'resize-state', 'import-dropped-files'
 ]);
 
 // ── Search, Filter & Sort State ──
@@ -1192,16 +1189,6 @@ function resetSidebarWidth() {
         <button class="sidebar-toolbar-btn" @click="handleCreateGroupClick" title="新建文件夹" aria-label="新建文件夹">
           <FolderPlus size="14" stroke-width="1.85" />
         </button>
-        <button
-          class="sidebar-toolbar-btn sidebar-local-folder-btn"
-          :class="{ 'is-local-connected': localFolderActive }"
-          @click="emit('open-local-folder')"
-          :title="localFolderActive ? `本地文件夹：${localFolderName || '已连接'}（点击切换）` : '打开本地文件夹'"
-          :aria-label="localFolderActive ? `切换本地文件夹（当前：${localFolderName || '已连接'}）` : '打开本地文件夹'"
-        >
-          <HardDrive size="13.5" stroke-width="1.85" />
-          <span v-if="localFolderActive" class="local-folder-dot" aria-hidden="true"></span>
-        </button>
         <span class="toolbar-actions-sep" aria-hidden="true"></span>
         <button
           class="sidebar-toolbar-btn drawer-close-btn is-close"
@@ -2294,29 +2281,6 @@ html.dark .sidebar-section-title {
   gap: 2px;
   margin-left: auto;
   flex: 0 0 auto;
-}
-
-.sidebar-local-folder-btn {
-  position: relative;
-}
-
-.sidebar-local-folder-btn.is-local-connected {
-  color: var(--accent-color, #2563eb);
-}
-
-.local-folder-dot {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 5px;
-  height: 5px;
-  border-radius: 999px;
-  background: #10b981;
-  box-shadow: 0 0 0 1.5px var(--bg-sidebar, #F5F3EE);
-}
-
-html.dark .local-folder-dot {
-  box-shadow: 0 0 0 1.5px var(--bg-sidebar, #1E1E1C);
 }
 
 .toolbar-actions-sep {

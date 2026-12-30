@@ -1277,9 +1277,27 @@ app.whenReady().then(async () => {
   });
 
   // Native local folder storage IPCs
-  ipcMain.handle('nicemd-pick-local-folder', async () => {
+  ipcMain.handle('nicemd-get-default-local-folder', async () => {
+    try {
+      let baseDir = '';
+      try {
+        baseDir = app.getPath('documents');
+      } catch {
+        baseDir = app.getPath('userData');
+      }
+      const defaultPath = path.join(baseDir, 'EasyMD');
+      return { success: true, path: defaultPath };
+    } catch (e) {
+      return { success: false, path: '', error: e?.message || '获取默认目录失败' };
+    }
+  });
+
+  ipcMain.handle('nicemd-pick-local-folder', async (_event, payload = {}) => {
+    const title = typeof payload?.title === 'string' && payload.title.trim()
+      ? payload.title.trim()
+      : '选择本地文档存储文件夹';
     const res = await dialog.showOpenDialog(mainWindow || undefined, {
-      title: '选择本地文档存储文件夹',
+      title,
       properties: ['openDirectory', 'createDirectory'],
     });
     if (res.canceled || !res.filePaths?.length) {
@@ -1289,11 +1307,73 @@ app.whenReady().then(async () => {
   });
 
   ipcMain.handle('nicemd-open-local-folder', async (event, folderPath) => {
-    if (!folderPath || typeof folderPath !== 'string' || !fs.existsSync(folderPath)) {
+    if (!folderPath || typeof folderPath !== 'string') {
+      return { success: false, error: '文件夹路径无效' };
+    }
+    try {
+      if (!fs.existsSync(folderPath)) {
+        fs.mkdirSync(folderPath, { recursive: true });
+      }
+    } catch {
       return { success: false, error: '文件夹不存在' };
     }
     const errStr = await shell.openPath(folderPath);
     return errStr ? { success: false, error: errStr } : { success: true };
+  });
+
+  ipcMain.handle('nicemd-write-local-binary-file', async (_event, payload = {}) => {
+    try {
+      const folderPath = typeof payload?.folderPath === 'string' ? payload.folderPath.trim() : '';
+      const relativePath = typeof payload?.relativePath === 'string' ? payload.relativePath.trim() : '';
+      if (!folderPath || !relativePath) {
+        return { success: false, error: '无效的写入路径' };
+      }
+      const absTarget = resolveInsideFolder(folderPath, relativePath);
+      if (!absTarget) {
+        return { success: false, error: '非法文件路径' };
+      }
+      const rawBytes = payload?.bytes;
+      const buf = rawBytes instanceof Uint8Array || ArrayBuffer.isView(rawBytes)
+        ? Buffer.from(rawBytes.buffer, rawBytes.byteOffset, rawBytes.byteLength)
+        : rawBytes instanceof ArrayBuffer
+          ? Buffer.from(rawBytes)
+          : Buffer.isBuffer(rawBytes)
+            ? rawBytes
+            : null;
+      if (!buf) {
+        return { success: false, error: '无效的二进制内容' };
+      }
+      fs.mkdirSync(path.dirname(absTarget), { recursive: true });
+      fs.writeFileSync(absTarget, buf);
+      return { success: true, path: absTarget };
+    } catch (e) {
+      return { success: false, error: e?.message || '写入本地图片失败' };
+    }
+  });
+
+  ipcMain.handle('nicemd-read-local-binary-file', async (_event, payload = {}) => {
+    try {
+      const folderPath = typeof payload?.folderPath === 'string' ? payload.folderPath.trim() : '';
+      const relativePath = typeof payload?.relativePath === 'string' ? payload.relativePath.trim() : '';
+      if (!folderPath || !relativePath) {
+        return { success: false, error: '无效的读取路径' };
+      }
+      const absTarget = resolveInsideFolder(folderPath, relativePath);
+      if (!absTarget || !fs.existsSync(absTarget)) {
+        return { success: false, error: '文件不存在' };
+      }
+      const stat = fs.statSync(absTarget);
+      if (!stat.isFile() || stat.size > 50 * 1024 * 1024) {
+        return { success: false, error: '不支持的文件类型或大小' };
+      }
+      const data = fs.readFileSync(absTarget);
+      return {
+        success: true,
+        bytes: new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
+      };
+    } catch (e) {
+      return { success: false, error: e?.message || '读取本地图片失败' };
+    }
   });
 
   ipcMain.handle('nicemd-sync-local-folder', async (event, payload = {}) => {

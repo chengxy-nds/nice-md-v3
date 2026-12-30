@@ -86,13 +86,16 @@ import {
   loadSidebarVisible, saveSidebarVisible,
   generateId
 } from './utils/docStorage';
+import {
+  resolveInitialTabState,
+  reconcileTabsAfterSync
+} from './utils/tabRestoreState';
 import { prependImportedRootDocument } from './utils/importedArticleDoc';
 import {
   getLocalFolderConfig,
   hasActiveLocalFolderSession,
+  ensureDefaultDesktopLocalFolder,
   syncWorkspaceToLocalFolder,
-  pickLocalStorageFolder,
-  loadWorkspaceFromLocalFolder,
   restorePersistedLocalFolderHandle,
   sanitizeFolderSegment
 } from './utils/localFolderStorage';
@@ -140,6 +143,7 @@ import {
   openExternalUrl
 } from './utils/appUpdater';
 import { logger } from './utils/logger.js';
+import { computeAdaptiveAutoSaveMs } from './utils/editorPerformance';
 
 function defineResilientAsyncComponent(loader, maxRetries = 4) {
   const loadWithRetry = async () => {
@@ -600,6 +604,7 @@ const historyCurrentCustomStyles = computed(() => {
 });
 
 function openDocHistory(doc = null) {
+  editorPanelRef.value?.flushPendingSync?.();
   const target = doc || activeDocument.value;
   if (!target) return;
   // If target is currently active document, save current state to snapshot first
@@ -847,10 +852,12 @@ watch(() => openTabs.value.length, () => {
 function handleSelectDoc(id, { silent = false } = {}) {
   if (!silent) soundEngine.playClick();
   if (!id || id === activeDocId.value) return;
+  editorPanelRef.value?.flushPendingSync?.();
   activeDocId.value = id;
 }
 
 function closeTabList(nextIds, fallbackFocusId = null) {
+  editorPanelRef.value?.flushPendingSync?.();
   renamingTabId.value = null;
   closeTabMenu();
   soundEngine.playClick('backspace');
@@ -858,6 +865,10 @@ function closeTabList(nextIds, fallbackFocusId = null) {
   openTabIds.value = nextIds;
   saveOpenTabs(nextIds);
   if (nextIds.length === 0) {
+    if (saveActiveDocTimer) {
+      clearTimeout(saveActiveDocTimer);
+      saveActiveDocTimer = null;
+    }
     activeDocId.value = null;
     saveActiveDocId('');
     return;
@@ -1226,6 +1237,7 @@ const toolbarDocCopied = ref(false);
 let toolbarCopyTimer = null;
 
 async function handleCopyDocContent() {
+  editorPanelRef.value?.flushPendingSync?.();
   const rawContent = markdownContent.value || '';
   if (!rawContent.trim()) {
     triggerAppToast('当前文档内容为空');
@@ -1632,21 +1644,26 @@ function handleSyncComplete(payload) {
     mergeCustomPlatforms(payload.customPlatforms);
   }
   const activeDocs = documents.value.filter(d => !d.isDeleted && !d.is_deleted);
-  const activeDocIdSet = new Set(activeDocs.map(d => d.id));
-  if (activeDocs.length > 0) {
-    if (!activeDocIdSet.has(activeDocId.value)) {
-      activeDocId.value = activeDocs[0].id;
-      saveActiveDocId(activeDocId.value);
-    }
-    const nextTabs = openTabIds.value.filter(id => activeDocIdSet.has(id));
-    if (activeDocId.value && !nextTabs.includes(activeDocId.value)) {
-      nextTabs.push(activeDocId.value);
-    }
-    openTabIds.value = nextTabs;
-    saveOpenTabs(nextTabs);
+  const reconciled = reconcileTabsAfterSync({
+    currentOpenTabIds: openTabIds.value,
+    currentActiveDocId: activeDocId.value,
+    activeDocIds: activeDocs.map(d => d.id)
+  });
+  const tabsChanged =
+    reconciled.openTabIds.length !== openTabIds.value.length ||
+    reconciled.openTabIds.some((id, idx) => id !== openTabIds.value[idx]);
+  if (tabsChanged) {
+    openTabIds.value = reconciled.openTabIds;
+    saveOpenTabs(reconciled.openTabIds);
+  }
+  if (reconciled.activeDocId !== activeDocId.value) {
+    activeDocId.value = reconciled.activeDocId;
+    saveActiveDocId(reconciled.activeDocId || '');
   }
   setTimeout(() => {
     isApplyingSync = false;
+    // Also persist cloud-synced workspace down to the configured local folder (e.g. desktop default).
+    scheduleLocalFolderAutoSync();
   }, 1000);
 }
 
@@ -1718,10 +1735,6 @@ function scheduleLocalFolderAutoSync() {
   }, 1500);
 }
 
-const localFolderConfigState = ref(getLocalFolderConfig());
-const localFolderActive = ref(hasActiveLocalFolderSession());
-const localFolderName = computed(() => localFolderConfigState.value?.folderName || '');
-
 const activeDocLocalDir = computed(() => {
   const doc = activeDocument.value;
   if (!doc || !doc.groupId) return '';
@@ -1739,45 +1752,23 @@ const activeDocLocalDir = computed(() => {
   return chain.join('/');
 });
 
-async function handleOpenLocalFolder() {
-  soundEngine.playClick();
-  const picked = await pickLocalStorageFolder();
-  localFolderConfigState.value = picked.config;
-  if (picked.canceled) {
-    if (picked.error) triggerAppToast(picked.error);
-    return;
+// Shallow workspace metadata fingerprint instead of `{ deep: true }` so typing in
+// large documents never deeply traverses every document's content & customStyles.
+watch(
+  () => {
+    const docSig = documents.value
+      .map((d) => `${d.id}:${d.updatedAt || 0}:${d.title || ''}:${d.groupId || ''}:${d.deletedAt || 0}:${d.pinned ? 1 : 0}:${d.themeId || ''}:${d.codeThemeId || ''}:${d.order ?? ''}`)
+      .join('|');
+    const grpSig = groups.value
+      .map((g) => `${g.id}:${g.name || ''}:${g.parentId || ''}:${g.order ?? ''}`)
+      .join('|');
+    return `${documents.value.length}#${docSig}#${groups.value.length}#${grpSig}`;
+  },
+  () => {
+    triggerFullAutoSync();
+    scheduleLocalFolderAutoSync();
   }
-  localFolderActive.value = hasActiveLocalFolderSession();
-  const loaded = await loadWorkspaceFromLocalFolder();
-  if (loaded.success) {
-    const incomingDocs = Array.isArray(loaded.docs) ? loaded.docs : [];
-    const incomingGroups = Array.isArray(loaded.groups) ? loaded.groups : [];
-    if (incomingDocs.length > 0 || incomingGroups.length > 0) {
-      isApplyingSync = true;
-      groups.value = incomingGroups;
-      documents.value = incomingDocs.map(normalizeDoc);
-      saveGroups(groups.value);
-      saveDocuments(documents.value);
-      if (documents.value.length > 0) {
-        const firstActive = documents.value.find((d) => !d.isDeleted) || documents.value[0];
-        handleSelectDoc(firstActive.id);
-      }
-      await nextTick();
-      isApplyingSync = false;
-      triggerAppToast(`已打开「${picked.config.folderName}」，共 ${incomingDocs.length} 篇文档`);
-    } else {
-      flushLocalFolderAutoSyncNow();
-      triggerAppToast(`已关联本地文件夹「${picked.config.folderName}」`);
-    }
-  } else {
-    triggerAppToast(loaded.error || '读取本地文件夹失败');
-  }
-}
-
-watch([documents, groups], () => {
-  triggerFullAutoSync();
-  scheduleLocalFolderAutoSync();
-}, { deep: true });
+);
 
 // Listen for cloud config updates from Settings Modal
 window.addEventListener('nicemd-neon-config-updated', () => {
@@ -3402,6 +3393,7 @@ async function exportPDF(options = {}) {
 }
 
 const openLaunchpad = () => {
+  editorPanelRef.value?.flushPendingSync?.();
   soundEngine.playChime();
   isLaunchpadOpen.value = true;
 };
@@ -3946,6 +3938,15 @@ const appUpdateState = reactive({
   }
 });
 
+const shouldShowRailUpdateButton = computed(() =>
+  Boolean(
+    appUpdateState.hasUpdate ||
+    appUpdateState.download.state === 'downloading' ||
+    appUpdateState.download.state === 'installing' ||
+    appUpdateState.download.state === 'completed'
+  )
+);
+
 let startupUpdateTimer = 0;
 let detachUpdateDownloadProgress = null;
 
@@ -4232,35 +4233,6 @@ const setThemePanelVisible = (nextVisible) => {
   );
 };
 
-const LIVE_WYSIWYG_STORAGE_KEY = 'easymd_live_wysiwyg_mode';
-const liveWysiwygMode = ref(localStorage.getItem(LIVE_WYSIWYG_STORAGE_KEY) === 'true');
-
-const toggleLiveWysiwyg = () => {
-  soundEngine.playClick();
-  const next = !liveWysiwygMode.value;
-  liveWysiwygMode.value = next;
-  try {
-    localStorage.setItem(LIVE_WYSIWYG_STORAGE_KEY, String(next));
-  } catch {
-    // ignore storage errors
-  }
-  if (showThemePanel.value) {
-    preThemePanelPaneState.value = null;
-  }
-  if (next) {
-    applyPaneVisibility(
-      { editorVisible: true, previewVisible: false },
-      { persistPreviewPreference: true, persistEditorPreference: true, autoHiddenForEmpty: false }
-    );
-    triggerAppToast('已进入单栏所见即所得');
-  } else if (!isCurrentDocEmpty.value) {
-    applyPaneVisibility(
-      { editorVisible: true, previewVisible: true },
-      { persistPreviewPreference: true, persistEditorPreference: true, autoHiddenForEmpty: false }
-    );
-  }
-};
-
 const togglePreview = () => {
   if (isCurrentDocEmpty.value) return;
   soundEngine.playClick();
@@ -4272,12 +4244,6 @@ const togglePreview = () => {
     'preview',
     { isEmpty: isCurrentDocEmpty.value }
   );
-  if (next.previewVisible && liveWysiwygMode.value) {
-    liveWysiwygMode.value = false;
-    try {
-      localStorage.setItem(LIVE_WYSIWYG_STORAGE_KEY, 'false');
-    } catch {}
-  }
   applyPaneVisibility(next, { persistPreviewPreference: true, autoHiddenForEmpty: false });
 };
 
@@ -4465,21 +4431,19 @@ function seedDefaultWelcomeDocument() {
 }
 
 function restoreInitialTabsAndActiveDoc() {
-  const persistedTabsExist = hasPersistedOpenTabs();
-  const savedTabs = loadOpenTabs().filter(id => activeDocMap.value.has(id));
-  const savedActiveId = loadActiveDocId();
-  const explicitClosedAll = persistedTabsExist && savedTabs.length === 0 && !savedActiveId;
-  const initialActiveId = explicitClosedAll
-    ? null
-    : (activeDocMap.value.has(savedActiveId)
-        ? savedActiveId
-        : (documents.value.find(d => !d.isDeleted && !d.is_deleted)?.id || documents.value[0]?.id || null));
-  if (initialActiveId && !savedTabs.includes(initialActiveId)) {
-    savedTabs.push(initialActiveId);
-  }
-  openTabIds.value = savedTabs;
-  saveOpenTabs(savedTabs);
-  activeDocId.value = initialActiveId;
+  const activeDocIds = documents.value
+    .filter(d => !d.isDeleted && !d.is_deleted)
+    .map(d => d.id);
+  const resolved = resolveInitialTabState({
+    persistedTabsExist: hasPersistedOpenTabs(),
+    rawSavedTabs: loadOpenTabs(),
+    savedActiveId: loadActiveDocId(),
+    activeDocIds
+  });
+  openTabIds.value = resolved.openTabIds;
+  saveOpenTabs(resolved.openTabIds);
+  activeDocId.value = resolved.activeDocId;
+  saveActiveDocId(resolved.activeDocId || '');
 }
 
 function runImmediateCloudSync({ isBoot = false } = {}) {
@@ -4537,12 +4501,9 @@ function runImmediateCloudSync({ isBoot = false } = {}) {
 
 function maybeSyncOnForegroundReturn() {
   if (document.visibilityState === 'hidden') {
-    if (docSaveTimer) {
-      clearTimeout(docSaveTimer);
-      docSaveTimer = null;
-      saveDocuments(documents.value);
-      docLocalSaveState.value = 'saved';
-      docLocalSavedAt.value = Date.now();
+    editorPanelRef.value?.flushPendingSync?.();
+    if (docSaveTimer || docSaveIdleId !== null || docLocalSaveState.value === 'saving') {
+      flushLocalSaveNow(false);
     }
     if (localFolderSyncTimer) {
       flushLocalFolderAutoSyncNow();
@@ -4576,12 +4537,14 @@ onMounted(async () => {
     // BEFORE any cloud-sync init reads the configs (step 5 below). Legacy
     // plaintext configs are unaffected if unlock finds nothing to decrypt.
     try { await unlockSecureCredentials(); } catch { /* legacy path still works */ }
-    void restorePersistedLocalFolderHandle().then((restored) => {
-      if (restored) {
-        localFolderConfigState.value = getLocalFolderConfig();
-        localFolderActive.value = hasActiveLocalFolderSession();
-      }
-    });
+    void restorePersistedLocalFolderHandle();
+    if (isDesktopClient.value) {
+      void ensureDefaultDesktopLocalFolder().then((cfg) => {
+        if (cfg?.enabled && cfg?.autoSave) {
+          scheduleLocalFolderAutoSync();
+        }
+      });
+    }
 
     // 0. Load custom themes from localStorage BEFORE restoring active document
     try {
@@ -4843,12 +4806,23 @@ function markActiveDocDirty() {
   }
 }
 
-function flushLocalSaveNow(force = false) {
-  const hasPending = Boolean(docSaveTimer) || docLocalSaveState.value === 'saving';
+let docSaveIdleId = null;
+
+function cancelScheduledLocalSave() {
   if (docSaveTimer) {
     clearTimeout(docSaveTimer);
     docSaveTimer = null;
   }
+  if (docSaveIdleId !== null && typeof window !== 'undefined' && typeof window.cancelIdleCallback === 'function') {
+    window.cancelIdleCallback(docSaveIdleId);
+    docSaveIdleId = null;
+  }
+}
+
+function flushLocalSaveNow(force = false) {
+  editorPanelRef.value?.flushPendingSync?.();
+  const hasPending = Boolean(docSaveTimer) || docSaveIdleId !== null || docLocalSaveState.value === 'saving';
+  cancelScheduledLocalSave();
   if (!force && !hasPending) return;
   saveDocuments(documents.value);
   docLocalSaveState.value = 'saved';
@@ -4856,11 +4830,9 @@ function flushLocalSaveNow(force = false) {
 }
 
 function scheduleDeferredLocalSaveFlush() {
-  const hasPending = Boolean(docSaveTimer) || docLocalSaveState.value === 'saving';
+  const hasPending = Boolean(docSaveTimer) || docSaveIdleId !== null || docLocalSaveState.value === 'saving';
   if (!hasPending) return;
-  if (docSaveTimer) {
-    clearTimeout(docSaveTimer);
-  }
+  cancelScheduledLocalSave();
   docSaveTimer = setTimeout(() => {
     docSaveTimer = null;
     saveDocuments(documents.value);
@@ -4890,25 +4862,35 @@ async function handleManualSaveAndBackup() {
 }
 
 // ── auto-save watchers ──
-// Single debounced persistence path (item 1): the markdownContent /
-// customStyles computed setters only mutate memory now. This 800ms
-// debounce is the only local save for typing; beforeunload below is
-// the crash/close safety net that flushes it synchronously.
-watch(markdownContent, () => {
+// Single debounced persistence path: the markdownContent / customStyles computed
+// setters only mutate memory. Adaptive debounce + requestIdleCallback avoids
+// synchronous JSON.stringify stalls on huge workspaces while beforeunload &
+// visibilitychange flush synchronously so edits are never lost.
+watch(markdownContent, (val) => {
   if (docLocalSaveState.value !== 'saving') return;
-  clearTimeout(docSaveTimer);
+  cancelScheduledLocalSave();
+  const delay = computeAdaptiveAutoSaveMs((val || '').length);
   docSaveTimer = setTimeout(() => {
     docSaveTimer = null;
-    saveDocuments(documents.value);
-    docLocalSaveState.value = 'saved';
-    docLocalSavedAt.value = Date.now();
-  }, 800);
+    const commitSave = () => {
+      docSaveIdleId = null;
+      saveDocuments(documents.value);
+      docLocalSaveState.value = 'saved';
+      docLocalSavedAt.value = Date.now();
+    };
+    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+      docSaveIdleId = window.requestIdleCallback(commitSave, { timeout: 1500 });
+    } else {
+      commitSave();
+    }
+  }, delay);
 });
 
-// Flush any pending debounced save + realtime cloud writes before the
-// tab closes, so the 800ms/1200ms debounce can never lose the last edit.
+// Flush any pending editor buffer + debounced save + realtime cloud writes before
+// the tab closes, so adaptive debounce can never lose the last edit.
 window.addEventListener('beforeunload', () => {
-  clearTimeout(docSaveTimer);
+  editorPanelRef.value?.flushPendingSync?.();
+  cancelScheduledLocalSave();
   saveDocuments(documents.value);
   void flushPendingRealtimeSync();
   void flushPendingAutoSync();
@@ -4920,7 +4902,7 @@ watch(sidebarVisible, (val) => {
 
 watch(customStyles, () => {
   if (docLocalSaveState.value !== 'saving') return;
-  clearTimeout(docSaveTimer);
+  cancelScheduledLocalSave();
   docSaveTimer = setTimeout(() => {
     docSaveTimer = null;
     saveDocuments(documents.value);
@@ -5053,7 +5035,7 @@ watch(customStyles, () => {
             :currentView="currentView"
             :docsOpen="sidebarVisible"
             :isCloudSyncing="isSidebarSyncing"
-            :showUpdateButton="isDesktopClient"
+            :showUpdateButton="shouldShowRailUpdateButton"
             :isUpdateOpen="isUpdateModalOpen"
             :updateInfo="appUpdateState"
             @go-home="currentView = 'home'"
@@ -5115,8 +5097,6 @@ watch(customStyles, () => {
                 :activeDocId="activeDocId"
                 :currentView="currentView"
                 :isBootSyncing="isBootCloudHydrating"
-                :localFolderActive="localFolderActive"
-                :localFolderName="localFolderName"
                 @width-change="(w) => { customSidebarSlotWidth = w; }"
                 @resize-state="(val) => { isSidebarResizing = val; }"
                 @select-doc="(id) => { handleSelectDoc(id); currentView = 'editor'; mobileSidebarOpen = false; }"
@@ -5144,7 +5124,6 @@ watch(customStyles, () => {
                 @cloud-sync-action="handleSidebarCloudSync"
                 @open-cloud-settings="openSettings('cloud')"
                 @import-dropped-files="handleImportDroppedFiles"
-                @open-local-folder="handleOpenLocalFolder"
               />
             </div>
           </div>
@@ -5965,28 +5944,6 @@ watch(customStyles, () => {
                     <line x1="10" y1="3.4" x2="10" y2="16.6" stroke="currentColor" stroke-width="1.4" />
                   </svg>
                 </button>
-                <button
-                  type="button"
-                  class="btn-icon pane-toggle-btn pane-toggle-live"
-                  :class="{ 'is-active': liveWysiwygMode }"
-                  :aria-pressed="liveWysiwygMode"
-                  :title="liveWysiwygMode ? '退出单栏所见即所得' : '单栏所见即所得（Typora 模式）'"
-                  :aria-label="liveWysiwygMode ? '退出单栏所见即所得' : '单栏所见即所得'"
-                  @click="toggleLiveWysiwyg"
-                >
-                  <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                    <rect x="2.3" y="3.4" width="15.4" height="13.2" rx="2.4" stroke="currentColor" stroke-width="1.5" />
-                    <rect
-                      x="5.6"
-                      y="6.4"
-                      width="8.8"
-                      height="7.2"
-                      rx="1.2"
-                      fill="currentColor"
-                      :fill-opacity="liveWysiwygMode ? 0.86 : 0.24"
-                    />
-                  </svg>
-                </button>
               </div>
 
               <!-- 手机预览模式顶部操作：发布 / 复制 / 自定义主题。只在 ≤960px 预览模式出现 -->
@@ -6015,7 +5972,6 @@ watch(customStyles, () => {
                 :syncScrollEnabled="syncScrollEnabled"
                 :previewVisible="previewVisible"
                 :isCloudSyncing="isSidebarSyncing"
-                :liveWysiwyg="liveWysiwygMode"
                 :localDocDir="activeDocLocalDir"
                 @import="handleImport"
                 @scroll="handleScroll"
@@ -6133,9 +6089,12 @@ watch(customStyles, () => {
     <SettingsModal
       :isOpen="isSettingsOpen"
       :initialTab="settingsInitialTab"
+      :updateInfo="appUpdateState"
       @close="isSettingsOpen = false; settingsInitialTab = ''; refreshImageStorageSummary()"
       @sync-complete="handleSyncComplete"
       @toast="triggerAppToast"
+      @check-update="runAppUpdateCheck({ silent: false })"
+      @open-update="openUpdateModal"
     />
 
     <!-- Desktop Client Update Modal -->

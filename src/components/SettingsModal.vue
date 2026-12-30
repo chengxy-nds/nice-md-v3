@@ -200,10 +200,12 @@ import { flushDesktopConfigBackup } from '../utils/desktopConfigBackup';
 import {
   isDesktopLocalFolderSupported,
   isLocalFolderSupported,
+  isAbsoluteLocalPath,
   getLocalFolderConfig,
   saveLocalFolderConfig,
   clearLocalFolderConfig,
   pickLocalStorageFolder,
+  pickLocalAssetsFolder,
   syncWorkspaceToLocalFolder,
   loadWorkspaceFromLocalFolder,
   openConfiguredLocalFolder
@@ -217,10 +219,21 @@ const props = defineProps({
   initialTab: {
     type: String,
     default: ''
+  },
+  updateInfo: {
+    type: Object,
+    default: () => ({
+      status: 'idle',
+      hasUpdate: false,
+      checking: false,
+      currentVersion: '',
+      latestVersion: '',
+      result: null
+    })
   }
 });
 
-const emit = defineEmits(['close', 'sync-complete', 'toast']);
+const emit = defineEmits(['close', 'sync-complete', 'toast', 'check-update', 'open-update']);
 
 function notifyToast(msg, type = '') {
   if (!msg) return;
@@ -1746,6 +1759,79 @@ async function handleClearLocalFolder() {
   void flushDesktopConfigBackup();
 }
 
+const localAssetsDirDisplay = computed(() => {
+  const custom = (localFolderConfig.value?.assetsDir || '').trim();
+  if (custom) return custom;
+  if (localFolderConfig.value?.enabled) return '默认：当前文档目录下的 assets/';
+  return '默认：assets/';
+});
+
+const localAssetsDirIsCustom = computed(() => Boolean((localFolderConfig.value?.assetsDir || '').trim()));
+const localAssetsDirIsAbsolute = computed(() => isAbsoluteLocalPath(localFolderConfig.value?.assetsDir || ''));
+
+async function handlePickLocalAssetsFolder() {
+  if (localFolderBusy.value) return;
+  soundEngine.playClick();
+  localFolderBusy.value = true;
+  try {
+    const picked = await pickLocalAssetsFolder();
+    localFolderConfig.value = picked.config;
+    if (picked.error) {
+      notifyToast(picked.error, 'warning');
+      return;
+    }
+    if (picked.canceled) return;
+    soundEngine.playChime();
+    notifyToast('已更新本地图床目录', 'success');
+    void flushDesktopConfigBackup();
+  } finally {
+    localFolderBusy.value = false;
+  }
+}
+
+async function handleOpenLocalAssetsFolder() {
+  soundEngine.playClick();
+  const custom = (localFolderConfig.value?.assetsDir || '').trim();
+  if (!custom || !isAbsoluteLocalPath(custom)) return;
+  const res = await openConfiguredLocalFolder(custom);
+  if (!res?.success && res?.error) {
+    notifyToast(res.error, 'warning');
+  }
+}
+
+function handleResetLocalAssetsDir() {
+  soundEngine.playClick();
+  localFolderConfig.value = saveLocalFolderConfig({ assetsDir: '' });
+  notifyToast('已恢复默认 assets/ 目录', 'success');
+  void flushDesktopConfigBackup();
+}
+
+const currentAppVersionText = computed(() => {
+  const ver = String(props.updateInfo?.currentVersion || '').trim();
+  return ver ? (ver.startsWith('v') ? ver : `v${ver}`) : 'v—';
+});
+
+const appUpdateStatusText = computed(() => {
+  if (props.updateInfo?.checking) return '正在检查…';
+  if (props.updateInfo?.hasUpdate && props.updateInfo?.latestVersion) {
+    return `发现新版本 v${props.updateInfo.latestVersion}`;
+  }
+  if (props.updateInfo?.status === 'up-to-date') return '已是最新版本';
+  if (props.updateInfo?.status === 'error') {
+    return props.updateInfo?.result?.error || '检查失败，请稍后重试';
+  }
+  return '点击检查新版本';
+});
+
+function handleGeneralUpdateAction() {
+  soundEngine.playClick();
+  if (props.updateInfo?.hasUpdate) {
+    emit('open-update');
+    return;
+  }
+  emit('check-update');
+}
+
 const darkThemeStyle = ref(loadDarkThemeStyle());
 const systemPrefersDark = ref(getSystemPrefersDark());
 
@@ -2798,7 +2884,7 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || ac
                       <span v-if="localFolderLastSavedText" class="local-folder-saved-at"> · 最近写入 {{ localFolderLastSavedText }}</span>
                     </template>
                     <template v-else>
-                      未配置云同步时，可将全部文档按分组导出为本地 Markdown 文件持续保存。
+                      关联后，文档与云同步内容会自动保存到本地。
                     </template>
                   </p>
                 </div>
@@ -2852,6 +2938,49 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || ac
                 </div>
               </div>
 
+              <div v-if="localFolderConfig.enabled || localFolderDesktopSupported" class="general-row general-row-local-folder">
+                <div class="general-row-info">
+                  <div class="general-row-title-line">
+                    <span class="general-row-title">本地图床目录</span>
+                  </div>
+                  <p class="general-row-desc">
+                    <span :class="localAssetsDirIsCustom ? 'local-folder-path' : ''" :title="localAssetsDirDisplay">{{ localAssetsDirDisplay }}</span>
+                  </p>
+                </div>
+                <div class="local-folder-actions">
+                  <button
+                    v-if="localFolderDesktopSupported"
+                    type="button"
+                    class="local-folder-btn"
+                    :disabled="localFolderBusy"
+                    @click="handlePickLocalAssetsFolder"
+                  >
+                    <FolderOpen :size="13" aria-hidden="true" />
+                    <span>{{ localAssetsDirIsCustom ? '更换目录' : '选择目录' }}</span>
+                  </button>
+                  <button
+                    v-if="localFolderDesktopSupported && localAssetsDirIsAbsolute"
+                    type="button"
+                    class="local-folder-btn"
+                    :disabled="localFolderBusy"
+                    @click="handleOpenLocalAssetsFolder"
+                    aria-label="打开本地图床目录"
+                    title="在文件管理器中打开"
+                  >
+                    <ExternalLink :size="13" aria-hidden="true" />
+                  </button>
+                  <button
+                    v-if="localAssetsDirIsCustom"
+                    type="button"
+                    class="local-folder-btn"
+                    :disabled="localFolderBusy"
+                    @click="handleResetLocalAssetsDir"
+                  >
+                    恢复默认
+                  </button>
+                </div>
+              </div>
+
               <div v-if="localFolderConfig.enabled" class="general-row">
                 <div class="general-row-info">
                   <div class="general-row-title-line">
@@ -2891,6 +3020,39 @@ const isPlatformTabActive = computed(() => activeTab.value === 'platforms' || ac
                   />
                   <span class="slider"></span>
                 </label>
+              </div>
+            </div>
+          </section>
+
+          <section class="general-section">
+            <div class="general-section-label">版本与更新</div>
+            <div class="general-group-card">
+              <div class="general-row">
+                <div class="general-row-info">
+                  <div class="general-row-title-line">
+                    <span class="general-row-title">当前版本</span>
+                    <span class="general-version-tag">{{ currentAppVersionText }}</span>
+                  </div>
+                  <p
+                    class="general-row-desc"
+                    :class="{
+                      'is-update-available': updateInfo?.hasUpdate,
+                      'is-update-error': updateInfo?.status === 'error'
+                    }"
+                  >
+                    {{ appUpdateStatusText }}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  class="local-folder-btn"
+                  :class="{ 'is-primary': updateInfo?.hasUpdate }"
+                  :disabled="Boolean(updateInfo?.checking)"
+                  @click="handleGeneralUpdateAction"
+                >
+                  <RefreshCw :size="13" :class="{ 'is-spinning': Boolean(updateInfo?.checking) }" aria-hidden="true" />
+                  <span>{{ updateInfo?.checking ? '检查中…' : (updateInfo?.hasUpdate ? '查看更新' : '检查更新') }}</span>
+                </button>
               </div>
             </div>
           </section>

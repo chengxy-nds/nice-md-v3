@@ -13,8 +13,10 @@ export interface LocalFolderConfig {
   enabled: boolean;
   folderPath: string;
   folderName: string;
+  assetsDir?: string;
   autoSave: boolean;
   lastSavedAt: number;
+  userDisabled?: boolean;
 }
 
 export interface LocalFolderDocLike {
@@ -150,8 +152,10 @@ export function getLocalFolderConfig(): LocalFolderConfig {
     enabled: false,
     folderPath: '',
     folderName: '',
+    assetsDir: '',
     autoSave: true,
     lastSavedAt: 0,
+    userDisabled: false,
   };
   try {
     if (typeof localStorage === 'undefined') return fallback;
@@ -162,8 +166,10 @@ export function getLocalFolderConfig(): LocalFolderConfig {
       enabled: Boolean(parsed?.enabled && (parsed?.folderPath || parsed?.folderName)),
       folderPath: typeof parsed?.folderPath === 'string' ? parsed.folderPath : '',
       folderName: typeof parsed?.folderName === 'string' ? parsed.folderName : '',
+      assetsDir: typeof parsed?.assetsDir === 'string' ? parsed.assetsDir : '',
       autoSave: parsed?.autoSave !== false,
       lastSavedAt: Number(parsed?.lastSavedAt) || 0,
+      userDisabled: Boolean(parsed?.userDisabled),
     };
   } catch {
     return fallback;
@@ -195,7 +201,61 @@ export function clearLocalFolderConfig(): LocalFolderConfig {
     folderPath: '',
     folderName: '',
     lastSavedAt: 0,
+    userDisabled: true,
   });
+}
+
+/**
+ * Pure helper: checks whether an absolute path looks like a local filesystem path
+ * (POSIX `/...` or Windows `C:\...` / `C:/...`).
+ */
+export function isAbsoluteLocalPath(value: string): boolean {
+  const s = String(value || '').trim();
+  return s.startsWith('/') || /^[a-zA-Z]:[\\/]/.test(s);
+}
+
+/**
+ * Pure helper: if `targetPath` is inside `rootPath`, returns the clean relative
+ * subdir (e.g. `images` or `media/imgs`). Returns `null` if outside root.
+ */
+export function resolveRelativeSubdirIfInside(rootPath: string, targetPath: string): string | null {
+  const root = String(rootPath || '').replace(/\\/g, '/').replace(/\/+$/, '');
+  const target = String(targetPath || '').replace(/\\/g, '/').replace(/\/+$/, '');
+  if (!root || !target) return null;
+  const rootLower = root.toLowerCase();
+  const targetLower = target.toLowerCase();
+  if (targetLower === rootLower) return '';
+  if (!targetLower.startsWith(`${rootLower}/`)) return null;
+  return target.slice(root.length + 1);
+}
+
+/**
+ * Ensures the Electron desktop client has a sensible default local storage folder
+ * (`<Documents>/EasyMD`) on first launch without overriding an explicit user choice.
+ */
+export async function ensureDefaultDesktopLocalFolder(): Promise<LocalFolderConfig> {
+  const current = getLocalFolderConfig();
+  if (!isDesktopLocalFolderSupported()) return current;
+  if (current.enabled && current.folderPath) return current;
+  if (current.userDisabled) return current;
+
+  const getter = (window as any).electronAPI?.getDefaultLocalFolder;
+  if (typeof getter !== 'function') return current;
+
+  try {
+    const res = await getter();
+    const defaultPath = typeof res?.path === 'string' ? res.path.trim() : '';
+    if (!defaultPath) return current;
+    return saveLocalFolderConfig({
+      enabled: true,
+      folderPath: defaultPath,
+      folderName: extractBaseFolderName(defaultPath) || 'EasyMD',
+      autoSave: true,
+      userDisabled: false,
+    });
+  } catch {
+    return current;
+  }
 }
 
 export function hasActiveLocalFolderSession(): boolean {
@@ -389,6 +449,7 @@ export async function pickLocalStorageFolder(): Promise<{
       enabled: true,
       folderPath: res.path,
       folderName: extractBaseFolderName(res.path),
+      userDisabled: false,
     });
     return { canceled: false, config: cfg };
   }
@@ -555,13 +616,46 @@ export async function loadWorkspaceFromLocalFolder(): Promise<{
   return { success: false, error: '请先点击「选择文件夹」以授权读取' };
 }
 
-export async function openConfiguredLocalFolder(): Promise<{ success: boolean; error?: string }> {
-  const cfg = getLocalFolderConfig();
-  if (!cfg.folderPath) return { success: false, error: '尚未选择本地文件夹' };
+export async function openConfiguredLocalFolder(customPath?: string): Promise<{ success: boolean; error?: string }> {
+  const target = typeof customPath === 'string' && customPath.trim()
+    ? customPath.trim()
+    : getLocalFolderConfig().folderPath;
+  if (!target) return { success: false, error: '尚未选择本地文件夹' };
   if (isDesktopLocalFolderSupported()) {
-    return await (window as any).electronAPI.openLocalFolder(cfg.folderPath);
+    return await (window as any).electronAPI.openLocalFolder(target);
   }
   return { success: false, error: '仅桌面客户端支持直接打开系统文件夹' };
+}
+
+/**
+ * Lets desktop users choose a dedicated local image directory.
+ * If inside the active workspace folder, stores a clean relative subdir name.
+ */
+export async function pickLocalAssetsFolder(): Promise<{
+  canceled: boolean;
+  config: LocalFolderConfig;
+  error?: string;
+}> {
+  const current = getLocalFolderConfig();
+  if (!isDesktopLocalFolderSupported()) {
+    return {
+      canceled: true,
+      config: current,
+      error: '自定义本地图床目录仅支持桌面客户端',
+    };
+  }
+  const res = await (window as any).electronAPI.pickLocalFolder({
+    title: '选择本地图床目录',
+  });
+  if (!res || res.canceled || !res.path) {
+    return { canceled: true, config: current };
+  }
+  const insideRel = current.folderPath
+    ? resolveRelativeSubdirIfInside(current.folderPath, res.path)
+    : null;
+  const assetsDir = insideRel !== null ? (insideRel || 'assets') : res.path;
+  const cfg = saveLocalFolderConfig({ assetsDir });
+  return { canceled: false, config: cfg };
 }
 
 const MIME_EXT_MAP: Record<string, string> = {
@@ -613,8 +707,9 @@ export function buildLocalImageAssetPath(
   docRelativeDir: string,
   originalName: string,
   mimeType = 'image/png',
-  existingNames: Set<string> = new Set()
-): { relativePath: string; markdownPath: string; fileName: string } {
+  existingNames: Set<string> = new Set(),
+  customAssetsDir = ''
+): { relativePath: string; markdownPath: string; fileName: string; externalDir?: string } {
   const safeDir = normalizeLocalAssetPath(docRelativeDir);
   const rawBase = String(originalName || '').replace(/\.[^.]+$/, '');
   const extFromName = (String(originalName || '').match(/\.([a-zA-Z0-9]{2,5})$/) || [])[1]?.toLowerCase();
@@ -634,35 +729,80 @@ export function buildLocalImageAssetPath(
     suffix++;
   }
 
-  const relativePath = safeDir ? `${safeDir}/assets/${fileName}` : `assets/${fileName}`;
+  const trimmedAssets = String(customAssetsDir || '').trim();
+  if (trimmedAssets && isAbsoluteLocalPath(trimmedAssets)) {
+    return {
+      relativePath: fileName,
+      markdownPath: `./assets/${fileName}`,
+      fileName,
+      externalDir: trimmedAssets,
+    };
+  }
+
+  const subdir = normalizeLocalAssetPath(trimmedAssets) || 'assets';
+  const relativePath = safeDir ? `${safeDir}/${subdir}/${fileName}` : `${subdir}/${fileName}`;
   return {
     relativePath,
-    markdownPath: `./assets/${fileName}`,
+    markdownPath: `./${subdir}/${fileName}`,
     fileName,
   };
 }
 
+function guessImageMimeFromPath(filePath: string): string {
+  const ext = (String(filePath || '').match(/\.([a-zA-Z0-9]{2,5})(?:[?#].*)?$/) || [])[1]?.toLowerCase() || '';
+  if (ext === 'jpg' || ext === 'jpeg') return 'image/jpeg';
+  if (ext === 'webp') return 'image/webp';
+  if (ext === 'gif') return 'image/gif';
+  if (ext === 'svg') return 'image/svg+xml';
+  if (ext === 'bmp') return 'image/bmp';
+  if (ext === 'avif') return 'image/avif';
+  return 'image/png';
+}
+
+function cacheAssetBlobUrl(key: string, blob: Blob): string | null {
+  if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return null;
+  const existingUrl = localAssetBlobCache.get(key);
+  if (existingUrl) {
+    try {
+      URL.revokeObjectURL(existingUrl);
+    } catch {
+      // ignore
+    }
+  }
+  const url = URL.createObjectURL(blob);
+  localAssetBlobCache.set(key, url);
+  return url;
+}
+
 /**
- * Writes a binary image file into the active local folder session.
+ * Writes a binary image file into the active local folder session (or configured external assetsDir on desktop).
  */
 export async function writeLocalAssetFile(
   relativePath: string,
-  blob: Blob
+  blob: Blob,
+  externalDir?: string
 ): Promise<{ success: boolean; relativePath?: string; error?: string }> {
   const normalized = normalizeLocalAssetPath(relativePath);
   if (!normalized) return { success: false, error: '无效的资源路径' };
 
   if (isDesktopLocalFolderSupported() && (window as any).electronAPI?.writeLocalBinaryFile) {
     const cfg = getLocalFolderConfig();
-    if (!cfg.folderPath) return { success: false, error: '请先选择本地文件夹' };
+    const targetFolder = externalDir && isAbsoluteLocalPath(externalDir)
+      ? externalDir
+      : cfg.folderPath;
+    if (!targetFolder) return { success: false, error: '请先选择本地文件夹' };
     try {
       const arrayBuf = await blob.arrayBuffer();
       const res = await (window as any).electronAPI.writeLocalBinaryFile({
-        folderPath: cfg.folderPath,
+        folderPath: targetFolder,
         relativePath: normalized,
         bytes: new Uint8Array(arrayBuf),
       });
-      if (res?.success) return { success: true, relativePath: normalized };
+      if (res?.success) {
+        const cacheKey = externalDir ? `ext:${normalized}` : normalized;
+        cacheAssetBlobUrl(cacheKey, blob);
+        return { success: true, relativePath: normalized };
+      }
       return { success: false, error: res?.error || '写入本地图片失败' };
     } catch (err: any) {
       return { success: false, error: err?.message || '写入本地图片失败' };
@@ -683,18 +823,7 @@ export async function writeLocalAssetFile(
       await writable.write(blob);
       await writable.close();
 
-      // Cache object URL immediately so preview renders without a second disk read.
-      const existingUrl = localAssetBlobCache.get(normalized);
-      if (existingUrl) {
-        try {
-          URL.revokeObjectURL(existingUrl);
-        } catch {
-          // ignore
-        }
-      }
-      if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
-        localAssetBlobCache.set(normalized, URL.createObjectURL(blob));
-      }
+      cacheAssetBlobUrl(normalized, blob);
       return { success: true, relativePath: normalized };
     } catch (err: any) {
       return { success: false, error: err?.message || '写入本地图片失败' };
@@ -706,7 +835,7 @@ export async function writeLocalAssetFile(
 
 /**
  * Resolves a relative image path (e.g. `./assets/cover.png`) to a cached `blob:` URL
- * inside the active browser local folder session.
+ * inside the active Electron or browser local folder session.
  */
 export async function resolveLocalAssetBlobUrl(
   rawPath: string,
@@ -717,6 +846,8 @@ export async function resolveLocalAssetBlobUrl(
     ? normalizeLocalAssetPath(`${docRelativeDir}/${rawPath}`)
     : normalizeLocalAssetPath(rawPath);
   const rootFallback = normalizeLocalAssetPath(rawPath);
+  const fileNameOnly = rootFallback.split('/').pop() || rootFallback;
+  const extKey = `ext:${fileNameOnly}`;
 
   if (localAssetBlobCache.has(candidate)) {
     return localAssetBlobCache.get(candidate) || null;
@@ -724,6 +855,42 @@ export async function resolveLocalAssetBlobUrl(
   if (localAssetBlobCache.has(rootFallback)) {
     return localAssetBlobCache.get(rootFallback) || null;
   }
+  if (localAssetBlobCache.has(extKey)) {
+    return localAssetBlobCache.get(extKey) || null;
+  }
+
+  if (isDesktopLocalFolderSupported() && (window as any).electronAPI?.readLocalBinaryFile) {
+    const cfg = getLocalFolderConfig();
+    const tryDesktopRead = async (folderPath: string, rel: string, cacheKey: string): Promise<string | null> => {
+      if (!folderPath || !rel) return null;
+      try {
+        const res = await (window as any).electronAPI.readLocalBinaryFile({
+          folderPath,
+          relativePath: rel,
+        });
+        if (!res?.success || !res.bytes) return null;
+        const blob = new Blob([res.bytes], { type: guessImageMimeFromPath(rel) });
+        return cacheAssetBlobUrl(cacheKey, blob);
+      } catch {
+        return null;
+      }
+    };
+
+    if (cfg.folderPath) {
+      const hit = await tryDesktopRead(cfg.folderPath, candidate, candidate);
+      if (hit) return hit;
+      if (candidate !== rootFallback) {
+        const fallbackHit = await tryDesktopRead(cfg.folderPath, rootFallback, rootFallback);
+        if (fallbackHit) return fallbackHit;
+      }
+    }
+    if (cfg.assetsDir && isAbsoluteLocalPath(cfg.assetsDir)) {
+      const extHit = await tryDesktopRead(cfg.assetsDir, fileNameOnly, extKey);
+      if (extHit) return extHit;
+    }
+    return null;
+  }
+
   if (!browserDirHandle) return null;
 
   const tryRead = async (rel: string): Promise<string | null> => {
@@ -737,9 +904,7 @@ export async function resolveLocalAssetBlobUrl(
       }
       const fileHandle = await dir.getFileHandle(fileName);
       const file = await fileHandle.getFile();
-      const url = URL.createObjectURL(file);
-      localAssetBlobCache.set(rel, url);
-      return url;
+      return cacheAssetBlobUrl(rel, file);
     } catch {
       return null;
     }
@@ -747,4 +912,5 @@ export async function resolveLocalAssetBlobUrl(
 
   return (await tryRead(candidate)) || (candidate !== rootFallback ? await tryRead(rootFallback) : null);
 }
+
 

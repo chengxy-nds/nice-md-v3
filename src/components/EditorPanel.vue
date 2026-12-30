@@ -70,12 +70,14 @@ import {
 } from '../utils/editorPreferences';
 import { showConfirm } from '../utils/confirmDialog';
 import {
-  countDocWords,
-  countDocChars,
-  countDocLines,
-  countDocImages,
+  computeDocStats,
   extractDocImages
 } from '../utils/docStats';
+import {
+  computeAdaptiveModelSyncMs,
+  computeAdaptiveStatsDelayMs,
+  shouldEnableSelectionMatchHighlight
+} from '../utils/editorPerformance';
 import { writeTextToClipboard } from '../utils/clipboard';
 import {
   detectUrlAtOffset,
@@ -97,10 +99,7 @@ import {
   migrateArticleImages
 } from '../utils/articleImageMigrator';
 import {
-  liveMarkdownCompartment,
-  getLiveMarkdownExtension
-} from '../utils/liveMarkdownExtension';
-import {
+  getLocalFolderConfig,
   hasActiveLocalFolderSession,
   buildLocalImageAssetPath,
   writeLocalAssetFile
@@ -119,7 +118,7 @@ import {
   keymap,
   Decoration
 } from '@codemirror/view';
-import { EditorSelection, EditorState, RangeSetBuilder, StateEffect, StateField } from '@codemirror/state';
+import { Compartment, EditorSelection, EditorState, RangeSetBuilder, StateEffect, StateField } from '@codemirror/state';
 import {
   indentOnInput,
   syntaxHighlighting,
@@ -182,10 +181,6 @@ const props = defineProps({
     default: () => []
   },
   isCloudSyncing: {
-    type: Boolean,
-    default: false
-  },
-  liveWysiwyg: {
     type: Boolean,
     default: false
   },
@@ -991,8 +986,8 @@ function onTextSelect(e = null) {
   if (cmView) {
     const sel = cmView.state.selection.main;
     if (sel.empty) {
-      hasFloatSelection.value = false;
-      showFloatBar.value = false;
+      if (hasFloatSelection.value) hasFloatSelection.value = false;
+      if (showFloatBar.value) showFloatBar.value = false;
       return;
     }
     hasFloatSelection.value = true;
@@ -1235,7 +1230,8 @@ function openUrlLightbox(url, name = '', explicitIndex = -1) {
 }
 
 function openFirstDocImageLightbox() {
-  const first = editorImages.value[0];
+  flushPendingCodeMirrorSync();
+  const first = extractDocImages(editorText.value)[0];
   if (!first) return;
   openUrlLightbox(first.url, first.alt || '图片 1', 0);
 }
@@ -1255,8 +1251,11 @@ function closeUrlLightbox() {
 }
 
 // 编辑区灯箱里左右切换文中的图：按正文出现顺序提取全部图片（含 =WxH 尺寸图片与 <img>），
-// 与底部状态栏“N 图”统计完全一致。
-const editorImages = computed(() => extractDocImages(editorText.value));
+// 仅在灯箱打开时惰性提取，避免编辑大文档时每次输入都全量正则扫描。
+const editorImages = computed(() => {
+  if (!lightboxImageUrl.value && !lightboxRawUrl.value) return [];
+  return extractDocImages(editorText.value);
+});
 
 const lightboxImageIndex = computed(() => {
   if (!lightboxRawUrl.value) return -1;
@@ -1762,12 +1761,19 @@ async function processImageInsertion(file) {
   // 1. If a local folder session is active (and no cloud OSS is explicitly enabled),
   // archive the binary image to ./assets/<clean-name>.<ext> with a clean relative link.
   if (hasActiveLocalFolderSession() && !isStorageEnabled()) {
-    const asset = buildLocalImageAssetPath(props.localDocDir || '', file.name || `${alt}.png`, file.type);
-    const saved = await writeLocalAssetFile(asset.relativePath, file);
+    const folderCfg = getLocalFolderConfig();
+    const asset = buildLocalImageAssetPath(
+      props.localDocDir || '',
+      file.name || `${alt}.png`,
+      file.type,
+      new Set(),
+      folderCfg.assetsDir || ''
+    );
+    const saved = await writeLocalAssetFile(asset.relativePath, file, asset.externalDir);
     if (saved.success) {
       insertTextAtCursor(`![${alt}](${asset.markdownPath})`);
       soundEngine.playClick();
-      emit('toast', `已归档至 ${asset.markdownPath}`);
+      emit('toast', asset.externalDir ? `已保存至本地图床目录` : `已归档至 ${asset.markdownPath}`);
       return;
     }
   }
@@ -1947,6 +1953,11 @@ const clearContent = async () => {
     danger: true
   });
   if (ok) {
+    if (pendingDocSyncTimer) {
+      clearTimeout(pendingDocSyncTimer);
+      pendingDocSyncTimer = null;
+    }
+    hasPendingDocSync = false;
     editorText.value = '';
     emit('update:modelValue', '');
     soundEngine.playClick('backspace');
@@ -1960,13 +1971,48 @@ const lineNumbers = computed(() => {
   return Array.from({ length: Math.max(lines, 1) }, (_, i) => i + 1);
 });
 
-const liveStats = computed(() => ({
-  words: countDocWords(editorText.value),
-  zi: countDocChars(editorText.value),
-  lines: countDocLines(editorText.value),
-  images: countDocImages(editorText.value)
-}));
-const displayStats = liveStats;
+const displayStats = ref(computeDocStats(editorText.value));
+let statsTimer = null;
+let statsIdleId = null;
+
+function cancelScheduledStatsUpdate() {
+  if (statsTimer) {
+    clearTimeout(statsTimer);
+    statsTimer = null;
+  }
+  if (statsIdleId !== null && typeof window !== 'undefined' && typeof window.cancelIdleCallback === 'function') {
+    window.cancelIdleCallback(statsIdleId);
+    statsIdleId = null;
+  }
+}
+
+function scheduleStatsUpdate(immediate = false) {
+  cancelScheduledStatsUpdate();
+  if (immediate) {
+    displayStats.value = computeDocStats(editorText.value);
+    return;
+  }
+  const text = editorText.value || '';
+  const delay = computeAdaptiveStatsDelayMs(text.length);
+  statsTimer = setTimeout(() => {
+    statsTimer = null;
+    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+      statsIdleId = window.requestIdleCallback(() => {
+        statsIdleId = null;
+        displayStats.value = computeDocStats(editorText.value);
+      }, { timeout: 1000 });
+    } else {
+      displayStats.value = computeDocStats(editorText.value);
+    }
+  }, delay);
+}
+
+watch(editorText, () => {
+  scheduleStatsUpdate(false);
+});
+watch(() => props.docId, () => {
+  scheduleStatsUpdate(true);
+});
 
 // Handle Drag & Drop
 const onDragOver = (e) => {
@@ -2429,14 +2475,14 @@ function buildCmExtensions() {
 
   const updateListener = EditorView.updateListener.of((update) => {
     if (update.docChanged) {
-      hideUrlPreviewImmediately();
-      isUpdatingFromCodeMirror = true;
-      const text = update.state.doc.toString();
-      editorText.value = text;
-      emit('update:modelValue', text);
-      isUpdatingFromCodeMirror = false;
+      if (hoveredUrlInfo.value) {
+        hideUrlPreviewImmediately();
+      }
+      const docLen = update.state.doc.length;
+      syncSelectionMatchExtension(docLen);
+      scheduleCodeMirrorModelSync(docLen);
     }
-    if (update.docChanged || update.geometryChanged || update.viewportChanged) {
+    if (showEditorMinimap.value && (update.docChanged || update.geometryChanged || update.viewportChanged)) {
       scheduleMinimapMetricsSync();
     }
   });
@@ -2457,20 +2503,24 @@ function buildCmExtensions() {
     rectangularSelection(),
     crosshairCursor(),
     highlightActiveLine(),
-    highlightSelectionMatches(),
+    selectionMatchCompartment.of(highlightSelectionMatches()),
     cmPlaceholder("从这里开始写作… 支持 Markdown，也可以直接粘贴或拖入文件。"),
     markdown(),
     EditorView.lineWrapping,
     zhuqueDecorationsField,
-    liveMarkdownCompartment.of(getLiveMarkdownExtension(props.liveWysiwyg)),
     customMarkdownTheme,
     EditorView.domEventHandlers({
       focus: () => {
         emit('focusActive', 'editor');
         emit('editor-click');
       },
+      blur: () => {
+        flushPendingCodeMirrorSync();
+      },
       mousedown: () => {
-        hideUrlPreviewImmediately();
+        if (hoveredUrlInfo.value) {
+          hideUrlPreviewImmediately();
+        }
       },
       mousemove: (e) => {
         handleEditorMouseMove(e);
@@ -2518,6 +2568,59 @@ function buildCmExtensions() {
   return cachedCmExtensions;
 }
 
+const selectionMatchCompartment = new Compartment();
+let activeSelectionMatchEnabled = true;
+let pendingDocSyncTimer = null;
+let hasPendingDocSync = false;
+
+function syncSelectionMatchExtension(docLength, force = false) {
+  if (!cmView) return;
+  const shouldEnable = shouldEnableSelectionMatchHighlight(docLength);
+  if (!force && shouldEnable === activeSelectionMatchEnabled) return;
+  activeSelectionMatchEnabled = shouldEnable;
+  cmView.dispatch({
+    effects: selectionMatchCompartment.reconfigure(shouldEnable ? highlightSelectionMatches() : [])
+  });
+}
+
+function flushPendingCodeMirrorSync() {
+  if (pendingDocSyncTimer) {
+    clearTimeout(pendingDocSyncTimer);
+    pendingDocSyncTimer = null;
+  }
+  if (!hasPendingDocSync || !cmView) {
+    hasPendingDocSync = false;
+    return;
+  }
+  hasPendingDocSync = false;
+  const text = cmView.state.doc.toString();
+  isUpdatingFromCodeMirror = true;
+  editorText.value = text;
+  emit('update:modelValue', text);
+  isUpdatingFromCodeMirror = false;
+}
+
+function scheduleCodeMirrorModelSync(docLength) {
+  const delay = computeAdaptiveModelSyncMs(docLength);
+  if (delay <= 0) {
+    if (pendingDocSyncTimer) {
+      clearTimeout(pendingDocSyncTimer);
+      pendingDocSyncTimer = null;
+    }
+    hasPendingDocSync = true;
+    flushPendingCodeMirrorSync();
+    return;
+  }
+  hasPendingDocSync = true;
+  if (pendingDocSyncTimer) {
+    clearTimeout(pendingDocSyncTimer);
+  }
+  pendingDocSyncTimer = setTimeout(() => {
+    pendingDocSyncTimer = null;
+    flushPendingCodeMirrorSync();
+  }, delay);
+}
+
 function initCodeMirror() {
   if (!cmContainerRef.value || cmView) return;
 
@@ -2532,12 +2635,8 @@ function initCodeMirror() {
     state: initialState,
     parent: cmContainerRef.value
   });
+  syncSelectionMatchExtension(cmView.state.doc.length, true);
 
-  if (cacheHit) {
-    cmView.dispatch({
-      effects: liveMarkdownCompartment.reconfigure(getLiveMarkdownExtension(Boolean(props.liveWysiwyg)))
-    });
-  }
   if (cacheHit && cached.scrollTop > 0 && cmView.scrollDOM) {
     requestAnimationFrame(() => {
       if (!cmView?.scrollDOM) return;
@@ -2552,8 +2651,12 @@ function initCodeMirror() {
   // Handle CodeMirror scroll for sync preview & minimap
   if (cmView && cmView.scrollDOM) {
     cmView.scrollDOM.addEventListener('scroll', () => {
-      hideUrlPreviewImmediately();
-      scheduleMinimapMetricsSync();
+      if (hoveredUrlInfo.value) {
+        hideUrlPreviewImmediately();
+      }
+      if (showEditorMinimap.value) {
+        scheduleMinimapMetricsSync();
+      }
       if (isProgrammaticEditorScroll) return;
       if (props.syncScrollEnabled && props.activePane === 'editor' && cmView.scrollDOM) {
         const scrollHeight = cmView.scrollDOM.scrollHeight - cmView.scrollDOM.clientHeight;
@@ -2575,19 +2678,13 @@ function initCodeMirror() {
   }
 }
 
-watch(() => props.liveWysiwyg, (enabled) => {
-  if (!cmView) return;
-  cmView.dispatch({
-    effects: liveMarkdownCompartment.reconfigure(getLiveMarkdownExtension(Boolean(enabled)))
-  });
-});
-
 watch(isSyntaxHighlightActive, (active) => {
   if (active) {
     nextTick(() => {
       initCodeMirror();
     });
   } else if (cmView) {
+    flushPendingCodeMirrorSync();
     if (props.docId) {
       editorStateCache.set(props.docId, {
         state: cmView.state,
@@ -2605,16 +2702,24 @@ let lastSyncedDocId = props.docId;
 watch([() => props.docId, () => props.modelValue], ([newDocId, newVal]) => {
   const prevDocId = lastSyncedDocId;
   const docSwitched = newDocId !== prevDocId;
-  if (docSwitched && cmView && prevDocId) {
-    editorStateCache.set(prevDocId, {
-      state: cmView.state,
-      scrollTop: cmView.scrollDOM ? cmView.scrollDOM.scrollTop : 0,
-      rawText: editorText.value ?? ''
-    });
+  if (docSwitched) {
+    if (pendingDocSyncTimer) {
+      clearTimeout(pendingDocSyncTimer);
+      pendingDocSyncTimer = null;
+    }
+    const pendingRawText = hasPendingDocSync && cmView ? cmView.state.doc.toString() : (editorText.value ?? '');
+    hasPendingDocSync = false;
+    if (cmView && prevDocId) {
+      editorStateCache.set(prevDocId, {
+        state: cmView.state,
+        scrollTop: cmView.scrollDOM ? cmView.scrollDOM.scrollTop : 0,
+        rawText: pendingRawText
+      });
+    }
   }
   lastSyncedDocId = newDocId;
 
-  if (isUpdatingFromCodeMirror && !docSwitched) return;
+  if (!docSwitched && (isUpdatingFromCodeMirror || hasPendingDocSync)) return;
   const val = newVal ?? '';
   if (editorText.value !== val) {
     editorText.value = val;
@@ -2625,9 +2730,7 @@ watch([() => props.docId, () => props.modelValue], ([newDocId, newVal]) => {
       const cacheHit = Boolean(cached && (cached.rawText !== undefined ? cached.rawText === val : cached.state.doc.toString() === val));
       if (cacheHit) {
         cmView.setState(cached.state);
-        cmView.dispatch({
-          effects: liveMarkdownCompartment.reconfigure(getLiveMarkdownExtension(Boolean(props.liveWysiwyg)))
-        });
+        syncSelectionMatchExtension(cmView.state.doc.length, true);
         const targetScroll = cached.scrollTop || 0;
         requestAnimationFrame(() => {
           if (!cmView?.scrollDOM) return;
@@ -2643,6 +2746,7 @@ watch([() => props.docId, () => props.modelValue], ([newDocId, newVal]) => {
           extensions: buildCmExtensions()
         });
         cmView.setState(nextState);
+        syncSelectionMatchExtension(cmView.state.doc.length, true);
         if (cmView.scrollDOM) {
           isProgrammaticEditorScroll = true;
           cmView.scrollDOM.scrollTop = 0;
@@ -2672,7 +2776,9 @@ watch([() => props.docId, () => props.modelValue], ([newDocId, newVal]) => {
   } else if (textareaRef.value && textareaRef.value.value !== val) {
     textareaRef.value.value = val;
   }
-  scheduleMinimapMetricsSync();
+  if (showEditorMinimap.value) {
+    scheduleMinimapMetricsSync();
+  }
 });
 
 watch(
@@ -2770,6 +2876,8 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  flushPendingCodeMirrorSync();
+  cancelScheduledStatsUpdate();
   window.removeEventListener(EDITOR_SETTINGS_UPDATED_EVENT, loadPreferences);
   window.removeEventListener('resize', updateUrlImportPosition);
   window.removeEventListener('orientationchange', updateUrlImportPosition);
@@ -2803,6 +2911,7 @@ defineExpose({
   triggerFileInput,
   clearContent,
   insertTextAtCursor,
+  flushPendingSync: flushPendingCodeMirrorSync,
   openCropper: handleStartCrop,
   setZhuqueHighlights,
   clearZhuqueHighlights,

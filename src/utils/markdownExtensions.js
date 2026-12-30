@@ -1,5 +1,6 @@
 import { marked } from 'marked';
 import hljs from './highlight';
+import { createLruCache } from './previewCache';
 import {
   isMermaidCodeLang,
   matchInlineMathPrefix,
@@ -7,6 +8,8 @@ import {
   matchParenInlineMathPrefix,
   matchBracketBlockMathPrefix
 } from './mathAndMermaid';
+
+const codeHighlightCache = createLruCache(300);
 
 export const CONTAINER_CONFIGS = {
   note: {
@@ -185,19 +188,23 @@ export function ensureMarkdownExtensions() {
           return `<div class="mermaid" data-original-code="${escapedCode}">${escapeHtml(code)}</div>`;
         }
 
-        let highlighted = '';
-        if (lang && hljs.getLanguage(lang)) {
-          try {
-            highlighted = hljs.highlight(code, { language: lang, ignoreIllegals: true }).value;
-          } catch {
-            highlighted = code;
+        const cacheKey = `${lang || 'auto'}\0${code}`;
+        let highlighted = codeHighlightCache.get(cacheKey);
+        if (highlighted === undefined) {
+          if (lang && hljs.getLanguage(lang)) {
+            try {
+              highlighted = hljs.highlight(code, { language: lang, ignoreIllegals: true }).value;
+            } catch {
+              highlighted = code;
+            }
+          } else {
+            try {
+              highlighted = hljs.highlightAuto(code).value;
+            } catch {
+              highlighted = code;
+            }
           }
-        } else {
-          try {
-            highlighted = hljs.highlightAuto(code).value;
-          } catch {
-            highlighted = code;
-          }
+          codeHighlightCache.set(cacheKey, highlighted);
         }
         return `<pre class="custom" data-lang="${lang || ''}"><code class="hljs language-${lang || 'text'}">${highlighted}</code></pre>`;
       }

@@ -146,11 +146,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
   writeDesktopConfig: (entries) => ipcRenderer.invoke('nicemd-write-desktop-config', entries),
   getDesktopPrefs: () => ipcRenderer.invoke('nicemd-get-desktop-prefs'),
   setDesktopPrefs: (prefs) => ipcRenderer.invoke('nicemd-set-desktop-prefs', prefs),
-  // Native local folder storage for Markdown documents & workspace snapshots
-  pickLocalFolder: () => ipcRenderer.invoke('nicemd-pick-local-folder'),
+  // Native local folder storage for Markdown documents, assets & workspace snapshots
+  getDefaultLocalFolder: () => ipcRenderer.invoke('nicemd-get-default-local-folder'),
+  pickLocalFolder: (options) => ipcRenderer.invoke('nicemd-pick-local-folder', options),
   openLocalFolder: (folderPath) => ipcRenderer.invoke('nicemd-open-local-folder', folderPath),
   syncLocalFolder: (payload) => ipcRenderer.invoke('nicemd-sync-local-folder', payload),
   loadLocalFolder: (payload) => ipcRenderer.invoke('nicemd-load-local-folder', payload),
+  writeLocalBinaryFile: (payload) => ipcRenderer.invoke('nicemd-write-local-binary-file', payload),
+  readLocalBinaryFile: (payload) => ipcRenderer.invoke('nicemd-read-local-binary-file', payload),
   // Integrated desktop titlebar theme sync & native menu commands
   setTitleBarTheme: (effectiveMode, darkStyle) => ipcRenderer.invoke('nicemd-set-titlebar-theme', effectiveMode, darkStyle),
   runMenuAction: (action) => ipcRenderer.invoke('nicemd-menu-action', action),

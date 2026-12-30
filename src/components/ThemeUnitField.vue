@@ -195,18 +195,19 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 4px;
+  gap: 3px;
   min-height: 16px;
 }
 
 .theme-unit-label {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
   font-size: 11.5px;
   font-weight: 400;
   color: #71717a;
   white-space: nowrap;
+  flex-shrink: 0;
   cursor: ew-resize;
   user-select: none;
   transition: color 0.14s ease;
@@ -218,28 +219,33 @@ onBeforeUnmount(() => {
 }
 
 .theme-unit-scrub-icon {
-  opacity: 0.55;
+  opacity: 0.5;
+  flex-shrink: 0;
 }
 
 .theme-unit-presets {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  justify-content: flex-end;
+  gap: 1px;
   min-width: 0;
-  overflow: hidden;
+  flex-shrink: 1;
+  flex-wrap: nowrap;
 }
 
 .theme-unit-preset-btn {
   border: none;
   background: transparent;
-  padding: 1px 4px;
+  padding: 1px 2.5px;
   border-radius: 4px;
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 400;
   font-variant-numeric: tabular-nums;
   color: #a1a1aa;
   cursor: pointer;
-  line-height: 1.3;
+  line-height: 1.25;
+  flex-shrink: 0;
+  white-space: nowrap;
   transition: background-color 0.12s ease, color 0.12s ease;
 }
 

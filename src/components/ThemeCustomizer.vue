@@ -1113,6 +1113,19 @@ function updateImageControl(prop, value) {
   updateStyle('img', prop, value);
 }
 
+const appliedAllSectionKey = ref('');
+let appliedAllSectionTimer = null;
+
+function markSectionAppliedFeedback(key) {
+  appliedAllSectionKey.value = key;
+  if (appliedAllSectionTimer) clearTimeout(appliedAllSectionTimer);
+  appliedAllSectionTimer = setTimeout(() => {
+    if (appliedAllSectionKey.value === key) {
+      appliedAllSectionKey.value = '';
+    }
+  }, 1600);
+}
+
 function applyCurrentImageToAll() {
   const target = activeImgStyle.value;
   if (!localStyles.value) localStyles.value = {};
@@ -1130,10 +1143,85 @@ function applyCurrentImageToAll() {
   localImageOverrides.value = {};
   emit('update:imageOverrides', {});
   appliedAllImgFeedback.value = true;
+  markSectionAppliedFeedback('img');
   if (appliedAllImgTimer) clearTimeout(appliedAllImgTimer);
   appliedAllImgTimer = setTimeout(() => {
     appliedAllImgFeedback.value = false;
-  }, 1800);
+  }, 1600);
+}
+
+function applySectionToAll(category) {
+  if (category === 'img') {
+    if (isEditingSingleImage.value) {
+      applyCurrentImageToAll();
+      return;
+    }
+    if (totalImageOverridesCount.value > 0) {
+      clearAllImageOverrides();
+      markSectionAppliedFeedback('img');
+      return;
+    }
+  }
+
+  const effective = getStyle(category);
+  if (!localStyles.value) localStyles.value = {};
+
+  if (category === 'inline-code') {
+    const nextCode = { ...(localStyles.value.code || {}) };
+    for (const k of INLINE_CODE_STYLE_KEYS) {
+      if (effective?.[k] !== undefined && effective[k] !== '') {
+        nextCode[k] = effective[k];
+      }
+    }
+    if (Object.keys(nextCode).length > 0) {
+      localStyles.value.code = nextCode;
+    }
+  } else if (category === 'code') {
+    const nextCode = { ...(localStyles.value.code || {}) };
+    if (effective && typeof effective === 'object') {
+      for (const [k, v] of Object.entries(effective)) {
+        if (!INLINE_CODE_STYLE_KEYS.includes(k) && v !== undefined && v !== '') {
+          nextCode[k] = v;
+        }
+      }
+    }
+    if (Object.keys(nextCode).length > 0) {
+      localStyles.value.code = nextCode;
+    }
+  } else if (effective && typeof effective === 'object') {
+    localStyles.value[category] = {
+      ...(localStyles.value[category] || {}),
+      ...effective
+    };
+  }
+
+  syncFormToCssText(true);
+  emitUpdate();
+  scheduleHistoryRecord(true);
+  markSectionAppliedFeedback(category);
+}
+
+function getApplyAllLabel(category) {
+  if (appliedAllSectionKey.value === category || (category === 'img' && appliedAllImgFeedback.value)) {
+    return '已应用';
+  }
+  if (category === 'img' && !isEditingSingleImage.value && totalImageOverridesCount.value > 0) {
+    return '统一全部';
+  }
+  return '应用全部';
+}
+
+function getApplyAllTitle(category) {
+  if (category === 'img') {
+    if (isEditingSingleImage.value) {
+      return `应用到全部图片`;
+    }
+    if (totalImageOverridesCount.value > 0) {
+      return '统一全部图片';
+    }
+    return '应用到全部图片';
+  }
+  return '应用到全部同类';
 }
 
 function resetCurrentImageToGlobal() {
@@ -2097,6 +2185,8 @@ onBeforeUnmount(() => {
     openBaselineTimer = null;
   }
   if (historyRecordTimer) clearTimeout(historyRecordTimer);
+  if (appliedAllImgTimer) clearTimeout(appliedAllImgTimer);
+  if (appliedAllSectionTimer) clearTimeout(appliedAllSectionTimer);
   document.removeEventListener('mousedown', handleGlobalOutsideClick);
   document.removeEventListener('keydown', handleGlobalEscape);
   if (themeClassObserver) {
@@ -2564,11 +2654,19 @@ defineExpose({ scrollToSection });
               <span class="section-title-line">
                 <span class="section-title-text">{{ sectionDisplayTitle(el) }}</span>
                 <span
+                  v-if="el.key === 'img' && selectedImageIndex !== null"
+                  class="section-instance-index"
+                >#{{ selectedImageIndex + 1 }}</span>
+                <span
                   v-if="inspectedSectionKey === el.key"
                   class="section-inspected-tag"
                 >
                   当前
                 </span>
+                <span
+                  v-if="el.key === 'img' && selectedImageIndex === null && totalImageOverridesCount > 0 && isSectionExpanded(el.key)"
+                  class="section-scope-count"
+                >{{ totalImageOverridesCount }}张单独</span>
                 <span
                   v-if="!hasActiveMaterial(el.key) && !isSectionExpanded(el.key)"
                   class="section-inline-preview"
@@ -2604,6 +2702,20 @@ defineExpose({ scrollToSection });
             >
               <span>素材</span>
             </button>
+            <button
+              v-if="el.key === 'img' && currentImageHasOverride && isSectionExpanded(el.key)"
+              type="button"
+              class="section-scope-link-btn"
+              title="取消此图单独样式，跟随统一设置"
+              @click.stop="resetCurrentImageToGlobal"
+            >还原</button>
+            <button
+              type="button"
+              class="section-apply-all-btn"
+              :class="{ 'is-done': appliedAllSectionKey === el.key || (el.key === 'img' && appliedAllImgFeedback) }"
+              :title="getApplyAllTitle(el.key)"
+              @click.stop="applySectionToAll(el.key)"
+            >{{ getApplyAllLabel(el.key) }}</button>
             <button
               v-if="hasSectionOverrides(el.key)"
               type="button"
@@ -3203,34 +3315,6 @@ defineExpose({ scrollToSection });
 
             <!-- Image controls (for img element) -->
             <template v-if="el.key === 'img'">
-              <!-- Single-Row Per-Image Target & Apply-to-All Bar -->
-              <div v-if="selectedImageIndex !== null" class="style-field style-field-wide img-scope-row">
-                <span class="img-scope-target">图片 #{{ selectedImageIndex + 1 }}</span>
-                <div class="img-scope-actions">
-                  <button
-                    v-if="currentImageHasOverride"
-                    type="button"
-                    class="img-scope-link-btn"
-                    title="取消此图单独样式，跟随统一设置"
-                    @click="resetCurrentImageToGlobal"
-                  >还原</button>
-                  <button
-                    type="button"
-                    class="img-scope-action-btn is-apply-all"
-                    :class="{ 'is-done': appliedAllImgFeedback }"
-                    @click="applyCurrentImageToAll"
-                  >{{ appliedAllImgFeedback ? '已应用' : '应用全部' }}</button>
-                </div>
-              </div>
-              <div v-else-if="totalImageOverridesCount > 0" class="style-field style-field-wide img-scope-row">
-                <span class="img-scope-note-text">{{ totalImageOverridesCount }} 张单独设置</span>
-                <button
-                  type="button"
-                  class="img-scope-action-btn"
-                  @click="clearAllImageOverrides"
-                >统一全部</button>
-              </div>
-
               <!-- Image alignment -->
               <div class="style-field style-field-wide">
                 <span class="field-label">对齐</span>

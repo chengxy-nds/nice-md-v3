@@ -263,7 +263,8 @@ export function compileToWeChatHtml(htmlContent, themeId = 'raw-markdown', codeT
   const wechatTypo = buildWechatTypo(theme, colors);
 
   const parser = new DOMParser();
-  const doc = parser.parseFromString(`<section>${cleanEmptyListItems(htmlContent)}</section>`, 'text/html');
+  const normalizedHtml = options?.alreadyCleaned ? htmlContent : cleanEmptyListItems(htmlContent);
+  const doc = parser.parseFromString(`<section>${normalizedHtml}</section>`, 'text/html');
   const root = doc.body.querySelector('section');
 
   // Clean empty list items (which are usually empty lines in markdown list)
@@ -2798,39 +2799,47 @@ export function compileToWeChatHtml(htmlContent, themeId = 'raw-markdown', codeT
  */
 export function cleanEmptyListItems(html) {
   if (!html) return '';
+  const hasListItems = html.includes('<li') || html.includes('<LI');
+  const hasGithubAlert = html.includes('[!');
+  if (!hasListItems && !hasGithubAlert) return html;
+
   const parser = new DOMParser();
   const doc = parser.parseFromString(html, 'text/html');
 
-  doc.querySelectorAll('li').forEach(li => {
-    const text = li.textContent.replace(/[\u200B-\u200D\uFEFF\u00A0\s]/g, '');
-    const hasMedia = li.querySelector('img, iframe, code, pre, svg, video, audio, canvas') !== null;
-    if (text === '' && !hasMedia) {
-      li.remove();
-    }
-  });
+  if (hasListItems) {
+    doc.querySelectorAll('li').forEach(li => {
+      const text = li.textContent.replace(/[\u200B-\u200D\uFEFF\u00A0\s]/g, '');
+      const hasMedia = li.querySelector('img, iframe, code, pre, svg, video, audio, canvas') !== null;
+      if (text === '' && !hasMedia) {
+        li.remove();
+      }
+    });
+  }
 
   // Transform GitHub-style Alerts (> [!NOTE], > [!TIP], > [!IMPORTANT], > [!WARNING], > [!CAUTION]) into WeChat-ready Callout Cards
-  doc.querySelectorAll('blockquote').forEach(bq => {
-    const firstP = bq.querySelector('p');
-    if (!firstP) return;
-    const rawHtml = firstP.innerHTML.trim();
-    const match = rawHtml.match(/^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\](?:<br\s*\/?>|\s*\n|\s+)?([\s\S]*)$/i);
-    if (!match) return;
+  if (hasGithubAlert) {
+    doc.querySelectorAll('blockquote').forEach(bq => {
+      const firstP = bq.querySelector('p');
+      if (!firstP) return;
+      const rawHtml = firstP.innerHTML.trim();
+      const match = rawHtml.match(/^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\](?:<br\s*\/?>|\s*\n|\s+)?([\s\S]*)$/i);
+      if (!match) return;
 
-    const type = match[1].toLowerCase();
-    const cfg = CONTAINER_CONFIGS[type];
-    if (!cfg) return;
+      const type = match[1].toLowerCase();
+      const cfg = CONTAINER_CONFIGS[type];
+      if (!cfg) return;
 
-    const remainderHtml = (match[2] || '').trim();
-    if (remainderHtml) {
-      firstP.innerHTML = remainderHtml;
-    } else {
-      firstP.remove();
-    }
+      const remainderHtml = (match[2] || '').trim();
+      if (remainderHtml) {
+        firstP.innerHTML = remainderHtml;
+      } else {
+        firstP.remove();
+      }
 
-    const card = buildCalloutCardElement(doc, type, cfg.label, bq.innerHTML.trim());
-    bq.parentNode.replaceChild(card, bq);
-  });
+      const card = buildCalloutCardElement(doc, type, cfg.label, bq.innerHTML.trim());
+      bq.parentNode.replaceChild(card, bq);
+    });
+  }
 
   return doc.body.innerHTML;
 }

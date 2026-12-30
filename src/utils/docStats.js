@@ -111,12 +111,14 @@ export function extractDocPlainText(markdown) {
     .replace(/[`*|~^]/g, ' ');
 }
 
-/** 词数：中英文混合分词统计（中文按词/字切分、英文/数字按单词切分，不含标点）。 */
-export function countDocWords(markdown) {
-  const plain = extractDocPlainText(markdown);
-  if (!plain.trim()) return 0;
+const FAST_WORD_SEGMENT_THRESHOLD = 20000;
 
-  if (zhWordSegmenter) {
+function countWordsFromPlain(plain) {
+  if (!plain || !plain.trim()) return 0;
+
+  // Intl.Segmenter is accurate for short/medium articles but noticeably slow
+  // on 20k+ char documents; use fast regex tokenization above the threshold.
+  if (zhWordSegmenter && plain.length <= FAST_WORD_SEGMENT_THRESHOLD) {
     let count = 0;
     for (const seg of zhWordSegmenter.segment(plain)) {
       if (seg.isWordLike) count++;
@@ -130,6 +132,12 @@ export function countDocWords(markdown) {
   return fallbackTokens ? fallbackTokens.length : 0;
 }
 
+/** 词数：中英文混合分词统计（中文按词/字切分、英文/数字按单词切分，不含标点）。 */
+export function countDocWords(markdown) {
+  const plain = extractDocPlainText(markdown);
+  return countWordsFromPlain(plain);
+}
+
 /** 字数：去掉 Front Matter、HTML 标签、图片/链接 URL、Markdown 符号和空白后剩下的可见字符数。 */
 export function countDocChars(markdown) {
   const plain = extractDocPlainText(markdown);
@@ -137,14 +145,39 @@ export function countDocChars(markdown) {
   return plain.replace(/\s+/g, '').length;
 }
 
-/** 行数：空文档为 0，其余与编辑器实际行数一致。 */
+/** 行数：空文档为 0，其余与编辑器实际行数一致（零数组分配快速扫描）。 */
 export function countDocLines(markdown) {
   const raw = markdown || '';
   if (!raw) return 0;
-  return raw.split(/\r\n|\r|\n/).length;
+  let lines = 1;
+  for (let i = 0; i < raw.length; i++) {
+    const code = raw.charCodeAt(i);
+    if (code === 10) {
+      lines++;
+    } else if (code === 13) {
+      lines++;
+      if (raw.charCodeAt(i + 1) === 10) i++;
+    }
+  }
+  return lines;
 }
 
 /** 图片数：与 extractDocImages 统一口径。 */
 export function countDocImages(markdown) {
   return extractDocImages(markdown).length;
+}
+
+/** 单次提取纯文本后同时计算词数/字数/行数/图片数，避免重复跑多遍全文正则。 */
+export function computeDocStats(markdown) {
+  const raw = markdown || '';
+  if (!raw) {
+    return { words: 0, zi: 0, lines: 0, images: 0 };
+  }
+  const plain = extractDocPlainText(raw);
+  const zi = plain ? plain.replace(/\s+/g, '').length : 0;
+  const words = zi > 0 ? countWordsFromPlain(plain) : 0;
+  const lines = countDocLines(raw);
+  const hasPossibleImage = raw.includes('![') || raw.includes('<img') || raw.includes('<IMG');
+  const images = hasPossibleImage ? extractDocImages(raw).length : 0;
+  return { words, zi, lines, images };
 }

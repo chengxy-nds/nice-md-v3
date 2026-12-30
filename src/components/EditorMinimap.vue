@@ -158,8 +158,30 @@ function resolvePalette() {
   };
 }
 
+const debouncedContent = ref(props.content || '');
+let minimapContentTimer = 0;
+
+watch(
+  () => props.content,
+  (nextVal) => {
+    const text = nextVal || '';
+    if (minimapContentTimer) {
+      window.clearTimeout(minimapContentTimer);
+      minimapContentTimer = 0;
+    }
+    if (text.length <= 8000) {
+      debouncedContent.value = text;
+      return;
+    }
+    minimapContentTimer = window.setTimeout(() => {
+      minimapContentTimer = 0;
+      debouncedContent.value = text;
+    }, 260);
+  }
+);
+
 const lines = computed(() =>
-  buildMinimapLines(props.content || '', props.highlights || [], props.activeSegmentId || '')
+  buildMinimapLines(debouncedContent.value, props.highlights || [], props.activeSegmentId || '')
 );
 
 const highlightedLineCount = computed(() =>
@@ -499,6 +521,10 @@ onUnmounted(() => {
   if (rafDrawId) {
     window.cancelAnimationFrame(rafDrawId);
     rafDrawId = 0;
+  }
+  if (minimapContentTimer) {
+    window.clearTimeout(minimapContentTimer);
+    minimapContentTimer = 0;
   }
   if (themeRedrawTimer) {
     window.clearTimeout(themeRedrawTimer);

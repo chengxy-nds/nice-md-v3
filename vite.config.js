@@ -532,12 +532,22 @@ export default defineConfig({
       }
     }
   ],
+  resolve: {
+    dedupe: ['vue'],
+  },
   optimizeDeps: {
+    include: ['vue', '@lucide/vue'],
     entries: [
       'index.html',
       'src/main.js',
       'src/components/LaunchpadModal.vue',
-      'src/components/SettingsModal.vue'
+      'src/components/LiquidPublishButton.vue',
+      'src/components/SettingsModal.vue',
+      'src/components/TemplateCenter.vue',
+      'src/components/MaterialCenter.vue',
+      'src/components/DocHistoryModal.vue',
+      'src/components/CoverCollageModal.vue',
+      'src/components/UpdateModal.vue'
     ], // explicitly scan entry and heavy async modals for pre-bundling
   },
   build: {

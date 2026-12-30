@@ -651,6 +651,37 @@ html[data-color-mode="dark"] .publishing-config-form.is-example select:disabled 
   white-space: nowrap;
 }
 
+.general-version-tag {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+  letter-spacing: 0.01em;
+}
+
+.general-row-desc.is-update-available {
+  color: var(--brand-primary-hover, #00A9B8);
+}
+
+.general-row-desc.is-update-error {
+  color: #dc2626;
+}
+
+html.dark .general-row-desc.is-update-error,
+html[data-color-mode="dark"] .general-row-desc.is-update-error {
+  color: #f87171;
+}
+
+.local-folder-btn .is-spinning {
+  animation: settings-spin 0.85s linear infinite;
+}
+
+@keyframes settings-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .local-folder-actions {
   display: flex;
   flex-wrap: wrap;
